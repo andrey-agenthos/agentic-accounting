@@ -3,7 +3,7 @@ import {
   teamAssign, teamChangeRole, teamDisable, teamEnable, teamInvite, teamList, teamRemove, teamResend, teamRevoke,
   type InvitationPreview, type ListInput, type ListOutput, type MemberRole, type TeamRow,
 } from '@sp/contracts';
-import { runList } from '@/mock/list-engine';
+import { runList } from './local-list';
 import { api } from './client';
 
 /** The team is small: one GET, then the shared list engine filters and sorts it like any other list. */

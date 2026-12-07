@@ -1,4 +1,5 @@
 import type { Me } from '@sp/contracts';
+import type { MessageKey } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
 import { Button, Combobox, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
@@ -6,21 +7,33 @@ import { LogOut, Menu, Moon, MoreHorizontal, Sun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { signOut } from '@/api/auth';
 import { useState } from 'react';
-import { SPS } from '@/mock/data';
+import { listSwitcherSps, type SwitcherSp } from '@/api';
+import { useQuery } from '@tanstack/react-query';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, type NavItem } from './nav';
 import { useTheme } from './theme';
 
 const LAST_SP = 'sp.lastSp';
-const lastSp = () => {
+const lastSp = (): string | null => {
   try {
-    return window.localStorage.getItem(LAST_SP) ?? SPS[0]!.id;
+    return window.localStorage.getItem(LAST_SP);
   } catch {
-    return SPS[0]!.id;
+    return null;
   }
 };
 
-function useCurrentSp() {
+function useMe() {
+  return useQueryClient().getQueryData<Me | null>(['me']);
+}
+
+/** Every SP the user may open; the same query backs the switcher and the current-SP lookup. */
+function useSwitcherSps() {
+  const spId = useMe()?.active?.sp_id ?? null;
+  return useQuery({ queryKey: ['firm', 'sps', 'switcher', spId], queryFn: () => listSwitcherSps(spId), staleTime: 60_000 });
+}
+
+function useCurrentSp(): SwitcherSp | undefined {
   const params = useParams({ strict: false }) as { spId?: string };
+  const { data: sps = [] } = useSwitcherSps();
   const id = params.spId ?? lastSp();
   if (params.spId) {
     try {
@@ -29,7 +42,7 @@ function useCurrentSp() {
       /* ignore */
     }
   }
-  return SPS.find((s) => s.id === id) ?? SPS[0]!;
+  return sps.find((s) => s.id === id) ?? sps[0];
 }
 
 function useActiveSegment() {
@@ -67,7 +80,8 @@ function SpSwitcher({ spId }: { spId: string }) {
   const t = useT();
   const navigate = useNavigate();
   const segment = useActiveSegment();
-  const options = SPS.map((s) => ({ value: s.id, label: s.name, hint: s.owner }));
+  const { data: sps = [] } = useSwitcherSps();
+  const options = sps.map((s) => ({ value: s.id, label: s.name, hint: s.owner_name }));
   return (
     <Combobox
       options={options}
@@ -115,10 +129,10 @@ function Prefs({ className }: { className?: string }) {
   );
 }
 
-function NavBody({ spId, onNavigate }: { spId: string; onNavigate?: () => void }) {
+function NavBody({ sp, onNavigate }: { sp: SwitcherSp | undefined; onNavigate?: () => void }) {
   const t = useT();
-  const role = useQueryClient().getQueryData<Me | null>(['me'])?.active?.role;
-  const sp = SPS.find((s) => s.id === spId)!;
+  const role = useMe()?.active?.role;
+  const spId = sp?.id ?? '';
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-2" aria-label={t('nav.menu')}>
       {role === 'SP_USER' ? null : <div className="flex flex-col gap-0.5">
@@ -130,7 +144,7 @@ function NavBody({ spId, onNavigate }: { spId: string; onNavigate?: () => void }
         <div className="mb-1.5 px-0.5">
           <SpSwitcher spId={spId} />
         </div>
-        <div className="mb-1 px-2.5 text-[11.5px] text-fg-faint">{sp.activity}</div>
+        <div className="mb-1 px-2.5 text-[11.5px] text-fg-faint">{sp?.activity_code ?? ''}</div>
         {SP_NAV.map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
       </div>
     </nav>
@@ -139,12 +153,15 @@ function NavBody({ spId, onNavigate }: { spId: string; onNavigate?: () => void }
 
 function UserRow() {
   const t = useT();
+  const me = useMe();
+  const name = me?.user.name ?? '';
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
   return (
     <div className="flex items-center gap-2.5 border-t border-line px-3 py-3">
-      <div className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">SK</div>
+      <div className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials}</div>
       <div className="min-w-0 flex-1 leading-tight">
-        <div className="truncate text-[13px] font-medium">Sanja Knežević</div>
-        <div className="truncate text-[11.5px] text-fg-faint">{t('shell.user_role')}</div>
+        <div className="truncate text-[13px] font-medium">{name}</div>
+        <div className="truncate text-[11.5px] text-fg-faint">{me?.active ? t(`role.${me.active.role}` as MessageKey) : ''}</div>
       </div>
       <Prefs />
     </div>
@@ -163,7 +180,7 @@ export function Shell() {
       <div className="flex h-dvh bg-bg text-fg">
         <aside className="dark flex w-[248px] flex-none flex-col border-r border-line bg-sidebar text-fg">
           <div className="px-4 pb-3 pt-4"><Brand /></div>
-          <NavBody spId={sp.id} />
+          <NavBody sp={sp} />
           <UserRow />
         </aside>
         <main className="flex min-w-0 flex-1 flex-col">
@@ -182,7 +199,7 @@ export function Shell() {
         <Button variant="ghost" size="icon" onClick={() => setDrawer(true)} aria-label={t('nav.menu')}><Menu /></Button>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[14px] font-semibold">{current ? t(current.label) : t('app.name')}</div>
-          {current?.to === 'sp' ? <div className="truncate text-[11.5px] text-fg-faint">{sp.name}</div> : <div className="truncate text-[11.5px] text-fg-faint">{t('app.firm')}</div>}
+          {current?.to === 'sp' ? <div className="truncate text-[11.5px] text-fg-faint">{sp?.name}</div> : <div className="truncate text-[11.5px] text-fg-faint">{t('app.firm')}</div>}
         </div>
         <Prefs />
       </header>
@@ -198,7 +215,7 @@ export function Shell() {
           return i.to === 'firm' ? (
             <Link key={i.key} to="/overview" className={cls}>{inner}</Link>
           ) : (
-            <Link key={i.key} to="/sp/$spId/$section" params={{ spId: sp.id, section: i.segment }} className={cls}>{inner}</Link>
+            <Link key={i.key} to="/sp/$spId/$section" params={{ spId: sp?.id ?? '', section: i.segment }} className={cls}>{inner}</Link>
           );
         })}
         <button type="button" className="flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-fg-faint" onClick={() => setDrawer(true)}>
@@ -209,7 +226,7 @@ export function Shell() {
       <Sheet open={drawer} onOpenChange={setDrawer}>
         <SheetContent forceSide="left" title={<Brand />} width="sm" className="bg-sidebar">
           <div className="flex h-full flex-col">
-            <NavBody spId={sp.id} onNavigate={() => setDrawer(false)} />
+            <NavBody sp={sp} onNavigate={() => setDrawer(false)} />
             <UserRow />
           </div>
         </SheetContent>

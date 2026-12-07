@@ -7,13 +7,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { createInvoice, customerOptions } from '@/api';
+import { createInvoice, useCustomerOptions } from '@/api';
 import { TODAY, addDays } from '@/mock/rng';
 
 const dot = (v: string) => (v || '0').replace(',', '.');
 const safe = (v: string) => (/^\d+(\.\d+)?$/.test(dot(v)) ? dot(v) : '0');
 
 function InvoiceFormBody({ spId, onClose }: { spId: string; onClose: () => void }) {
+  const customerOptions = useCustomerOptions(spId);
   const t = useT();
   const qc = useQueryClient();
   const { control, register, handleSubmit, formState: { errors } } = useForm<InvoiceForm>({
@@ -58,7 +59,7 @@ function InvoiceFormBody({ spId, onClose }: { spId: string; onClose: () => void 
               name="customer_id"
               render={({ field }) => (
                 <Combobox
-                  options={customerOptions(spId)}
+                  options={customerOptions}
                   value={field.value || undefined}
                   onChange={field.onChange}
                   placeholder={t('invoice_form.customer_ph')}

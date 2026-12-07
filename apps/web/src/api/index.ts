@@ -1,16 +1,11 @@
-import {
-  customersArchive, customersCreate, customersDelete, customersGet, customersList, customersUnarchive, customersUpdate,
-  type CustomerForm, type CustomerRow, type ListInput, type ListOutput,
-} from '@sp/contracts';
+import type { InvoiceForm, ListInput, ListOutput } from '@sp/contracts';
 import { addMoney, mulMoney } from '@sp/domain';
 import {
-  customersOf, invoicesOf, linesOf, overviewRows, spById,
+  customersOf, invoicesOf, linesOf, overviewRows,
   type Invoice, type InvoiceStatus, type OverviewRow, type StatementLine,
 } from '@/mock/data';
-import { runList } from '@/mock/list-engine';
+import { runList } from './local-list';
 import { TODAY, sleep } from '@/mock/rng';
-import type { InvoiceForm } from '@sp/contracts';
-import { api } from './client';
 
 /**
  * The only module screens call for data. Today it answers from the in-memory mock after a small delay;
@@ -45,23 +40,9 @@ export async function listStatementLines(spId: string, input: ListInput): Promis
   });
 }
 
-/* ---------------- customers: the API (business slice 16) ---------------- */
-export const listCustomers = (spId: string, input: ListInput): Promise<ListOutput<CustomerRow>> =>
-  api.call(customersList, { params: { spId }, body: input });
-export const fetchCustomer = (spId: string, id: string): Promise<CustomerRow> => api.call(customersGet, { params: { spId, id } });
-export const saveCustomer = (spId: string, form: CustomerForm, opts: { id?: string; version?: number; allowDuplicate?: boolean } = {}): Promise<CustomerRow> =>
-  opts.id
-    ? api.call(customersUpdate, { params: { spId, id: opts.id }, body: { ...form, expected_version: opts.version ?? 1, allow_duplicate: opts.allowDuplicate } })
-    : api.call(customersCreate, { params: { spId }, body: { ...form, allow_duplicate: opts.allowDuplicate } });
-export const archiveCustomer = (spId: string, c: CustomerRow) =>
-  api.call(c.archived ? customersUnarchive : customersArchive, { params: { spId, id: c.id }, body: { expected_version: c.version } });
-export const deleteCustomer = (spId: string, id: string) => api.call(customersDelete, { params: { spId, id } });
-
-export const customerOptions = (spId: string) => customersOf(spId).map((c) => ({ value: c.id, label: c.name, hint: c.city }));
 export const getOverviewRow = (id: string) => overviewRows().find((r) => r.id === id);
 export const getInvoice = (spId: string, id: string) => invoicesOf(spId).find((r) => r.id === id);
 export const getLine = (spId: string, id: string) => linesOf(spId).find((r) => r.id === id);
-export const getSp = spById;
 
 export async function setInvoiceStatus(spId: string, id: string, status: InvoiceStatus): Promise<void> {
   await sleep(120);
@@ -107,5 +88,6 @@ export async function setLineResolution(spId: string, id: string, resolution: St
   if (l) l.resolution = resolution;
 }
 
+export * from './customers';
 export * from './team';
 export * from './sps';
