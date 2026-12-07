@@ -3,7 +3,7 @@ import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import { Check, ChevronDown, Minus } from 'lucide-react';
-import type { ComponentProps, InputHTMLAttributes, LabelHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import { cloneElement, isValidElement, type ComponentProps, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../cn';
 
 const field =
@@ -37,8 +37,8 @@ export function Field({
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label>{label}</Label>
-      {children}
-      {error ? <p className="text-[12px] text-danger">{error}</p> : hint ? <p className="text-[12px] text-fg-faint">{hint}</p> : null}
+      {error && isValidElement<{ 'aria-invalid'?: boolean }>(children) ? cloneElement(children, { 'aria-invalid': true }) : children}
+      {error ? <p role="alert" className="text-[12px] text-danger">{error}</p> : hint ? <p className="text-[12px] text-fg-faint">{hint}</p> : null}
     </div>
   );
 }

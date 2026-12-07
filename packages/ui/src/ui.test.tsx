@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Banner, Button, Checkbox, cn, Dialog, DialogContent, Money, StatusBadge, Switch } from './index';
+import { Banner, Button, Checkbox, cn, Dialog, DialogContent, Field, Input, Money, StatusBadge, Switch } from './index';
 
 describe('cn', () => {
   it('merges and de-duplicates tailwind classes', () => {
@@ -65,5 +65,19 @@ describe('Banner and StatusBadge', () => {
     render(<><Banner tone="warning">careful</Banner><StatusBadge tone="success">paid</StatusBadge></>);
     expect(screen.getByText('careful')).toBeInTheDocument();
     expect(screen.getByText('paid')).toBeInTheDocument();
+  });
+});
+
+describe('Field', () => {
+  it('marks the control invalid and announces the error', () => {
+    render(<Field label="Name" error="Enter a name"><Input aria-label="n" /></Field>);
+    expect(screen.getByLabelText('n')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name');
+  });
+
+  it('leaves the control alone without an error', () => {
+    render(<Field label="Name" hint="h"><Input aria-label="n" /></Field>);
+    expect(screen.getByLabelText('n')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
