@@ -75,18 +75,19 @@ export class CaptchaGate {
   async check(mode: 'always' | { afterFailures: { identifier: string } }, token: string | undefined, ip?: string): Promise<void> {
     if (!this.captcha.enabled) return;
     if (mode !== 'always') {
-      const due = this.keys(mode.afterFailures.identifier, ip).some((k) => this.failures.count(k) >= this.afterFailures);
+      const counts = await Promise.all(this.keys(mode.afterFailures.identifier, ip).map((k) => this.failures.count(k)));
+      const due = counts.some((c) => c >= this.afterFailures);
       if (!due) return;
     }
     if (!token) throw new AppError('CAPTCHA_REQUIRED');
     if (!(await this.captcha.verify(token, ip))) throw new AppError('CAPTCHA_FAILED');
   }
 
-  recordFailure(identifier: string, ip?: string): void {
-    for (const k of this.keys(identifier, ip)) this.failures.hit(k, Number.MAX_SAFE_INTEGER, FAILURE_WINDOW_MS);
+  async recordFailure(identifier: string, ip?: string): Promise<void> {
+    await Promise.all(this.keys(identifier, ip).map((k) => this.failures.hit(k, Number.MAX_SAFE_INTEGER, FAILURE_WINDOW_MS)));
   }
 
-  recordSuccess(identifier: string, ip?: string): void {
-    for (const k of this.keys(identifier, ip)) this.failures.reset(k);
+  async recordSuccess(identifier: string, ip?: string): Promise<void> {
+    await Promise.all(this.keys(identifier, ip).map((k) => this.failures.reset(k)));
   }
 }

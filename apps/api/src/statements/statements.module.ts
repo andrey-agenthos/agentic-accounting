@@ -3,6 +3,8 @@ import { MatchingModule } from '../matching/matching.module';
 import type { Env } from '../env';
 import { ENV } from '../platform/tokens';
 import { InProcessEventHub } from './adapters/event-hub';
+import { RedisEventHub } from './adapters/redis-event-hub';
+import { createRedis } from '../platform/redis';
 import { FakeDocumentParser } from './adapters/fake-parser';
 import { LocalStorage, MemoryStorage } from './adapters/storage';
 import { NoopUploadScanner } from './adapters/stubs';
@@ -30,7 +32,8 @@ import { TransactionsService } from './transactions.service';
     },
     { provide: DOCUMENT_PARSER, useClass: FakeDocumentParser },
     { provide: UPLOAD_SCANNER, useClass: NoopUploadScanner },
-    { provide: EVENT_HUB, useClass: InProcessEventHub },
+    // Redis pub/sub when REDIS_URL is set (the worker publishes, every API instance streams), in-process otherwise.
+    { provide: EVENT_HUB, inject: [ENV], useFactory: (e: Env) => (e.REDIS_URL ? new RedisEventHub(createRedis(e.REDIS_URL, { name: 'sp-hub-pub' }), createRedis(e.REDIS_URL, { name: 'sp-hub-sub' }), `${e.QUEUE_PREFIX}:`) : new InProcessEventHub()) },
     // The concrete fake is also provided by class so tests can reach and program it.
     { provide: FakeDocumentParser, useExisting: DOCUMENT_PARSER },
     { provide: MemoryStorage, useExisting: STORAGE },

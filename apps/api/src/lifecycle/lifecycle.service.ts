@@ -5,7 +5,7 @@ import { translate } from '@sp/messages';
 import { BillingService } from '../billing/billing.service';
 import { CONFIG } from '../config/config.module';
 import { sarajevoToday } from '../config/today';
-import type { Env } from '../env';
+import { runsBackground, type Env } from '../env';
 import type { EmailTransport } from '../platform/email';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
@@ -50,7 +50,7 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (this.env.NODE_ENV === 'test' || this.env.MAINTENANCE === 'off') return;
+    if (this.env.NODE_ENV === 'test' || this.env.MAINTENANCE === 'off' || !runsBackground(this.env)) return;
     this.timer = setInterval(() => void this.runMaintenance().catch((err: unknown) => this.log.error(err)), MAINTENANCE_MS);
     this.timer.unref();
   }

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import type { Env } from '../env';
+import { runsBackground, type Env } from '../env';
 import { ENV } from '../platform/tokens';
 import { NotificationsService } from './notifications.service';
 
@@ -18,7 +18,7 @@ export class DigestScheduler implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (this.env.STATEMENT_WORKER !== 'on' || this.env.NODE_ENV === 'test' || !this.env.DATABASE_SYSTEM_URL) return;
+    if (this.env.STATEMENT_WORKER !== 'on' || this.env.NODE_ENV === 'test' || !this.env.DATABASE_SYSTEM_URL || !runsBackground(this.env)) return;
     this.timer = setInterval(() => void this.tick(), 60_000).unref();
   }
   onModuleDestroy(): void {

@@ -1,6 +1,6 @@
 import { Global, Inject, Injectable, Logger, Module, type DynamicModule, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { Database, schema, sql } from '@sp/db';
-import type { Env } from '../env';
+import { runsBackground, type Env } from '../env';
 import { verifyAuditChain, type ChainReport } from '../platform/audit';
 import { DATABASE, ENV } from '../platform/tokens';
 import type { ErrorReporter } from './errors-report';
@@ -25,7 +25,7 @@ export class AuditChainVerifier implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (this.env.NODE_ENV === 'test' || this.env.MAINTENANCE === 'off') return;
+    if (this.env.NODE_ENV === 'test' || this.env.MAINTENANCE === 'off' || !runsBackground(this.env)) return;
     this.timer = setInterval(() => void this.verifyAll().catch((err: unknown) => this.log.error(err)), VERIFY_EVERY_MS);
     this.timer.unref();
   }

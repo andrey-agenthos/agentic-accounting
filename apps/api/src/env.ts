@@ -42,8 +42,15 @@ const EnvSchema = z.object({
   /** Error reporting. Without a DSN the reporter is a no-op. */
   SENTRY_DSN: z.string().url().optional(),
   APP_RELEASE: z.string().optional(),
+  /** Redis (BullMQ jobs, SSE pub/sub, shared rate limits). Absent: in-process drivers (development, tests). */
+  REDIS_URL: z.string().min(1).optional(),
+  /** Key prefix of the BullMQ queues, so environments that share a Redis never meet. */
+  QUEUE_PREFIX: z.string().min(1).default('sp'),
+  /** `api` serves HTTP only and leaves background work to the `worker` process (needs REDIS_URL); `worker` runs jobs only; `all` does both. */
+  PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
   WEB_ORIGINS: z.string().min(1).transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
-}).refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
+}).refine((e) => e.PROCESS_ROLE !== 'worker' || !!e.REDIS_URL, { message: 'REDIS_URL is required when PROCESS_ROLE=worker', path: ['REDIS_URL'] })
+  .refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
 export type Env = z.infer<typeof EnvSchema>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
@@ -53,4 +60,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error(`Invalid environment:\n${lines.join('\n')}`);
   }
   return parsed.data;
+}
+
+/**
+ * Does this process run background work (timers, queue workers, scheduled jobs)? An `api` process hands it to the
+ * `worker` only when Redis connects the two; without Redis nothing else could run it, so it stays in-process.
+ */
+export function runsBackground(env: Pick<Env, 'PROCESS_ROLE' | 'REDIS_URL'>): boolean {
+  return env.PROCESS_ROLE !== 'api' || !env.REDIS_URL;
 }

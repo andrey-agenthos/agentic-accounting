@@ -96,3 +96,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Security/ops baseline merged (`e1fb27f`); migration renumbered to 0013 against the over-limit snapshot; api 278 tests pass |
 | 2026-12-07 | Invoices part 2 merged (`de5fc6f`); migration renumbered 0011 to 0014; api 297 tests pass; no session in flight |
 | 2026-12-07 | Integration branch pushed to `origin/main` (`49aa89f`); remote was empty; only that branch pushed |
+| 2026-12-07 | Redis adapters on branch claude/redis-adapter-9f373b: BullMQ `Jobs`, worker entrypoint, Redis `EventHub` and `RateLimiter`, selected by `REDIS_URL`; tested on real Redis (Testcontainers). Not yet run against Railway Redis, so BullMQ/Redis stays Stub until then |

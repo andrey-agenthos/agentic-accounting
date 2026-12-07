@@ -1,5 +1,5 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
-import type { Jobs } from './ports';
+import type { Jobs, RepeatSpec } from './ports';
 
 type Handler = (payload: never) => Promise<void>;
 type Repeatable = { name: string; cron: string; tz: string; handler: () => Promise<void>; lastKey: string };
@@ -26,6 +26,7 @@ export class InProcessJobs implements Jobs, OnModuleDestroy {
   private readonly pending = new Set<Promise<void>>();
   private readonly timers = new Set<NodeJS.Timeout>();
   private ticker: NodeJS.Timeout | undefined;
+  readonly durable = false;
 
   constructor(private readonly opts: { immediate: boolean; tick: boolean }) {}
 
@@ -33,7 +34,7 @@ export class InProcessJobs implements Jobs, OnModuleDestroy {
     this.handlers.set(name, handler);
   }
 
-  async enqueue(name: string, payload: unknown, opts: { delayMs?: number } = {}): Promise<void> {
+  async enqueue(name: string, payload: unknown, opts: { delayMs?: number; jobId?: string } = {}): Promise<void> {
     const delay = this.opts.immediate ? 0 : (opts.delayMs ?? 0);
     const run = () => {
       const p = (async () => {
@@ -58,7 +59,9 @@ export class InProcessJobs implements Jobs, OnModuleDestroy {
     }
   }
 
-  repeat(name: string, spec: { cron: string; tz: string }, handler: () => Promise<void>): void {
+  repeat(name: string, spec: RepeatSpec, handler: () => Promise<void>): void {
+    // Interval schedules belong to durable adapters; callers of the in-process adapter keep their own timer.
+    if ('everyMs' in spec) return;
     const existing = this.repeatables.find((r) => r.name === name);
     if (existing) Object.assign(existing, spec, { handler });
     else this.repeatables.push({ name, ...spec, handler, lastKey: '' });

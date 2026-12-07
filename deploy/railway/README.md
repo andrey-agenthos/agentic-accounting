@@ -8,8 +8,8 @@ this repository: create the services, point each at its config file and set the 
 | `postgres` | Railway Postgres 17 | none | Enable daily backups and PITR (7 days), see `docs/runbook.md` |
 | `api` | this repo, root directory `/` | `deploy/railway/api.json` | Image `deploy/api.Dockerfile`. Runs `db:migrate` as the pre-deploy command, health check `/health` |
 | `web` | this repo, root directory `/` | `deploy/railway/web.json` | Image `deploy/web.Dockerfile` (nginx, CSP and security headers, proxies `/api` to the API) |
-| `redis` | Railway Redis | none | Not used yet. Rate limits are per process until the Redis adapter of `RateLimiter` lands |
-| `worker` | same image as `api` | later | The statement queue and maintenance run inside the API for now (`STATEMENT_WORKER`, `MAINTENANCE`) |
+| `redis` | Railway Redis | none | BullMQ queues, SSE pub/sub, shared rate limits. Set `maxmemory-policy noeviction` (BullMQ requirement) and keep persistence on |
+| `worker` | same image as `api` | `deploy/railway/worker.json` | Runs `pnpm --filter @sp/api worker`: queue consumers, repeatable jobs and the timers (statements, documents, digests, maintenance). No port, no health check. Run **one replica** until the statement tick is lock-guarded |
 
 Environments: `production`, `staging` and PR environments. Use separate secrets and provider keys in each. `main` deploys
 to staging; production is a manual promotion (tech spec 10 §10.2). The API's pre-deploy migration runs before the new
@@ -29,12 +29,23 @@ version starts, and every migration must work with the previous release (expand,
 | `PORT` | set by Railway | |
 | `LOG_LEVEL` | no | `info` default |
 | `APP_RELEASE` | no | Release id shown in logs and Sentry (for example `${{RAILWAY_GIT_COMMIT_SHA}}`) |
+| `REDIS_URL` | for production | `${{redis.REDIS_URL}}`, on `api` and `worker`. Unset: jobs, SSE and rate limits stay in-process (development) |
+| `PROCESS_ROLE` | yes with Redis | `api` on the api service, `worker` on the worker service (`all` runs both in one process, for local use) |
+| `QUEUE_PREFIX` | no | Redis key prefix, default `sp`. Use one per environment if staging and production share a Redis |
 | `RATE_LIMIT`, `RATE_LIMIT_GENERAL_PER_MIN`, `RATE_LIMIT_AUTH_PER_MIN` | no | Default on; 600 requests and 20 sign-ins per IP per minute |
 | `CAPTCHA_DRIVER`, `TURNSTILE_SECRET_KEY`, `CAPTCHA_AFTER_FAILURES` | no | `off` by default. Set `turnstile` and the secret to demand a captcha after 3 failed sign-ins |
 | `SENTRY_DSN` | no | Without it errors are only logged |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for real mail | Without a key mail is logged |
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
 | `BILLING_WEBHOOK_SECRET` | for billing | |
+
+## Variables, `worker`
+
+Same variables as `api` (it is the same image and config): `DATABASE_URL`, `DATABASE_SYSTEM_URL`, `AUTH_SECRET`, `API_BASE_URL`,
+`WEB_ORIGINS`, `REDIS_URL`, provider keys. `PROCESS_ROLE=worker` is forced by the entrypoint and requires `REDIS_URL`.
+Repeatable jobs (`obligations.*`, `obligation-email.sweep`, `statements.tick`) are registered at worker boot with
+`tz: Europe/Sarajevo` and are safe to register again on every deploy (BullMQ job schedulers are upserted by id).
+Failed jobs are retried five times with exponential backoff (5 s, 10 s, ...), then kept 14 days as failed jobs and reported to Sentry.
 
 ## Variables, `web`
 

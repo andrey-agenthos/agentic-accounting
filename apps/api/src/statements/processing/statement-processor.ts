@@ -3,7 +3,8 @@ import type { FailureReason } from '@sp/contracts';
 import { sql, type Database, type Tx } from '@sp/db';
 import { normalizeName } from '@sp/domain';
 import { DATABASE, ENV } from '../../platform/tokens';
-import type { Env } from '../../env';
+import { runsBackground, type Env } from '../../env';
+import { JOBS, type Jobs } from '../../obligations/ports';
 import { recordAudit } from '../../platform/audit';
 import {
   DOCUMENT_PARSER, EVENT_HUB, MATCHING_ENGINE, STORAGE,
@@ -15,6 +16,8 @@ import { StatementsRepository, type LineInsert } from '../statements.repository'
 type Claimed = { id: string; firmId: string; spId: string; fileName: string; storageKey: string };
 type Processing = { id: string; firmId: string; spId: string; providerJobId: string | null; startedAt: Date };
 
+/** Repeatable BullMQ job in the `statements` queue (concurrency 1). The work itself is claimed in Postgres with SKIP LOCKED. */
+const TICK_JOB = 'statements.tick';
 const MAX_ATTEMPTS = 3;
 const STUCK_AFTER_MS = 5 * 60_000;
 const digits = (s: string) => s.replace(/\D/g, '');
@@ -42,21 +45,28 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
     @Inject(EVENT_HUB) private readonly hub: EventHub,
     @Inject(StatementsRepository) private readonly repo: StatementsRepository,
     @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    @Optional() @Inject(JOBS) private readonly jobs?: Jobs,
   ) {}
 
   /** In tests the queue is driven by calling `tick()`; elsewhere a timer runs it when this process is the worker. */
   private get auto(): boolean {
-    return this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL;
+    return this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL && runsBackground(this.env);
+  }
+  /** With a durable job adapter (BullMQ) the tick is a repeatable job that runs once across all workers; otherwise a local timer. */
+  private get durable(): boolean {
+    return !!this.jobs?.durable && this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL;
   }
   onModuleInit(): void {
-    if (this.auto) this.timer = setInterval(() => void this.tick(), 3000).unref();
+    if (this.durable) this.jobs!.repeat(TICK_JOB, { everyMs: 3000 }, async () => void (await this.tick()));
+    else if (this.auto) this.timer = setInterval(() => void this.tick(), 3000).unref();
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
   }
   /** Called after an upload is confirmed so the user does not wait for the next timer tick. */
   kick(): void {
-    if (this.auto) setImmediate(() => void this.tick());
+    if (this.durable) void this.jobs!.enqueue(TICK_JOB, {}, { delayMs: 0, jobId: `${TICK_JOB}-kick` }).catch((err: unknown) => this.log.warn(`kick failed: ${String(err)}`));
+    else if (this.auto) setImmediate(() => void this.tick());
   }
 
   /** One pass: start what the rate allows, then poll running jobs. Never overlaps itself. */
