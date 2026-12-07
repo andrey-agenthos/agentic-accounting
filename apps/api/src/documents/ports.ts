@@ -19,7 +19,7 @@ export type OcrJob = { status: 'COMPLETED'; result: OcrResult } | { status: 'FAI
 
 /** VorxOS OCR (business 9, 11.1): one call per document; the real adapter polls its job inside `extract`. */
 export interface OcrProvider {
-  extract(input: { kind: DocumentKind; fileName: string; mime: DocumentMime; bytes: Uint8Array; idempotencyKey: string }): Promise<OcrJob>;
+  extract(input: { kind: DocumentKind; fileName: string; mime: DocumentMime; bytes: Uint8Array; idempotencyKey: string; storageKey?: string }): Promise<OcrJob>;
 }
 
 /** Payment for credit packs belongs to billing (tech spec 05 §5.9); services only ask it to charge. */

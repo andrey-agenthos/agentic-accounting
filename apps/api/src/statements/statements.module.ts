@@ -4,9 +4,12 @@ import type { Env } from '../env';
 import { ENV } from '../platform/tokens';
 import { InProcessEventHub } from './adapters/event-hub';
 import { FakeDocumentParser } from './adapters/fake-parser';
+import { VORXOS_CLIENT, VorxosClient } from './adapters/vorxos/client';
+import { VorxosParser } from './adapters/vorxos/parser';
+import { VorxosWebhookHttp } from './adapters/vorxos/webhook';
 import { LocalStorage, MemoryStorage } from './adapters/storage';
 import { NoopUploadScanner } from './adapters/stubs';
-import { DOCUMENT_PARSER, EVENT_HUB, STORAGE, UPLOAD_SCANNER } from './ports';
+import { DOCUMENT_PARSER, EVENT_HUB, STORAGE, UPLOAD_SCANNER, type Storage } from './ports';
 import { StatementProcessor } from './processing/statement-processor';
 import { StatementsHttp } from './statements.http';
 import { StatementsOperations } from './statements.operations';
@@ -22,13 +25,20 @@ import { TransactionsService } from './transactions.service';
 @Module({
   imports: [forwardRef(() => MatchingModule)],
   providers: [
-    StatementsRepository, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor,
+    StatementsRepository, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor, VorxosWebhookHttp,
     {
       provide: STORAGE,
       inject: [ENV],
       useFactory: (e: Env) => (e.STORAGE_DRIVER === 'memory' || e.NODE_ENV === 'test' ? new MemoryStorage(e.AUTH_SECRET, '') : new LocalStorage(e.AUTH_SECRET, '', e.STORAGE_DIR)),
     },
-    { provide: DOCUMENT_PARSER, useClass: FakeDocumentParser },
+    {
+      provide: VORXOS_CLIENT,
+      inject: [ENV],
+      useFactory: (e: Env) => e.PARSER_DRIVER === 'vorxos'
+        ? new VorxosClient({ baseUrl: e.VORXOS_BASE_URL!, apiKey: e.VORXOS_API_KEY!, webhookSecret: e.VORXOS_WEBHOOK_SECRET!, webhookUrl: `${e.API_BASE_URL.replace(/\/$/, '')}/api/webhooks/vorxos` })
+        : null,
+    },
+    { provide: DOCUMENT_PARSER, inject: [ENV, VORXOS_CLIENT, STORAGE], useFactory: (e: Env, c: VorxosClient | null, s: Storage) => (c ? new VorxosParser(c, s, e.API_BASE_URL) : new FakeDocumentParser()) },
     { provide: UPLOAD_SCANNER, useClass: NoopUploadScanner },
     { provide: EVENT_HUB, useClass: InProcessEventHub },
     // The concrete fake is also provided by class so tests can reach and program it.
@@ -36,6 +46,6 @@ import { TransactionsService } from './transactions.service';
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
   // Shared with the documents and notifications slices (same storage, scanner and live stream).
-  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository],
+  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository, VORXOS_CLIENT],
 })
 export class StatementsModule {}

@@ -34,6 +34,8 @@ version starts, and every migration must work with the previous release (expand,
 | `SENTRY_DSN` | no | Without it errors are only logged |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for real mail | Without a key mail is logged |
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
+| `PARSER_DRIVER` | no | `fake` (default, no network) or `vorxos` for real statement parsing and OCR |
+| `VORXOS_BASE_URL`, `VORXOS_API_KEY`, `VORXOS_WEBHOOK_SECRET` | with `vorxos` | Platform VorxOS account. Register `https://<web domain>/api/webhooks/vorxos` as the webhook URL (signature `X-Vorxos-Signature`, HMAC-SHA256 with the secret). Without the webhook, polling still works |
 | `BILLING_WEBHOOK_SECRET` | for billing | |
 
 ## Variables, `web`
