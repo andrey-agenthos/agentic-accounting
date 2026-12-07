@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { billingCancel, billingGet, billingResume, billingSetPlan, billingWebhook } from '@sp/contracts';
+import { billingCancel, billingCheckout, billingGet, billingPortal, billingResume, billingSetPlan, billingWebhook } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
 import { BillingService } from './billing.service';
 
@@ -17,6 +17,8 @@ export class BillingOperations implements OnModuleInit {
     r.scoped(billingSetPlan, (ctx, { body }) => s.setPlan(ctx, body));
     r.scoped(billingCancel, (ctx) => s.cancel(ctx));
     r.scoped(billingResume, (ctx) => s.resume(ctx));
+    r.scoped(billingCheckout, (ctx, { body }) => s.checkout(ctx, body));
+    r.scoped(billingPortal, (ctx) => s.portal(ctx));
     r.public(billingWebhook, async (ctx, { body }) => {
       await s.webhook(ctx, body);
       return { ok: true as const };

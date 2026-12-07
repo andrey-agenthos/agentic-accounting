@@ -27,6 +27,15 @@ const EnvSchema = z.object({
   STMT_PROVIDER_JOBS_PER_MIN: z.coerce.number().int().min(1).max(600).default(10),
   /** Authenticates the billing webhook of the stub provider (the Stripe adapter verifies its own signature). Unset: webhooks are refused. */
   BILLING_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** `stub`: development and tests, no money moves. `stripe`: Checkout, Billing Portal and the signed webhook at `/api/webhooks/stripe`. */
+  BILLING_DRIVER: z.enum(['stub', 'stripe']).default('stub'),
+  STRIPE_SECRET_KEY: z.string().min(1).optional(),
+  /** Signing secret of the webhook endpoint (`whsec_...`). */
+  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /** Recurring, licensed, per-unit monthly price in BAM; the quantity is the number of billable active SPs. */
+  STRIPE_PRICE_ID: z.string().min(1).optional(),
+  /** Optional yearly price (prepay with discount, business 19.4). Without it the yearly interval is refused for cards. */
+  STRIPE_PRICE_ID_YEARLY: z.string().min(1).optional(),
   /** In-process maintenance (retention purges, export expiry, billing rollover); a scheduled worker takes this over. */
   MAINTENANCE: z.enum(['on', 'off']).default('on'),
   /** Rate limiting (tech spec 02 §2.10). Default: on, except under NODE_ENV=test. In-process windows until Redis exists. */
@@ -43,6 +52,8 @@ const EnvSchema = z.object({
   SENTRY_DSN: z.string().url().optional(),
   APP_RELEASE: z.string().optional(),
   WEB_ORIGINS: z.string().min(1).transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
+}).refine((e) => e.BILLING_DRIVER !== 'stripe' || (!!e.STRIPE_SECRET_KEY && !!e.STRIPE_WEBHOOK_SECRET && !!e.STRIPE_PRICE_ID), {
+  message: 'STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and STRIPE_PRICE_ID are required when BILLING_DRIVER=stripe', path: ['BILLING_DRIVER'],
 }).refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
 export type Env = z.infer<typeof EnvSchema>;
 

@@ -24,6 +24,8 @@ export const BillingInvoiceSchema = z.object({
   status: z.enum(BILLING_INVOICE_STATUSES),
   due_on: z.string(),
   paid_at: z.string().nullable(),
+  /** Hosted invoice page of the card provider (Stripe); null for bank-transfer invoices. */
+  url: z.string().nullable(),
 });
 export type BillingInvoice = z.infer<typeof BillingInvoiceSchema>;
 
@@ -43,7 +45,11 @@ export const BillingOverviewSchema = z.object({
     /** View and export only: no new bookings or e-mails (past the grace period, cancelled or closed). */
     read_only: z.boolean(),
     version: z.number().int(),
+    /** The card subscription lives at the provider: card changes go through Checkout and the Billing Portal. */
+    card_managed: z.boolean(),
   }),
+  /** `stripe`: card payment starts with `billing.checkout`; `stub`: development, the plan call charges at once. */
+  card_provider: z.enum(['stub', 'stripe']),
   pricing: z.object({
     currency: z.literal('BAM'),
     price_per_active_sp: MoneyStringSchema,
@@ -86,6 +92,19 @@ export const billingCancel = defineOperation({
 export const billingResume = defineOperation({
   name: 'billing.resume', method: 'POST', path: '/firm/billing/resume', scope: 'firm', permission: 'billing:manage',
   output: BillingOverviewSchema, read: false, allowWhenReadOnly: true, errors: ['INVALID_STATE', 'FORBIDDEN'], events: ['billing.resumed'],
+});
+
+const UrlSchema = z.object({ url: z.string() });
+/** Starts card payment at Stripe Checkout; the browser is sent to `url`. The webhook then activates the subscription. */
+export const billingCheckout = defineOperation({
+  name: 'billing.checkout', method: 'POST', path: '/firm/billing/checkout', scope: 'firm', permission: 'billing:manage',
+  body: z.object({ interval: z.enum(BILLING_INTERVALS) }), output: UrlSchema, read: false, allowWhenReadOnly: true,
+  errors: ['VALIDATION_FAILED', 'INVALID_STATE', 'FORBIDDEN'], events: ['billing.checkout_started'],
+});
+/** Stripe Billing Portal: card, invoices and cancellation of a card subscription. */
+export const billingPortal = defineOperation({
+  name: 'billing.portal', method: 'POST', path: '/firm/billing/portal', scope: 'firm', permission: 'billing:manage',
+  output: UrlSchema, read: false, allowWhenReadOnly: true, errors: ['INVALID_STATE', 'FORBIDDEN'],
 });
 
 /**

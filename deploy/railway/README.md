@@ -34,7 +34,17 @@ version starts, and every migration must work with the previous release (expand,
 | `SENTRY_DSN` | no | Without it errors are only logged |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for real mail | Without a key mail is logged |
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
-| `BILLING_WEBHOOK_SECRET` | for billing | |
+| `BILLING_WEBHOOK_SECRET` | stub driver | Shared secret of the stub provider's `/api/webhooks/billing` (development only) |
+| `BILLING_DRIVER` | no | `stub` (default, no money moves) or `stripe` |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | with `BILLING_DRIVER=stripe` | Secret API key, signing secret (`whsec_...`) of the webhook endpoint, and the monthly price id. The API refuses to start without them |
+| `STRIPE_PRICE_ID_YEARLY` | no | Yearly prepay price; without it the yearly interval is refused for cards |
+
+### Stripe setup
+
+1. Product "Per active SP per month" with a **recurring, licensed, per-unit** monthly price in BAM (15.00); optionally a yearly price. The API sets the quantity from the number of active SPs (checkout, then daily).
+2. Webhook endpoint `https://<web domain>/api/webhooks/stripe` (the web service proxies `/api`) with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.finalized`, `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`. Copy its signing secret to `STRIPE_WEBHOOK_SECRET`.
+3. Customer Portal enabled in the Stripe dashboard (payment methods, invoices, cancellation).
+4. Card data never reaches this system: Checkout and the Portal are hosted by Stripe.
 
 ## Variables, `web`
 

@@ -177,6 +177,8 @@ export const subscription = pgTable(
   },
   (t) => [
     uniqueIndex('subscription_firm_uq').on(t.firmId),
+    uniqueIndex('subscription_provider_customer_uq').on(t.providerCustomerRef).where(sql`provider_customer_ref IS NOT NULL`),
+    index('subscription_provider_sub_idx').on(t.providerSubscriptionRef).where(sql`provider_subscription_ref IS NOT NULL`),
     check('subscription_status_chk', sql`status IN ('trialing','active','past_due','paused','cancelled')`),
     check('subscription_method_chk', sql`method IS NULL OR method IN ('CARD','TRANSFER')`),
     check('subscription_interval_chk', sql`interval IN ('MONTH','YEAR')`),
@@ -202,9 +204,12 @@ export const billingInvoice = pgTable(
     dueOn: date('due_on', { mode: 'string' }).notNull(),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     providerRef: text('provider_ref'),
+    /** Hosted invoice page of the provider (card invoices come from Stripe, business 19.4). */
+    providerUrl: text('provider_url'),
   },
   (t) => [
     uniqueIndex('billing_invoice_number_uq').on(t.firmId, t.number),
+    uniqueIndex('billing_invoice_provider_ref_uq').on(t.firmId, t.providerRef).where(sql`provider_ref IS NOT NULL`),
     uniqueIndex('billing_invoice_period_uq').on(t.firmId, t.periodStart).where(sql`status <> 'VOID'`),
     check('billing_invoice_status_chk', sql`status IN ('OPEN','PAID','VOID','FAILED')`),
     check('billing_invoice_method_chk', sql`method IN ('CARD','TRANSFER')`),
@@ -237,4 +242,17 @@ export const dataExport = pgTable(
     check('data_export_status_chk', sql`status IN ('QUEUED','RUNNING','READY','FAILED','EXPIRED')`),
     check('data_export_scope_chk', sql`(kind = 'SP' AND sp_id IS NOT NULL) OR (kind = 'FIRM' AND sp_id IS NULL)`),
   ],
+);
+
+/** Provider webhook events already applied: the unique key makes the handler idempotent (tech spec 05). */
+export const billingEvent = pgTable(
+  'billing_event',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull().references(() => firm.id),
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    type: text('type').notNull(),
+  },
+  (t) => [uniqueIndex('billing_event_provider_event_uq').on(t.provider, t.eventId)],
 );
