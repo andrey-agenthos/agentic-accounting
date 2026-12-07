@@ -12,12 +12,13 @@ import { IncomeBookModule } from './income-book/income-book.module';
 import { ExpensesModule } from './expenses/expenses.module';
 import { DocumentsModule } from './documents/documents.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { ObligationsModule } from './obligations/obligations.module';
 import { McpModule } from './mcp/mcp.module';
 import { PlatformModule } from './platform/platform.module';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
-    return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, DocumentsModule, NotificationsModule, InvitationsModule, SpsModule, TeamModule, McpModule] };
+    return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, TeamModule, McpModule] };
   }
 }

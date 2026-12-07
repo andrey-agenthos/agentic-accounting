@@ -33,6 +33,10 @@ import {
   documentsRegister, documentsScan, documentsUploadUrls,
 } from './documents';
 import { notificationsList, notificationsMark, notificationsPreferences, notificationsSetPreferences, notificationsUnread } from './notifications';
+import {
+  dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, feeReport, feeSchedule, feeSetSchedule,
+  obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsWaive, overviewGet, overviewList,
+} from './obligations';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -53,4 +57,6 @@ export const operations: readonly AnyOperation[] = [
   documentsUploadUrls, documentsRegister, documentsQuote, documentsScan, documentsManual, documentsList, documentsGet, documentsConfirm, documentsDiscard,
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
+  overviewList, overviewGet, obligationsList, obligationsMarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
+  emailRunReadiness, emailRunPreview, emailRunStart, emailRunStatus, emailRunRetry, dashboardGet,
 ];

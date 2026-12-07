@@ -1,0 +1,47 @@
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import type { Env } from '../env';
+import { ENV } from '../platform/tokens';
+import { DashboardService } from './dashboard.service';
+import { EMAIL_JOB, EmailRunService } from './email-run.service';
+import { InProcessJobs } from './jobs';
+import { ObligationsOperations } from './obligations.operations';
+import { ObligationsRepository } from './obligations.repository';
+import { ObligationsService } from './obligations.service';
+import { OverviewRepository } from './overview.repository';
+import { OverviewService } from './overview.service';
+import { DEFAULT_OBLIGATION_SETTINGS, JOBS, OBLIGATION_SETTINGS, StubTaxCalculator, TAX_CALCULATOR, type Jobs } from './ports';
+
+const TZ = 'Europe/Sarajevo';
+
+/**
+ * Obligations, the monthly email run, the overview and the dashboard (business 06, 07, 08). The tax calculator and the
+ * firm settings are ports: the taxes and settings slices rebind `TAX_CALCULATOR` and `OBLIGATION_SETTINGS`. `JOBS` is
+ * the in-process adapter until the BullMQ adapter exists (tech spec 05 §5.1).
+ */
+@Module({
+  providers: [
+    ObligationsRepository, ObligationsService, OverviewRepository, OverviewService, EmailRunService, DashboardService, ObligationsOperations,
+    { provide: TAX_CALCULATOR, useClass: StubTaxCalculator },
+    { provide: OBLIGATION_SETTINGS, useValue: { forFirm: async () => DEFAULT_OBLIGATION_SETTINGS } },
+    { provide: JOBS, inject: [ENV], useFactory: (env: Env) => new InProcessJobs({ immediate: env.NODE_ENV === 'test', tick: env.NODE_ENV !== 'test' && env.STATEMENT_WORKER === 'on' && !!env.DATABASE_SYSTEM_URL }) },
+  ],
+  exports: [ObligationsService, EmailRunService, JOBS, TAX_CALCULATOR, OBLIGATION_SETTINGS],
+})
+export class ObligationsModule implements OnModuleInit {
+  constructor(
+    @Inject(JOBS) private readonly jobs: Jobs,
+    @Inject(EmailRunService) private readonly run: EmailRunService,
+    @Inject(ObligationsService) private readonly obligations: ObligationsService,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  onModuleInit(): void {
+    this.jobs.handle(EMAIL_JOB, (payload: never) => this.run.process(payload));
+    // Repeatable jobs, registered idempotently at boot with an explicit time zone (tech spec 05 §5.1).
+    if (!this.env.DATABASE_SYSTEM_URL) return;
+    this.jobs.repeat('obligations.monthly', { cron: '0 1 1 * *', tz: TZ }, async () => void (await this.obligations.runMonthly()));
+    this.jobs.repeat('obligations.reminders', { cron: '0 8 * * *', tz: TZ }, async () => void (await this.obligations.runReminders()));
+    this.jobs.repeat('obligation-email.sweep', { cron: '* * * * *', tz: TZ }, async () => void (await this.run.sweep()));
+    this.jobs.repeat('obligations.email_not_sent', { cron: '0 9 6 * *', tz: TZ }, async () => void (await this.run.runNotSentReminder()));
+  }
+}

@@ -9,3 +9,4 @@ export * from './matching';
 export * from './ledger';
 export * from './documents';
 export * from './notifications';
+export * from './obligations';
