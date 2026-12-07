@@ -8,6 +8,7 @@ import type { InvoiceCreateSchema, InvoicePaymentInputSchema, InvoiceStatusChang
 import { addMoney, compareMoney, mulMoney, subMoney } from '@sp/domain';
 import { recordAudit } from '../../platform/audit';
 import type { ScopedContext } from '../../platform/operations';
+import { IncomeBookService } from '../../income-book/service/income-book.service';
 import { InvoicesRepository, type InvoiceUpdate, type InvoiceWrite, type LineWrite } from '../repository/invoices.repository';
 
 type Fields = z.infer<typeof InvoiceCreateSchema>;
@@ -29,7 +30,10 @@ const yearOf = (isoDate: string): number => Number(isoDate.slice(0, 4));
 
 @Injectable()
 export class InvoicesService {
-  constructor(@Inject(InvoicesRepository) private readonly repo: InvoicesRepository) {}
+  constructor(
+    @Inject(InvoicesRepository) private readonly repo: InvoicesRepository,
+    @Inject(IncomeBookService) private readonly incomeBook: IncomeBookService,
+  ) {}
 
   list(ctx: ScopedContext, spId: string, input: ListInput): Promise<ListOutput<InvoiceRow>> {
     return this.repo.list(ctx.tx, spId, input);
@@ -98,8 +102,9 @@ export class InvoicesService {
     }
     const paid = addMoney(before.paid_amount, amount);
     const full = compareMoney(paid, before.amount) >= 0;
-    await this.repo.insertPayment(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id, input.paid_on, amount);
+    const paymentId = await this.repo.insertPayment(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id, input.paid_on, amount);
     await this.write(ctx, spId, id, input.expected_version, { status: full ? 'PAID' : 'PARTIALLY_PAID', paidAmount: paid, paidAt: full ? input.paid_on : null });
+    if (input.add_to_book) await this.incomeBook.createFromPayment(ctx, spId, paymentId, { optional: true });
     const after = await this.get(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'invoice.payment_recorded', entity: 'invoice', entityId: id, spId, before, after });
     return after;
@@ -111,6 +116,8 @@ export class InvoicesService {
     const payment = before.payments.find((p) => p.id === paymentId);
     if (!payment) throw new AppError('NOT_FOUND');
     if (payment.source !== 'MANUAL') throw new AppError('INVALID_STATE');
+    // The entry made from this payment goes with it (business 13.4); its number stays used.
+    await this.incomeBook.stornoFor(ctx, spId, { invoicePaymentId: paymentId }, 'PAYMENT_DELETED');
     await this.repo.deletePayment(ctx.tx, id, paymentId);
     const paid = subMoney(before.paid_amount, payment.amount);
     const status = compareMoney(paid, '0.00') === 0 ? (before.sent_at ? 'SENT' : 'ISSUED') : 'PARTIALLY_PAID';
