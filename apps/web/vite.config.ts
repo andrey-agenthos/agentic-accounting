@@ -15,5 +15,5 @@ export default defineConfig({
   ],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // The browser talks to one origin: the API is proxied, so the session cookie is first-party.
-  server: { port: 5173, proxy: { '/api': 'http://localhost:3000' } },
+  server: { port: 5173, proxy: { '/api': process.env['API_PROXY'] ?? 'http://localhost:3000' } },
 });

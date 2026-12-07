@@ -1,15 +1,16 @@
 import {
   customersArchive, customersCreate, customersDelete, customersGet, customersList, customersUnarchive, customersUpdate,
-  type CustomerForm, type CustomerRow, type ListInput, type ListOutput,
+  invoicesCreate, invoicesDelete, invoicesDeletePayment, invoicesGet, invoicesList, invoicesRecordPayment, invoicesSetStatus, invoicesUpdate,
+  type CustomerForm, type CustomerRow, type InvoiceDetail, type InvoiceRow, type ListInput, type ListOutput, type ManualStatus,
 } from '@sp/contracts';
-import { addMoney, mulMoney } from '@sp/domain';
+import type { z } from 'zod';
+import type { InvoiceCreateSchema } from '@sp/contracts';
 import {
-  customersOf, invoicesOf, linesOf, overviewRows, spById,
-  type Invoice, type InvoiceStatus, type OverviewRow, type StatementLine,
+  invoicesOf, linesOf, overviewRows, spById,
+  type OverviewRow, type StatementLine,
 } from '@/mock/data';
 import { runList } from '@/mock/list-engine';
-import { TODAY, sleep } from '@/mock/rng';
-import type { InvoiceForm } from '@sp/contracts';
+import { sleep } from '@/mock/rng';
 import { api } from './client';
 
 /**
@@ -24,15 +25,6 @@ export async function listOverview(input: ListInput): Promise<ListOutput<Overvie
     search: (r) => `${r.name} ${r.owner}`,
     numeric: ['income', 'expenses', 'invoices_issued', 'invoices_paid', 'contributions', 'income_tax', 'service_fee', 'total_due', 'limit_progress', 'review_count'],
     moneyKeys: ['income', 'expenses', 'contributions', 'income_tax', 'service_fee', 'total_due'],
-  });
-}
-
-export async function listInvoices(spId: string, input: ListInput): Promise<ListOutput<Invoice>> {
-  await sleep(LATENCY);
-  return runList(invoicesOf(spId), input, {
-    search: (r) => `${r.number} ${r.customer}`,
-    numeric: ['amount', 'paid_amount'],
-    moneyKeys: ['amount', 'paid_amount'],
   });
 }
 
@@ -57,44 +49,11 @@ export const archiveCustomer = (spId: string, c: CustomerRow) =>
   api.call(c.archived ? customersUnarchive : customersArchive, { params: { spId, id: c.id }, body: { expected_version: c.version } });
 export const deleteCustomer = (spId: string, id: string) => api.call(customersDelete, { params: { spId, id } });
 
-export const customerOptions = (spId: string) => customersOf(spId).map((c) => ({ value: c.id, label: c.name, hint: c.city }));
 export const getOverviewRow = (id: string) => overviewRows().find((r) => r.id === id);
+/** Mock lookup kept for the statements screen, which still matches against mocked invoices (slice 12). */
 export const getInvoice = (spId: string, id: string) => invoicesOf(spId).find((r) => r.id === id);
 export const getLine = (spId: string, id: string) => linesOf(spId).find((r) => r.id === id);
 export const getSp = spById;
-
-export async function setInvoiceStatus(spId: string, id: string, status: InvoiceStatus): Promise<void> {
-  await sleep(120);
-  const inv = getInvoice(spId, id);
-  if (!inv) return;
-  inv.status = status;
-  inv.paid_amount = status === 'paid' ? inv.amount : status === 'partially_paid' ? mulMoney(inv.amount, 0.4) : '0.00';
-  if (status === 'paid') inv.paid_at = TODAY;
-}
-
-export async function createInvoice(spId: string, form: InvoiceForm, issue: boolean): Promise<Invoice> {
-  await sleep(300);
-  const all = invoicesOf(spId);
-  const customer = customersOf(spId).find((c) => c.id === form.customer_id);
-  const dot = (v: string) => v.replace(',', '.');
-  const lines = form.lines.map((l) => ({ description: l.description, qty: Number(dot(l.qty)), unit_price: dot(l.unit_price), amount: mulMoney(dot(l.unit_price), dot(l.qty)) }));
-  const inv: Invoice = {
-    id: `${spId}-inv-${all.length + 1}`,
-    number: `${String(all.length + 1).padStart(3, '0')}/2026`,
-    customer_id: form.customer_id,
-    customer: customer?.name ?? '',
-    issued_at: form.issued_at,
-    due_at: form.due_at,
-    amount: addMoney(...lines.map((l) => l.amount)),
-    paid_amount: '0.00',
-    currency: customer?.currency ?? 'BAM',
-    status: issue ? 'issued' : 'draft',
-    source: 'created',
-    lines,
-  };
-  all.push(inv);
-  return inv;
-}
 
 export async function confirmLine(spId: string, id: string): Promise<void> {
   await sleep(150);
@@ -105,6 +64,26 @@ export async function setLineResolution(spId: string, id: string, resolution: St
   await sleep(150);
   const l = getLine(spId, id);
   if (l) l.resolution = resolution;
+}
+
+/* ---------------- invoices: the API (business slice 17) ---------------- */
+type InvoiceInput = z.input<typeof InvoiceCreateSchema>;
+export const listInvoices = (spId: string, input: ListInput): Promise<ListOutput<InvoiceRow>> => api.call(invoicesList, { params: { spId }, body: input });
+export const fetchInvoice = (spId: string, id: string): Promise<InvoiceDetail> => api.call(invoicesGet, { params: { spId, id } });
+export const saveInvoice = (spId: string, input: InvoiceInput, opts: { id?: string; version?: number } = {}): Promise<InvoiceDetail> =>
+  opts.id
+    ? api.call(invoicesUpdate, { params: { spId, id: opts.id }, body: { ...input, expected_version: opts.version ?? 1 } })
+    : api.call(invoicesCreate, { params: { spId }, body: input });
+export const setInvoiceStatus = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, status: ManualStatus, reason?: string): Promise<InvoiceDetail> =>
+  api.call(invoicesSetStatus, { params: { spId, id: inv.id }, body: { status, ...(reason ? { reason } : {}), expected_version: inv.version } });
+export const recordInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, paidOn: string, amount?: string): Promise<InvoiceDetail> =>
+  api.call(invoicesRecordPayment, { params: { spId, id: inv.id }, body: { paid_on: paidOn, ...(amount ? { amount } : {}), expected_version: inv.version } });
+export const deleteInvoicePayment = (spId: string, id: string, paymentId: string): Promise<InvoiceDetail> =>
+  api.call(invoicesDeletePayment, { params: { spId, id, paymentId } });
+export const deleteInvoice = (spId: string, id: string) => api.call(invoicesDelete, { params: { spId, id } });
+/** Options of the customer pickers (invoice form, list filter). Archived customers are not offered. */
+export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]> {
+  return (await api.call(customersList, { params: { spId }, body: { first: 200, sort: [{ field: 'name', direction: 'asc' }] } })).items;
 }
 
 export * from './team';

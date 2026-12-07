@@ -3,6 +3,9 @@ import {
   customersArchive, customersCreate, customersDelete, customersGet, customersList, customersUnarchive, customersUpdate,
 } from './customers';
 import {
+  invoicesCreate, invoicesDelete, invoicesDeletePayment, invoicesGet, invoicesList, invoicesRecordPayment, invoicesSetStatus, invoicesUpdate,
+} from './invoices';
+import {
   spsActivate, spsCreate, spsDelete, spsGet, spsList, spsUpdate,
   spUsersDisable, spUsersEnable, spUsersInvite, spUsersResend, spUsersRevoke,
 } from './sps';
@@ -16,6 +19,7 @@ import type { AnyOperation } from './operation';
 export const operations: readonly AnyOperation[] = [
   authSignIn, authSignOut, authMe,
   customersList, customersGet, customersCreate, customersUpdate, customersArchive, customersUnarchive, customersDelete,
+  invoicesList, invoicesGet, invoicesCreate, invoicesUpdate, invoicesSetStatus, invoicesRecordPayment, invoicesDeletePayment, invoicesDelete,
   spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete,
   spUsersInvite, spUsersResend, spUsersRevoke, spUsersDisable, spUsersEnable,
   teamList, teamInvite, teamResend, teamRevoke, teamChangeRole, teamDisable, teamEnable, teamRemove, teamAssign,
