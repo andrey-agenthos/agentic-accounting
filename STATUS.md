@@ -27,7 +27,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Needs check | `/UI-unchecked` |
 | 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | Stub | merged; `/stub` invoice emails go through the dev transport (no Resend); `/UI-unchecked`; PDF layout not compared to a real invoice sample |
 | 5 | Bank statements | 11 | Stub | `/stub` fake VorxOS parser, local/memory storage instead of R2; `/UI-unchecked` |
-| 6 | Matching and review queue | 12.1-12.5 | Stub | `/stub` AI adapter (no Anthropic call); `/UI-unchecked` |
+| 6 | Matching and review queue | 12.1-12.5 | Stub | `AnthropicAiAssist` built (`AI_DRIVER=anthropic`, tested against a fake client only, never against the real API: needs `ANTHROPIC_API_KEY`); `/UI-unchecked` |
 | 7 | Income book | 13 | Needs check | `/UI-unchecked` (pay-dialog toggle and mobile view never checked) |
 | 8 | Expenses and categories | 14 | Needs check | `/UI-unchecked` |
 | 9 | Taxes and contributions | 15 | Needs check | `/draft-config` rates and salaries (Q-RS-05); `/UI-unchecked` |

@@ -157,6 +157,14 @@ export class InHouseMatchingEngine implements MatchingEngine {
     const open = scope.map((s) => s.line).filter((l) => proposals.get(l.id)!.resolution !== 'AUTO');
     for (let i = 0; i < open.length; i += AI_CONFIG.maxLinesPerCall) {
       const batch = open.slice(i, i + AI_CONFIG.maxLinesPerCall);
+      if (this.ai.limits) {
+        const used = await this.repo.aiUsageLastDay(ctx.tx, ctx.firmId);
+        if (used.calls >= this.ai.limits.maxCallsPerFirmDay || used.costMicros >= this.ai.limits.maxCostMicrosPerFirmDay) {
+          // Over the firm's daily allowance: no call, no cost; the lines read as "AI unavailable" (business 12.4.6).
+          for (const l of batch) failed.add(l.id);
+          continue;
+        }
+      }
       const request = buildAiPayload(batch, invoices, customers, LINE_CLASSES);
       let outcome: 'OK' | 'INVALID' | 'ERROR' | 'TIMEOUT' = 'OK';
       let usage = { tokensIn: 0, tokensOut: 0, costMicros: 0 };

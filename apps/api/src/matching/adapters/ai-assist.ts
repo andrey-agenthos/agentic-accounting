@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AiAssist, AiRequest, AiResponse } from '../ports';
+import type { AiAssist, AiLimits, AiRequest, AiResponse } from '../ports';
 
 /** Bound until the Anthropic adapter exists: AI is simply absent, and the deterministic pipeline decides alone. */
 @Injectable()
@@ -14,12 +14,13 @@ export class DisabledAiAssist implements AiAssist {
 export class FakeAiAssist implements AiAssist {
   enabled = true;
   readonly model = 'fake-model';
+  limits: AiLimits | undefined;
   readonly requests: AiRequest[] = [];
   private respond: (request: AiRequest) => unknown = () => [];
   private failure: Error | undefined;
   answers(fn: (request: AiRequest) => unknown): void { this.respond = fn; this.failure = undefined; }
   fail(error: Error = new Error('provider down')): void { this.failure = error; }
-  reset(): void { this.respond = () => []; this.failure = undefined; this.requests.length = 0; }
+  reset(): void { this.respond = () => []; this.failure = undefined; this.limits = undefined; this.requests.length = 0; }
   async suggest(request: AiRequest): Promise<AiResponse> {
     this.requests.push(request);
     if (this.failure) throw this.failure;
