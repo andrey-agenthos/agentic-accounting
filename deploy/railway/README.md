@@ -33,8 +33,28 @@ version starts, and every migration must work with the previous release (expand,
 | `CAPTCHA_DRIVER`, `TURNSTILE_SECRET_KEY`, `CAPTCHA_AFTER_FAILURES` | no | `off` by default. Set `turnstile` and the secret to demand a captcha after 3 failed sign-ins |
 | `SENTRY_DSN` | no | Without it errors are only logged |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for real mail | Without a key mail is logged |
-| `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
+| `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` (default) writes under `STORAGE_DIR` (needs a Railway volume); `r2` uses Cloudflare R2; `memory` is for tests |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | when `STORAGE_DRIVER=r2` | The API refuses to start with `r2` and any of these missing. Create the bucket with the **EU jurisdiction** and an API token scoped to that bucket (Object Read & Write) |
+| `R2_ENDPOINT` | no | Overrides `https://<account>.eu.r2.cloudflarestorage.com` |
 | `BILLING_WEBHOOK_SECRET` | for billing | |
+
+### R2 bucket CORS
+
+Browsers PUT uploads straight to a presigned URL and show PDFs from presigned GET URLs, so the bucket needs CORS (R2 dashboard, bucket Settings, CORS policy). Keep the bucket private; never enable the public `r2.dev` URL.
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://<web-origin>"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["content-type", "content-length"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+Use the same origins as `WEB_ORIGINS` (add the local Vite origin only for a development bucket). Upload URLs are valid for at most 15 minutes and read URLs for 1 hour. The signed `Content-Type` (and `Content-Length`, when known) must be sent exactly as signed or R2 answers 403.
 
 ## Variables, `web`
 

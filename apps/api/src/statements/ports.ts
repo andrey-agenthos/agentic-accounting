@@ -12,6 +12,9 @@ export const MATCHING_ENGINE = Symbol('MATCHING_ENGINE');
 export const UPLOAD_SCANNER = Symbol('UPLOAD_SCANNER');
 export const EVENT_HUB = Symbol('EVENT_HUB');
 
+/** Optional limits a cloud adapter signs into the upload URL; the local adapters ignore them. */
+export type SignPutOptions = { contentType?: string; contentLength?: number };
+
 /** Our private copy of record of every uploaded file (tech spec 05 §5.8). Keys: `{firm}/{sp}/statements/{yyyy-mm}/{uuid}.pdf`. */
 export interface Storage {
   put(key: string, bytes: Uint8Array): Promise<void>;
@@ -19,7 +22,7 @@ export interface Storage {
   head(key: string): Promise<{ size: number } | undefined>;
   delete(key: string): Promise<void>;
   /** A short-lived URL the browser PUTs the file to (≤ 15 min). */
-  signPut(key: string, ttlSeconds: number): Promise<{ url: string; expiresAt: Date }>;
+  signPut(key: string, ttlSeconds: number, options?: SignPutOptions): Promise<{ url: string; expiresAt: Date }>;
   /** A short-lived URL for reading (≤ 1 h): the provider fetches from it, or the browser shows the PDF. */
   signGet(key: string, ttlSeconds: number): Promise<string>;
 }
