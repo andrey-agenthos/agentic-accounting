@@ -7,12 +7,13 @@ import { TeamModule } from './team/team.module';
 import { CustomersModule } from './customers/customers.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { StatementsModule } from './statements/statements.module';
+import { MatchingModule } from './matching/matching.module';
 import { McpModule } from './mcp/mcp.module';
 import { PlatformModule } from './platform/platform.module';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
-    return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, InvoicesModule, StatementsModule, InvitationsModule, SpsModule, TeamModule, McpModule] };
+    return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, InvoicesModule, StatementsModule, MatchingModule, InvitationsModule, SpsModule, TeamModule, McpModule] };
   }
 }

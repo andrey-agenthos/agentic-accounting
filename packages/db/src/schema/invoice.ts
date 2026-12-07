@@ -35,6 +35,8 @@ export const invoice = pgTable(
     source: text('source').notNull().default('CREATED'),
     fiscalReceiptNumber: text('fiscal_receipt_number'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    /** Difference closed by a statement decision (bank fee, FX; business 12.2.5). Never part of income. */
+    writtenOffAmount: numeric('written_off_amount', { precision: 14, scale: 2 }).notNull().default('0.00'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -85,9 +87,12 @@ export const invoicePayment = pgTable(
     paidOn: date('paid_on', { mode: 'string' }).notNull(),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     source: text('source').notNull().default('MANUAL'),
+    /** The statement line that created this payment (source STATEMENT); the unique key that keeps booking idempotent. */
+    lineId: uuid('line_id'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    uniqueIndex('invoice_payment_line_uq').on(t.lineId, t.invoiceId).where(sql`line_id IS NOT NULL`),
     index('invoice_payment_invoice_idx').on(t.invoiceId, t.paidOn),
     check('invoice_payment_source_chk', sql`source IN ('MANUAL','STATEMENT')`),
     check('invoice_payment_amount_chk', sql`amount > 0`),

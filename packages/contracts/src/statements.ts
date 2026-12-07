@@ -118,6 +118,13 @@ const OkSchema = z.object({ ok: z.literal(true) });
 /* ---------------- transactions and review ---------------- */
 
 export const EvidenceSchema = z.object({ code: z.string(), params: z.record(z.string(), z.string()).optional() });
+export const REVIEW_TYPES = [
+  'IN_MATCH', 'IN_UNKNOWN', 'IN_DIFF', 'OUT_CATEGORY', 'OUT_DUPLICATE', 'OUT_OBLIGATION', 'OUT_OBLIGATION_DIFF', 'OUT_DOCUMENT', 'STMT_GAP', 'RATE_MISSING',
+] as const;
+export type ReviewType = (typeof REVIEW_TYPES)[number];
+export const AllocationSchema = z.object({ invoice_id: IdSchema, amount: MoneyStringSchema, write_off: z.boolean().optional() });
+export type Allocation = z.infer<typeof AllocationSchema>;
+
 export const SuggestionSchema = z.object({
   class: ClassSchema,
   customer_id: IdSchema.nullable(),
@@ -127,6 +134,11 @@ export const SuggestionSchema = z.object({
   score: z.number().int(),
   band: z.enum(BANDS),
   evidence: z.array(EvidenceSchema),
+  /** For an invoice payment: where the money goes (a split has several). Amounts are in the line currency. */
+  allocations: z.array(AllocationSchema).default([]),
+  /** Close the invoice although the amount is lower (bank or FX difference, business 12.2.5). */
+  write_off: z.boolean().default(false),
+  source: z.enum(['RULE', 'DETERMINISTIC', 'AI']).default('DETERMINISTIC'),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 
@@ -153,6 +165,10 @@ export const TransactionRowSchema = z.object({
   matched_customer_id: IdSchema.nullable(),
   matched_invoice_id: IdSchema.nullable(),
   decided_at: z.string().nullable(),
+  /** What the question is while the line waits for a human (business 12.5.2). */
+  review_type: z.enum(REVIEW_TYPES).nullable(),
+  /** Forwarded to the SP user with "Pitaj preduzetnika" (business 12.5.1). */
+  ask_sp: z.boolean(),
   version: z.number().int(),
 });
 export type TransactionRow = z.infer<typeof TransactionRowSchema>;
@@ -177,16 +193,25 @@ export const TRANSACTION_LIST_FIELDS = {
   resolution: { type: 'enum', sortable: true, filterable: true },
   confidence: { type: 'number', sortable: true, filterable: true },
   statement_id: { type: 'enum', filterable: true },
+  review_type: { type: 'enum', sortable: true, filterable: true },
+  ask_sp: { type: 'boolean', filterable: true },
 } as const satisfies Record<string, ListFieldSpec>;
 
 const TransactionParamsSchema = SpParamsSchema.extend({ id: IdSchema });
 
 /** One human answer to a review item (business 12.5.2). `remember` teaches an SP-scope rule (12.4.3). */
 export const DecisionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('ACCEPT'), expected_version: z.number().int().min(1), remember: z.boolean().default(true) }),
+  z.object({
+    action: z.literal('ACCEPT'), expected_version: z.number().int().min(1), remember: z.boolean().default(true),
+    /** Which of the (up to three) suggestions is accepted; the keyboard picks 1 to 3. */
+    suggestion_index: z.number().int().min(0).max(2).default(0),
+  }),
   z.object({
     action: z.literal('CHOOSE'), expected_version: z.number().int().min(1), remember: z.boolean().default(true),
     class: ClassSchema, customer_id: IdSchema.optional(), invoice_id: IdSchema.optional(),
+    /** A split, or a partial amount: the invoices and the share of the line each receives (must add up to at most the line). */
+    allocations: z.array(AllocationSchema).min(1).max(6).optional(),
+    write_off: z.boolean().default(false),
   }),
   z.object({ action: z.literal('IGNORE'), expected_version: z.number().int().min(1), remember: z.boolean().default(true) }),
   z.object({ action: z.literal('UNDO'), expected_version: z.number().int().min(1) }),
@@ -240,13 +265,13 @@ export const transactionsGet = defineOperation({
   name: 'transactions.get', method: 'GET', path: '/sp/:spId/transactions/:id', scope: 'sp', permission: 'statements:read',
   params: TransactionParamsSchema, output: TransactionDetailSchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
 });
-/** The review queue: accountants only (business 12.5.1; SP-addressed questions come with the notifications slice). */
+/** The review queue: accountants only (business 12.5.1, Q-T-01). The SP user's own questions are `review.mine`. */
 export const reviewList = defineOperation({
   name: 'review.list', method: 'POST', path: '/sp/:spId/review/query', scope: 'sp', permission: 'review:read',
   params: SpParamsSchema, body: ListInputSchema, output: listOutputSchema(TransactionRowSchema), read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
 });
 export const reviewDecide = defineOperation({
-  name: 'review.decide', method: 'POST', path: '/sp/:spId/transactions/:id/decide', scope: 'sp', permission: 'review:decide',
+  name: 'review.decide', method: 'POST', path: '/sp/:spId/transactions/:id/decide', scope: 'sp', permission: 'review:answer',
   params: TransactionParamsSchema, body: DecisionSchema, output: TransactionDetailSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['transaction.decided'],
 });

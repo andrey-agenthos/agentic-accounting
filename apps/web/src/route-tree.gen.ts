@@ -18,6 +18,8 @@ import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
 import { Route as SpSpIdCustomersRouteImport } from './routes/sp.$spId.customers'
 import { Route as SpSpIdDashboardRouteImport } from './routes/sp.$spId.dashboard'
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
+import { Route as SpSpIdReviewRouteImport } from './routes/sp.$spId.review'
+import { Route as SpSpIdRulesRouteImport } from './routes/sp.$spId.rules'
 import { Route as SpSpIdStatementFilesRouteImport } from './routes/sp.$spId.statement-files'
 import { Route as SpSpIdStatementsRouteImport } from './routes/sp.$spId.statements'
 
@@ -66,6 +68,16 @@ const SpSpIdInvoicesRoute = SpSpIdInvoicesRouteImport.update({
   path: '/sp/$spId/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdReviewRoute = SpSpIdReviewRouteImport.update({
+  id: '/sp/$spId/review',
+  path: '/sp/$spId/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpSpIdRulesRoute = SpSpIdRulesRouteImport.update({
+  id: '/sp/$spId/rules',
+  path: '/sp/$spId/rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdStatementFilesRoute = SpSpIdStatementFilesRouteImport.update({
   id: '/sp/$spId/statement-files',
   path: '/sp/$spId/statement-files',
@@ -87,6 +99,8 @@ export interface FileRoutesByFullPath {
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/review': typeof SpSpIdReviewRoute
+  '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
@@ -100,6 +114,8 @@ export interface FileRoutesByTo {
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/review': typeof SpSpIdReviewRoute
+  '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
@@ -114,6 +130,8 @@ export interface FileRoutesById {
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/review': typeof SpSpIdReviewRoute
+  '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
@@ -129,6 +147,8 @@ export interface FileRouteTypes {
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/review'
+    | '/sp/$spId/rules'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   fileRoutesByTo: FileRoutesByTo
@@ -142,6 +162,8 @@ export interface FileRouteTypes {
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/review'
+    | '/sp/$spId/rules'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   id:
@@ -155,6 +177,8 @@ export interface FileRouteTypes {
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/review'
+    | '/sp/$spId/rules'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   fileRoutesById: FileRoutesById
@@ -169,6 +193,8 @@ export interface RootRouteChildren {
   SpSpIdCustomersRoute: typeof SpSpIdCustomersRoute
   SpSpIdDashboardRoute: typeof SpSpIdDashboardRoute
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
+  SpSpIdReviewRoute: typeof SpSpIdReviewRoute
+  SpSpIdRulesRoute: typeof SpSpIdRulesRoute
   SpSpIdStatementFilesRoute: typeof SpSpIdStatementFilesRoute
   SpSpIdStatementsRoute: typeof SpSpIdStatementsRoute
 }
@@ -238,6 +264,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdInvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/review': {
+      id: '/sp/$spId/review'
+      path: '/sp/$spId/review'
+      fullPath: '/sp/$spId/review'
+      preLoaderRoute: typeof SpSpIdReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sp/$spId/rules': {
+      id: '/sp/$spId/rules'
+      path: '/sp/$spId/rules'
+      fullPath: '/sp/$spId/rules'
+      preLoaderRoute: typeof SpSpIdRulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/statement-files': {
       id: '/sp/$spId/statement-files'
       path: '/sp/$spId/statement-files'
@@ -265,6 +305,8 @@ const rootRouteChildren: RootRouteChildren = {
   SpSpIdCustomersRoute: SpSpIdCustomersRoute,
   SpSpIdDashboardRoute: SpSpIdDashboardRoute,
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
+  SpSpIdReviewRoute: SpSpIdReviewRoute,
+  SpSpIdRulesRoute: SpSpIdRulesRoute,
   SpSpIdStatementFilesRoute: SpSpIdStatementFilesRoute,
   SpSpIdStatementsRoute: SpSpIdStatementsRoute,
 }
