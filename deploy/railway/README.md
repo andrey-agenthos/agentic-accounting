@@ -36,6 +36,9 @@ version starts, and every migration must work with the previous release (expand,
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` (default) writes under `STORAGE_DIR` (needs a Railway volume); `r2` uses Cloudflare R2; `memory` is for tests |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | when `STORAGE_DRIVER=r2` | The API refuses to start with `r2` and any of these missing. Create the bucket with the **EU jurisdiction** and an API token scoped to that bucket (Object Read & Write) |
 | `R2_ENDPOINT` | no | Overrides `https://<account>.eu.r2.cloudflarestorage.com` |
+| `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
+| `PARSER_DRIVER` | no | `fake` (default, no network) or `vorxos` for real statement parsing and OCR |
+| `VORXOS_BASE_URL`, `VORXOS_API_KEY`, `VORXOS_WEBHOOK_SECRET` | with `vorxos` | Platform VorxOS account. Register `https://<web domain>/api/webhooks/vorxos` as the webhook URL (signature `X-Vorxos-Signature`, HMAC-SHA256 with the secret). Without the webhook, polling still works |
 | `BILLING_WEBHOOK_SECRET` | for billing | |
 | `AI_DRIVER`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | for matching AI | `AI_DRIVER=anthropic` needs the key; `off` (default) leaves matching deterministic. Model defaults to `claude-haiku-5-5` |
 | `AI_MAX_CALLS_PER_FIRM_DAY`, `AI_MAX_COST_USD_PER_FIRM_DAY` | no | Rolling 24 h caps per firm (defaults 200 calls, 2 USD); over the cap lines are treated as AI unavailable |

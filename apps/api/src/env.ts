@@ -35,6 +35,12 @@ const EnvSchema = z.object({
   /** Platform-paid AI is capped per firm over a rolling 24 hours: number of calls and USD spend. */
   AI_MAX_CALLS_PER_FIRM_DAY: z.coerce.number().int().min(1).default(200),
   AI_MAX_COST_USD_PER_FIRM_DAY: z.coerce.number().min(0.01).default(2),
+  /** Document parser and OCR (tech spec 05 §5.4): `fake` needs no network; `vorxos` needs the three VORXOS_* values. */
+  PARSER_DRIVER: z.enum(['fake', 'vorxos']).default('fake'),
+  VORXOS_BASE_URL: z.string().url().optional(),
+  VORXOS_API_KEY: z.string().min(1).optional(),
+  /** Verifies `POST /api/webhooks/vorxos` (HMAC-SHA256). */
+  VORXOS_WEBHOOK_SECRET: z.string().min(16).optional(),
   /** Drains the statement queue inside the API process (the worker app takes this over, tech spec 05 §5.1). */
   STATEMENT_WORKER: z.enum(['on', 'off']).default('on'),
   /** `stmt.provider_jobs_per_min` (business 11.2): provider job creations per minute, platform-wide. */
@@ -59,6 +65,7 @@ const EnvSchema = z.object({
   WEB_ORIGINS: z.string().min(1).transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
 }).refine((e) => e.STORAGE_DRIVER !== 'r2' || (!!e.R2_ACCOUNT_ID && !!e.R2_ACCESS_KEY_ID && !!e.R2_SECRET_ACCESS_KEY && !!e.R2_BUCKET), { message: 'R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET are required when STORAGE_DRIVER=r2', path: ['STORAGE_DRIVER'] })
   .refine((e) => e.AI_DRIVER !== 'anthropic' || !!e.ANTHROPIC_API_KEY, { message: 'ANTHROPIC_API_KEY is required when AI_DRIVER=anthropic', path: ['ANTHROPIC_API_KEY'] })
+  .refine((e) => e.PARSER_DRIVER !== 'vorxos' || (!!e.VORXOS_BASE_URL && !!e.VORXOS_API_KEY && !!e.VORXOS_WEBHOOK_SECRET), { message: 'VORXOS_BASE_URL, VORXOS_API_KEY and VORXOS_WEBHOOK_SECRET are required when PARSER_DRIVER=vorxos', path: ['PARSER_DRIVER'] })
   .refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
 export type Env = z.infer<typeof EnvSchema>;
 

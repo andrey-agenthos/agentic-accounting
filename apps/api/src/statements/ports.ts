@@ -56,7 +56,8 @@ export type ParsedStatement = {
   lines: ParsedLine[];
 };
 export type ParserJob =
-  | { status: 'QUEUED' | 'PROCESSING' }
+  | { status: 'QUEUED'; queuePosition?: number; etaSeconds?: number }
+  | { status: 'PROCESSING' }
   | { status: 'COMPLETED'; statements: ParsedStatement[] }
   | { status: 'FAILED' | 'CANCELLED'; reason: FailureReason };
 
@@ -65,8 +66,14 @@ export type ParserJob =
  * stored file and polled; the response is normalized to our model and never stored raw as the model.
  */
 export interface DocumentParser {
-  createJob(input: { fileName: string; bytes: Uint8Array; idempotencyKey: string }): Promise<{ jobId: string }>;
+  /** `storageKey`: our copy of the file, so a real provider can fetch it from a signed URL instead of receiving the bytes. */
+  createJob(input: { fileName: string; bytes: Uint8Array; idempotencyKey: string; storageKey?: string }): Promise<{ jobId: string }>;
   getJob(jobId: string): Promise<ParserJob>;
+}
+
+/** The provider refused the job for a reason that retrying cannot fix (no credits, file too large...): the upload fails with `reason` at once. */
+export class ProviderRejectedError extends Error {
+  constructor(readonly reason: FailureReason, message: string) { super(message); }
 }
 
 /** Virus-scan hook (business 23.1); the default adapter returns CLEAN. */

@@ -89,7 +89,7 @@ export class DocumentProcessor implements OnModuleInit, OnModuleDestroy {
     try {
       const bytes = await this.storage.read(doc.storageKey);
       if (!bytes) return await this.fail(doc, 'FILE_CORRUPTED');
-      const job = await this.provider.extract({ kind: doc.kind, fileName: doc.fileName, mime: doc.mime, bytes, idempotencyKey: `${doc.spId}:${doc.id}` });
+      const job = await this.provider.extract({ kind: doc.kind, fileName: doc.fileName, mime: doc.mime, bytes, idempotencyKey: `${doc.spId}:${doc.id}`, storageKey: doc.storageKey });
       if (job.status === 'FAILED') return await this.fail(doc, job.reason);
       if (job.result.detected_kind !== doc.kind) return await this.fail(doc, 'WRONG_DOCUMENT_TYPE');
       // "No usable data (no amount or total)" refunds like a provider failure (business 9.3.3).

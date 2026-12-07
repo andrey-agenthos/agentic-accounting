@@ -7,7 +7,7 @@ import type { Env } from '../../env';
 import { recordAudit } from '../../platform/audit';
 import {
   DOCUMENT_PARSER, EVENT_HUB, MATCHING_ENGINE, STORAGE,
-  type DocumentParser, type EventHub, type MatchingEngine, type ParsedStatement, type Storage,
+  ProviderRejectedError, type DocumentParser, type EventHub, type MatchingEngine, type ParsedStatement, type Storage,
 } from '../ports';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { StatementsRepository, type LineInsert } from '../statements.repository';
@@ -100,10 +100,11 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
     try {
       const bytes = await this.storage.read(u.storageKey);
       if (!bytes) return await this.fail(u, 'FILE_CORRUPTED');
-      const { jobId } = await this.parser.createJob({ fileName: u.fileName, bytes, idempotencyKey: `${u.spId}:${u.id}` });
+      const { jobId } = await this.parser.createJob({ fileName: u.fileName, bytes, idempotencyKey: `${u.spId}:${u.id}`, storageKey: u.storageKey });
       await this.scoped(u.firmId, (tx) => this.repo.setUpload(tx, u.id, { providerJobId: jobId }));
       this.publish(u, 'PROCESSING');
     } catch (err) {
+      if (err instanceof ProviderRejectedError) return await this.fail(u, err.reason);
       this.log.warn(`provider job for upload ${u.id} failed: ${err instanceof Error ? err.message : String(err)}`);
       await this.retryOrFail(u);
     }
