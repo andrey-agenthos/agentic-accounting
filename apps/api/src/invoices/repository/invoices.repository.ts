@@ -183,8 +183,12 @@ export class InvoicesRepository {
     return true;
   }
 
-  async insertPayment(tx: Tx, scope: Scope, invoiceId: string, paidOn: string, amount: string): Promise<void> {
-    await tx.insert(schema.invoicePayment).values({ firmId: scope.firmId, spId: scope.spId, invoiceId, paidOn, amount, createdBy: scope.actorId, updatedBy: scope.actorId });
+  async insertPayment(tx: Tx, scope: Scope, invoiceId: string, paidOn: string, amount: string): Promise<string> {
+    const [row] = await tx
+      .insert(schema.invoicePayment)
+      .values({ firmId: scope.firmId, spId: scope.spId, invoiceId, paidOn, amount, createdBy: scope.actorId, updatedBy: scope.actorId })
+      .returning({ id: schema.invoicePayment.id });
+    return row!.id;
   }
 
   async deletePayment(tx: Tx, invoiceId: string, paymentId: string): Promise<void> {

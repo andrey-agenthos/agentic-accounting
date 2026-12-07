@@ -6,7 +6,6 @@ import type {
   ListInput, ListOutput, Resolution, StatementRow, StatementWarning, Suggestion, TransactionDetail, TransactionRow, UploadRow,
 } from '@sp/contracts';
 import { addMoney, subMoney } from '@sp/domain';
-import type { MatchTarget } from './ports';
 
 const st = schema.statement;
 const ln = schema.statementLine;
@@ -84,6 +83,8 @@ export const TRANSACTION_LIST: ListSpec = {
     resolution: f({ type: 'enum', pgType: 'text', expr: sql`${ln.resolution}`, sortExpr: sql`${ln.resolution}`, sortable: true }),
     confidence: f({ type: 'number', pgType: 'integer', expr: sql`coalesce(${ln.score}, 0)`, sortable: true }),
     statement_id: f({ type: 'enum', pgType: 'text', expr: sql`${ln.statementId}::text` }),
+    review_type: f({ type: 'enum', pgType: 'text', expr: sql`${ln.reviewType}`, sortExpr: sql`${ln.reviewType}`, sortable: true }),
+    ask_sp: f({ type: 'boolean', pgType: 'boolean', expr: sql`${ln.askSp}` }),
   },
 };
 
@@ -92,7 +93,7 @@ const TRANSACTION_COLUMNS = sql.raw(`
   statement_line.currency, statement_line.counterparty_name, statement_line.counterparty_account, statement_line.description,
   statement_line.reference, statement_line.bank_reference, statement_line.fee, statement_line.balance_after, statement_line.resolution,
   statement_line.class, statement_line.confidence_band, statement_line.score, statement_line.evidence, statement_line.suggestions,
-  statement_line.matched_customer_id, statement_line.matched_invoice_id, statement_line.decided_at, statement_line.version,
+  statement_line.matched_customer_id, statement_line.matched_invoice_id, statement_line.decided_at, statement_line.review_type, statement_line.ask_sp, statement_line.version,
   coalesce(statement.statement_number, to_char(statement.period_to, 'MM/YYYY')) AS statement_label,
   customer.name AS customer_name`);
 const TRANSACTION_FROM = sql`FROM statement_line JOIN statement ON statement.id = statement_line.statement_id LEFT JOIN customer ON customer.id = statement_line.matched_customer_id`;
@@ -108,7 +109,8 @@ export function toTransactionRow(r: Raw): TransactionRow {
     resolution: r['resolution'] as Resolution, class: (r['class'] ?? null) as TransactionRow['class'],
     band: (r['confidence_band'] ?? null) as TransactionRow['band'], confidence: Number(r['score'] ?? 0),
     matched: customer ?? '', matched_customer_id: str(r['matched_customer_id']), matched_invoice_id: str(r['matched_invoice_id']),
-    decided_at: iso(r['decided_at']), version: Number(r['version']),
+    decided_at: iso(r['decided_at']), review_type: (r['review_type'] ?? null) as TransactionRow['review_type'], ask_sp: Boolean(r['ask_sp']),
+    version: Number(r['version']),
   };
 }
 
@@ -124,7 +126,6 @@ export function toTransactionDetail(r: Raw, withAdvice: boolean): TransactionDet
 export type UploadInsert = { id: string; fileName: string; storageKey: string; sizeBytes: number };
 export type LineInsert = typeof ln.$inferInsert;
 export type LineRow = typeof ln.$inferSelect;
-export type RuleWrite = { direction: 'IN' | 'OUT'; keyType: 'ACCOUNT' | 'NAME_KEY'; key: string; outcomeClass: string; customerId: string | null; status: 'TRUSTED' | 'SUGGEST' };
 
 /** The only place that touches the statements tables (tech spec 02 §2.1). Tenant isolation is RLS; the SP is explicit. */
 @Injectable()
@@ -188,10 +189,6 @@ export class StatementsRepository {
   }
 
   /* bank accounts */
-  async ownAccountNumbers(tx: Tx, spId: string): Promise<string[]> {
-    const rows = await tx.select({ n: schema.bankAccount.accountNumber, iban: schema.bankAccount.iban }).from(schema.bankAccount).where(eq(schema.bankAccount.spId, spId));
-    return rows.flatMap((r) => (r.iban ? [r.n, r.iban] : [r.n]));
-  }
   async findOrCreateAccount(tx: Tx, scope: { firmId: string; spId: string }, a: { number: string; iban: string | null; currency: string; bankName: string | null }): Promise<string> {
     const b = schema.bankAccount;
     const [hit] = await tx.select({ id: b.id }).from(b).where(and(eq(b.spId, scope.spId), eq(b.accountNumber, a.number), eq(b.currency, a.currency)));
@@ -215,18 +212,10 @@ export class StatementsRepository {
       WHERE l.sp_id = ${spId} AND s.status <> 'DELETED' AND l.resolution <> 'SKIPPED_OVERLAP' AND l.posted_at BETWEEN ${from}::date AND ${to}::date`);
     return r.rows as { fingerprint: string; key: string | null }[];
   }
-  async lineScope(tx: Tx, spId: string, target: MatchTarget): Promise<LineRow[]> {
-    const base = and(eq(ln.spId, spId), inArray(ln.resolution, ['PENDING', 'REVIEW', 'REVIEW_NO_SUGGESTION']));
-    const where = 'statementId' in target ? and(base, eq(ln.statementId, target.statementId))
-      : 'lineIds' in target ? and(base, inArray(ln.id, target.lineIds)) : base;
-    return tx.select().from(ln).where(where).orderBy(asc(ln.postedAt), asc(ln.rowIndex));
-  }
-  async updateLine(tx: Tx, id: string, values: Partial<typeof ln.$inferInsert>): Promise<void> {
-    await tx.update(ln).set({ ...values, version: sql`${ln.version} + 1`, updatedAt: new Date() }).where(eq(ln.id, id));
-  }
-  listTransactions(tx: Tx, spId: string, input: ListInput, opts: { reviewOnly?: boolean } = {}): Promise<ListOutput<TransactionRow>> {
+  listTransactions(tx: Tx, spId: string, input: ListInput, opts: { reviewOnly?: boolean; askedOnly?: boolean } = {}): Promise<ListOutput<TransactionRow>> {
     const where: SQL[] = [sql`${ln.spId} = ${spId}`, sql`statement.status <> 'DELETED'`];
-    if (opts.reviewOnly) where.push(sql`${ln.resolution} IN ('REVIEW','REVIEW_NO_SUGGESTION')`);
+    if (opts.reviewOnly || opts.askedOnly) where.push(sql`${ln.resolution} IN ('REVIEW','REVIEW_NO_SUGGESTION')`);
+    if (opts.askedOnly) where.push(sql`${ln.askSp}`);
     return queryList(tx, TRANSACTION_LIST, input, {
       select: TRANSACTION_COLUMNS, from: TRANSACTION_FROM, where: sql.join(where, sql` AND `), mapRow: toTransactionRow,
     });
@@ -234,55 +223,5 @@ export class StatementsRepository {
   async findTransactionRaw(tx: Tx, spId: string, id: string): Promise<Raw | undefined> {
     const r = await tx.execute(sql`SELECT ${TRANSACTION_COLUMNS} ${TRANSACTION_FROM} WHERE statement_line.id = ${id} AND statement_line.sp_id = ${spId} AND statement.status <> 'DELETED'`);
     return r.rows[0] as Raw | undefined;
-  }
-  async findLine(tx: Tx, spId: string, id: string): Promise<LineRow | undefined> {
-    const [row] = await tx.select().from(ln).where(and(eq(ln.id, id), eq(ln.spId, spId)));
-    return row;
-  }
-
-  /* customers: read-only for matching (the customers slice owns writes) */
-  async activeCustomers(tx: Tx, spId: string): Promise<{ id: string; name: string }[]> {
-    return tx.select({ id: schema.customer.id, name: schema.customer.name }).from(schema.customer)
-      .where(and(eq(schema.customer.spId, spId), sql`${schema.customer.archivedAt} IS NULL`));
-  }
-  async customerExists(tx: Tx, spId: string, id: string): Promise<boolean> {
-    const [row] = await tx.select({ id: schema.customer.id }).from(schema.customer).where(and(eq(schema.customer.spId, spId), eq(schema.customer.id, id)));
-    return !!row;
-  }
-
-  /* rules */
-  async rules(tx: Tx, spId: string) {
-    return tx.select().from(schema.matchRule).where(eq(schema.matchRule.spId, spId));
-  }
-  async upsertRule(tx: Tx, scope: { firmId: string; spId: string; actorType: 'member' | 'sp_user'; actorId: string | null; lineId: string }, w: RuleWrite): Promise<string> {
-    const r = schema.matchRule;
-    const [hit] = await tx.select().from(r).where(and(eq(r.spId, scope.spId), eq(r.direction, w.direction), eq(r.keyType, w.keyType), eq(r.key, w.key)));
-    if (hit) {
-      await tx.update(r).set({
-        outcomeClass: w.outcomeClass, customerId: w.customerId, status: w.status, confirmations: sql`${r.confirmations} + 1`,
-        version: sql`${r.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId,
-      }).where(eq(r.id, hit.id));
-      return hit.id;
-    }
-    const [row] = await tx.insert(r).values({
-      firmId: scope.firmId, spId: scope.spId, direction: w.direction, keyType: w.keyType, key: w.key, outcomeClass: w.outcomeClass,
-      customerId: w.customerId, status: w.status, createdFromLineId: scope.lineId, createdByActorType: scope.actorType,
-      createdBy: scope.actorId, updatedBy: scope.actorId,
-    }).returning({ id: r.id });
-    return row!.id;
-  }
-  async recordRuleHit(tx: Tx, id: string): Promise<void> {
-    const r = schema.matchRule;
-    await tx.update(r).set({ hits: sql`${r.hits} + 1`, lastHitAt: new Date() }).where(eq(r.id, id));
-  }
-  /** Undoing a human decision also withdraws the trust of the rule it taught, or the engine would re-apply the line at once. */
-  async reverseRulesFromLine(tx: Tx, lineId: string): Promise<void> {
-    const r = schema.matchRule;
-    await tx.update(r).set({ reversals: sql`${r.reversals} + 1`, status: 'SUGGEST', version: sql`${r.version} + 1`, updatedAt: new Date() }).where(eq(r.createdFromLineId, lineId));
-  }
-  /** Undoing an automatic decision lowers the rule's trust: it only suggests until a human confirms it again (12.4.3). */
-  async reverseRule(tx: Tx, id: string): Promise<void> {
-    const r = schema.matchRule;
-    await tx.update(r).set({ reversals: sql`${r.reversals} + 1`, status: 'SUGGEST', version: sql`${r.version} + 1`, updatedAt: new Date() }).where(eq(r.id, id));
   }
 }

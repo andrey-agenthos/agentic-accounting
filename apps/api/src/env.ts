@@ -25,6 +25,10 @@ const EnvSchema = z.object({
   STATEMENT_WORKER: z.enum(['on', 'off']).default('on'),
   /** `stmt.provider_jobs_per_min` (business 11.2): provider job creations per minute, platform-wide. */
   STMT_PROVIDER_JOBS_PER_MIN: z.coerce.number().int().min(1).max(600).default(10),
+  /** Authenticates the billing webhook of the stub provider (the Stripe adapter verifies its own signature). Unset: webhooks are refused. */
+  BILLING_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** In-process maintenance (retention purges, export expiry, billing rollover); a scheduled worker takes this over. */
+  MAINTENANCE: z.enum(['on', 'off']).default('on'),
   WEB_ORIGINS: z.string().min(1).transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
 });
 export type Env = z.infer<typeof EnvSchema>;

@@ -8,6 +8,7 @@ import { chooseContext, loadContexts } from '../platform/access';
 import type { AuthInstance } from '../platform/auth';
 import { envelope } from '../platform/errors';
 import { AUTH, DATABASE, ENV } from '../platform/tokens';
+import { sniffMime } from '../documents/sniff';
 import { verifyToken } from './adapters/storage';
 import { EVENT_HUB, STORAGE, type EventHub, type Storage } from './ports';
 
@@ -43,7 +44,7 @@ export class StatementsHttp implements OnApplicationBootstrap {
     const app = this.host.httpAdapter.getInstance() as FastifyInstance;
     const limit = STMT_MAX_FILE_MB * 1024 * 1024 + 1024;
     void app.register(async (scope) => {
-      scope.addContentTypeParser(['application/pdf', 'application/octet-stream'], { parseAs: 'buffer', bodyLimit: limit }, (_req, body, done) => done(null, body));
+      scope.addContentTypeParser(['application/pdf', 'application/octet-stream', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'], { parseAs: 'buffer', bodyLimit: limit }, (_req, body, done) => done(null, body));
       scope.put('/api/storage', { bodyLimit: limit }, async (req, reply) => {
         const { key, e, s } = req.query as { key?: string; e?: string; s?: string };
         if (!key || !s || !verifyToken(this.env.AUTH_SECRET, 'PUT', key, Number(e), s)) return reply.status(403).send(envelope(new AppError('FORBIDDEN'), req.id));
@@ -57,7 +58,9 @@ export class StatementsHttp implements OnApplicationBootstrap {
         if (!key || !s || !verifyToken(this.env.AUTH_SECRET, 'GET', key, Number(e), s)) return reply.status(403).send(envelope(new AppError('FORBIDDEN'), req.id));
         const bytes = await this.storage.read(key);
         if (!bytes) return reply.status(404).send(envelope(new AppError('NOT_FOUND'), req.id));
-        return reply.header('content-type', 'application/pdf').header('cache-control', 'private, no-store').send(Buffer.from(bytes));
+        // Statement PDFs, scanned documents and data exports (ZIP) share this signed route: the type follows the magic bytes.
+        const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b;
+        return reply.header('content-type', zipped ? 'application/zip' : (sniffMime(bytes) ?? 'application/pdf')).header('cache-control', 'private, no-store').send(Buffer.from(bytes));
       });
       scope.get('/api/events', async (req, reply) => this.stream(req, reply));
     });

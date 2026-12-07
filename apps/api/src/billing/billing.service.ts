@@ -1,0 +1,289 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AppError, type BillingInterval, type BillingInvoice, type BillingOverview, type PaymentMethod, type SubscriptionStatus,
+} from '@sp/contracts';
+import { and, asc, desc, eq, schema, sql, type ConfigReader, type Database, type Tx } from '@sp/db';
+import { money, mulMoney } from '@sp/domain';
+import { CONFIG } from '../config/config.module';
+import { sarajevoToday } from '../config/today';
+import { recordAudit } from '../platform/audit';
+import type { PublicContext, ScopedContext } from '../platform/operations';
+import { DATABASE } from '../platform/tokens';
+import { PAYMENT_PROVIDER, type PaymentProvider } from './billing.ports';
+import { addDays, addMonths, daysBetween } from './dates';
+import { readOnlyReason } from './read-only';
+
+type SubRow = typeof schema.subscription.$inferSelect;
+type InvoiceRow = typeof schema.billingInvoice.$inferSelect;
+type Pricing = BillingOverview['pricing'];
+type SpLine = { id: string; name: string };
+
+const SYSTEM = { type: 'system' as const, id: null };
+
+const toInvoice = (r: InvoiceRow): BillingInvoice => ({
+  id: r.id, number: r.number, period_start: r.periodStart, period_end: r.periodEnd, active_sp_count: r.activeSpCount, unit_price: r.unitPrice,
+  amount: r.amount, lines: r.lines as SpLine[], method: r.method as PaymentMethod, status: r.status as BillingInvoice['status'],
+  due_on: r.dueOn, paid_at: r.paidAt?.toISOString() ?? null,
+});
+
+/**
+ * Subscription and billing (business 19.4): price per active SP, unlimited seats, trial of 14 days / 3 SPs, card via a
+ * provider port or bank transfer with an invoice we issue. All amounts and limits come from `billing.*` config.
+ */
+@Injectable()
+export class BillingService {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(CONFIG) private readonly config: ConfigReader,
+    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+  ) {}
+
+  pricing(today: string = sarajevoToday()): Pricing {
+    const c = this.config;
+    return {
+      currency: 'BAM',
+      price_per_active_sp: money(c.get<string>('billing.price_per_active_sp', today)),
+      yearly_discount_pct: c.get<string>('billing.yearly_discount_pct', today),
+      min_monthly: money(c.get<string>('billing.min_monthly', today)),
+      trial_days: c.get<number>('billing.trial_days', today),
+      trial_max_sps: c.get<number>('billing.trial_max_sps', today),
+      grace_days: c.get<number>('billing.grace_days', today),
+      transfer_due_days: c.get<number>('billing.transfer_due_days', today),
+    };
+  }
+
+  /** The firm's subscription, created on first read with the trial (no card, full features). */
+  private async ensure(tx: Tx, firmId: string, actorId: string | null): Promise<SubRow> {
+    const [existing] = await tx.select().from(schema.subscription).where(eq(schema.subscription.firmId, firmId));
+    if (existing) return existing;
+    const trialEndsAt = new Date(Date.now() + this.pricing().trial_days * 86_400_000);
+    await tx.insert(schema.subscription).values({ firmId, trialEndsAt, createdBy: actorId, updatedBy: actorId }).onConflictDoNothing();
+    const [row] = await tx.select().from(schema.subscription).where(eq(schema.subscription.firmId, firmId));
+    return row!;
+  }
+
+  /** SPs counted for the next charge: those that are ACTIVE (PAUSED, DRAFT, CLOSED and ENDED are not billed). */
+  private async activeSps(tx: Tx): Promise<SpLine[]> {
+    const rows = await tx.select({ id: schema.sp.id, name: schema.sp.name }).from(schema.sp).where(eq(schema.sp.status, 'ACTIVE')).orderBy(asc(schema.sp.name));
+    return rows;
+  }
+
+  /** Amount of one period: SPs x price (x 12 less the yearly discount), never below the minimum. */
+  chargeFor(count: number, interval: BillingInterval, p: Pricing): { unit: string; amount: string } {
+    const monthly = Math.max(Number(mulMoney(p.price_per_active_sp, count)), Number(p.min_monthly));
+    if (interval === 'MONTH') return { unit: p.price_per_active_sp, amount: money(monthly) };
+    const gross = mulMoney(money(monthly), 12);
+    return { unit: p.price_per_active_sp, amount: mulMoney(gross, (100 - Number(p.yearly_discount_pct)) / 100) };
+  }
+
+  async overview(ctx: ScopedContext): Promise<BillingOverview> {
+    const sub = await this.ensure(ctx.tx, ctx.firmId, ctx.actor.id);
+    return this.build(ctx.tx, ctx.firmId, sub);
+  }
+
+  private async build(tx: Tx, firmId: string, sub: SubRow, now: Date = new Date()): Promise<BillingOverview> {
+    const p = this.pricing();
+    const sps = await this.activeSps(tx);
+    const charge = this.chargeFor(sps.length, sub.interval as BillingInterval, p);
+    const [settings] = await tx.select({ closedAt: schema.firmSettings.closedAt }).from(schema.firmSettings).where(eq(schema.firmSettings.firmId, firmId));
+    const invoices = await tx.select().from(schema.billingInvoice).where(eq(schema.billingInvoice.firmId, firmId)).orderBy(desc(schema.billingInvoice.periodStart), desc(schema.billingInvoice.createdAt));
+    const monthStart = `${sarajevoToday().slice(0, 7)}-01`;
+    const used = await tx.execute(sql`SELECT count(*)::int AS n FROM statement WHERE created_at >= ${monthStart}::date`);
+    const c = this.config;
+    const today = sarajevoToday();
+    const n = sps.length;
+    return {
+      subscription: {
+        status: sub.status as SubscriptionStatus, method: sub.method as PaymentMethod | null, interval: sub.interval as BillingInterval,
+        trial_ends_at: sub.trialEndsAt.toISOString(), trial_days_left: Math.max(0, daysBetween(now, sub.trialEndsAt)),
+        current_period_start: sub.currentPeriodStart, current_period_end: sub.currentPeriodEnd, cancel_at_period_end: sub.cancelAtPeriodEnd,
+        grace_ends_at: sub.graceEndsAt?.toISOString() ?? null,
+        read_only: readOnlyReason({ status: sub.status as SubscriptionStatus, trialEndsAt: sub.trialEndsAt, graceEndsAt: sub.graceEndsAt, closedAt: settings?.closedAt ?? null }, now) !== null,
+        version: sub.version,
+      },
+      pricing: p,
+      next_charge: { interval: sub.interval as BillingInterval, active_sps: sps, unit_price: charge.unit, amount: charge.amount },
+      usage: {
+        statements: { used: (used.rows[0] as { n: number }).n, allowance: n * c.get<number>('billing.per_sp.statements_per_month', today) },
+        // The OCR credit ledger and the invoice e-mail counter belong to slices that are not part of this build yet.
+        ocr_credits: { used: 0, allowance: n * c.get<number>('billing.per_sp.ocr_credits_per_month', today) },
+        invoice_emails: { used: 0, allowance: n * c.get<number>('billing.per_sp.invoice_emails_per_month', today) },
+      },
+      invoices: invoices.map(toInvoice),
+    };
+  }
+
+  /** Trial rule (business 19.4, Q-BI-03): up to `trial_max_sps` SPs without a subscription; the next one asks to subscribe. */
+  async assertCanAddSp(tx: Tx, firmId: string): Promise<void> {
+    const [sub] = await tx.select({ status: schema.subscription.status }).from(schema.subscription).where(eq(schema.subscription.firmId, firmId));
+    if (sub && sub.status !== 'trialing') return;
+    const max = this.pricing().trial_max_sps;
+    const r = await tx.execute(sql`SELECT count(*)::int AS n FROM sp WHERE status NOT IN ('ENDED','CLOSED')`);
+    if ((r.rows[0] as { n: number }).n >= max) throw new AppError('TRIAL_SP_LIMIT', { max });
+  }
+
+  // ── plan changes ────────────────────────────────────────────────────────────────────────────
+  async setPlan(ctx: ScopedContext, input: { method: PaymentMethod; interval: BillingInterval }): Promise<BillingOverview> {
+    const sub = await this.ensure(ctx.tx, ctx.firmId, ctx.actor.id);
+    const [settings] = await ctx.tx.select({ closedAt: schema.firmSettings.closedAt }).from(schema.firmSettings).where(eq(schema.firmSettings.firmId, ctx.firmId));
+    if (settings?.closedAt) throw new AppError('INVALID_STATE');
+    const before = { status: sub.status, method: sub.method, interval: sub.interval };
+
+    if (sub.status === 'active') {
+      // A switch of method or interval applies from the next period (business 19.4).
+      await this.write(ctx.tx, sub, ctx.actor.id, { method: input.method, interval: input.interval, cancelAtPeriodEnd: false });
+    } else {
+      await this.startPeriod(ctx.tx, ctx.firmId, sub, ctx.actor.id, input, sarajevoToday());
+    }
+    const after = await this.get(ctx.tx, ctx.firmId);
+    await recordAudit(ctx.tx, ctx, { action: 'billing.plan_set', entity: 'subscription', entityId: after.id, before, after: { status: after.status, method: after.method, interval: after.interval } });
+    return this.build(ctx.tx, ctx.firmId, after);
+  }
+
+  /** Starts a billing period today: the invoice is issued and, for a card, charged at once. A declined card changes nothing. */
+  private async startPeriod(
+    tx: Tx, firmId: string, sub: SubRow, actorId: string | null, plan: { method: PaymentMethod; interval: BillingInterval }, start: string,
+  ): Promise<void> {
+    const p = this.pricing(start);
+    const sps = await this.activeSps(tx);
+    const charge = this.chargeFor(sps.length, plan.interval, p);
+    const end = addDays(addMonths(start, plan.interval === 'YEAR' ? 12 : 1), -1);
+    const number = await this.nextNumber(tx, firmId, start);
+    let status: BillingInvoice['status'] = 'OPEN';
+    let providerRef: string | null = null;
+    if (plan.method === 'CARD') {
+      const result = await this.provider.charge({ firmId, amount: charge.amount, currency: 'BAM', description: `${number} ${start}..${end}` });
+      if (!result.ok) throw new AppError('PAYMENT_FAILED', { reason: result.reason });
+      status = 'PAID';
+      providerRef = result.ref;
+    }
+    await tx.insert(schema.billingInvoice).values({
+      firmId, number, periodStart: start, periodEnd: end, activeSpCount: sps.length, unitPrice: charge.unit, amount: charge.amount, lines: sps,
+      method: plan.method, status, dueOn: plan.method === 'CARD' ? start : addDays(start, p.transfer_due_days), paidAt: status === 'PAID' ? new Date() : null,
+      providerRef, createdBy: actorId, updatedBy: actorId,
+    });
+    await this.write(tx, sub, actorId, {
+      status: 'active', method: plan.method, interval: plan.interval, currentPeriodStart: start, currentPeriodEnd: end,
+      cancelAtPeriodEnd: false, graceEndsAt: null, provider: this.provider.name,
+    });
+  }
+
+  private async nextNumber(tx: Tx, firmId: string, date: string): Promise<string> {
+    const year = date.slice(0, 4);
+    const r = await tx.execute(sql`SELECT count(*)::int AS n FROM billing_invoice WHERE firm_id = ${firmId} AND number LIKE ${`${year}-%`}`);
+    const n = (r.rows[0] as { n: number }).n + 1;
+    return `${year}-${String(n).padStart(4, '0')}`;
+  }
+
+  private async get(tx: Tx, firmId: string): Promise<SubRow> {
+    const [row] = await tx.select().from(schema.subscription).where(eq(schema.subscription.firmId, firmId));
+    return row!;
+  }
+
+  private async write(tx: Tx, sub: SubRow, actorId: string | null, values: Partial<typeof schema.subscription.$inferInsert>): Promise<void> {
+    await tx.update(schema.subscription)
+      .set({ ...values, version: sql`${schema.subscription.version} + 1`, updatedAt: new Date(), updatedBy: actorId })
+      .where(eq(schema.subscription.id, sub.id));
+  }
+
+  async cancel(ctx: ScopedContext): Promise<BillingOverview> {
+    const sub = await this.ensure(ctx.tx, ctx.firmId, ctx.actor.id);
+    if (sub.status === 'cancelled') throw new AppError('INVALID_STATE');
+    if (sub.status === 'trialing') await this.write(ctx.tx, sub, ctx.actor.id, { status: 'cancelled' });
+    else if (sub.cancelAtPeriodEnd) throw new AppError('INVALID_STATE');
+    else await this.write(ctx.tx, sub, ctx.actor.id, { cancelAtPeriodEnd: true });
+    const after = await this.get(ctx.tx, ctx.firmId);
+    await recordAudit(ctx.tx, ctx, { action: 'billing.cancelled', entity: 'subscription', entityId: after.id, before: { status: sub.status }, after: { status: after.status, cancel_at_period_end: after.cancelAtPeriodEnd } });
+    return this.build(ctx.tx, ctx.firmId, after);
+  }
+
+  async resume(ctx: ScopedContext): Promise<BillingOverview> {
+    const sub = await this.ensure(ctx.tx, ctx.firmId, ctx.actor.id);
+    if (!(sub.status === 'active' && sub.cancelAtPeriodEnd)) throw new AppError('INVALID_STATE');
+    await this.write(ctx.tx, sub, ctx.actor.id, { cancelAtPeriodEnd: false });
+    const after = await this.get(ctx.tx, ctx.firmId);
+    await recordAudit(ctx.tx, ctx, { action: 'billing.resumed', entity: 'subscription', entityId: after.id });
+    return this.build(ctx.tx, ctx.firmId, after);
+  }
+
+  /** Closing the firm cancels the subscription at period end (business 19.6). */
+  async cancelForClosure(ctx: ScopedContext): Promise<void> {
+    const sub = await this.ensure(ctx.tx, ctx.firmId, ctx.actor.id);
+    if (sub.status === 'trialing') await this.write(ctx.tx, sub, ctx.actor.id, { status: 'cancelled' });
+    else await this.write(ctx.tx, sub, ctx.actor.id, { cancelAtPeriodEnd: true });
+  }
+
+  // ── provider webhook ────────────────────────────────────────────────────────────────────────
+  async webhook(ctx: PublicContext, event: { type: string; firm_id: string; invoice_number?: string | undefined }): Promise<void> {
+    if (!this.provider.verifyWebhook(ctx.headers)) throw new AppError('FORBIDDEN');
+    await this.db.runInScope({ firmId: event.firm_id, actor: SYSTEM }, async (tx) => {
+      const [sub] = await tx.select().from(schema.subscription).where(eq(schema.subscription.firmId, event.firm_id));
+      if (!sub) throw new AppError('NOT_FOUND');
+      const audit = (extra: Record<string, unknown>) =>
+        recordAudit(tx, { firmId: event.firm_id, actor: SYSTEM, requestId: ctx.requestId }, { action: `billing.${event.type}`, entity: 'subscription', entityId: sub.id, after: extra });
+      const invoice = event.invoice_number
+        ? (await tx.select().from(schema.billingInvoice).where(and(eq(schema.billingInvoice.firmId, event.firm_id), eq(schema.billingInvoice.number, event.invoice_number))))[0]
+        : undefined;
+      if (event.invoice_number && !invoice) throw new AppError('NOT_FOUND');
+
+      if (event.type === 'payment_failed') {
+        const grace = new Date(Date.now() + this.pricing().grace_days * 86_400_000);
+        await this.write(tx, sub, null, { status: 'past_due', graceEndsAt: sub.graceEndsAt ?? grace });
+        if (invoice) await tx.update(schema.billingInvoice).set({ status: 'FAILED', updatedAt: new Date() }).where(eq(schema.billingInvoice.id, invoice.id));
+      } else if (event.type === 'payment_succeeded' || event.type === 'invoice_paid') {
+        if (invoice) await tx.update(schema.billingInvoice).set({ status: 'PAID', paidAt: new Date(), updatedAt: new Date() }).where(eq(schema.billingInvoice.id, invoice.id));
+        const open = await tx.execute(sql`SELECT count(*)::int AS n FROM billing_invoice WHERE firm_id = ${event.firm_id} AND status IN ('OPEN','FAILED') AND due_on < ${sarajevoToday()}::date`);
+        if (sub.status === 'past_due' && (open.rows[0] as { n: number }).n === 0) await this.write(tx, sub, null, { status: 'active', graceEndsAt: null });
+      } else if (event.type === 'subscription_cancelled') {
+        await this.write(tx, sub, null, { status: 'cancelled' });
+      }
+      await audit({ invoice: event.invoice_number ?? null });
+    });
+  }
+
+  // ── scheduled work (maintenance) ────────────────────────────────────────────────────────────
+  /**
+   * Rolls every subscription whose period has ended: cancelled at period end, or the next period is invoiced (card:
+   * charged; a decline starts the grace period). Unpaid bank-transfer invoices past their due date start it too.
+   */
+  async rollPeriods(today: string = sarajevoToday()): Promise<number> {
+    const firms = await this.db.runCrossFirm('billing period rollover', async (tx) => {
+      const due = await tx.select({ firmId: schema.subscription.firmId }).from(schema.subscription)
+        .where(sql`(${schema.subscription.status} = 'active' AND ${schema.subscription.currentPeriodEnd} < ${today}::date)
+          OR EXISTS (SELECT 1 FROM billing_invoice b WHERE b.firm_id = ${schema.subscription.firmId} AND b.status = 'OPEN' AND b.method = 'TRANSFER' AND b.due_on < ${today}::date AND ${schema.subscription.status} = 'active')`);
+      return due.map((d) => d.firmId);
+    });
+    for (const firmId of firms) {
+      await this.db.runInScope({ firmId, actor: SYSTEM }, async (tx) => {
+        const sub = await this.get(tx, firmId);
+        const ctx = { firmId, actor: SYSTEM, requestId: 'billing-job' };
+        if (sub.status === 'active' && sub.currentPeriodEnd && sub.currentPeriodEnd < today) {
+          if (sub.cancelAtPeriodEnd) {
+            await this.write(tx, sub, null, { status: 'cancelled' });
+            await recordAudit(tx, ctx, { action: 'billing.ended', entity: 'subscription', entityId: sub.id });
+            return;
+          }
+          try {
+            await this.startPeriod(tx, firmId, sub, null, { method: sub.method as PaymentMethod, interval: sub.interval as BillingInterval }, addDays(sub.currentPeriodEnd, 1));
+          } catch (err) {
+            if (!(err instanceof AppError) || err.code !== 'PAYMENT_FAILED') throw err;
+            await this.write(tx, sub, null, { status: 'past_due', graceEndsAt: new Date(Date.now() + this.pricing(today).grace_days * 86_400_000) });
+            await recordAudit(tx, ctx, { action: 'billing.payment_failed', entity: 'subscription', entityId: sub.id });
+            return;
+          }
+        }
+        const [overdue] = await tx.select().from(schema.billingInvoice)
+          .where(and(eq(schema.billingInvoice.firmId, firmId), eq(schema.billingInvoice.status, 'OPEN'), eq(schema.billingInvoice.method, 'TRANSFER'), sql`${schema.billingInvoice.dueOn} < ${today}::date`)).limit(1);
+        if (overdue) {
+          const fresh = await this.get(tx, firmId);
+          if (fresh.status === 'active') {
+            await this.write(tx, fresh, null, { status: 'past_due', graceEndsAt: new Date(`${addDays(overdue.dueOn, this.pricing(today).grace_days)}T00:00:00Z`) });
+            await recordAudit(tx, ctx, { action: 'billing.transfer_overdue', entity: 'subscription', entityId: fresh.id, after: { invoice: overdue.number } });
+          }
+        }
+      });
+    }
+    return firms.length;
+  }
+}
+
