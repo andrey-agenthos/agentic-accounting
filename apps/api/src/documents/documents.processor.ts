@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 import type { DocumentFailure, DocumentKind, DocumentMime, Extraction } from '@sp/contracts';
 import { schema, sql, eq, type Database } from '@sp/db';
 import { addMoney, compareMoney } from '@sp/domain';
-import type { Env } from '../env';
+import { runsBackground, type Env } from '../env';
 import { DATABASE, ENV } from '../platform/tokens';
 import { EVENT_HUB, STORAGE, type EventHub, type Storage } from '../statements/ports';
 import { CreditsService } from './credits.service';
@@ -38,7 +38,7 @@ export class DocumentProcessor implements OnModuleInit, OnModuleDestroy {
 
   /** In tests the queue is driven by calling `drain()`; elsewhere a timer runs it when this process is the worker. */
   private get auto(): boolean {
-    return this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL;
+    return this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL && runsBackground(this.env);
   }
   onModuleInit(): void {
     if (this.auto) this.timer = setInterval(() => void this.drain(), 3000).unref();

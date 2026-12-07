@@ -19,25 +19,25 @@ const baseEnv = {
 const env = (extra: Record<string, string> = {}) => loadEnv({ ...baseEnv, ...extra });
 
 describe('rate limiter', () => {
-  it('allows up to the limit, then blocks with a retry delay, then recovers in the next window', () => {
+  it('allows up to the limit, then blocks with a retry delay, then recovers in the next window', async () => {
     let now = 1_000_000;
     const l = new MemoryRateLimiter(() => now);
-    expect([1, 2, 3].map(() => l.hit('k', 3, 60_000).allowed)).toEqual([true, true, true]);
-    const blocked = l.hit('k', 3, 60_000);
+    expect([await l.hit('k', 3, 60_000), await l.hit('k', 3, 60_000), await l.hit('k', 3, 60_000)].map((r) => r.allowed)).toEqual([true, true, true]);
+    const blocked = await l.hit('k', 3, 60_000);
     expect(blocked.allowed).toBe(false);
     expect(blocked.retryAfterSec).toBe(60);
     now += 60_001;
-    expect(l.hit('k', 3, 60_000).allowed).toBe(true);
+    expect((await l.hit('k', 3, 60_000)).allowed).toBe(true);
   });
 
-  it('keeps keys apart, counts without recording, and resets', () => {
+  it('keeps keys apart, counts without recording, and resets', async () => {
     const l = new MemoryRateLimiter();
-    l.hit('a', 1, 1000); l.hit('a', 1, 1000);
-    expect(l.hit('b', 1, 1000).allowed).toBe(true);
-    expect(l.count('a')).toBe(2);
-    expect(l.count('a')).toBe(2);
-    l.reset('a');
-    expect(l.count('a')).toBe(0);
+    await l.hit('a', 1, 1000); await l.hit('a', 1, 1000);
+    expect((await l.hit('b', 1, 1000)).allowed).toBe(true);
+    expect(await l.count('a')).toBe(2);
+    expect(await l.count('a')).toBe(2);
+    await l.reset('a');
+    expect(await l.count('a')).toBe(0);
   });
 
   it('is on outside tests and limits per IP in the request hook, but never the health probes', async () => {
@@ -99,13 +99,13 @@ describe('captcha port', () => {
   it('demands a token after N failures for the account or the IP, and clears on success', async () => {
     const gate = new CaptchaGate(new StubCaptcha(), new MemoryRateLimiter(), 3);
     const sign = { afterFailures: { identifier: 'Ana@x.test' } };
-    for (let i = 0; i < 3; i++) { await gate.check(sign, undefined, '9.9.9.9'); gate.recordFailure('ana@x.test', '9.9.9.9'); }
+    for (let i = 0; i < 3; i++) { await gate.check(sign, undefined, '9.9.9.9'); await gate.recordFailure('ana@x.test', '9.9.9.9'); }
     await expect(gate.check(sign, undefined, '9.9.9.9')).rejects.toMatchObject({ code: 'CAPTCHA_REQUIRED' });
     await expect(gate.check(sign, 'wrong', '9.9.9.9')).rejects.toMatchObject({ code: 'CAPTCHA_FAILED' });
     await expect(gate.check(sign, 'pass', '9.9.9.9')).resolves.toBeUndefined();
     // Same IP, different account: the IP counter alone triggers it.
     await expect(gate.check({ afterFailures: { identifier: 'other@x.test' } }, undefined, '9.9.9.9')).rejects.toMatchObject({ code: 'CAPTCHA_REQUIRED' });
-    gate.recordSuccess('ana@x.test', '9.9.9.9');
+    await gate.recordSuccess('ana@x.test', '9.9.9.9');
     await expect(gate.check(sign, undefined, '9.9.9.9')).resolves.toBeUndefined();
     await expect(gate.check('always', undefined)).rejects.toMatchObject({ code: 'CAPTCHA_REQUIRED' });
   });

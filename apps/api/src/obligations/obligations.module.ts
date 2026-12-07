@@ -3,7 +3,6 @@ import type { Env } from '../env';
 import { ENV } from '../platform/tokens';
 import { DashboardService } from './dashboard.service';
 import { EMAIL_JOB, EmailRunService } from './email-run.service';
-import { InProcessJobs } from './jobs';
 import { ObligationsOperations } from './obligations.operations';
 import { ObligationsRepository } from './obligations.repository';
 import { ObligationsService } from './obligations.service';
@@ -17,8 +16,8 @@ const TZ = 'Europe/Sarajevo';
 
 /**
  * Obligations, the monthly email run, the overview and the dashboard (business 06, 07, 08). The tax calculator and the
- * firm settings are ports, bound here to the taxes slice and `firm_settings`. `JOBS` is
- * the in-process adapter until the BullMQ adapter exists (tech spec 05 §5.1).
+ * firm settings are ports, bound here to the taxes slice and `firm_settings`. `JOBS` comes from the global
+ * platform module: BullMQ when `REDIS_URL` is set, in-process otherwise (tech spec 05 §5.1).
  */
 @Module({
   imports: [TaxesModule],
@@ -26,9 +25,8 @@ const TZ = 'Europe/Sarajevo';
     ObligationsRepository, ObligationsService, OverviewRepository, OverviewService, EmailRunService, DashboardService, ObligationsOperations,
     { provide: TAX_CALCULATOR, useClass: TaxesTaxCalculator },
     { provide: OBLIGATION_SETTINGS, useClass: FirmObligationSettings },
-    { provide: JOBS, inject: [ENV], useFactory: (env: Env) => new InProcessJobs({ immediate: env.NODE_ENV === 'test', tick: env.NODE_ENV !== 'test' && env.STATEMENT_WORKER === 'on' && !!env.DATABASE_SYSTEM_URL }) },
   ],
-  exports: [ObligationsService, EmailRunService, JOBS, TAX_CALCULATOR, OBLIGATION_SETTINGS],
+  exports: [ObligationsService, EmailRunService, TAX_CALCULATOR, OBLIGATION_SETTINGS],
 })
 export class ObligationsModule implements OnModuleInit {
   constructor(

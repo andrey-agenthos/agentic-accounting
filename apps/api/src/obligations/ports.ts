@@ -36,9 +36,13 @@ export const DEFAULT_OBLIGATION_SETTINGS: ObligationSettings = {
  * development and tests bind the in-process adapter. Handlers must be idempotent: a job may run twice.
  */
 export const JOBS = Symbol('JOBS');
+export type RepeatSpec = { cron: string; tz: string } | { everyMs: number };
 export interface Jobs {
+  /** True when jobs survive a restart and run once across processes (BullMQ); false for the in-process adapter. */
+  readonly durable: boolean;
   handle(name: string, handler: (payload: never) => Promise<void>): void;
-  enqueue(name: string, payload: unknown, opts?: { delayMs?: number }): Promise<void>;
-  /** Registers a repeatable job idempotently; `cron` is `minute hour day-of-month month day-of-week`. */
-  repeat(name: string, spec: { cron: string; tz: string }, handler: () => Promise<void>): void;
+  /** `jobId` makes the enqueue idempotent: a job with the same id that is still waiting is not added twice. */
+  enqueue(name: string, payload: unknown, opts?: { delayMs?: number; jobId?: string }): Promise<void>;
+  /** Registers a repeatable job idempotently; `cron` is `minute hour day-of-month month day-of-week`. `everyMs` is for durable adapters. */
+  repeat(name: string, spec: RepeatSpec, handler: () => Promise<void>): void;
 }

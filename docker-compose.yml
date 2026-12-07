@@ -1,4 +1,4 @@
-# Local development services. Redis arrives with the worker.
+# Local development services. Redis is optional: without REDIS_URL the API runs jobs, SSE and rate limits in-process.
 services:
   postgres:
     image: postgres:17-alpine
@@ -11,5 +11,12 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./packages/db/bootstrap:/docker-entrypoint-initdb.d:ro
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    volumes:
+      - redisdata:/data
 volumes:
   pgdata:
+  redisdata:

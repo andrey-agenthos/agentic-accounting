@@ -24,15 +24,15 @@ export class AuthOperations implements OnModuleInit {
       const { captcha_token: captchaToken, ...credentials } = body;
       const { limiter, gate } = this.security;
       // Per account limit next to the per IP one of the request hook (tech spec 02 §2.10).
-      if (!limiter.hit(`auth:id:${credentials.email.toLowerCase()}`, ACCOUNT_ATTEMPTS, ACCOUNT_WINDOW_MS).allowed) throw new AppError('RATE_LIMITED');
+      if (!(await limiter.hit(`auth:id:${credentials.email.toLowerCase()}`, ACCOUNT_ATTEMPTS, ACCOUNT_WINDOW_MS)).allowed) throw new AppError('RATE_LIMITED');
       // After repeated failures the next attempt needs a captcha (tech spec 04 §4.4).
       await gate.check({ afterFailures: { identifier: credentials.email } }, captchaToken, ctx.ip);
       const res = await this.auth.api.signInEmail({ body: credentials, headers: ctx.headers, asResponse: true });
       if (!res.ok) {
-        gate.recordFailure(credentials.email, ctx.ip);
+        await gate.recordFailure(credentials.email, ctx.ip);
         throw new AppError(res.status === 429 ? 'RATE_LIMITED' : 'INVALID_CREDENTIALS');
       }
-      gate.recordSuccess(credentials.email, ctx.ip);
+      await gate.recordSuccess(credentials.email, ctx.ip);
       ctx.setCookies(res.headers.getSetCookie());
       return { ok: true as const };
     });

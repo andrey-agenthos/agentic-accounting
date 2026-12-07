@@ -5,7 +5,9 @@ import { envelope } from '../platform/errors';
 import { CaptchaGate, createCaptcha, type CaptchaVerifier } from './captcha';
 import { NoopErrorReporter, SentryReporter, type ErrorReporter } from './errors-report';
 import { securityHeaders } from './headers';
-import { MemoryRateLimiter, NoRateLimiter, type RateLimiter } from './rate-limiter';
+import type { Redis } from 'ioredis';
+import { createRedis } from '../platform/redis';
+import { MemoryRateLimiter, NoRateLimiter, RedisRateLimiter, type RateLimiter } from './rate-limiter';
 
 /** Everything the security baseline wires from env; tests replace any part. */
 export type SecurityServices = {
@@ -13,15 +15,20 @@ export type SecurityServices = {
   captcha: CaptchaVerifier;
   gate: CaptchaGate;
   reporter: ErrorReporter;
+  /** The Redis connection behind the rate limiters, closed with the app. */
+  redis?: Redis | undefined;
 };
 
 export function buildSecurity(env: Env, overrides: Partial<Pick<SecurityServices, 'limiter' | 'captcha' | 'reporter'>> = {}): SecurityServices {
   const rateLimitOn = (env.RATE_LIMIT ?? (env.NODE_ENV === 'test' ? 'off' : 'on')) === 'on';
   const captcha = overrides.captcha ?? createCaptcha(env);
+  const redis = env.REDIS_URL ? createRedis(env.REDIS_URL, { name: 'sp-rate-limit' }) : undefined;
+  const counters = (): RateLimiter => (redis ? new RedisRateLimiter(redis) : new MemoryRateLimiter());
   return {
-    limiter: overrides.limiter ?? (rateLimitOn ? new MemoryRateLimiter() : new NoRateLimiter()),
+    limiter: overrides.limiter ?? (rateLimitOn ? counters() : new NoRateLimiter()),
     captcha,
-    gate: new CaptchaGate(captcha, new MemoryRateLimiter(), env.CAPTCHA_AFTER_FAILURES),
+    gate: new CaptchaGate(captcha, redis ? new RedisRateLimiter(redis, 'rl:fail:') : new MemoryRateLimiter(), env.CAPTCHA_AFTER_FAILURES),
+    redis,
     reporter: overrides.reporter ?? (env.SENTRY_DSN
       ? new SentryReporter(env.SENTRY_DSN, { environment: env.NODE_ENV, release: env.APP_RELEASE })
       : new NoopErrorReporter()),
@@ -49,9 +56,9 @@ export function installSecurityHooks(app: FastifyInstance, env: Env, security: S
     void reply.header('x-request-id', req.id);
     const path = req.url.split('?')[0]!;
     if (UNLIMITED.has(path)) return;
-    const hits = [security.limiter.hit(`gen:${req.ip}`, env.RATE_LIMIT_GENERAL_PER_MIN, MINUTE)];
-    if (req.method === 'POST' && path === '/api/auth/sign-in') hits.push(security.limiter.hit(`auth:${req.ip}`, env.RATE_LIMIT_AUTH_PER_MIN, MINUTE));
-    const blocked = hits.find((h) => !h.allowed);
+    const pending = [security.limiter.hit(`gen:${req.ip}`, env.RATE_LIMIT_GENERAL_PER_MIN, MINUTE)];
+    if (req.method === 'POST' && path === '/api/auth/sign-in') pending.push(security.limiter.hit(`auth:${req.ip}`, env.RATE_LIMIT_AUTH_PER_MIN, MINUTE));
+    const blocked = (await Promise.all(pending)).find((h) => !h.allowed);
     if (blocked) {
       void reply.header('retry-after', String(blocked.retryAfterSec));
       return reply.code(429).send(envelope(new AppError('RATE_LIMITED'), req.id));
