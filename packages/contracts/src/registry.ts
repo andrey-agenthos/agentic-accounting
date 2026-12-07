@@ -25,6 +25,7 @@ import {
   expenseCategoriesList, expensesCategorize, expensesCreate, expensesDelete, expensesGet, expensesLinkCandidates, expensesList, expensesSimilar,
   expensesSummary, expensesUpdate,
 } from './expenses';
+import { formsDownload, formsList, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from './taxes';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -41,4 +42,5 @@ export const operations: readonly AnyOperation[] = [
   incomeBookList, incomeBookSummary, incomeBookGet, incomeBookCreate, incomeBookFromPayment, incomeBookUpdate, incomeBookStorno,
   expensesList, expensesSummary, expensesLinkCandidates, expensesGet, expensesCreate, expensesUpdate, expensesCategorize, expensesSimilar, expensesDelete,
   expenseCategoriesList, categoriesFirmList, categoriesCreate, categoriesUpdate, categoriesArchive, categoriesRestore, categoriesMerge,
+  taxesList, taxesSummary, taxesGet, taxesSync, taxesMarkPaid, taxesUnmarkPaid, formsList, formsDownload,
 ];

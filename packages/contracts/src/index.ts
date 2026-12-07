@@ -15,3 +15,4 @@ export * from './team';
 export * from './auth';
 export * from './registry';
 export * from './openapi';
+export * from './taxes';

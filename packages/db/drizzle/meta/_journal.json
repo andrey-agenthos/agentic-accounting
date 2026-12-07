@@ -43,6 +43,13 @@
       "when": 1796664190592,
       "tag": "0005_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796668259799,
+      "tag": "0008_taxes",
+      "breakpoints": true
     }
   ]
 }

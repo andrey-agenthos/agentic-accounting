@@ -25,6 +25,8 @@ export const ERROR_CODES = [
   'INVITATION_EMAIL_MISMATCH',
   'UPLOAD_INVALID',
   'STATEMENT_NOT_BOOKABLE',
+  'FORM_DATA_MISSING',
+  'CONFIG_MISSING',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -64,6 +66,8 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   INVITATION_EMAIL_MISMATCH: 403,
   UPLOAD_INVALID: 422,
   STATEMENT_NOT_BOOKABLE: 409,
+  FORM_DATA_MISSING: 409,
+  CONFIG_MISSING: 409,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */

@@ -1,0 +1,104 @@
+{
+  "code": "1002",
+  "title": "Obrazac 1002 - Prijava doprinosa",
+  "notice": "Interni raspored obrasca. Službeni raspored Poreske uprave RS nije bio dostupan pri izradi.",
+  "sections": [
+    {
+      "heading": "Podaci o obvezniku",
+      "fields": [
+        {
+          "label": "JIB obveznika",
+          "value": "4400000000001"
+        },
+        {
+          "label": "JIB podnosioca",
+          "value": "0101990710008"
+        },
+        {
+          "label": "Naziv obveznika",
+          "value": "Test SP Marko Marković"
+        },
+        {
+          "label": "Adresa",
+          "value": "Ulica Cara Dušana 1, Banja Luka"
+        },
+        {
+          "label": "Telefon",
+          "value": "051123456"
+        },
+        {
+          "label": "E-pošta",
+          "value": "marko@example.test"
+        },
+        {
+          "label": "Šifra opštine",
+          "value": "014"
+        },
+        {
+          "label": "Vrsta prijave",
+          "value": "Osnovna"
+        },
+        {
+          "label": "Period obračuna",
+          "value": "01.10.2026 - 31.10.2026"
+        },
+        {
+          "label": "Period isplate",
+          "value": "01.10.2026 - 31.10.2026"
+        },
+        {
+          "label": "Namjena prijave",
+          "value": "Doprinosi"
+        }
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "heading": "DL6",
+      "columns": [
+        "Ime i prezime",
+        "JMBG",
+        "Period",
+        "Sati",
+        "Osnovica",
+        "PIO",
+        "ZO",
+        "DZ",
+        "ZN",
+        "Ukupno",
+        "Tip isplate"
+      ],
+      "rows": [
+        [
+          "Marko Marković",
+          "0101990710008",
+          "01.10.2026-31.10.2026",
+          "176",
+          "1644.30",
+          "304.20",
+          "167.72",
+          "27.95",
+          "9.87",
+          "509.74",
+          "046"
+        ]
+      ]
+    },
+    {
+      "heading": "Obaveza",
+      "columns": [
+        "Vrsta prihoda",
+        "Iznos",
+        "Opština"
+      ],
+      "rows": [
+        [
+          "0000712199",
+          "509.74",
+          "014"
+        ]
+      ]
+    }
+  ]
+}

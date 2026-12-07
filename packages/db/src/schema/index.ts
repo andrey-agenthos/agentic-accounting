@@ -6,3 +6,4 @@ export * from './audit';
 export * from './invoice';
 export * from './statements';
 export * from './ledger';
+export * from './taxes';
