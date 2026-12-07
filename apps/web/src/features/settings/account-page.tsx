@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { deleteAccount, exportAccount, fetchAccount, saveAccount, savePreferences } from '@/api';
+import { deleteAccount, exportAccount, fetchAccount, saveAccount, saveAccountPreferences } from '@/api';
 import { signOut } from '@/api/auth';
 import { Card, TabbedPage, downloadFile, errorText, trimOrNull, useErrorToast } from './common';
 
@@ -43,7 +43,7 @@ function PreferencesCard({ account }: { account: Account }) {
   const qc = useQueryClient();
   const onError = useErrorToast();
   const save = useMutation({
-    mutationFn: (p: { language: Account['language']; theme: Account['theme'] }) => savePreferences(p),
+    mutationFn: (p: { language: Account['language']; theme: Account['theme'] }) => saveAccountPreferences(p),
     onSuccess: (a) => { setLocale(a.language); void qc.invalidateQueries({ queryKey: ['account'] }); toast.success(t('common.saved')); },
     onError,
   });

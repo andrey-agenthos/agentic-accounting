@@ -11,7 +11,7 @@ import { DATABASE } from '../platform/tokens';
 import type { Database } from '@sp/db';
 import type { ScopedContext } from '../platform/operations';
 import { StatementProcessor } from './processing/statement-processor';
-import { EVENT_HUB, STORAGE, UPLOAD_SCANNER, type EventHub, type Storage, type UploadScanner } from './ports';
+import { EVENT_HUB, STATEMENT_HOOKS, STORAGE, UPLOAD_SCANNER, type EventHub, type StatementHooks, type Storage, type UploadScanner } from './ports';
 import { StatementsRepository } from './statements.repository';
 
 type UploadRaw = Awaited<ReturnType<StatementsRepository['recentUploads']>>[number];
@@ -32,6 +32,7 @@ export class StatementsService {
     @Inject(EVENT_HUB) private readonly hub: EventHub,
     @Inject(StatementProcessor) private readonly processor: StatementProcessor,
     @Inject(DATABASE) private readonly db: Database,
+    @Inject(STATEMENT_HOOKS) private readonly hooks: StatementHooks,
   ) {}
 
   /* ---------------- upload path (tech spec 05 §5.4) ---------------- */
@@ -152,6 +153,8 @@ export class StatementsService {
     if (!(await this.repo.updateStatement(ctx.tx, spId, id, expectedVersion, { status: 'BOOKED', bookedAt: new Date(), bookedBy: ctx.actor.id, updatedBy: ctx.actor.id }))) {
       throw new AppError('VERSION_CONFLICT');
     }
+    // Decided lines now act: invoice payments are written (business 12.1.6).
+    await this.hooks.onBooked({ tx: ctx.tx, firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id);
     const after = await this.get(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'statement.booked', entity: 'statement', entityId: id, spId, before: { status: before.status }, after: { status: after.status, summary: after.summary } });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'statement.booked', entity: 'statement', id, status: 'BOOKED' }));
@@ -173,6 +176,8 @@ export class StatementsService {
   /** The file stays in storage (retention); the lines go, so their fingerprints are free again (business 11.3). */
   async delete(ctx: ScopedContext, spId: string, id: string): Promise<void> {
     const row = await this.get(ctx, spId, id);
+    // Every effect of its lines is reversed first (business 12.1.6).
+    await this.hooks.onDeleting({ tx: ctx.tx, firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id);
     await this.repo.deleteLines(ctx.tx, id);
     await this.repo.updateStatement(ctx.tx, spId, id, undefined, { status: 'DELETED', lineCount: 0, updatedBy: ctx.actor.id });
     await recordAudit(ctx.tx, ctx, { action: 'statement.deleted', entity: 'statement', entityId: id, spId, before: { status: row.status, lines: row.line_count } });

@@ -7,6 +7,11 @@ import { TeamModule } from './team/team.module';
 import { CustomersModule } from './customers/customers.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { StatementsModule } from './statements/statements.module';
+import { MatchingModule } from './matching/matching.module';
+import { IncomeBookModule } from './income-book/income-book.module';
+import { ExpensesModule } from './expenses/expenses.module';
+import { DocumentsModule } from './documents/documents.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { McpModule } from './mcp/mcp.module';
 import { PlatformModule } from './platform/platform.module';
 import { ConfigModule } from './config/config.module';
@@ -19,7 +24,8 @@ import { CalculatorsModule } from './calculators/calculators.module';
 export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
     return { module: AppModule, imports: [
-        PlatformModule.forRoot(env, overrides), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
+        PlatformModule.forRoot(env, overrides), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule,
+        DocumentsModule, NotificationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
         SettingsModule, BillingModule, LifecycleModule, CalculatorsModule,
       ] };
   }

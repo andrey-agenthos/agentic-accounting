@@ -142,6 +142,14 @@ export const statementLine = pgTable(
     appliedRuleId: uuid('applied_rule_id'),
     decidedBy: text('decided_by'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** Review item type (business 12.5.2) while the line waits for a human. */
+    reviewType: text('review_type'),
+    /** Forwarded to the SP user with "Pitaj preduzetnika" (business 12.5.1, Q-T-01). */
+    askSp: boolean('ask_sp').notNull().default(false),
+    /** The AI adapter failed or timed out for this line (business 12.4.6): no suggestion from it, no user-visible error. */
+    aiUnavailable: boolean('ai_unavailable').notNull().default(false),
+    /** The split decided for a `CUSTOMER_PAYMENT`: `[{invoice_id, amount}]`, amounts in the line currency. */
+    allocations: jsonb('allocations').notNull().default(sql`'[]'::jsonb`),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -183,6 +191,14 @@ export const matchRule = pgTable(
     createdFromLineId: uuid('created_from_line_id'),
     /** `member` or `sp_user`: a rule taught by an SP user never counts toward FIRM promotion (business 12.4.3, Q-T-02). */
     createdByActorType: text('created_by_actor_type').notNull(),
+    /** Observed min and max of |amount| of the lines this rule decided; the band is ±30% after 3 uses (business 12.4.1). */
+    amountMin: numeric('amount_min', { precision: 14, scale: 2 }),
+    amountMax: numeric('amount_max', { precision: 14, scale: 2 }),
+    /** One payer mapped to several customers (Payoneer, PayPal): ignored as evidence (business 12.4.3). */
+    shared: boolean('shared').notNull().default(false),
+    /** An accountant confirmed a rule an SP user taught (it then counts as a member decision, Q-T-02). */
+    confirmedBy: uuid('confirmed_by'),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),

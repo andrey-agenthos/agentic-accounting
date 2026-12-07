@@ -15,7 +15,7 @@ import { api } from './client';
 /** Settings, billing, data downloads and calculators (business 19, 20). */
 export const fetchAccount = () => api.call(accountGet, {});
 export const saveAccount = (body: { name?: string; phone?: string | null }) => api.call(accountUpdate, { body });
-export const savePreferences = (body: z.input<typeof PreferencesSchema>) => api.call(accountPreferences, { body });
+export const saveAccountPreferences = (body: z.input<typeof PreferencesSchema>) => api.call(accountPreferences, { body });
 export const exportAccount = () => api.call(accountExport, {});
 export const deleteAccount = (confirm: 'OBRIŠI') => api.call(accountDelete, { body: { confirm } });
 

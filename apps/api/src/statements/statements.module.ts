@@ -1,12 +1,12 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
+import { MatchingModule } from '../matching/matching.module';
 import type { Env } from '../env';
 import { ENV } from '../platform/tokens';
 import { InProcessEventHub } from './adapters/event-hub';
 import { FakeDocumentParser } from './adapters/fake-parser';
-import { SimpleMatchingEngine } from './adapters/simple-matching-engine';
 import { LocalStorage, MemoryStorage } from './adapters/storage';
-import { NoopUploadScanner, StubInvoiceRead } from './adapters/stubs';
-import { DOCUMENT_PARSER, EVENT_HUB, INVOICE_READ, MATCHING_ENGINE, STORAGE, UPLOAD_SCANNER } from './ports';
+import { NoopUploadScanner } from './adapters/stubs';
+import { DOCUMENT_PARSER, EVENT_HUB, STORAGE, UPLOAD_SCANNER } from './ports';
 import { StatementProcessor } from './processing/statement-processor';
 import { StatementsHttp } from './statements.http';
 import { StatementsOperations } from './statements.operations';
@@ -16,10 +16,11 @@ import { TransactionsService } from './transactions.service';
 
 /**
  * Bank statements, transactions and the review queue. Adapters bound here: local or in-memory storage (R2 later), the
- * fake VorxOS parser (no network), the in-house matching engine, a stub for the invoices read port, an in-process
- * event hub and an in-process queue worker. Each is replaced by binding another class to its token.
+ * fake VorxOS parser (no network), an in-process event hub and an in-process queue worker. The matching engine and
+ * the statement hooks come from the matching module. Each is replaced by binding another class to its token.
  */
 @Module({
+  imports: [forwardRef(() => MatchingModule)],
   providers: [
     StatementsRepository, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor,
     {
@@ -29,14 +30,12 @@ import { TransactionsService } from './transactions.service';
     },
     { provide: DOCUMENT_PARSER, useClass: FakeDocumentParser },
     { provide: UPLOAD_SCANNER, useClass: NoopUploadScanner },
-    { provide: INVOICE_READ, useClass: StubInvoiceRead },
-    { provide: MATCHING_ENGINE, useClass: SimpleMatchingEngine },
     { provide: EVENT_HUB, useClass: InProcessEventHub },
-    // The concrete fake and stub are also provided by class so tests can reach and program them.
+    // The concrete fake is also provided by class so tests can reach and program it.
     { provide: FakeDocumentParser, useExisting: DOCUMENT_PARSER },
-    { provide: StubInvoiceRead, useExisting: INVOICE_READ },
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
-  exports: [STORAGE],
+  // Shared with the documents and notifications slices (same storage, scanner and live stream).
+  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository],
 })
 export class StatementsModule {}

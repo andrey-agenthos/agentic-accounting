@@ -31,6 +31,8 @@ export const ERROR_CODES = [
   'EXPORT_NOT_READY',
   'CONFIG_MISSING',
   'TRIAL_SP_LIMIT',
+  'INSUFFICIENT_CREDITS',
+  'DOCUMENT_DUPLICATE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -76,6 +78,8 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   EXPORT_NOT_READY: 409,
   CONFIG_MISSING: 409,
   TRIAL_SP_LIMIT: 409,
+  INSUFFICIENT_CREDITS: 402,
+  DOCUMENT_DUPLICATE: 409,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */
