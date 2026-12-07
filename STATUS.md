@@ -16,7 +16,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 - Last updated: 2026-12-07
 - Integration branch: `claude/parallel-session-workflow-a06a9c`, pushed to `origin/main` at `49aa89f` (`git@github.com:andrey-agenthos/agentic-accounting.git`, GitHub user `andrey-agenthos`). The local `main` branch is old and not in sync.
-- Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 297 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
+- Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 344 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
 
 ## 1. Business slices
 
@@ -48,7 +48,13 @@ Single tracking file for how complete the app is. Updated after every merge or c
 |---|---|---|---|
 | Security: Turnstile, rate limits, headers, pino, Sentry, hash-chained audit | business 23; tech 10 | Stub | merged; `/stub` Turnstile, Sentry and email run on ports/no-op until real keys are set; ZAP baseline and k6 not run |
 | CI workflow, Dockerfiles, Railway config, health endpoint, runbook | tech 10, T-02 | Needs check | merged; api and web Docker images built and run locally; GitHub Actions and Railway never run |
-| Real adapters: Cloudflare R2, VorxOS, Anthropic, Resend, BullMQ/Redis, payment provider | tech 05 | Not started | every external service is a fake or stub today |
+| Cloudflare R2 storage adapter | tech 05, T-14 | Stub | adapter merged, tested against a local S3 fake; `/stub` until a real bucket and keys exist (`STORAGE_DRIVER=r2`); never run against real R2 |
+| VorxOS parser/OCR client + webhook | tech 05 §5.4 | Stub | adapter merged, tested against a local fake; `/stub` until an account exists; request/response shapes are assumptions (listed in the session report) to verify against VorxOS docs |
+| Anthropic matching AI adapter | business 12.4, T-15 | Stub | adapter merged (`AI_DRIVER=anthropic`), tested with a fake client; never called the real API |
+| Redis + BullMQ jobs, worker, SSE pub/sub, rate limiter | tech 05 §5.1, T-20 | Needs check | merged; tested against a real Redis in tests; not run on Railway Redis; worker service not deployed |
+| Resend email adapter + React Email templates | T-13 | In progress | session `resend-adapter` resumed after a usage-limit stop |
+| Stripe billing adapter + webhooks | business 19.4 | In progress | session `stripe-adapter` resumed after a usage-limit stop |
+| Browser verification and web tests | tech 11, 10 | In progress | session `browser-pass`: partial pass committed on `claude/browser-pass-c04371`, resumed; vitest still missing in 4 packages |
 | Fresh visual design, dark theme decision (Q-T-09) | tech 09; business 21 | Not started | |
 | Browser check of all screens, mobile layouts | tech 11 | Not started | |
 | Web tests; vitest in `messages`, `ui`, `api-client` | tech 10 | Not started | |
@@ -97,3 +103,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Invoices part 2 merged (`de5fc6f`); migration renumbered 0011 to 0014; api 297 tests pass; no session in flight |
 | 2026-12-07 | Integration branch pushed to `origin/main` (`49aa89f`); remote was empty; only that branch pushed |
 | 2026-12-07 | Redis adapters on branch claude/redis-adapter-9f373b: BullMQ `Jobs`, worker entrypoint, Redis `EventHub` and `RateLimiter`, selected by `REDIS_URL`; tested on real Redis (Testcontainers). Not yet run against Railway Redis, so BullMQ/Redis stays Stub until then |
+| 2026-12-07 | Fourth wave: R2, Anthropic, VorxOS and Redis adapters merged (api 344 tests pass). Resend, Stripe and browser pass stopped by a usage limit and resumed |
