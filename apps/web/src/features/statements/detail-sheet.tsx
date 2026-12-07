@@ -8,11 +8,12 @@ import { Check, EyeOff, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { decideTransaction, fetchTransaction, listCustomers } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from '../matching/credit-note-picker';
 import { RESOLUTIONS } from './definition';
 import { useCan } from './use-role';
 
 const IN_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'] as const;
-const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE'] as const;
+const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'] as const;
 const NEEDS_CUSTOMER = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE'];
 const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
 const DONE = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
@@ -51,6 +52,8 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
   const { data: line } = useQuery({ queryKey: ['sp', spId, 'line', id], queryFn: () => fetchTransaction(spId, id!), enabled: !!id });
   const [pickClass, setPickClass] = useState<string | undefined>();
   const [pickCustomer, setPickCustomer] = useState<string | undefined>();
+  const [pickNote, setPickNote] = useState<string | undefined>();
+  const notes = useRefundableCreditNotes(spId, !!id && reviewer && pickClass === 'REFUND_OUT');
   const customers = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => listCustomers(spId, { first: 200 }), enabled: !!id && reviewer });
 
   const done = (message?: MessageKey) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); if (message) toast.success(t(message)); };
@@ -133,9 +136,10 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
                   />
                 </Field>
               ) : null}
+              {pickClass === 'REFUND_OUT' ? <CreditNotePicker spId={spId} value={pickNote} onChange={setPickNote} /> : null}
               <Button
-                variant="soft" disabled={decide.isPending || !pickClass || (NEEDS_CUSTOMER.includes(pickClass) && pickClass === 'CUSTOMER_PAYMENT' && !pickCustomer)}
-                onClick={() => decide.mutate({ ...base, action: 'CHOOSE', class: pickClass as (typeof classes)[number], ...(pickCustomer && pickClass && NEEDS_CUSTOMER.includes(pickClass) ? { customer_id: pickCustomer } : {}), remember: true })}
+                variant="soft" disabled={decide.isPending || !pickClass || (pickClass === 'REFUND_OUT' && !pickNote) || (NEEDS_CUSTOMER.includes(pickClass) && pickClass === 'CUSTOMER_PAYMENT' && !pickCustomer)}
+                onClick={() => decide.mutate(pickClass === 'REFUND_OUT' && pickNote ? { ...base, action: 'CHOOSE', class: 'REFUND_OUT', remember: true, allocations: [{ invoice_id: pickNote, amount: refundAmount(line.amount, notes.data?.find((x) => x.note.id === pickNote)?.due) }] } : { ...base, action: 'CHOOSE', class: pickClass as (typeof classes)[number], ...(pickCustomer && pickClass && NEEDS_CUSTOMER.includes(pickClass) ? { customer_id: pickCustomer } : {}), remember: true })}
               >
                 {t('statements.detail_apply')}
               </Button>

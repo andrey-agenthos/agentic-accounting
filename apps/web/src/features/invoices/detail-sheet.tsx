@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { canPay, canSetStatus, isEditable, type InvoiceDetail, type ManualStatus } from '@sp/contracts';
+import { CREDIT_NOTE_REASON, canConvert, canCredit, canPay, canSend, canSetStatus, isEditable, type InvoiceDetail, type ManualStatus } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import {
@@ -7,18 +7,20 @@ import {
   Figure, Money, Sheet, SheetContent, StatusBadge, toast,
 } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { deleteInvoice, deleteInvoicePayment, fetchInvoice, setInvoiceStatus } from '@/api';
+import { Download, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { convertProforma, deleteInvoice, deleteInvoicePayment, duplicateInvoice, fetchInvoice, fetchInvoicePdf, openPdf, saveFormFile, setInvoiceStatus } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { CreditNoteDialog } from './credit-note-dialog';
 import { INVOICE_STATUSES } from './definition';
 import { OverdueBadge } from './overdue-badge';
 import { PayDialog } from './pay-dialog';
 import { ReasonDialog } from './reason-dialog';
+import { SendDialog } from './send-dialog';
 
-type Dialogs = { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | null;
+type Dialogs = { kind: 'send'; mail: 'INVOICE' | 'REMINDER' } | { kind: 'credit' } | { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | null;
 
-export function InvoiceDetailSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void }) {
+export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void; onOpen: (id: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<Dialogs>(null);
@@ -41,9 +43,26 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit }: { spId: string
     onError: fail,
   });
 
+  const convert = useMutation({
+    mutationFn: () => convertProforma(spId, inv!),
+    onSuccess: (created) => { refresh(); toast.success(t('invoices.converted', { number: created.number ?? '' })); onOpen(created.id); },
+    onError: fail,
+  });
+  const duplicate = useMutation({
+    mutationFn: () => duplicateInvoice(spId, inv!.id),
+    onSuccess: (draft) => { refresh(); toast.success(t('invoices.duplicated')); onEdit(draft.id); },
+    onError: fail,
+  });
+  const pdf = useMutation({
+    mutationFn: (mode: 'open' | 'save') => fetchInvoicePdf(spId, inv!.id).then((f) => { if (mode === 'open') openPdf(f); else saveFormFile(f); }),
+    onError: fail,
+  });
+
   const st = inv ? INVOICE_STATUSES[inv.status] : undefined;
   const hasPayments = (inv?.payments.length ?? 0) > 0;
-  const can = (to: ManualStatus) => !!inv && canSetStatus(inv.status, to, hasPayments);
+  const isNote = inv?.type === 'CREDIT_NOTE';
+  const can = (to: ManualStatus) => !!inv && !isNote && canSetStatus(inv.status, to, hasPayments);
+  const overdue = !!inv && inv.overdue_days !== null && canPay(inv.status, inv.type);
   const progress = inv && Number(inv.amount) > 0 ? Math.min(100, (Number(inv.paid_amount) / Number(inv.amount)) * 100) : 0;
   const primary = inv ? primaryAction(inv, can) : undefined;
 
@@ -54,15 +73,22 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit }: { spId: string
           <SheetContent
             title={<Figure>{inv.number ?? t('invoices.number_draft')}</Figure>}
             description={inv.customer}
-            actions={isEditable(inv.status, hasPayments) ? <Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(inv.id)}><Pencil /></Button> : undefined}
+            actions={!isNote && isEditable(inv.status, hasPayments, inv.credited_amount) ? <Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(inv.id)}><Pencil /></Button> : undefined}
             footer={
               <>
+                {inv.status !== 'DRAFT' ? <Button variant="secondary" size="icon" aria-label={t('invoices.action_pdf')} disabled={pdf.isPending} onClick={() => pdf.mutate('save')}><Download /></Button> : null}
                 {primary ? (
                   <Button className="flex-1" disabled={change.isPending} onClick={() => (primary.kind === 'pay' ? setDialog({ kind: 'pay' }) : change.mutate(primary.status))}>{t(primary.label)}</Button>
                 ) : null}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild><Button variant="secondary" size="icon" aria-label={t('common.more')}><MoreHorizontal /></Button></DropdownMenuTrigger>
                   <DropdownMenuContent>
+                    {canSend(inv.status) ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'send', mail: 'INVOICE' })}>{t('invoices.action_send')}</DropdownMenuItem> : null}
+                    {overdue ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'send', mail: 'REMINDER' })}>{t('invoices.action_reminder')}</DropdownMenuItem> : null}
+                    {canConvert(inv.status, inv.type) ? <DropdownMenuItem onSelect={() => convert.mutate()}>{t('invoices.action_convert')}</DropdownMenuItem> : null}
+                    {canCredit(inv.status, inv.type) ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'credit' })}>{t('invoices.action_credit')}</DropdownMenuItem> : null}
+                    <DropdownMenuItem onSelect={() => duplicate.mutate()}>{t('invoices.action_duplicate')}</DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     {can('SENT') && primary?.label !== 'invoices.detail_mark_sent' ? <DropdownMenuItem onSelect={() => change.mutate('SENT')}>{t('invoices.detail_mark_sent')}</DropdownMenuItem> : null}
                     {canPay(inv.status, inv.type) && primary?.kind !== 'pay' ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'pay' })}>{t('invoices.detail_mark_paid')}</DropdownMenuItem> : null}
                     {can('ISSUED') && inv.status !== 'DRAFT' ? <DropdownMenuItem onSelect={() => change.mutate('ISSUED')}>{t('invoices.detail_reopen')}</DropdownMenuItem> : null}
@@ -83,6 +109,8 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit }: { spId: string
               <div className="flex items-end justify-between gap-3">
                 <div>
                   <div className="text-[28px] font-semibold leading-none tracking-tight"><Money amount={inv.amount} currency={inv.currency} /></div>
+                  {Number(inv.credited_amount) > 0 ? <div className="mt-1.5 text-[12.5px] text-fg-muted">{t('invoices.net_amount')}: <Money amount={inv.net_amount} currency={inv.currency} /></div> : null}
+                  {isNote && Number(inv.refund_due) > 0 ? <div className="mt-1.5 text-[13px] font-medium">{t('invoices.refund_due')}: <Money amount={inv.refund_due} currency={inv.currency} /></div> : null}
                   {inv.amount_bam && inv.currency !== 'BAM' ? <div className="mt-1.5 text-[12.5px] text-fg-muted">≈ <Money amount={inv.amount_bam} currency="BAM" /></div> : null}
                 </div>
                 <div className="flex flex-col items-end gap-1.5">
@@ -108,7 +136,10 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit }: { spId: string
                 <DetailRow label={t('invoices.detail_issued')}><DateText value={inv.issued_at} /></DetailRow>
                 <DetailRow label={t('invoices.detail_due')}><DateText value={inv.due_at} /></DetailRow>
                 {inv.paid_at ? <DetailRow label={t('invoices.detail_paid_on')}><DateText value={inv.paid_at} /></DetailRow> : null}
-                {inv.status_reason ? <DetailRow label={t('invoices.detail_reason')}>{inv.status_reason}</DetailRow> : null}
+                {inv.status_reason ? <DetailRow label={t('invoices.detail_reason')}>{inv.status_reason === CREDIT_NOTE_REASON ? t('invoices.credited_by_note') : inv.status_reason}</DetailRow> : null}
+                {inv.converted_invoice ? <DetailRow label={t('invoice_type.INVOICE')}><LinkButton onClick={() => onOpen(inv.converted_invoice!.id)}>{t('invoices.converted_to', { number: inv.converted_invoice.number ?? '' })}</LinkButton></DetailRow> : null}
+                {inv.proforma ? <DetailRow label={t('invoice_type.PROFORMA')}><LinkButton onClick={() => onOpen(inv.proforma!.id)}>{t('invoices.converted_from', { number: inv.proforma.number ?? '' })}</LinkButton></DetailRow> : null}
+                {inv.credit_of ? <DetailRow label={t('invoices.credit_of')}><LinkButton onClick={() => onOpen(inv.credit_of!.id)}>{inv.credit_of.number ?? ''}</LinkButton></DetailRow> : null}
               </dl>
             </DetailSection>
             <DetailSection title={t('invoices.detail_lines')}>
@@ -152,10 +183,43 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit }: { spId: string
                 )}
               </DetailSection>
             ) : null}
+            {inv.credit_notes.length > 0 ? (
+              <DetailSection title={t('invoices.credit_notes')}>
+                <ul className="flex flex-col divide-y divide-line">
+                  {inv.credit_notes.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-[13.5px]">
+                      <LinkButton onClick={() => onOpen(c.id)}>{c.number ?? ''}</LinkButton>
+                      {c.amount ? <Money amount={c.amount} currency={inv.currency} /> : null}
+                    </li>
+                  ))}
+                </ul>
+              </DetailSection>
+            ) : null}
+            {inv.status !== 'DRAFT' ? (
+              <DetailSection title={t('invoices.emails')}>
+                {inv.emails.length === 0 ? (
+                  <p className="text-[13px] text-fg-muted">{t('invoices.emails_none')}</p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-line">
+                    {inv.emails.map((m) => (
+                      <li key={m.id} className="py-2 text-[13.5px]">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="min-w-0 truncate">{m.to.join(', ')}</span>
+                          <StatusBadge tone={m.status === 'SENT' ? 'success' : 'danger'}>{t(`invoices.email_status.${m.status}` as MessageKey)}</StatusBadge>
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-fg-faint">{t(`invoices.email_kind.${m.kind}` as MessageKey)} · <DateText value={m.at.slice(0, 10)} /></div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </DetailSection>
+            ) : null}
             {inv.notes ? <DetailSection title={t('invoices.detail_notes')}><p className="whitespace-pre-wrap text-[13.5px]">{inv.notes}</p></DetailSection> : null}
           </SheetContent>
         ) : null}
       </Sheet>
+      <SendDialog spId={spId} invoice={inv && dialog?.kind === 'send' ? inv : null} kind={dialog?.kind === 'send' ? dialog.mail : 'INVOICE'} onClose={() => setDialog(null)} />
+      <CreditNoteDialog spId={spId} invoice={inv && dialog?.kind === 'credit' ? inv : null} onClose={() => setDialog(null)} onCreated={onOpen} />
       <PayDialog spId={spId} invoice={inv && dialog?.kind === 'pay' ? inv : null} onClose={() => setDialog(null)} />
       <ReasonDialog spId={spId} invoice={inv && dialog?.kind === 'reason' ? inv : null} target={dialog?.kind === 'reason' ? dialog.target : 'CANCELLED'} onClose={() => setDialog(null)} />
       <ConfirmDialog
@@ -182,6 +246,10 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit }: { spId: string
       />
     </>
   );
+}
+
+function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={onClick}>{children}</button>;
 }
 
 /** The main footer action by state (business 17.1.4): issue a draft, send an issued one, collect on an open one. */

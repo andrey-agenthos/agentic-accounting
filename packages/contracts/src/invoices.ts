@@ -7,11 +7,14 @@ import { defineOperation } from './operation';
 
 const msg = (k: MessageKey) => ({ message: k });
 
-export const INVOICE_TYPES = ['INVOICE', 'PROFORMA'] as const;
+export const INVOICE_TYPES = ['INVOICE', 'PROFORMA', 'CREDIT_NOTE'] as const;
 export type InvoiceType = (typeof INVOICE_TYPES)[number];
-export const INVOICE_STATUS_VALUES = ['DRAFT', 'ISSUED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'DECLINED', 'CANCELLED'] as const;
+export const INVOICE_STATUS_VALUES = ['DRAFT', 'ISSUED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'DECLINED', 'CANCELLED', 'CONVERTED', 'EXPIRED'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUS_VALUES)[number];
 export const INVOICE_SOURCES = ['CREATED', 'UPLOADED'] as const;
+export const INVOICE_TEMPLATE_VALUES = ['classic', 'modern'] as const;
+/** The `status_reason` of an invoice that a credit note cancelled (shown "Stornirano knjižnim odobrenjem"). */
+export const CREDIT_NOTE_REASON = 'CREDIT_NOTE';
 
 /** Open = still expecting money; only these can be overdue (business 17.1.2). */
 export const OPEN_INVOICE_STATUSES: readonly InvoiceStatus[] = ['ISSUED', 'SENT', 'PARTIALLY_PAID'];
@@ -23,6 +26,7 @@ export type ManualStatus = (typeof MANUAL_STATUSES)[number];
 /** Allowed hand transitions (business 17.1.2), shared by the server and the status dropdown. */
 export function canSetStatus(from: InvoiceStatus, to: ManualStatus, hasPayments: boolean): boolean {
   if (hasPayments) return false;
+  if (from === 'CONVERTED' || from === 'EXPIRED') return false;
   switch (to) {
     case 'ISSUED': return from === 'DRAFT' || from === 'CANCELLED' || from === 'DECLINED';
     case 'SENT': return from === 'ISSUED';
@@ -32,8 +36,15 @@ export function canSetStatus(from: InvoiceStatus, to: ManualStatus, hasPayments:
 }
 /** Payments can be recorded on an open invoice (a PROFORMA never takes payments). */
 export const canPay = (status: InvoiceStatus, type: InvoiceType): boolean => type === 'INVOICE' && OPEN_INVOICE_STATUSES.includes(status);
+/** A credit note corrects an issued, sent, partly paid or paid invoice (business 17.2.5a). */
+export const canCredit = (status: InvoiceStatus, type: InvoiceType): boolean => type === 'INVOICE' && ['ISSUED', 'SENT', 'PARTIALLY_PAID', 'PAID'].includes(status);
+/** Only a proforma that is issued or sent turns into an invoice, once (AC-17.2.5). */
+export const canConvert = (status: InvoiceStatus, type: InvoiceType): boolean => type === 'PROFORMA' && (status === 'ISSUED' || status === 'SENT');
+/** A document that can be emailed: anything issued; never a draft (it has no number). */
+export const canSend = (status: InvoiceStatus): boolean => status !== 'DRAFT';
 /** Lines of an invoice with payments are never edited in place (business 17.1.2). */
-export const isEditable = (status: InvoiceStatus, hasPayments: boolean): boolean => !hasPayments && ['DRAFT', 'ISSUED', 'SENT'].includes(status);
+export const isEditable = (status: InvoiceStatus, hasPayments: boolean, creditedAmount = '0.00'): boolean =>
+  !hasPayments && Number(creditedAmount) === 0 && ['DRAFT', 'ISSUED', 'SENT'].includes(status);
 
 /** The CBBH currency-board peg; other currencies have no fixed rate, so no BAM figure (display only). */
 export const EUR_BAM_RATE = '1.95583';
@@ -49,8 +60,10 @@ export const InvoiceLineInputSchema = z.object({
   unit_price: price,
 });
 
+/** A credit note is created from an invoice (`invoices.create_credit_note`), never from the form. */
+export const DOCUMENT_INPUT_TYPES = ['INVOICE', 'PROFORMA'] as const;
 const InvoiceFieldsSchema = z.object({
-  type: z.enum(INVOICE_TYPES).default('INVOICE'),
+  type: z.enum(DOCUMENT_INPUT_TYPES).default('INVOICE'),
   customer_id: IdSchema,
   /** Optional: auto-assigned on issuing (business 17.2.2). */
   number: z.string().trim().max(40).optional(),
@@ -59,6 +72,11 @@ const InvoiceFieldsSchema = z.object({
   currency: CurrencySchema.optional(),
   income_column: z.enum(INCOME_COLUMNS).optional(),
   language: z.enum(['ba', 'en']).optional(),
+  /** Per-invoice override of the SP's template and colour (business 17.2.4); omit to follow the SP setting. */
+  template: z.enum(INVOICE_TEMPLATE_VALUES).nullish(),
+  accent_color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullish(),
+  /** The SP bank account printed on the document; default by customer type. */
+  payment_account_id: IdSchema.nullish(),
   notes: z.string().trim().max(2000).optional(),
   fiscal_receipt_number: z.string().trim().max(60).optional(),
   lines: z.array(InvoiceLineInputSchema).min(1, msg('invoice_form.err_lines')).max(100),
@@ -103,6 +121,9 @@ export const InvoiceRowSchema = z.object({
   /** Whole days past the due date for an open invoice, else null (the red overlay badge, business 17.1.2). */
   overdue_days: z.number().int().nullable(),
   source: z.enum(INVOICE_SOURCES),
+  /** Sum of the credit notes issued against this invoice; `amount − credited_amount` is its net (business 17.2.5a). */
+  credited_amount: MoneyStringSchema,
+  credit_of_invoice_id: IdSchema.nullable(),
   version: z.number().int(),
 });
 export type InvoiceRow = z.infer<typeof InvoiceRowSchema>;
@@ -118,7 +139,34 @@ export const InvoiceLineSchema = z.object({
 export const InvoicePaymentSchema = z.object({ id: IdSchema, paid_on: z.string(), amount: MoneyStringSchema, source: z.enum(['MANUAL', 'STATEMENT']) });
 export type InvoicePayment = z.infer<typeof InvoicePaymentSchema>;
 
+export const InvoiceEmailSchema = z.object({
+  id: IdSchema,
+  kind: z.enum(['INVOICE', 'REMINDER']),
+  to: z.array(z.string()),
+  cc: z.array(z.string()),
+  subject: z.string(),
+  status: z.enum(['SENT', 'FAILED', 'BOUNCED']),
+  at: z.string(),
+});
+export type InvoiceEmail = z.infer<typeof InvoiceEmailSchema>;
+export const InvoiceLinkSchema = z.object({ id: IdSchema, number: z.string().nullable(), amount: MoneyStringSchema.optional() });
+export type InvoiceLink = z.infer<typeof InvoiceLinkSchema>;
+
 export const InvoiceDetailSchema = InvoiceRowSchema.extend({
+  template: z.enum(INVOICE_TEMPLATE_VALUES).nullable(),
+  accent_color: z.string().nullable(),
+  payment_account_id: IdSchema.nullable(),
+  /** Proforma → the invoice it became; invoice → the proforma it came from. */
+  converted_invoice: InvoiceLinkSchema.nullable(),
+  proforma: InvoiceLinkSchema.nullable(),
+  /** Credit note → the invoice it corrects. */
+  credit_of: InvoiceLinkSchema.nullable(),
+  credit_notes: z.array(InvoiceLinkSchema),
+  /** `amount − credited_amount`. */
+  net_amount: MoneyStringSchema,
+  /** Credit note: what must go back to the customer ("Za povrat"), 0 when nothing was paid or it was refunded. */
+  refund_due: MoneyStringSchema,
+  emails: z.array(InvoiceEmailSchema),
   income_column: z.enum(INCOME_COLUMNS),
   language: z.enum(['ba', 'en']),
   notes: z.string().nullable(),
@@ -190,4 +238,85 @@ export const invoicesDeletePayment = defineOperation({
 export const invoicesDelete = defineOperation({
   name: 'invoices.delete', method: 'DELETE', path: '/sp/:spId/invoices/:id', scope: 'sp', permission: 'invoices:delete',
   params: InvoiceParamsSchema, output: OkSchema, read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.deleted'],
+});
+
+/* ---------------- numbering, convert, duplicate, credit notes, PDF, email (business 17.2) ---------------- */
+
+export const InvoiceNextNumberSchema = z.object({ type: z.enum(INVOICE_TYPES).default('INVOICE'), issued_at: date });
+export const InvoiceNextNumberOutputSchema = z.object({ number: z.string() });
+export const invoicesNextNumber = defineOperation({
+  name: 'invoices.next_number', method: 'POST', path: '/sp/:spId/invoices/next-number', scope: 'sp', permission: 'invoices:read',
+  params: SpParamsSchema, body: InvoiceNextNumberSchema, output: InvoiceNextNumberOutputSchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'],
+});
+
+/** "Napravi fakturu": copies a proforma into a new invoice and links both ways (AC-17.2.5). */
+export const InvoiceConvertSchema = z.object({
+  expected_version: z.number().int().min(1),
+  issued_at: date.optional(),
+  due_at: date.optional(),
+});
+export const invoicesConvert = defineOperation({
+  name: 'invoices.convert', method: 'POST', path: '/sp/:spId/invoices/:id/convert', scope: 'sp', permission: 'invoices:write',
+  params: InvoiceParamsSchema, body: InvoiceConvertSchema, output: InvoiceDetailSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.converted'],
+});
+
+/** Copies customer, lines and currency into a new draft with today's dates (business 17.2.1). */
+export const invoicesDuplicate = defineOperation({
+  name: 'invoices.duplicate', method: 'POST', path: '/sp/:spId/invoices/:id/duplicate', scope: 'sp', permission: 'invoices:write',
+  params: InvoiceParamsSchema, output: InvoiceDetailSchema, read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.created'],
+});
+
+/** Knjižno odobrenje: the whole invoice (omit `lines`) or chosen lines and amounts, never above what is still creditable. */
+export const CreditNoteInputSchema = z.object({
+  issued_at: date,
+  lines: z.array(InvoiceLineInputSchema).min(1, msg('invoice_form.err_lines')).max(100).optional(),
+  reason: z.string().trim().max(500).optional(),
+  expected_version: z.number().int().min(1),
+});
+export const invoicesCreateCreditNote = defineOperation({
+  name: 'invoices.create_credit_note', method: 'POST', path: '/sp/:spId/invoices/:id/credit-notes', scope: 'sp', permission: 'invoices:write',
+  params: InvoiceParamsSchema, body: CreditNoteInputSchema, output: InvoiceDetailSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.credit_note_created'],
+});
+
+export const InvoicePdfSchema = z.object({ filename: z.string(), content_type: z.literal('application/pdf'), data_base64: z.string() });
+export type InvoicePdf = z.infer<typeof InvoicePdfSchema>;
+export const invoicesPdf = defineOperation({
+  name: 'invoices.pdf', method: 'GET', path: '/sp/:spId/invoices/:id/pdf', scope: 'sp', permission: 'invoices:read',
+  params: InvoiceParamsSchema, output: InvoicePdfSchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'],
+});
+/** "Pregled PDF" from the form (a draft that is not saved) and the live preview in the settings (a sample invoice). */
+export const InvoicePreviewSchema = z.object({
+  draft: InvoiceFieldsSchema.optional(),
+  template: z.enum(INVOICE_TEMPLATE_VALUES).optional(),
+  accent_color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  language: z.enum(['ba', 'en']).optional(),
+});
+export const invoicesPreviewPdf = defineOperation({
+  name: 'invoices.preview_pdf', method: 'POST', path: '/sp/:spId/invoices/preview-pdf', scope: 'sp', permission: 'invoices:read',
+  params: SpParamsSchema, body: InvoicePreviewSchema, output: InvoicePdfSchema, read: true, errors: ['VALIDATION_FAILED', 'NOT_FOUND', 'FORBIDDEN'],
+});
+
+export const INVOICE_EMAIL_KINDS = ['INVOICE', 'REMINDER'] as const;
+const emailAddress = z.string().trim().toLowerCase().email(msg('invoice_send.err_email'));
+export const InvoiceSendSchema = z.object({
+  kind: z.enum(INVOICE_EMAIL_KINDS).default('INVOICE'),
+  to: z.array(emailAddress).min(1, msg('invoice_send.err_email')).max(5),
+  cc: z.array(emailAddress).max(5).default([]),
+  subject: z.string().trim().min(1, msg('common.required')).max(200),
+  message: z.string().trim().min(1, msg('common.required')).max(5000),
+  expected_version: z.number().int().min(1),
+});
+export const invoicesSend = defineOperation({
+  name: 'invoices.send', method: 'POST', path: '/sp/:spId/invoices/:id/send', scope: 'sp', permission: 'invoices:write',
+  params: InvoiceParamsSchema, body: InvoiceSendSchema, output: InvoiceDetailSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'EMAIL_QUOTA_EXCEEDED', 'EMAIL_FAILED', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.sent'],
+});
+export type InvoiceSendDefaults = z.infer<typeof InvoiceSendDefaultsSchema>;
+export const InvoiceSendDefaultsSchema = z.object({ to: z.array(z.string()), subject: z.string(), message: z.string(), remaining_quota: z.number().int().nullable() });
+export const invoicesSendDefaults = defineOperation({
+  name: 'invoices.send_defaults', method: 'POST', path: '/sp/:spId/invoices/:id/send-defaults', scope: 'sp', permission: 'invoices:read',
+  params: InvoiceParamsSchema, body: z.object({ kind: z.enum(INVOICE_EMAIL_KINDS).default('INVOICE') }), output: InvoiceSendDefaultsSchema, read: true,
+  errors: ['NOT_FOUND', 'FORBIDDEN'],
 });

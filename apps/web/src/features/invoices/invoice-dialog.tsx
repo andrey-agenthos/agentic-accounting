@@ -4,14 +4,18 @@ import { addMoney, mulMoney, parseMoneyInput } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Combobox, DatePicker, Dialog, DialogContent, Field, Input, Money, Select, Skeleton, Textarea, toast } from '@sp/ui';
+import { INVOICE_TEMPLATES } from '@sp/contracts';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { fetchCustomerOptions, fetchInvoice, saveInvoice } from '@/api';
+import { fetchCustomerOptions, fetchInvoice, fetchNextInvoiceNumber, fetchSpBankAccounts, openPdf, previewInvoicePdf, saveInvoice } from '@/api';
 import { addDaysIso, todayIso } from '@/shared/dates';
 import { detailToForm, emptyInvoiceForm, formToInput } from './form';
 
+/** Radix Select has no empty item value; this stands for "follow the settings / default" and maps to `''` in the form. */
+const AUTO = 'auto';
 const CURRENCIES = [{ value: 'BAM', label: 'KM' }, { value: 'EUR', label: 'EUR' }, { value: 'USD', label: 'USD' }];
 const dot = (v: string) => (v || '0').replace(',', '.');
 const safeQty = (v: string) => (/^\d+(\.\d+)?$/.test(dot(v)) ? dot(v) : '0');
@@ -21,11 +25,36 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
   const t = useT();
   const qc = useQueryClient();
   const { data: customers = [] } = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => fetchCustomerOptions(spId) });
-  const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<InvoiceForm>({ resolver: zodResolver(InvoiceFormSchema), defaultValues: initial });
-  const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
+  const { control, register, handleSubmit, getValues, setError, setValue, formState: { errors } } = useForm<InvoiceForm>({ resolver: zodResolver(InvoiceFormSchema), defaultValues: initial });
+  const { fields, append, remove, move } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
   const currency = useWatch({ control, name: 'currency' }) ?? 'BAM';
   const total = addMoney('0.00', ...lines.map((l) => mulMoney(safePrice(l.unit_price), safeQty(l.qty))));
+  const type = useWatch({ control, name: 'type' }) ?? 'INVOICE';
+  const issuedAt = useWatch({ control, name: 'issued_at' });
+  const dueAt = useWatch({ control, name: 'due_at' });
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const customer = customers.find((c) => c.id === customerId);
+  const { data: banks } = useQuery({ queryKey: ['sp', spId, 'bank-accounts'], queryFn: () => fetchSpBankAccounts(spId) });
+  const accounts = (banks?.rows ?? []).filter((b) => b.is_active);
+
+  /** A new document starts with the next free number; typing over it wins and is never replaced silently. */
+  const touched = useRef(!!initial.number);
+  useEffect(() => {
+    if (id || touched.current || !issuedAt) return;
+    let live = true;
+    void fetchNextInvoiceNumber(spId, type, issuedAt).then((n) => { if (live && !touched.current) setValue('number', n); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [spId, id, type, issuedAt, setValue]);
+
+  const preview = useMutation({
+    mutationFn: () => {
+      const input = formToInput(getValues(), false);
+      return previewInvoicePdf(spId, { draft: input, ...(input.template ? { template: input.template } : {}), ...(input.language ? { language: input.language } : {}) });
+    },
+    onSuccess: openPdf,
+    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+  });
   const err = (m: string | undefined) => (m ? t(m as MessageKey) : undefined);
 
   /** Choosing a customer prefills currency and due date from their defaults (business 17.2.1). */
@@ -46,6 +75,11 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
     },
     onError: (e) => {
       if (!(e instanceof ApiError)) return toast.error(t('errors.INTERNAL'));
+      if (e.code === 'INVOICE_NUMBER_TAKEN') {
+        const p = e.params as { number?: string; suggested?: string } | undefined;
+        if (p?.suggested) setValue('number', p.suggested);
+        return toast.error(t('invoice_form.number_taken', { number: p?.number ?? '', suggested: p?.suggested ?? '' }));
+      }
       if (e.fieldErrors) {
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof InvoiceForm, { message: key });
         return;
@@ -66,6 +100,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
             <div className="mr-auto text-[13px] text-fg-muted max-sm:hidden">
               {t('invoice_form.total')}: <span className="text-[15px] font-semibold text-fg"><Money amount={total} currency={currency} /></span>
             </div>
+            <Button variant="ghost" disabled={preview.isPending} onClick={() => preview.mutate()}><Eye />{t('invoice_form.preview_pdf')}</Button>
             {id ? (
               <Button disabled={save.isPending} onClick={() => void submit(false)()}>{t('invoice_form.save')}</Button>
             ) : (
@@ -78,6 +113,17 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
         }
       >
         <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('invoice_form.type')}>
+              <Controller control={control} name="type" render={({ field }) => (
+                <Select value={field.value ?? 'INVOICE'} onValueChange={field.onChange}
+                  options={(['INVOICE', 'PROFORMA'] as const).map((v) => ({ value: v, label: t(`invoice_type.${v}` as MessageKey) }))} />
+              )} />
+            </Field>
+            <Field label={t('invoice_form.number')} hint={t('invoice_form.number_hint')} error={err(errors.number?.message)}>
+              <Input className="font-figures" {...register('number', { onChange: () => { touched.current = true; } })} />
+            </Field>
+          </div>
           <div className="grid grid-cols-[1fr_7rem] gap-3">
             <Field label={t('invoice_form.customer')} error={err(errors.customer_id?.message)}>
               <Controller
@@ -103,33 +149,60 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
             <Field label={t('invoice_form.issued')}>
               <Controller control={control} name="issued_at" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('filter.from')} />} />
             </Field>
-            <Field label={t('invoice_form.due')} error={err(errors.due_at?.message)}>
+            <Field label={t('invoice_form.due')} error={err(errors.due_at?.message)} hint={issuedAt && dueAt === issuedAt ? t('invoice_form.due_same_day') : undefined}>
               <Controller control={control} name="due_at" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('filter.to')} />} />
             </Field>
           </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label={t('invoice_form.payment_account')}>
+              <Controller control={control} name="payment_account_id" render={({ field }) => (
+                <Select value={field.value || AUTO} onValueChange={(v) => field.onChange(v === AUTO ? '' : v)}
+                  options={[{ value: AUTO, label: t('invoice_form.payment_account_default') }, ...accounts.map((b) => ({ value: b.id, label: `${b.bank_name ?? ''} ${b.account_number}`.trim() }))]} />
+              )} />
+            </Field>
+            <Field label={t('invoice_form.language')}>
+              <Controller control={control} name="language" render={({ field }) => (
+                <Select value={field.value ?? 'ba'} onValueChange={field.onChange} options={(['ba', 'en'] as const).map((v) => ({ value: v, label: t(`settings.language.${v}` as MessageKey) }))} />
+              )} />
+            </Field>
+            <Field label={t('invoice_form.template')}>
+              <Controller control={control} name="template" render={({ field }) => (
+                <Select value={field.value || AUTO} onValueChange={(v) => field.onChange(v === AUTO ? '' : v)}
+                  options={[{ value: AUTO, label: t('invoice_form.template_follow') }, ...INVOICE_TEMPLATES.map((v) => ({ value: v, label: t(`settings.template.${v}` as MessageKey) }))]} />
+              )} />
+            </Field>
+          </div>
+          {customer?.type === 'DOMESTIC_PERSON' ? (
+            <Field label={t('invoice_form.fiscal')}><Input {...register('fiscal_receipt_number')} /></Field>
+          ) : null}
 
           <div className="flex flex-col gap-2">
             <div className="text-[12px] font-medium text-fg-muted">{t('invoice_form.lines')}</div>
             {fields.map((f, i) => (
               <div key={f.id} className="rounded-md border border-line bg-subtle p-3">
-                <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_80px_110px_auto]">
+                <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_80px_80px_110px_auto]">
                   <Field label={t('invoice_form.description')} error={err(errors.lines?.[i]?.description?.message)} className="col-span-2 sm:col-span-1">
                     <Input {...register(`lines.${i}.description`)} />
                   </Field>
                   <Field label={t('invoice_form.qty')} error={err(errors.lines?.[i]?.qty?.message)}>
                     <Input inputMode="decimal" className="text-right font-figures" {...register(`lines.${i}.qty`)} />
                   </Field>
+                  <Field label={t('invoice_form.unit')}>
+                    <Input maxLength={20} {...register(`lines.${i}.unit`)} />
+                  </Field>
                   <Field label={t('invoice_form.unit_price')} error={err(errors.lines?.[i]?.unit_price?.message)}>
                     <Input inputMode="decimal" className="text-right font-figures" placeholder="0,00" {...register(`lines.${i}.unit_price`)} />
                   </Field>
                   <div className="flex items-end max-sm:col-span-2 max-sm:justify-end">
+                    <Button variant="ghost" size="icon" aria-label={t('invoice_form.move_up')} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp /></Button>
+                    <Button variant="ghost" size="icon" aria-label={t('invoice_form.move_down')} disabled={i === fields.length - 1} onClick={() => move(i, i + 1)}><ArrowDown /></Button>
                     <Button variant="ghost" size="icon" aria-label={t('common.remove')} disabled={fields.length === 1} onClick={() => remove(i)}><Trash2 /></Button>
                   </div>
                 </div>
               </div>
             ))}
             {errors.lines?.message ? <p className="text-[12px] text-danger">{err(errors.lines.message)}</p> : null}
-            <Button variant="soft" size="sm" className="self-start" onClick={() => append({ description: '', qty: '1', unit_price: '' })}><Plus />{t('invoice_form.add_line')}</Button>
+            <Button variant="soft" size="sm" className="self-start" onClick={() => append({ description: '', qty: '1', unit: '', unit_price: '' })}><Plus />{t('invoice_form.add_line')}</Button>
           </div>
 
           <Field label={t('invoice_form.note')}>

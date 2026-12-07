@@ -9,7 +9,7 @@ type Raw = Record<string, unknown>;
 const n2 = (v: unknown): string => (Math.round(Number(v ?? 0) * 100) / 100).toFixed(2);
 const UNPAID = sql`i.type = 'INVOICE' AND i.status IN ('ISSUED','SENT','PARTIALLY_PAID')`;
 /** Remaining receivable in BAM; foreign invoices at their issue-date value, proportionally (business 7.2). */
-const REMAINING = sql`CASE WHEN i.currency = 'BAM' THEN i.total - i.paid_amount WHEN i.total > 0 THEN round(coalesce(i.total_bam, 0) * (i.total - i.paid_amount) / i.total, 2) ELSE 0 END`;
+const REMAINING = sql`CASE WHEN i.currency = 'BAM' THEN greatest(i.total - i.credited_amount - i.paid_amount, 0) WHEN i.total > 0 THEN round(coalesce(i.total_bam, 0) * greatest(i.total - i.credited_amount - i.paid_amount, 0) / i.total, 2) ELSE 0 END`;
 
 /**
  * The SP dashboard (business 7): read-only, and every figure uses the sources of the dedicated screens (income book,
@@ -54,7 +54,7 @@ export class DashboardService {
 
     /* ---- receivables ---- */
     const open = (await tx.execute(sql`
-      SELECT i.id, i.number, c.name AS customer, i.currency, (i.total - i.paid_amount) AS remaining, ${REMAINING} AS remaining_bam, i.due_date::text AS due
+      SELECT i.id, i.number, c.name AS customer, i.currency, greatest(i.total - i.credited_amount - i.paid_amount, 0) AS remaining, ${REMAINING} AS remaining_bam, i.due_date::text AS due
       FROM invoice i JOIN customer c ON c.id = i.customer_id WHERE i.sp_id = ${spId} AND ${UNPAID} ORDER BY i.due_date, i.id`)).rows as Raw[];
     const late = (r: Raw) => Math.max(0, daysBetween(String(r['due']), today));
     const bucket = (pred: (d: number) => boolean) => n2(open.filter((r) => pred(late(r))).reduce((a, r) => a + Number(r['remaining_bam']), 0));

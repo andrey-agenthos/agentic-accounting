@@ -9,6 +9,7 @@ const decimal = z.string().regex(/^\d+([.,]\d{1,2})?$/, msg('invoice_form.err_pr
 export const InvoiceLineFormSchema = z.object({
   description: z.string().trim().min(1, msg('invoice_form.err_description')),
   qty: z.string().regex(/^\d+([.,]\d{1,3})?$/, msg('invoice_form.err_qty')).refine((v) => Number(v.replace(',', '.')) > 0, msg('invoice_form.err_qty')),
+  unit: z.string().trim().max(20).optional(),
   unit_price: decimal,
 });
 
@@ -19,6 +20,15 @@ export const InvoiceFormSchema = z
     due_at: z.string().min(1),
     currency: z.enum(['BAM', 'EUR', 'USD']).optional(),
     note: z.string().optional(),
+    /** Invoices part 2 (business 17.2): all optional so the existing form values stay valid. */
+    type: z.enum(['INVOICE', 'PROFORMA']).optional(),
+    number: z.string().trim().max(40).optional(),
+    language: z.enum(['ba', 'en']).optional(),
+    /** `''` follows the SP setting. */
+    template: z.enum(['', 'classic', 'modern']).optional(),
+    /** `''` is the default account of the customer type. */
+    payment_account_id: z.string().optional(),
+    fiscal_receipt_number: z.string().trim().max(60).optional(),
     lines: z.array(InvoiceLineFormSchema).min(1, msg('invoice_form.err_lines')),
   })
   .refine((v) => v.due_at >= v.issued_at, { ...msg('invoice_form.err_due'), path: ['due_at'] });

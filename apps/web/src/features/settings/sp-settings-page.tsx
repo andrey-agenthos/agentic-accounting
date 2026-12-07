@@ -4,12 +4,12 @@ import {
 } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Checkbox, ConfirmDialog, DateText, Field, Input, Money, Select, Switch, Textarea, toast } from '@sp/ui';
+import { Button, Checkbox, ConfirmDialog, DateText, Field, FileDrop, Input, Money, Select, Switch, Textarea, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
-import { addSpFee, endSp, fetchSp, fetchSpSettings, removeSpFee, saveSpSettings } from '@/api';
+import { addSpFee, endSp, fetchSp, fetchSpSettings, fileToBlob, previewInvoicePdf, removeSpFee, saveSpSettings } from '@/api';
 import { useCan } from '../statements/use-role';
 import { BankAccounts } from './bank-accounts';
 import { Card, TabbedPage, errorText, useErrorToast } from './common';
@@ -17,8 +17,42 @@ import { DataCard } from './data-card';
 
 type Form = z.input<typeof SpSettingsFormSchema>;
 
+const ACCENT_PRESETS = ['#1f4e8c', '#0f766e', '#15803d', '#b45309', '#b91c1c', '#7c3aed', '#be185d', '#374151'] as const;
+const LOGO_MAX_BYTES = 200 * 1024;
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** The unsaved template, colour and language rendered by the server on a sample invoice (business 17.2.4). */
+function TemplatePreview({ spId, template, accent, language }: { spId: string; template: 'classic' | 'modern'; accent: string; language: 'ba' | 'en' }) {
+  const t = useT();
+  const [url, setUrl] = useState<string>();
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let live = true;
+    let made: string | undefined;
+    setLoading(true);
+    const timer = setTimeout(() => {
+      previewInvoicePdf(spId, { template, language, ...(HEX.test(accent) ? { accent_color: accent } : {}) })
+        .then((f) => { if (!live) return; made = URL.createObjectURL(fileToBlob(f)); setUrl(made); })
+        .catch(() => undefined)
+        .finally(() => live && setLoading(false));
+    }, 500);
+    return () => { live = false; clearTimeout(timer); if (made) URL.revokeObjectURL(made); };
+  }, [spId, template, accent, language]);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-[12px] font-medium text-fg-muted">{t('settings.preview_title')}</div>
+      <div className="relative h-[520px] overflow-hidden rounded-md border border-line bg-subtle">
+        {url ? <iframe title={t('settings.preview_title')} src={url} className="size-full" /> : null}
+        {loading ? <div className="absolute inset-0 grid place-items-center bg-surface/60 text-[13px] text-fg-muted">{t('settings.preview_loading')}</div> : null}
+      </div>
+    </div>
+  );
+}
+
 const toForm = (s: SpSettings): Form => ({
-  invoice_number_pattern: s.invoice_number_pattern, payment_terms_days: s.payment_terms_days, default_income_column: s.default_income_column, template: s.template,
+  invoice_number_pattern: s.invoice_number_pattern, proforma_number_pattern: s.proforma_number_pattern, credit_note_number_pattern: s.credit_note_number_pattern,
+  number_width: s.number_width, number_reset_yearly: s.number_reset_yearly, logo: s.logo ?? '', show_bam_equivalent: s.show_bam_equivalent, show_payment_reference: s.show_payment_reference,
+  payment_terms_days: s.payment_terms_days, default_income_column: s.default_income_column, template: s.template,
   accent_color: s.accent_color ?? '', document_language: s.document_language, notes: s.notes ?? '', footer: s.footer ?? '', place_of_issue: s.place_of_issue ?? '',
   valid_without_stamp: s.valid_without_stamp, non_vat_note: s.non_vat_note ?? '', treasury_account: s.treasury_account ?? '',
   auto_apply_classes: s.auto_apply_classes as Form['auto_apply_classes'], category_extras: s.category_extras, email_opt_outs: s.email_opt_outs as Form['email_opt_outs'],
@@ -29,7 +63,7 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
   const t = useT();
   const qc = useQueryClient();
   const onError = useErrorToast();
-  const { control, register, handleSubmit, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(SpSettingsFormSchema), defaultValues: toForm(settings) });
+  const { control, register, handleSubmit, setValue, setError, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(SpSettingsFormSchema), defaultValues: toForm(settings) });
   const save = useMutation({
     mutationFn: (f: Form) => {
       const { treasury_account, ...rest } = f;
@@ -38,6 +72,18 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId, 'settings'] }); toast.success(t('common.saved')); },
     onError,
   });
+  const tpl = useWatch({ control, name: 'template' });
+  const accent = useWatch({ control, name: 'accent_color' }) ?? '';
+  const docLang = useWatch({ control, name: 'document_language' });
+  const logo = useWatch({ control, name: 'logo' }) ?? '';
+  const pickLogo = (files: File[]) => {
+    const file = files[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > LOGO_MAX_BYTES) return setError('logo', { message: 'settings.err_logo' });
+    const reader = new FileReader();
+    reader.onload = () => setValue('logo', String(reader.result), { shouldDirty: true, shouldValidate: true });
+    reader.readAsDataURL(file);
+  };
   const toggle = (name: 'auto_apply_classes' | 'email_opt_outs', value: string, on: boolean, current: string[]) => (on ? [...current, value] : current.filter((v) => v !== value));
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
@@ -52,7 +98,17 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
             <Field label={t('settings.template')}>
               <Controller control={control} name="template" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={INVOICE_TEMPLATES.map((c) => ({ value: c, label: t(`settings.template.${c}` as MessageKey) }))} />} />
             </Field>
-            <Field label={t('settings.accent_color')} error={errorText(t, errors.accent_color?.message)}><Input placeholder="#1f6feb" {...register('accent_color')} /></Field>
+            <Field label={t('settings.accent_color')} error={errorText(t, errors.accent_color?.message)}>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {ACCENT_PRESETS.map((c) => (
+                    <button key={c} type="button" aria-label={c} aria-pressed={accent.toLowerCase() === c} onClick={() => setValue('accent_color', c, { shouldDirty: true, shouldValidate: true })}
+                      className={`size-7 rounded-full border-2 ${accent.toLowerCase() === c ? 'border-fg' : 'border-transparent'}`} style={{ backgroundColor: c }} />
+                  ))}
+                </div>
+                <Input placeholder={t('settings.accent_custom')} {...register('accent_color')} />
+              </div>
+            </Field>
             <Field label={t('settings.document_language')}>
               <Controller control={control} name="document_language" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={LANGUAGES.map((c) => ({ value: c, label: t(`settings.language.${c}` as MessageKey) }))} />} />
             </Field>
@@ -61,12 +117,45 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
             <Field label={t('settings.notes')} className="sm:col-span-2"><Textarea rows={2} {...register('notes')} /></Field>
             <Field label={t('settings.footer')} className="sm:col-span-2"><Textarea rows={2} {...register('footer')} /></Field>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t('settings.logo')} error={errorText(t, errors.logo?.message)} className="sm:col-span-2">
+              <div className="flex items-center gap-3">
+                {logo ? <img src={logo} alt="" className="h-12 max-w-40 rounded border border-line object-contain" /> : null}
+                <FileDrop multiple={false} accept="image/png,image/jpeg" onFiles={pickLogo} className="flex-1 rounded-md border border-dashed border-line px-3 py-2.5 text-[13px] text-fg-muted">{t('settings.logo_pick')}</FileDrop>
+                {logo ? <Button variant="ghost" size="sm" onClick={() => setValue('logo', '', { shouldDirty: true })}>{t('settings.logo_remove')}</Button> : null}
+              </div>
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <Controller control={control} name="show_bam_equivalent" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
+            {t('settings.show_bam')}
+          </label>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <Controller control={control} name="show_payment_reference" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
+            {t('settings.show_reference')}
+          </label>
           <label className="flex items-center gap-2 text-[13.5px]">
             <Controller control={control} name="valid_without_stamp" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
             {t('settings.valid_without_stamp')}
           </label>
           <p className="text-[12.5px] text-fg-muted">{t('settings.pdv_status')}</p>
         </Card>
+      ) : null}
+      {part === 'invoicing' ? (
+        <>
+          <Card title={t('settings.numbering_title')}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t('settings.proforma_pattern')} hint={t('settings.number_pattern_hint')} error={errorText(t, errors.proforma_number_pattern?.message)}><Input {...register('proforma_number_pattern')} /></Field>
+              <Field label={t('settings.credit_pattern')} hint={t('settings.number_pattern_hint')} error={errorText(t, errors.credit_note_number_pattern?.message)}><Input {...register('credit_note_number_pattern')} /></Field>
+              <Field label={t('settings.number_width')} error={errorText(t, errors.number_width?.message)}><Input type="number" min={1} max={9} {...register('number_width', { valueAsNumber: true })} /></Field>
+            </div>
+            <label className="flex items-center gap-2 text-[13.5px]">
+              <Controller control={control} name="number_reset_yearly" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
+              {t('settings.number_reset')}
+            </label>
+          </Card>
+          <Card title={t('settings.preview_title')}><TemplatePreview spId={spId} template={tpl} accent={accent} language={docLang} /></Card>
+        </>
       ) : null}
       {part === 'automation' ? (
         <>

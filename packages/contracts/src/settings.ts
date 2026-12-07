@@ -199,7 +199,7 @@ export const spBankAccountsUpdate = defineOperation({
 
 // ── SP settings (business 19.3) ─────────────────────────────────────────────────────────────────
 export const INCOME_COLUMN_VALUES = ['services', 'goods', 'products', 'other'] as const;
-export const INVOICE_TEMPLATES = ['classic', 'modern', 'compact'] as const;
+export const INVOICE_TEMPLATES = ['classic', 'modern'] as const;
 /** Notification types an SP can opt out of (the e-mails the SP receives, business 18). */
 export const SP_EMAIL_TYPES = ['invoice_reminder', 'obligation_due', 'limit_warning', 'statement_parsed', 'weekly_digest'] as const;
 export const AUTO_APPLY_CLASSES = ['INVOICE_PAYMENT', 'BANK_FEE', 'CONTRIBUTION', 'INCOME_TAX', 'SERVICE_FEE'] as const;
@@ -209,6 +209,13 @@ export const SpFeeEntrySchema = z.object({ id: IdSchema, valid_from: z.string(),
 export const SpSettingsSchema = z.object({
   sp_id: IdSchema,
   invoice_number_pattern: z.string(),
+  proforma_number_pattern: z.string(),
+  credit_note_number_pattern: z.string(),
+  number_width: z.number().int(),
+  number_reset_yearly: z.boolean(),
+  logo: z.string().nullable(),
+  show_bam_equivalent: z.boolean(),
+  show_payment_reference: z.boolean(),
   payment_terms_days: z.number().int(),
   default_income_column: z.enum(INCOME_COLUMN_VALUES),
   template: z.enum(INVOICE_TEMPLATES),
@@ -234,6 +241,14 @@ export type SpSettings = z.infer<typeof SpSettingsSchema>;
 
 export const SpSettingsFieldsSchema = z.object({
   invoice_number_pattern: z.string().trim().min(1, msg('common.required')).max(60).refine((v) => v.includes('{N}'), msg('settings.err_pattern')),
+  proforma_number_pattern: z.string().trim().min(1, msg('common.required')).max(60).refine((v) => v.includes('{N}'), msg('settings.err_pattern')),
+  credit_note_number_pattern: z.string().trim().min(1, msg('common.required')).max(60).refine((v) => v.includes('{N}'), msg('settings.err_pattern')),
+  number_width: z.number().int().min(1, msg('settings.err_width')).max(9, msg('settings.err_width')),
+  number_reset_yearly: z.boolean(),
+  /** A small PNG or JPEG as a data URL, or empty to remove it (business 17.2.4). */
+  logo: z.string().max(280_000, msg('settings.err_logo')).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/, msg('settings.err_logo')).or(z.literal('')),
+  show_bam_equivalent: z.boolean(),
+  show_payment_reference: z.boolean(),
   payment_terms_days: z.number().int().min(0, msg('settings.err_terms')).max(365, msg('settings.err_terms')),
   default_income_column: z.enum(INCOME_COLUMN_VALUES),
   template: z.enum(INVOICE_TEMPLATES),

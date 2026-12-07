@@ -7,6 +7,7 @@ export const INCOME_SOURCE_STATUSES: StatusMap = {
   MANUAL: { label: 'income_source.manual', tone: 'neutral' },
   INVOICE_MANUAL: { label: 'income_source.invoice', tone: 'sent' },
   CASH_REPORT: { label: 'income_source.cash', tone: 'progress' },
+  REFUND: { label: 'income_source.refund', tone: 'warning' },
 };
 const sourceOptions = Object.entries(INCOME_SOURCE_STATUSES).map(([value, s]) => ({ value, label: s.label }));
 

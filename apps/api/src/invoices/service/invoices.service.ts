@@ -1,32 +1,36 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  AppError, EUR_BAM_RATE, canPay, canSetStatus, isEditable,
+  AppError, CREDIT_NOTE_REASON, EUR_BAM_RATE, canConvert, canCredit, canPay, canSetStatus, isEditable,
   type InvoiceDetail, type InvoiceRow, type InvoiceType, type ListInput, type ListOutput,
 } from '@sp/contracts';
 import type { z } from 'zod';
-import type { InvoiceCreateSchema, InvoicePaymentInputSchema, InvoiceStatusChangeSchema, InvoiceUpdateSchema } from '@sp/contracts';
+import type {
+  CreditNoteInputSchema, InvoiceConvertSchema, InvoiceCreateSchema, InvoiceNextNumberSchema, InvoicePaymentInputSchema, InvoiceStatusChangeSchema, InvoiceUpdateSchema,
+} from '@sp/contracts';
 import { addMoney, compareMoney, mulMoney, subMoney } from '@sp/domain';
+import { translate } from '@sp/messages';
+import { sarajevoToday } from '../../config/today';
 import { recordAudit } from '../../platform/audit';
 import type { ScopedContext } from '../../platform/operations';
 import { IncomeBookService } from '../../income-book/service/income-book.service';
 import { InvoicesRepository, type InvoiceUpdate, type InvoiceWrite, type LineWrite } from '../repository/invoices.repository';
+import { formatNumber, parseNumber, seriesYear } from './numbering';
 
 type Fields = z.infer<typeof InvoiceCreateSchema>;
+type Draft = Omit<Fields, 'issue'>;
+type Numbered = { number: string | null; numberYear: number | null; numberSeq: number | null };
+/** One cent: an invoice is settled when what is left is at most this (business 12.2.8). */
+const CENT = '0.01';
 
-/**
- * Seed numbering (business 17.2.2): invoices `{N}/{YYYY}` width 3, proformas `P-{N}/{YYYY}`. Becomes an SP setting
- * when the settings slice exists; until then every SP uses the seed patterns.
- */
-const PREFIX: Record<InvoiceType, string> = { INVOICE: '', PROFORMA: 'P-' };
-export const formatNumber = (type: InvoiceType, seq: number, year: number): string => `${PREFIX[type]}${String(seq).padStart(3, '0')}/${year}`;
-/** A number in the seed pattern gives its counter; any other text is a legacy free-text number and has none. */
-export function parseNumber(type: InvoiceType, number: string): { seq: number; year: number } | undefined {
-  const m = new RegExp(`^${PREFIX[type]}(\\d+)/(\\d{4})$`).exec(number);
-  return m ? { seq: Number(m[1]), year: Number(m[2]) } : undefined;
-}
-
-const blank = (v: string | undefined): string | null => (v && v.trim() !== '' ? v.trim() : null);
+const blank = (v: string | undefined | null): string | null => (v && v.trim() !== '' ? v.trim() : null);
 const yearOf = (isoDate: string): number => Number(isoDate.slice(0, 4));
+const addDaysIso = (iso: string, days: number): string => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+const daysBetweenIso = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const bamOf = (currency: string, total: string): string | null => (currency === 'BAM' ? total : currency === 'EUR' ? mulMoney(total, EUR_BAM_RATE) : null);
 
 @Injectable()
 export class InvoicesService {
@@ -45,6 +49,13 @@ export class InvoicesService {
     return row;
   }
 
+  /** The number the form fills in (business 17.2.2): highest counter of the series plus one. Only a suggestion until saved. */
+  async nextNumber(ctx: ScopedContext, spId: string, input: z.infer<typeof InvoiceNextNumberSchema>): Promise<{ number: string }> {
+    const setting = await this.repo.numbering(ctx.tx, spId, input.type);
+    const seq = (await this.repo.maxSeq(ctx.tx, spId, input.type, seriesYear(input.issued_at, setting.resetYearly))) + 1;
+    return { number: formatNumber(setting, seq, input.issued_at) };
+  }
+
   async create(ctx: ScopedContext, spId: string, input: Fields): Promise<InvoiceDetail> {
     const { values, lines } = await this.build(ctx, spId, input);
     const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
@@ -58,7 +69,7 @@ export class InvoicesService {
   async update(ctx: ScopedContext, spId: string, id: string, input: z.infer<typeof InvoiceUpdateSchema>): Promise<InvoiceDetail> {
     const before = await this.get(ctx, spId, id);
     if (before.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: before });
-    if (!isEditable(before.status, before.payments.length > 0)) throw new AppError('INVALID_STATE');
+    if (before.type === 'CREDIT_NOTE' || !isEditable(before.status, before.payments.length > 0, before.credited_amount)) throw new AppError('INVALID_STATE');
     if (input.type !== before.type && before.status !== 'DRAFT') throw new AppError('INVALID_STATE');
     const { values, lines } = await this.build(ctx, spId, input);
     let write: InvoiceWrite = values;
@@ -79,6 +90,9 @@ export class InvoicesService {
     const before = await this.get(ctx, spId, id);
     if (before.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: before });
     if (!canSetStatus(before.status, input.status, before.payments.length > 0)) throw new AppError('INVALID_STATE');
+    // A credit note is only ever sent; an invoice with credit notes keeps the state they gave it.
+    if (before.type === 'CREDIT_NOTE' && input.status !== 'SENT') throw new AppError('INVALID_STATE');
+    if (Number(before.credited_amount) > 0 && input.status !== 'SENT') throw new AppError('INVALID_STATE');
     let values: InvoiceUpdate = { status: input.status, statusReason: null };
     if (input.status === 'ISSUED' && before.number === null) {
       values = { ...values, ...(await this.withNumber(ctx, spId, { type: before.type, issueDate: before.issued_at }, undefined)) };
@@ -101,7 +115,7 @@ export class InvoicesService {
       throw new AppError('VALIDATION_FAILED', undefined, { amount: 'invoice_form.err_price' });
     }
     const paid = addMoney(before.paid_amount, amount);
-    const full = compareMoney(paid, before.amount) >= 0;
+    const full = compareMoney(paid, before.net_amount) >= 0;
     const paymentId = await this.repo.insertPayment(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id, input.paid_on, amount);
     await this.write(ctx, spId, id, input.expected_version, { status: full ? 'PAID' : 'PARTIALLY_PAID', paidAmount: paid, paidAt: full ? input.paid_on : null });
     if (input.add_to_book) await this.incomeBook.createFromPayment(ctx, spId, paymentId, { optional: true });
@@ -135,8 +149,118 @@ export class InvoicesService {
     await recordAudit(ctx.tx, ctx, { action: 'invoice.deleted', entity: 'invoice', entityId: id, spId, before });
   }
 
+  /* ---------------- proforma → invoice, duplicate (business 17.2.1, AC-17.2.5) ---------------- */
+
+  /** "Napravi fakturu": copies the proforma, takes the next invoice number and links both ways. It converts only once. */
+  async convert(ctx: ScopedContext, spId: string, id: string, input: z.infer<typeof InvoiceConvertSchema>): Promise<InvoiceDetail> {
+    const pro = await this.get(ctx, spId, id);
+    if (pro.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: pro });
+    if (!canConvert(pro.status, pro.type)) throw new AppError('INVALID_STATE');
+    const issuedAt = input.issued_at ?? sarajevoToday();
+    const dueAt = input.due_at ?? addDaysIso(issuedAt, Math.max(0, daysBetweenIso(pro.issued_at, pro.due_at)));
+    if (dueAt < issuedAt) throw new AppError('VALIDATION_FAILED', undefined, { due_at: 'invoice_form.err_due' });
+    const stored = (await this.repo.stored(ctx.tx, spId, id))!;
+    const lines = await this.repo.lines(ctx.tx, id);
+    const values: InvoiceWrite = {
+      type: 'INVOICE', customerId: pro.customer_id, issueDate: issuedAt, dueDate: dueAt, currency: pro.currency, total: pro.amount, totalBam: bamOf(pro.currency, pro.amount),
+      incomeColumn: pro.income_column, language: pro.language, notes: pro.notes, fiscalReceiptNumber: pro.fiscal_receipt_number,
+      template: pro.template, accentColor: pro.accent_color, paymentAccountId: stored.paymentAccountId, proformaId: id,
+    };
+    const numbering = await this.withNumber(ctx, spId, values, undefined);
+    const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
+    const newId = await this.repo.insert(ctx.tx, scope, { ...values, ...numbering, status: 'ISSUED' },
+      lines.map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })));
+    await this.write(ctx, spId, id, input.expected_version, { status: 'CONVERTED', convertedInvoiceId: newId });
+    const after = await this.get(ctx, spId, newId);
+    await recordAudit(ctx.tx, ctx, { action: 'invoice.converted', entity: 'invoice', entityId: id, spId, before: pro, after });
+    return after;
+  }
+
+  /** A new draft with the same customer, lines and currency and today's dates (business 17.2.1). */
+  async duplicate(ctx: ScopedContext, spId: string, id: string): Promise<InvoiceDetail> {
+    const src = await this.get(ctx, spId, id);
+    if (src.type === 'CREDIT_NOTE') throw new AppError('INVALID_STATE');
+    const stored = (await this.repo.stored(ctx.tx, spId, id))!;
+    const today = sarajevoToday();
+    const lines = await this.repo.lines(ctx.tx, id);
+    const values: InvoiceWrite = {
+      type: src.type, customerId: src.customer_id, issueDate: today, dueDate: addDaysIso(today, Math.max(0, daysBetweenIso(src.issued_at, src.due_at))),
+      currency: src.currency, total: src.amount, totalBam: bamOf(src.currency, src.amount), incomeColumn: src.income_column, language: src.language, notes: src.notes,
+      fiscalReceiptNumber: null, template: src.template, accentColor: src.accent_color, paymentAccountId: stored.paymentAccountId,
+    };
+    const newId = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, { ...values, status: 'DRAFT' },
+      lines.map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })));
+    const after = await this.get(ctx, spId, newId);
+    await recordAudit(ctx.tx, ctx, { action: 'invoice.created', entity: 'invoice', entityId: newId, spId, after });
+    return after;
+  }
+
+  /* ---------------- credit notes (business 17.2.5a) ---------------- */
+
+  /**
+   * Knjižno odobrenje: its own `CREDIT_NOTE` document and number series, never more than the invoice minus earlier credit
+   * notes. The invoice's open amount is `total − payments − credit notes`; it becomes CANCELLED when nothing is left and
+   * nothing was paid, and is otherwise recomputed (AC-17.2.6, AC-17.2.7).
+   */
+  async createCreditNote(ctx: ScopedContext, spId: string, id: string, input: z.infer<typeof CreditNoteInputSchema>): Promise<InvoiceDetail> {
+    const orig = await this.get(ctx, spId, id);
+    if (orig.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: orig });
+    if (!canCredit(orig.status, orig.type)) throw new AppError('INVALID_STATE');
+    const creditable = orig.net_amount;
+    const stored = (await this.repo.stored(ctx.tx, spId, id))!;
+    let lines: LineWrite[];
+    if (input.lines) {
+      lines = input.lines.map((l, k) => ({ position: k + 1, description: l.description.trim(), quantity: l.quantity, unit: blank(l.unit), unitPrice: l.unit_price, amount: mulMoney(l.unit_price, l.quantity) }));
+    } else if (Number(orig.credited_amount) === 0) {
+      lines = orig.lines.map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unit_price, amount: l.amount }));
+    } else {
+      lines = [{ position: 1, description: translate(orig.language, 'credit_note.rest_line', { number: orig.number ?? '' }), quantity: '1', unit: null, unitPrice: creditable, amount: creditable }];
+    }
+    const total = addMoney(...lines.map((l) => l.amount));
+    if (compareMoney(total, '0.00') <= 0 || compareMoney(total, creditable) > 0) {
+      throw new AppError('VALIDATION_FAILED', undefined, { lines: 'invoice_credit.err_over' });
+    }
+    const values: InvoiceWrite = {
+      type: 'CREDIT_NOTE', customerId: orig.customer_id, issueDate: input.issued_at, dueDate: input.issued_at, currency: orig.currency, total, totalBam: bamOf(orig.currency, total),
+      incomeColumn: orig.income_column, language: orig.language, notes: blank(input.reason), fiscalReceiptNumber: null,
+      template: orig.template, accentColor: orig.accent_color, paymentAccountId: stored.paymentAccountId, creditOfInvoiceId: id,
+    };
+    const numbering = await this.withNumber(ctx, spId, values, undefined);
+    const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
+    const creditId = await this.repo.insert(ctx.tx, scope, { ...values, ...numbering, status: 'ISSUED' }, lines);
+    const credited = addMoney(orig.credited_amount, total);
+    await this.write(ctx, spId, id, input.expected_version, { creditedAmount: credited, ...(await this.settled(ctx, spId, orig, credited)) });
+    const after = await this.get(ctx, spId, creditId);
+    await recordAudit(ctx.tx, ctx, { action: 'invoice.credit_note_created', entity: 'invoice', entityId: creditId, spId, before: orig, after });
+    return after;
+  }
+
+  /** Status of an invoice after its credited amount changed (AC-17.2.6, AC-17.2.7). */
+  private async settled(ctx: ScopedContext, spId: string, orig: InvoiceDetail, credited: string): Promise<InvoiceUpdate> {
+    const net = subMoney(orig.amount, credited);
+    const stored = (await this.repo.stored(ctx.tx, spId, orig.id))!;
+    const paid = orig.paid_amount;
+    const settledAmount = addMoney(paid, stored.writtenOffAmount);
+    if (compareMoney(net, CENT) < 0 && compareMoney(paid, '0.00') === 0) return { status: 'CANCELLED', statusReason: CREDIT_NOTE_REASON };
+    if (compareMoney(paid, '0.00') > 0) {
+      const done = compareMoney(settledAmount, subMoney(net, CENT)) >= 0;
+      const last = orig.payments.map((p) => p.paid_on).sort().at(-1) ?? null;
+      return { status: done ? 'PAID' : 'PARTIALLY_PAID', paidAt: done ? (orig.paid_at ?? last) : null };
+    }
+    return {};
+  }
+
+  /* ---------------- building and numbering ---------------- */
+
+  /** Values of an unsaved draft for "Pregled PDF": the same rules as saving, nothing written. */
+  async previewValues(ctx: ScopedContext, spId: string, input: Draft | z.infer<typeof InvoiceUpdateSchema>) {
+    const built = await this.build(ctx, spId, input);
+    const next = await this.nextNumber(ctx, spId, { type: built.values.type, issued_at: built.values.issueDate });
+    return { ...built, number: blank(input.number) ?? next.number };
+  }
+
   /** Input to columns: customer defaults, line amounts rounded per line, total and the display-only BAM figure. */
-  private async build(ctx: ScopedContext, spId: string, input: Fields | z.infer<typeof InvoiceUpdateSchema>): Promise<{ values: InvoiceWrite; lines: LineWrite[] }> {
+  private async build(ctx: ScopedContext, spId: string, input: Draft | z.infer<typeof InvoiceUpdateSchema>): Promise<{ values: InvoiceWrite; lines: LineWrite[] }> {
     const customer = await this.repo.customer(ctx.tx, spId, input.customer_id);
     if (!customer) throw new AppError('VALIDATION_FAILED', undefined, { customer_id: 'invoice_form.err_customer' });
     const lines: LineWrite[] = input.lines.map((l, k) => ({
@@ -149,6 +273,13 @@ export class InvoicesService {
     }));
     const total = addMoney(...lines.map((l) => l.amount));
     const currency = input.currency ?? (customer.currency?.trim() as 'BAM' | 'EUR' | 'USD' | undefined) ?? 'BAM';
+    let paymentAccountId: string | null;
+    if (input.payment_account_id) {
+      if (!(await this.repo.account(ctx.tx, spId, input.payment_account_id))) throw new AppError('VALIDATION_FAILED', undefined, { payment_account_id: 'errors.NOT_FOUND' });
+      paymentAccountId = input.payment_account_id;
+    } else {
+      paymentAccountId = await this.repo.defaultAccount(ctx.tx, spId, customer.type, currency);
+    }
     return {
       lines,
       values: {
@@ -158,35 +289,47 @@ export class InvoicesService {
         dueDate: input.due_at,
         currency,
         total,
-        totalBam: currency === 'BAM' ? total : currency === 'EUR' ? mulMoney(total, EUR_BAM_RATE) : null,
+        totalBam: bamOf(currency, total),
         incomeColumn: input.income_column ?? (customer.incomeColumn as InvoiceWrite['incomeColumn'] | null) ?? 'services',
         language: input.language ?? (customer.language as 'ba' | 'en'),
         notes: blank(input.notes),
-        fiscalReceiptNumber: blank(input.fiscal_receipt_number),
+        fiscalReceiptNumber: customer.type === 'DOMESTIC_PERSON' ? blank(input.fiscal_receipt_number) : null,
+        template: input.template ?? null,
+        accentColor: input.accent_color ?? null,
+        paymentAccountId,
       },
     };
   }
 
+  /** The next free number of the series, for the "taken" answer and issuing. Call inside the series lock. */
+  private async suggest(ctx: ScopedContext, spId: string, type: InvoiceType, issueDate: string): Promise<string> {
+    const setting = await this.repo.numbering(ctx.tx, spId, type);
+    return formatNumber(setting, (await this.repo.maxSeq(ctx.tx, spId, type, seriesYear(issueDate, setting.resetYearly))) + 1, issueDate);
+  }
+
   /** A hand-typed number (or none, for a draft): checked for uniqueness inside the series lock. */
-  private async suppliedNumber(ctx: ScopedContext, spId: string, v: Pick<InvoiceWrite, 'type' | 'issueDate'>, number: string | undefined, excludeId?: string) {
+  private async suppliedNumber(ctx: ScopedContext, spId: string, v: Pick<InvoiceWrite, 'type' | 'issueDate'>, number: string | undefined, excludeId?: string): Promise<Numbered> {
     const wanted = blank(number);
     if (!wanted) return { number: null, numberYear: null, numberSeq: null };
-    const parsed = parseNumber(v.type, wanted);
-    const year = parsed?.year ?? yearOf(v.issueDate);
+    const setting = await this.repo.numbering(ctx.tx, spId, v.type);
+    const parsed = parseNumber(setting.pattern, wanted);
+    const year = setting.resetYearly ? (parsed?.year ?? yearOf(v.issueDate)) : 0;
     await this.repo.lockSeries(ctx.tx, spId, v.type, year);
     if (await this.repo.numberTaken(ctx.tx, spId, v.type, year, wanted, excludeId)) {
-      throw new AppError('INVOICE_NUMBER_TAKEN', { number: wanted }, { number: 'errors.INVOICE_NUMBER_TAKEN' });
+      // The caller gets the number to use instead (AC-17.2.2).
+      throw new AppError('INVOICE_NUMBER_TAKEN', { number: wanted, suggested: await this.suggest(ctx, spId, v.type, v.issueDate) }, { number: 'errors.INVOICE_NUMBER_TAKEN' });
     }
     return { number: wanted, numberYear: year, numberSeq: parsed?.seq ?? null };
   }
 
   /** Issuing: the next counter of the series, or the supplied number. Gaps are allowed; a counter is never reused. */
-  private async withNumber(ctx: ScopedContext, spId: string, v: Pick<InvoiceWrite, 'type' | 'issueDate'>, number: string | undefined) {
+  private async withNumber(ctx: ScopedContext, spId: string, v: Pick<InvoiceWrite, 'type' | 'issueDate'>, number: string | undefined): Promise<Numbered> {
     if (blank(number)) return this.suppliedNumber(ctx, spId, v, number);
-    const year = yearOf(v.issueDate);
+    const setting = await this.repo.numbering(ctx.tx, spId, v.type);
+    const year = seriesYear(v.issueDate, setting.resetYearly);
     await this.repo.lockSeries(ctx.tx, spId, v.type, year);
     const seq = (await this.repo.maxSeq(ctx.tx, spId, v.type, year)) + 1;
-    return { number: formatNumber(v.type, seq, year), numberYear: year, numberSeq: seq };
+    return { number: formatNumber(setting, seq, v.issueDate), numberYear: year, numberSeq: seq };
   }
 
   private async write(ctx: ScopedContext, spId: string, id: string, expected: number, values: InvoiceUpdate, lines?: LineWrite[]): Promise<void> {

@@ -114,6 +114,13 @@ export class SettingsService {
     const values: Parameters<SettingsRepository['updateSpSettings']>[4] = {};
     const put = <K extends keyof typeof values>(k: K, v: (typeof values)[K] | undefined) => { if (v !== undefined) values[k] = v; };
     put('invoiceNumberPattern', input.invoice_number_pattern?.trim());
+    put('proformaNumberPattern', input.proforma_number_pattern?.trim());
+    put('creditNoteNumberPattern', input.credit_note_number_pattern?.trim());
+    put('numberWidth', input.number_width);
+    put('numberResetYearly', input.number_reset_yearly);
+    put('logo', input.logo === undefined ? undefined : blank(input.logo));
+    put('showBamEquivalent', input.show_bam_equivalent);
+    put('showPaymentReference', input.show_payment_reference);
     put('paymentTermsDays', input.payment_terms_days);
     put('defaultIncomeColumn', input.default_income_column);
     put('template', input.template);

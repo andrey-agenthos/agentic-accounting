@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, sql, queryList, schema, type FieldDef, type ListSpec, type Tx } from '@sp/db';
+import { and, desc, eq, sql, queryList, schema, type FieldDef, type ListSpec, type Tx } from '@sp/db';
+import { subMoney } from '@sp/domain';
+import { SEED_PATTERNS, SEED_WIDTH, type NumberSetting } from '../service/numbering';
 import {
-  type Currency, type InvoiceDetail, type InvoicePayment, type InvoiceRow, type InvoiceStatus, type InvoiceType, type ListInput, type ListOutput,
+  type Currency, type InvoiceDetail, type InvoiceEmail, type InvoicePayment, type InvoiceRow, type InvoiceStatus, type InvoiceType, type ListInput, type ListOutput,
 } from '@sp/contracts';
 
 const i = schema.invoice;
 
 /** "Today" in the SP's calendar: the overdue overlay must not flip at UTC midnight. */
 const TODAY = sql`(now() AT TIME ZONE 'Europe/Sarajevo')::date`;
-const OPEN = sql`invoice.status IN ('ISSUED','SENT','PARTIALLY_PAID')`;
+/** A credit note is never receivable or overdue; its own refund is tracked separately. */
+const OPEN = sql`(invoice.status IN ('ISSUED','SENT','PARTIALLY_PAID') AND invoice.type <> 'CREDIT_NOTE')`;
 const OVERDUE = sql`(${OPEN} AND invoice.due_date < ${TODAY})`;
-const OPEN_AMOUNT = sql`(CASE WHEN ${OPEN} THEN invoice.total - invoice.paid_amount ELSE 0::numeric(14,2) END)::numeric(14,2)`;
+const OPEN_AMOUNT = sql`(CASE WHEN ${OPEN} THEN greatest(invoice.total - invoice.credited_amount - invoice.paid_amount, 0) ELSE 0::numeric(14,2) END)::numeric(14,2)`;
 
 const searchExpr = sql`f_unaccent(lower(coalesce(invoice.number, '') || ' ' || customer.name || ' ' || invoice.total::text))`;
 
@@ -45,6 +48,8 @@ const COLUMNS = sql`
   invoice.total AS amount, invoice.total_bam AS amount_bam, invoice.paid_amount, ${OPEN_AMOUNT} AS open_amount,
   invoice.status, (CASE WHEN ${OVERDUE} THEN (${TODAY} - invoice.due_date) END)::integer AS overdue_days,
   invoice.source, invoice.version, invoice.income_column, invoice.language, invoice.notes, invoice.status_reason,
+  invoice.credited_amount, invoice.credit_of_invoice_id, invoice.template, invoice.accent_color, invoice.payment_account_id,
+  invoice.converted_invoice_id, invoice.proforma_id, invoice.total, invoice.paid_amount AS paid_amount_raw,
   invoice.fiscal_receipt_number, invoice.paid_at::text AS paid_at, invoice.sent_at, invoice.created_at`;
 
 type Raw = Record<string, unknown>;
@@ -68,6 +73,8 @@ export function toRow(r: Raw): InvoiceRow {
     status: r['status'] as InvoiceStatus,
     overdue_days: r['overdue_days'] === null || r['overdue_days'] === undefined ? null : Number(r['overdue_days']),
     source: r['source'] as InvoiceRow['source'],
+    credited_amount: String(r['credited_amount']),
+    credit_of_invoice_id: str(r['credit_of_invoice_id']),
     version: Number(r['version']),
   };
 }
@@ -87,10 +94,17 @@ export type InvoiceWrite = {
   language: 'ba' | 'en';
   notes: string | null;
   fiscalReceiptNumber: string | null;
+  template?: 'classic' | 'modern' | null;
+  accentColor?: string | null;
+  paymentAccountId?: string | null;
+  creditOfInvoiceId?: string | null;
+  proformaId?: string | null;
   status?: InvoiceStatus;
 };
 export type LineWrite = { position: number; description: string; quantity: string; unit: string | null; unitPrice: string; amount: string };
-export type InvoiceUpdate = Partial<InvoiceWrite> & { statusReason?: string | null; sentAt?: Date | null; paidAt?: string | null; paidAmount?: string };
+export type InvoiceUpdate = Partial<InvoiceWrite> & {
+  statusReason?: string | null; sentAt?: Date | null; paidAt?: string | null; paidAmount?: string; creditedAmount?: string; convertedInvoiceId?: string | null;
+};
 type Scope = { firmId: string; spId: string; actorId: string | null };
 
 /** The only place that touches the invoice tables (tech spec 02 §2.1). Tenant isolation is RLS; the SP is explicit. */
@@ -106,8 +120,27 @@ export class InvoicesRepository {
     if (!raw) return undefined;
     const lines = await tx.select().from(schema.invoiceLine).where(eq(schema.invoiceLine.invoiceId, id)).orderBy(schema.invoiceLine.position);
     const payments = await this.payments(tx, id);
+    const link = async (linkId: unknown) => {
+      if (!linkId) return null;
+      const [x] = await tx.select({ id: i.id, number: i.number, total: i.total }).from(i).where(eq(i.id, String(linkId)));
+      return x ? { id: x.id, number: x.number, amount: x.total } : null;
+    };
+    const creditRows = raw['type'] === 'INVOICE'
+      ? (await tx.select({ id: i.id, number: i.number, total: i.total }).from(i).where(and(eq(i.creditOfInvoiceId, id), eq(i.spId, spId))).orderBy(i.createdAt))
+      : [];
+    const refundDue = raw['type'] === 'CREDIT_NOTE' ? await this.refundDue(tx, id) : '0.00';
     return {
       ...toRow(raw),
+      template: (raw['template'] ?? null) as InvoiceDetail['template'],
+      accent_color: str(raw['accent_color']),
+      payment_account_id: str(raw['payment_account_id']),
+      converted_invoice: await link(raw['converted_invoice_id']),
+      proforma: await link(raw['proforma_id']),
+      credit_of: await link(raw['credit_of_invoice_id']),
+      credit_notes: creditRows.map((x) => ({ id: x.id, number: x.number, amount: x.total })),
+      net_amount: subMoney(String(raw['total']), String(raw['credited_amount'])),
+      refund_due: refundDue,
+      emails: await this.emails(tx, id),
       income_column: raw['income_column'] as InvoiceDetail['income_column'],
       language: raw['language'] as InvoiceDetail['language'],
       notes: str(raw['notes']),
@@ -129,10 +162,43 @@ export class InvoicesRepository {
   /** The customer fields that default an invoice, or undefined when it is not this SP's customer. */
   async customer(tx: Tx, spId: string, id: string) {
     const [row] = await tx
-      .select({ id: schema.customer.id, currency: schema.customer.defaultCurrency, incomeColumn: schema.customer.defaultIncomeColumn, language: schema.customer.documentLanguage })
+      .select({
+        id: schema.customer.id, currency: schema.customer.defaultCurrency, incomeColumn: schema.customer.defaultIncomeColumn, language: schema.customer.documentLanguage,
+        type: schema.customer.type, name: schema.customer.name, address: schema.customer.address, city: schema.customer.city, postalCode: schema.customer.postalCode,
+        country: schema.customer.country, taxId: schema.customer.taxId, pdvNumber: schema.customer.pdvNumber, email: schema.customer.email, numberFormat: schema.customer.numberFormat,
+        paymentTermsDays: schema.customer.paymentTermsDays,
+      })
       .from(schema.customer)
       .where(and(eq(schema.customer.id, id), eq(schema.customer.spId, spId)));
     return row;
+  }
+
+  /** The SP's numbering setting for a document type; the seed values while the settings row does not exist yet. */
+  async numbering(tx: Tx, spId: string, type: InvoiceType): Promise<NumberSetting> {
+    const [row] = await tx.select().from(schema.spSettings).where(eq(schema.spSettings.spId, spId));
+    const pattern = type === 'INVOICE' ? row?.invoiceNumberPattern : type === 'PROFORMA' ? row?.proformaNumberPattern : row?.creditNoteNumberPattern;
+    return { pattern: pattern ?? SEED_PATTERNS[type], width: row?.numberWidth ?? SEED_WIDTH, resetYearly: row?.numberResetYearly ?? true };
+  }
+
+  /** What the PDF needs of the SP: issuer data and the document settings (business 17.2.3, 17.2.4). */
+  async documentSettings(tx: Tx, spId: string) {
+    const [issuer] = await tx.select().from(schema.sp).where(eq(schema.sp.id, spId));
+    const [settings] = await tx.select().from(schema.spSettings).where(eq(schema.spSettings.spId, spId));
+    return { issuer, settings };
+  }
+
+  async account(tx: Tx, spId: string, id: string) {
+    const [row] = await tx.select().from(schema.bankAccount).where(and(eq(schema.bankAccount.id, id), eq(schema.bankAccount.spId, spId)));
+    return row;
+  }
+
+  /** Domestic customers pay to the default BAM account; foreign ones to the default account in the invoice currency, else the IBAN account. */
+  async defaultAccount(tx: Tx, spId: string, customerType: string, currency: string): Promise<string | null> {
+    const accounts = await tx.select().from(schema.bankAccount).where(and(eq(schema.bankAccount.spId, spId), eq(schema.bankAccount.isActive, true)))
+      .orderBy(desc(schema.bankAccount.isDefault), schema.bankAccount.createdAt);
+    const inCurrency = accounts.filter((a) => a.currency.trim() === currency);
+    if (customerType !== 'FOREIGN') return (accounts.find((a) => a.currency.trim() === 'BAM') ?? accounts[0])?.id ?? null;
+    return (inCurrency[0] ?? accounts.find((a) => a.iban) ?? accounts[0])?.id ?? null;
   }
 
   /** Serialises numbering for one series (SP + type + year): two writers can never take the same counter (AC-17.2.2). */
@@ -193,6 +259,59 @@ export class InvoicesRepository {
 
   async deletePayment(tx: Tx, invoiceId: string, paymentId: string): Promise<void> {
     await tx.delete(schema.invoicePayment).where(and(eq(schema.invoicePayment.id, paymentId), eq(schema.invoicePayment.invoiceId, invoiceId)));
+  }
+
+  /** What still has to go back to the customer for a credit note: capped by what is left to refund on the invoice it corrects. */
+  async refundDue(tx: Tx, creditNoteId: string): Promise<string> {
+    const r = await tx.execute(sql`
+      SELECT greatest(least(
+        c.total - c.paid_amount,
+        greatest(o.paid_amount - (o.total - o.credited_amount), 0)
+          - coalesce((SELECT sum(x.paid_amount) FROM invoice x WHERE x.credit_of_invoice_id = o.id AND x.id <> c.id), 0) - c.paid_amount
+      ), 0)::numeric(14,2) AS due
+      FROM invoice c JOIN invoice o ON o.id = c.credit_of_invoice_id WHERE c.id = ${creditNoteId}`);
+    return String((r.rows[0] as { due: string } | undefined)?.due ?? '0.00');
+  }
+
+  async emails(tx: Tx, invoiceId: string): Promise<InvoiceEmail[]> {
+    const rows = await tx.select().from(schema.invoiceEmail).where(eq(schema.invoiceEmail.invoiceId, invoiceId)).orderBy(schema.invoiceEmail.sentAt);
+    return rows.map((e) => ({
+      id: e.id, kind: e.kind as InvoiceEmail['kind'], to: e.toAddresses as string[], cc: e.ccAddresses as string[], subject: e.subject,
+      status: e.status as InvoiceEmail['status'], at: e.sentAt.toISOString(),
+    }));
+  }
+
+  async insertEmail(tx: Tx, scope: Scope, invoiceId: string, v: { kind: 'INVOICE' | 'REMINDER'; to: string[]; cc: string[]; subject: string; status: 'SENT' | 'FAILED'; providerId?: string | null; error?: string | null }): Promise<void> {
+    await tx.insert(schema.invoiceEmail).values({
+      firmId: scope.firmId, spId: scope.spId, invoiceId, kind: v.kind, toAddresses: v.to, ccAddresses: v.cc, subject: v.subject, status: v.status, providerId: v.providerId ?? null, error: v.error ?? null,
+      createdBy: scope.actorId, updatedBy: scope.actorId,
+    });
+  }
+
+  /** Emails of the month that count toward the pooled quota; a failed send does not count (business 17.2.5). */
+  async emailsThisMonth(tx: Tx, monthStart: string): Promise<number> {
+    const r = await tx.execute(sql`SELECT count(*)::int AS n FROM invoice_email WHERE status = 'SENT' AND sent_at >= ${monthStart}::date`);
+    return Number((r.rows[0] as { n: number }).n);
+  }
+
+  async activeSpCount(tx: Tx): Promise<number> {
+    const r = await tx.execute(sql`SELECT count(*)::int AS n FROM sp WHERE status NOT IN ('ENDED','CLOSED')`);
+    return Number((r.rows[0] as { n: number }).n);
+  }
+
+  async creditedOf(tx: Tx, invoiceId: string): Promise<string> {
+    const r = await tx.execute(sql`SELECT coalesce(sum(total), 0)::numeric(14,2) AS n FROM invoice WHERE credit_of_invoice_id = ${invoiceId} AND status <> 'DRAFT'`);
+    return String((r.rows[0] as { n: string }).n);
+  }
+
+  async lines(tx: Tx, invoiceId: string) {
+    return tx.select().from(schema.invoiceLine).where(eq(schema.invoiceLine.invoiceId, invoiceId)).orderBy(schema.invoiceLine.position);
+  }
+
+  /** The raw stored row, for recomputation inside the service. */
+  async stored(tx: Tx, spId: string, id: string) {
+    const [row] = await tx.select().from(i).where(and(eq(i.id, id), eq(i.spId, spId)));
+    return row;
   }
 
   async remove(tx: Tx, spId: string, id: string): Promise<void> {

@@ -21,7 +21,7 @@ export const RESOLUTIONS = ['PENDING', 'AUTO', 'CONFIRMED', 'MANUAL', 'REVIEW', 
 export type Resolution = (typeof RESOLUTIONS)[number];
 /** Lines waiting for a human (business 12.5). */
 export const REVIEW_RESOLUTIONS = ['REVIEW', 'REVIEW_NO_SUGGESTION'] as const;
-export const LINE_CLASS_VALUES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE'] as const;
+export const LINE_CLASS_VALUES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'] as const;
 export const ClassSchema = z.enum(LINE_CLASS_VALUES);
 export const BANDS = ['CERTAIN', 'HIGH', 'MEDIUM', 'LOW', 'NONE'] as const;
 export const WARNING_CODES = [

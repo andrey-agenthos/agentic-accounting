@@ -31,7 +31,7 @@ export const matchEffect = pgTable(
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     uniqueIndex('match_effect_uq').on(t.lineId, t.kind, t.entityId),
     index('match_effect_line_idx').on(t.lineId),
-    check('match_effect_kind_chk', sql`kind IN ('INVOICE_PAYMENT')`),
+    check('match_effect_kind_chk', sql`kind IN ('INVOICE_PAYMENT','INCOME_REFUND')`),
   ],
 );
 

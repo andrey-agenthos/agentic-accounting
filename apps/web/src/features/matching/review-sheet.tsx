@@ -8,11 +8,12 @@ import { Check, EyeOff, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { decideTransaction, fetchTransaction, listCustomers, listInvoices } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from './credit-note-picker';
 import { REVIEW_TYPE_STATUS } from './definition';
 import { useCan } from '../statements/use-role';
 
 const IN_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'] as const;
-const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE'] as const;
+const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'] as const;
 const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
 const DONE = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
 
@@ -60,6 +61,7 @@ export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: s
   const [pickClass, setPickClass] = useState<string | undefined>();
   const [pickCustomer, setPickCustomer] = useState<string | undefined>();
   const [pickInvoice, setPickInvoice] = useState<string | undefined>();
+  const [pickNote, setPickNote] = useState<string | undefined>();
   const [partAmount, setPartAmount] = useState('');
   const [writeOff, setWriteOff] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -70,7 +72,8 @@ export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: s
     enabled: !!id && reviewer && pickClass === 'CUSTOMER_PAYMENT' && !!pickCustomer,
   });
 
-  const reset = () => { setPickClass(undefined); setPickCustomer(undefined); setPickInvoice(undefined); setPartAmount(''); setWriteOff(false); };
+  const notes = useRefundableCreditNotes(spId, !!id && reviewer && pickClass === 'REFUND_OUT');
+  const reset = () => { setPickClass(undefined); setPickCustomer(undefined); setPickInvoice(undefined); setPickNote(undefined); setPartAmount(''); setWriteOff(false); };
   const fail = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
   const decide = useMutation({
     mutationFn: (d: Parameters<typeof decideTransaction>[2]) => decideTransaction(spId, id!, d),
@@ -95,6 +98,11 @@ export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: s
   const choose = () => {
     if (!pickClass) return;
     const allocations = pickClass === 'CUSTOMER_PAYMENT' && pickInvoice ? [{ invoice_id: pickInvoice, amount: partAmount || chosenInvoice?.open_amount || line.amount, ...(writeOff ? { write_off: true } : {}) }] : undefined;
+    if (pickClass === 'REFUND_OUT') {
+      if (!pickNote) return;
+      decide.mutate({ ...base, action: 'CHOOSE', class: 'REFUND_OUT', remember, allocations: [{ invoice_id: pickNote, amount: refundAmount(line.amount, notes.data?.find((x) => x.note.id === pickNote)?.due) }] });
+      return;
+    }
     decide.mutate({
       ...base, action: 'CHOOSE', class: pickClass as (typeof classes)[number], remember,
       ...(pickCustomer && ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE'].includes(pickClass) ? { customer_id: pickCustomer } : {}),
@@ -173,8 +181,9 @@ export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: s
                   ) : null}
                 </>
               ) : null}
+              {pickClass === 'REFUND_OUT' ? <CreditNotePicker spId={spId} value={pickNote} onChange={setPickNote} /> : null}
               <label className="flex items-start gap-2.5 text-[13.5px]"><Checkbox checked={remember} onCheckedChange={(c) => setRemember(c === true)} className="mt-0.5" />{t('review.remember')}</label>
-              <Button variant="soft" disabled={decide.isPending || !pickClass || (pickClass === 'CUSTOMER_PAYMENT' && !pickCustomer)} onClick={choose}>{t('review.apply')}</Button>
+              <Button variant="soft" disabled={decide.isPending || !pickClass || (pickClass === 'CUSTOMER_PAYMENT' && !pickCustomer) || (pickClass === 'REFUND_OUT' && !pickNote)} onClick={choose}>{t('review.apply')}</Button>
             </div>
           </DetailSection>
         ) : null}

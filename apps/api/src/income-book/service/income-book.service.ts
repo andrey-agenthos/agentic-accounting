@@ -143,6 +143,22 @@ export class IncomeBookService {
     });
   }
 
+  /**
+   * A refund that left the bank for a credit note (business 17.2.5a, Q-MA-04): a negative entry dated on the bank date, so
+   * the YTD income, the limit and the income tax fall from that month on. Idempotent per statement line.
+   */
+  async createRefund(
+    ctx: LedgerContext, spId: string,
+    input: { statementLineId: string; postedAt: string; amount: string; description: string; column: IncomeBookColumn; creditNoteId: string; invoiceId?: string | null; customerId?: string | null },
+  ): Promise<IncomeEntryDetail> {
+    const existing = await this.repo.findLive(ctx.tx, spId, { statementLineId: input.statementLineId });
+    if (existing) return existing;
+    return this.insert(ctx, spId, {
+      postedAt: input.postedAt, description: input.description, amounts: amountsOf(input.column, `-${input.amount}`), source: 'REFUND',
+      statementLineId: input.statementLineId, invoiceId: input.invoiceId ?? null, customerId: input.customerId ?? null, creditNoteId: input.creditNoteId,
+    });
+  }
+
   /** Undoing a line decision or deleting a manual payment storno-es its live entries (business 13.4). Returns how many. */
   async stornoFor(ctx: LedgerContext, spId: string, by: { invoicePaymentId: string } | { statementLineId: string }, reason: string): Promise<number> {
     const row = await this.repo.findLive(ctx.tx, spId, by);
@@ -163,7 +179,7 @@ export class IncomeBookService {
 
   private async insert(
     ctx: LedgerContext, spId: string,
-    v: { postedAt: string; description: string; amounts: Amounts; source: IncomeSource; statementLineId?: string | null; invoicePaymentId?: string | null; invoiceId?: string | null; customerId?: string | null },
+    v: { postedAt: string; description: string; amounts: Amounts; source: IncomeSource; statementLineId?: string | null; invoicePaymentId?: string | null; invoiceId?: string | null; customerId?: string | null; creditNoteId?: string | null },
   ): Promise<IncomeEntryDetail> {
     const year = yearOf(v.postedAt);
     await this.repo.lockYear(ctx.tx, spId, year);

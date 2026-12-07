@@ -89,6 +89,7 @@ export class BillingService {
     const invoices = await tx.select().from(schema.billingInvoice).where(eq(schema.billingInvoice.firmId, firmId)).orderBy(desc(schema.billingInvoice.periodStart), desc(schema.billingInvoice.createdAt));
     const monthStart = `${sarajevoToday().slice(0, 7)}-01`;
     const used = await tx.execute(sql`SELECT count(*)::int AS n FROM statement WHERE created_at >= ${monthStart}::date`);
+    const emails = await tx.execute(sql`SELECT count(*)::int AS n FROM invoice_email WHERE status = 'SENT' AND sent_at >= ${monthStart}::date`);
     const c = this.config;
     const today = sarajevoToday();
     const n = sps.length;
@@ -107,7 +108,7 @@ export class BillingService {
         statements: { used: (used.rows[0] as { n: number }).n, allowance: n * c.get<number>('billing.per_sp.statements_per_month', today) },
         // The OCR credit ledger and the invoice e-mail counter belong to slices that are not part of this build yet.
         ocr_credits: { used: 0, allowance: n * c.get<number>('billing.per_sp.ocr_credits_per_month', today) },
-        invoice_emails: { used: 0, allowance: n * c.get<number>('billing.per_sp.invoice_emails_per_month', today) },
+        invoice_emails: { used: (emails.rows[0] as { n: number }).n, allowance: n * c.get<number>('billing.per_sp.invoice_emails_per_month', today) },
       },
       invoices: invoices.map(toInvoice),
     };

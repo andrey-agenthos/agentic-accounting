@@ -87,6 +87,8 @@ Opened from the gear. A centered dialog titled "Postavke tabele" with the descri
 - A footer total (`Money`) is shown for money forms; on phones it moves above the footer buttons.
 - Toasts (sonner) confirm saves; never `alert`.
 
+Document preview: a PDF produced by the server (`invoices.preview_pdf`, `invoices.pdf`) opens in a new tab from a blob URL; the SP settings page shows the same preview inline in an `<iframe>` inside a Card, refreshed 500 ms after the template, colour or language changes.
+
 ## 11.10 Page types other than lists
 - **Dashboard:** `max-w-[1200px]` centered, 16/24 px padding, scrolls as a page. KPI cards in a 2-column (phone) / 4-column grid, then chart and limit cards, then a latest-items card. Cards: `rounded-lg border bg-surface p-4`, 12 px uppercase muted title, large mono value. KPI numbers are 19 px on phones, 24 px on desktop.
 - **Placeholder:** a centered icon, "Uskoro" and a one-line explanation.
