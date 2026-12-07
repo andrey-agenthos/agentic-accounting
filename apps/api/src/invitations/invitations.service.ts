@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError, type InvitationPreview, type MemberRole } from '@sp/contracts';
 import { and, eq, newId, schema, sql, type Database, type Tx } from '@sp/db';
+import { invitationEmail, renderHtml } from '@sp/email';
 import { translate } from '@sp/messages';
 import { hashPassword } from '../platform/auth';
 import { recordAudit } from '../platform/audit';
@@ -116,12 +117,10 @@ export class InvitationsService {
     };
     const kind = inv.kind === 'MEMBER' ? 'member' : 'sp';
     const d = inv.expiresAt;
-    const date = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
-    const mail = {
-      to: inv.email,
-      subject: translate('ba', `email.invite_${kind}_subject`, params),
-      text: `${translate('ba', `email.invite_${kind}_body`, params)}\n\n${translate('ba', 'email.invite_footer', { date })}`,
-    };
+    const expires = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+    const composed = invitationEmail({ kind, ...params, expires }, 'ba');
+    const html = await renderHtml(composed, 'ba');
+    const mail = { to: inv.email, subject: composed.subject, text: composed.text, html, category: 'invitation' };
     ctx.afterCommit(() => this.email.send(mail));
   }
 

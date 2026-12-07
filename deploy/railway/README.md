@@ -32,7 +32,11 @@ version starts, and every migration must work with the previous release (expand,
 | `RATE_LIMIT`, `RATE_LIMIT_GENERAL_PER_MIN`, `RATE_LIMIT_AUTH_PER_MIN` | no | Default on; 600 requests and 20 sign-ins per IP per minute |
 | `CAPTCHA_DRIVER`, `TURNSTILE_SECRET_KEY`, `CAPTCHA_AFTER_FAILURES` | no | `off` by default. Set `turnstile` and the secret to demand a captcha after 3 failed sign-ins |
 | `SENTRY_DSN` | no | Without it errors are only logged |
-| `RESEND_API_KEY`, `EMAIL_FROM` | for real mail | Without a key mail is logged |
+| `EMAIL_DRIVER` | for real mail | `log` (default: mail goes to the log) or `resend` |
+| `RESEND_API_KEY` | with `resend` | Resend API key with sending access; the process refuses to start without it |
+| `EMAIL_FROM` | with `resend` | `Name <address>` on a domain verified in Resend (SPF, DKIM, DMARC records) |
+| `RESEND_WEBHOOK_SECRET` | with `resend` | Signing secret (`whsec_…`) of the Resend webhook pointed at `https://<api>/api/webhooks/resend`, events `email.bounced`, `email.complained`, `email.failed`, `email.delivered`, `email.opened`. Needs `DATABASE_SYSTEM_URL` (the handler and the send-time suppression check use the system role) |
+| `RESEND_API_URL` | no | Only to aim at a local fake of the Resend API |
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
 | `BILLING_WEBHOOK_SECRET` | for billing | |
 

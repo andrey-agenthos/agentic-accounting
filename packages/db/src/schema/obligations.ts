@@ -82,12 +82,15 @@ export const obligationEmail = pgTable(
     providerMessageId: text('provider_message_id'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     openedAt: timestamp('opened_at', { withTimezone: true }),
+    /** A permanent bounce or a complaint reported by the email provider. */
+    bouncedAt: timestamp('bounced_at', { withTimezone: true }),
     /** A corrected email after the obligations changed ("Ispravka obaveza"). */
     correction: integer('correction').notNull().default(0),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     index('obligation_email_sp_period_idx').on(t.spId, t.period, t.createdAt),
+    index('obligation_email_provider_message_idx').on(t.providerMessageId),
     index('obligation_email_firm_period_idx').on(t.firmId, t.period, t.status),
     // A double click never queues the same SP and month twice.
     uniqueIndex('obligation_email_queued_uq').on(t.spId, t.period).where(sql`status = 'QUEUED'`),

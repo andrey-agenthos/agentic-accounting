@@ -3,11 +3,12 @@ import {
   NOTIFICATION_CATALOGUE, NOTIFICATION_TYPES, type ListInput, type ListOutput, type NotificationRow, type NotificationType, type Recipient, type Severity,
 } from '@sp/contracts';
 import { queryList, schema, sql, type Database, type FieldDef, type ListSpec, type Tx } from '@sp/db';
+import { notificationEmail, renderHtml } from '@sp/email';
 import { translate, type MessageKey } from '@sp/messages';
 import type { Env } from '../env';
 import { EVENT_HUB, type EventHub } from '../statements/ports';
 import { EMAIL, DATABASE, ENV } from '../platform/tokens';
-import type { EmailTransport } from '../platform/email';
+import { deliverMail, type EmailTransport } from '../platform/email';
 import type { ScopedContext } from '../platform/operations';
 
 const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
@@ -61,8 +62,8 @@ export class NotificationsService {
     try {
       const sent = await this.db.runInScope({ firmId: p.firmId, actor: { type: 'system', id: null } }, (tx) => this.write(tx, p));
       for (const m of sent.mails) {
-        await this.mail.send({ to: m.to, subject: m.subject, text: m.text }).then(
-          () => this.db.runInScope({ firmId: p.firmId, actor: { type: 'system', id: null } }, (tx) => tx.execute(sql`UPDATE notification SET sent_at = now() WHERE id = ${m.id}`)),
+        await deliverMail(this.mail, { to: m.to, subject: m.subject, text: m.text, html: m.html, category: 'notification', idempotencyKey: `notification:${m.id}` }).then(
+          (r) => this.db.runInScope({ firmId: p.firmId, actor: { type: 'system', id: null } }, (tx) => tx.execute(sql`UPDATE notification SET sent_at = now(), provider_message_id = ${r.id ?? null} WHERE id = ${m.id}`)),
           (err: unknown) => this.log.warn(`email for notification ${m.id} failed: ${err instanceof Error ? err.message : String(err)}`),
         );
       }
@@ -126,7 +127,7 @@ export class NotificationsService {
     return [...list, ...emails];
   }
 
-  private async write(tx: Tx, p: EmitInput): Promise<{ inApp: number; mails: { id: string; to: string; subject: string; text: string }[] }> {
+  private async write(tx: Tx, p: EmitInput): Promise<{ inApp: number; mails: { id: string; to: string; subject: string; text: string; html: string }[] }> {
     const entry = NOTIFICATION_CATALOGUE[p.type];
     const params = p.params ?? {};
     const { title, body } = this.render(p.type, params);
@@ -135,7 +136,7 @@ export class NotificationsService {
       actionUrl: p.actionUrl ?? null, dueDate: p.dueDate ?? null, dedupeKey: p.dedupeKey,
     };
     let inApp = 0;
-    const mails: { id: string; to: string; subject: string; text: string }[] = [];
+    const mails: { id: string; to: string; subject: string; text: string; html: string }[] = [];
     const origin = this.env.WEB_ORIGINS[0] ?? '';
     for (const t of await this.targets(tx, p)) {
       if (t.inApp && t.userId) {
@@ -147,9 +148,9 @@ export class NotificationsService {
           ...base, recipientUserId: t.userId, recipientEmail: t.userId ? null : t.email, channel: 'EMAIL', status: 'READ',
         }).onConflictDoNothing().returning({ id: schema.notification.id });
         if (r[0]) {
-          const footer = entry.severity === 'CRITICAL' || p.type.startsWith('security_') || p.type.startsWith('payment_')
-            ? '' : `\n\n${translate('ba', 'notifications.email.footer', { url: `${origin}/notifications` })}`;
-          mails.push({ id: r[0].id, to: t.email, subject: title, text: `${body}${p.actionUrl ? `\n\n${origin}${p.actionUrl}` : ''}${footer}` });
+          const quiet = entry.severity === 'CRITICAL' || p.type.startsWith('security_') || p.type.startsWith('payment_');
+          const composed = notificationEmail({ title, body, actionUrl: p.actionUrl ? `${origin}${p.actionUrl}` : null, settingsUrl: quiet ? null : `${origin}/notifications` }, 'ba');
+          mails.push({ id: r[0].id, to: t.email, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba') });
         }
       }
     }

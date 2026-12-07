@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { AppError, type ExportRow, type SpRow } from '@sp/contracts';
 import { and, asc, desc, eq, schema, sql, type ConfigReader, type Database, type Tx } from '@sp/db';
-import { translate } from '@sp/messages';
+import { exportReadyEmail, renderHtml } from '@sp/email';
 import { BillingService } from '../billing/billing.service';
 import { CONFIG } from '../config/config.module';
 import { sarajevoToday } from '../config/today';
@@ -138,7 +138,8 @@ export class LifecycleService implements OnModuleInit, OnModuleDestroy {
         const [u] = await tx.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, row.requestedBy));
         if (u) {
           const params = { file: built.fileName, hours };
-          await this.email.send({ to: u.email, subject: translate('ba', 'email.export_ready_subject', params), text: translate('ba', 'email.export_ready_body', params) })
+          const composed = exportReadyEmail(params, 'ba');
+          await this.email.send({ to: u.email, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba'), category: 'export', idempotencyKey: `export:${id}` })
             .catch((err: unknown) => this.log.error(err));
         }
       });

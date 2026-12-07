@@ -48,7 +48,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 |---|---|---|---|
 | Security: Turnstile, rate limits, headers, pino, Sentry, hash-chained audit | business 23; tech 10 | Stub | merged; `/stub` Turnstile, Sentry and email run on ports/no-op until real keys are set; ZAP baseline and k6 not run |
 | CI workflow, Dockerfiles, Railway config, health endpoint, runbook | tech 10, T-02 | Needs check | merged; api and web Docker images built and run locally; GitHub Actions and Railway never run |
-| Real adapters: Cloudflare R2, VorxOS, Anthropic, Resend, BullMQ/Redis, payment provider | tech 05 | Not started | every external service is a fake or stub today |
+| Real adapters: Cloudflare R2, VorxOS, Anthropic, Resend, BullMQ/Redis, payment provider | tech 05 | Resend: code done, `Needs check` (no account) | Resend adapter built on branch `claude/resend-adapter-0d42b1` (HTTP transport, webhook, suppression, React Email templates), tested only against a local fake; R2, VorxOS, Anthropic, BullMQ/Redis, payment provider not started |
 | Fresh visual design, dark theme decision (Q-T-09) | tech 09; business 21 | Not started | |
 | Browser check of all screens, mobile layouts | tech 11 | Not started | |
 | Web tests; vitest in `messages`, `ui`, `api-client` | tech 10 | Not started | |
@@ -71,6 +71,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 0012 | over-limit | merged |
 | 0013 | audit_chain (hash-chained audit) | merged |
 | 0014 | invoices2 (numbering, templates, credit notes, email log) | merged |
+| 0015 | email events + suppression list; provider ids and bounce marks on notifications and obligation emails (resend-adapter branch) | on branch `claude/resend-adapter-0d42b1` |
 
 ## 4. Work in flight
 

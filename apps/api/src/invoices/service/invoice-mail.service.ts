@@ -3,6 +3,7 @@ import { AppError, canSend, type InvoiceDetail, type InvoiceSendDefaults } from 
 import type { z } from 'zod';
 import type { InvoiceSendSchema } from '@sp/contracts';
 import type { ConfigReader } from '@sp/db';
+import { renderHtml, userMessageEmail } from '@sp/email';
 import { translate } from '@sp/messages';
 import { CONFIG } from '../../config/config.module';
 import { sarajevoToday } from '../../config/today';
@@ -66,8 +67,9 @@ export class InvoiceMailService {
     try {
       // One message per To address; the copies go with the first so nobody gets the same mail twice.
       for (const [k, to] of input.to.entries()) {
+        const composed = userMessageEmail({ subject: input.subject, message: input.message });
         const message = {
-          to, subject: input.subject, text: input.message, ...(k === 0 && input.cc.length ? { cc: input.cc } : {}),
+          to, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba'), category: 'invoice', ...(k === 0 && input.cc.length ? { cc: input.cc } : {}),
           ...(issuer?.contactEmail ? { replyTo: issuer.contactEmail } : {}), ...(issuer?.name ? { fromName: issuer.name } : {}),
           attachments: [{ filename, content: bytes, contentType: 'application/pdf' }],
         };

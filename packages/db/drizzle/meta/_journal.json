@@ -99,6 +99,13 @@
       "when": 1796672313266,
       "tag": "0014_invoices2",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796673436842,
+      "tag": "0015_email_events",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@
     "@sp/contracts": "workspace:*",
     "@sp/db": "workspace:*",
     "@sp/domain": "workspace:*",
+    "@sp/email": "workspace:*",
     "@sp/messages": "workspace:*",
     "better-auth": "1.7.30",
     "dejavu-fonts-ttf": "2.37.3",
