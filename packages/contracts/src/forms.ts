@@ -17,6 +17,7 @@ export const InvoiceFormSchema = z
     customer_id: z.string().min(1, msg('invoice_form.err_customer')),
     issued_at: z.string().min(1),
     due_at: z.string().min(1),
+    currency: z.enum(['BAM', 'EUR', 'USD']).optional(),
     note: z.string().optional(),
     lines: z.array(InvoiceLineFormSchema).min(1, msg('invoice_form.err_lines')),
   })

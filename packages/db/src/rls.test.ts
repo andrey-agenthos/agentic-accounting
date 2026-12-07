@@ -49,7 +49,7 @@ describe('catalog', () => {
       WHERE n.nspname = 'public' AND cl.relkind = 'r'`)).rows;
     await c.end();
     const tenant = tables.filter((r) => r.has_firm || r.relname === 'firm');
-    expect(tenant.map((r) => r.relname).sort()).toEqual(['audit_event', 'customer', 'firm', 'firm_member', 'invitation', 'sp', 'sp_assignment', 'sp_user']);
+    expect(tenant.map((r) => r.relname).sort()).toEqual(['audit_event', 'customer', 'firm', 'firm_member', 'invitation', 'invoice', 'invoice_line', 'invoice_payment', 'sp', 'sp_assignment', 'sp_user']);
     for (const r of tenant) {
       expect(r.relrowsecurity, `${r.relname} rls`).toBe(true);
       expect(r.relforcerowsecurity, `${r.relname} force`).toBe(true);

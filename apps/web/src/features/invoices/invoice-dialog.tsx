@@ -1,74 +1,104 @@
+import { ApiError } from '@sp/api-client';
 import { InvoiceFormSchema, type InvoiceForm } from '@sp/contracts';
-import { addMoney, mulMoney } from '@sp/domain';
+import { addMoney, mulMoney, parseMoneyInput } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Combobox, DatePicker, Dialog, DialogContent, Field, Input, Money, Textarea, toast } from '@sp/ui';
+import { Button, Combobox, DatePicker, Dialog, DialogContent, Field, Input, Money, Select, Skeleton, Textarea, toast } from '@sp/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { createInvoice, useCustomerOptions } from '@/api';
-import { TODAY, addDays } from '@/mock/rng';
+import { fetchCustomerOptions, fetchInvoice, saveInvoice } from '@/api';
+import { addDaysIso, todayIso } from '@/shared/dates';
+import { detailToForm, emptyInvoiceForm, formToInput } from './form';
 
+const CURRENCIES = [{ value: 'BAM', label: 'KM' }, { value: 'EUR', label: 'EUR' }, { value: 'USD', label: 'USD' }];
 const dot = (v: string) => (v || '0').replace(',', '.');
-const safe = (v: string) => (/^\d+(\.\d+)?$/.test(dot(v)) ? dot(v) : '0');
+const safeQty = (v: string) => (/^\d+(\.\d+)?$/.test(dot(v)) ? dot(v) : '0');
+const safePrice = (v: string) => parseMoneyInput(v) ?? '0.00';
 
-function InvoiceFormBody({ spId, onClose }: { spId: string; onClose: () => void }) {
-  const customerOptions = useCustomerOptions(spId);
+function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string; id: string | undefined; version: number | undefined; initial: InvoiceForm; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const { control, register, handleSubmit, formState: { errors } } = useForm<InvoiceForm>({
-    resolver: zodResolver(InvoiceFormSchema),
-    defaultValues: { customer_id: '', issued_at: TODAY, due_at: addDays(TODAY, 15), note: '', lines: [{ description: '', qty: '1', unit_price: '' }] },
-  });
+  const { data: customers = [] } = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => fetchCustomerOptions(spId) });
+  const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<InvoiceForm>({ resolver: zodResolver(InvoiceFormSchema), defaultValues: initial });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
-  const total = addMoney('0.00', ...lines.map((l) => mulMoney(safe(l.unit_price), safe(l.qty))));
+  const currency = useWatch({ control, name: 'currency' }) ?? 'BAM';
+  const total = addMoney('0.00', ...lines.map((l) => mulMoney(safePrice(l.unit_price), safeQty(l.qty))));
   const err = (m: string | undefined) => (m ? t(m as MessageKey) : undefined);
 
-  const create = useMutation({
-    mutationFn: ({ form, issue }: { form: InvoiceForm; issue: boolean }) => createInvoice(spId, form, issue),
+  /** Choosing a customer prefills currency and due date from their defaults (business 17.2.1). */
+  const pick = (customerId: string, onChange: (v: string) => void) => {
+    onChange(customerId);
+    const c = customers.find((x) => x.id === customerId);
+    if (!c || id) return;
+    setValue('currency', c.default_currency ?? 'BAM');
+    if (c.payment_terms_days !== null) setValue('due_at', addDaysIso(todayIso(), c.payment_terms_days));
+  };
+
+  const save = useMutation({
+    mutationFn: ({ form, issue }: { form: InvoiceForm; issue: boolean }) => saveInvoice(spId, formToInput(form, issue), { ...(id ? { id } : {}), ...(version ? { version } : {}) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['sp', spId] });
-      toast.success(t('invoices.created'));
+      toast.success(t(id ? 'invoices.updated' : 'invoices.created'));
       onClose();
     },
+    onError: (e) => {
+      if (!(e instanceof ApiError)) return toast.error(t('errors.INTERNAL'));
+      if (e.fieldErrors) {
+        for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof InvoiceForm, { message: key });
+        return;
+      }
+      toast.error(t(e.messageKey as MessageKey));
+    },
   });
-  const submit = (issue: boolean) => handleSubmit((form) => create.mutate({ form, issue }));
+  const submit = (issue: boolean) => handleSubmit((form) => save.mutate({ form, issue }));
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         width="lg"
-        title={t('invoice_form.title')}
+        title={t(id ? 'invoice_form.title_edit' : 'invoice_form.title')}
         description={t('invoice_form.subtitle')}
         footer={
           <>
             <div className="mr-auto text-[13px] text-fg-muted max-sm:hidden">
-              {t('invoice_form.total')}: <span className="text-[15px] font-semibold text-fg"><Money amount={total} /></span>
+              {t('invoice_form.total')}: <span className="text-[15px] font-semibold text-fg"><Money amount={total} currency={currency} /></span>
             </div>
-            <Button variant="secondary" disabled={create.isPending} onClick={() => void submit(false)()}>{t('invoice_form.save_draft')}</Button>
-            <Button disabled={create.isPending} onClick={() => void submit(true)()}>{t('invoice_form.issue')}</Button>
+            {id ? (
+              <Button disabled={save.isPending} onClick={() => void submit(false)()}>{t('invoice_form.save')}</Button>
+            ) : (
+              <>
+                <Button variant="secondary" disabled={save.isPending} onClick={() => void submit(false)()}>{t('invoice_form.save_draft')}</Button>
+                <Button disabled={save.isPending} onClick={() => void submit(true)()}>{t('invoice_form.issue')}</Button>
+              </>
+            )}
           </>
         }
       >
         <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
-          <Field label={t('invoice_form.customer')} error={err(errors.customer_id?.message)}>
-            <Controller
-              control={control}
-              name="customer_id"
-              render={({ field }) => (
-                <Combobox
-                  options={customerOptions}
-                  value={field.value || undefined}
-                  onChange={field.onChange}
-                  placeholder={t('invoice_form.customer_ph')}
-                  searchPlaceholder={t('filter.search_values')}
-                  emptyText={t('filter.no_values')}
-                />
-              )}
-            />
-          </Field>
+          <div className="grid grid-cols-[1fr_7rem] gap-3">
+            <Field label={t('invoice_form.customer')} error={err(errors.customer_id?.message)}>
+              <Controller
+                control={control}
+                name="customer_id"
+                render={({ field }) => (
+                  <Combobox
+                    options={customers.map((c) => ({ value: c.id, label: c.name, hint: c.city ?? '' }))}
+                    value={field.value || undefined}
+                    onChange={(v) => pick(v, field.onChange)}
+                    placeholder={t('invoice_form.customer_ph')}
+                    searchPlaceholder={t('filter.search_values')}
+                    emptyText={t('filter.no_values')}
+                  />
+                )}
+              />
+            </Field>
+            <Field label={t('invoice_form.currency')}>
+              <Controller control={control} name="currency" render={({ field }) => <Select value={field.value ?? 'BAM'} onValueChange={field.onChange} options={CURRENCIES} />} />
+            </Field>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('invoice_form.issued')}>
               <Controller control={control} name="issued_at" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('filter.from')} />} />
@@ -106,7 +136,7 @@ function InvoiceFormBody({ spId, onClose }: { spId: string; onClose: () => void 
             <Textarea rows={2} {...register('note')} />
           </Field>
           <div className="text-[13px] text-fg-muted sm:hidden">
-            {t('invoice_form.total')}: <span className="text-[15px] font-semibold text-fg"><Money amount={total} /></span>
+            {t('invoice_form.total')}: <span className="text-[15px] font-semibold text-fg"><Money amount={total} currency={currency} /></span>
           </div>
         </form>
       </DialogContent>
@@ -114,6 +144,13 @@ function InvoiceFormBody({ spId, onClose }: { spId: string; onClose: () => void 
   );
 }
 
-export function InvoiceDialog({ spId, open, onClose }: { spId: string; open: boolean; onClose: () => void }) {
-  return open ? <InvoiceFormBody spId={spId} onClose={onClose} /> : null;
+/** `id` set = edit; `id` undefined while open = create. The edit form starts from the server's current row (and version). */
+export function InvoiceDialog({ spId, open, id, onClose }: { spId: string; open: boolean; id?: string | undefined; onClose: () => void }) {
+  const { data } = useQuery({ queryKey: ['sp', spId, 'invoice', id], queryFn: () => fetchInvoice(spId, id!), enabled: open && !!id });
+  if (!open) return null;
+  if (id && !data) {
+    return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent title="…" footer={null}><Skeleton className="h-40 w-full" /></DialogContent></Dialog>;
+  }
+  const today = todayIso();
+  return <InvoiceFormBody key={data?.version ?? 'new'} spId={spId} id={id} version={data?.version} initial={data ? detailToForm(data) : emptyInvoiceForm(today, addDaysIso(today, 15))} onClose={onClose} />;
 }
