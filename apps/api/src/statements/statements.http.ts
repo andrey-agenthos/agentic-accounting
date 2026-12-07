@@ -58,7 +58,9 @@ export class StatementsHttp implements OnApplicationBootstrap {
         if (!key || !s || !verifyToken(this.env.AUTH_SECRET, 'GET', key, Number(e), s)) return reply.status(403).send(envelope(new AppError('FORBIDDEN'), req.id));
         const bytes = await this.storage.read(key);
         if (!bytes) return reply.status(404).send(envelope(new AppError('NOT_FOUND'), req.id));
-        return reply.header('content-type', sniffMime(bytes) ?? 'application/pdf').header('cache-control', 'private, no-store').send(Buffer.from(bytes));
+        // Statement PDFs, scanned documents and data exports (ZIP) share this signed route: the type follows the magic bytes.
+        const zipped = bytes[0] === 0x50 && bytes[1] === 0x4b;
+        return reply.header('content-type', zipped ? 'application/zip' : (sniffMime(bytes) ?? 'application/pdf')).header('cache-control', 'private, no-store').send(Buffer.from(bytes));
       });
       scope.get('/api/events', async (req, reply) => this.stream(req, reply));
     });

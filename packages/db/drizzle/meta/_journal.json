@@ -64,6 +64,13 @@
       "when": 1796669044093,
       "tag": "0008_taxes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796669786592,
+      "tag": "0009_settings_calculators",
+      "breakpoints": true
     }
   ]
 }

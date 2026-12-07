@@ -15,10 +15,19 @@ import { DocumentsModule } from './documents/documents.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { McpModule } from './mcp/mcp.module';
 import { PlatformModule } from './platform/platform.module';
+import { ConfigModule } from './config/config.module';
+import { SettingsModule } from './settings/settings.module';
+import { BillingModule } from './billing/billing.module';
+import { LifecycleModule } from './lifecycle/lifecycle.module';
+import { CalculatorsModule } from './calculators/calculators.module';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
-    return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule, DocumentsModule, NotificationsModule, InvitationsModule, SpsModule, TeamModule, McpModule] };
+    return { module: AppModule, imports: [
+        PlatformModule.forRoot(env, overrides), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule,
+        DocumentsModule, NotificationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
+        SettingsModule, BillingModule, LifecycleModule, CalculatorsModule,
+      ] };
   }
 }

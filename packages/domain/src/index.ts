@@ -8,3 +8,4 @@ export * from './rs/segments';
 export * from './rs/contributions';
 export * from './rs/income-tax';
 export * from './rs/obligations';
+export * from './calculators';

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "changelog": ["1: business 19.4 seed (decided 2026-12-07: 15.00 BAM per active SP per month, trial 14 days / 3 SPs)"],
+  "rows": [
+    { "key": "billing.price_per_active_sp", "valid_from": "2026-01-01", "value": "15.00" },
+    { "key": "billing.yearly_discount_pct", "valid_from": "2026-01-01", "value": "0" },
+    { "key": "billing.min_monthly", "valid_from": "2026-01-01", "value": "0.00" },
+    { "key": "billing.trial_days", "valid_from": "2026-01-01", "value": 14 },
+    { "key": "billing.trial_max_sps", "valid_from": "2026-01-01", "value": 3 },
+    { "key": "billing.grace_days", "valid_from": "2026-01-01", "value": 7 },
+    { "key": "billing.transfer_due_days", "valid_from": "2026-01-01", "value": 15 },
+    { "key": "billing.per_sp.statements_per_month", "valid_from": "2026-01-01", "value": 4 },
+    { "key": "billing.per_sp.ocr_credits_per_month", "valid_from": "2026-01-01", "value": 20 },
+    { "key": "billing.per_sp.invoice_emails_per_month", "valid_from": "2026-01-01", "value": 50 },
+    { "key": "retention.years", "valid_from": "2026-01-01", "value": 10 },
+    { "key": "retention.grace_days", "valid_from": "2026-01-01", "value": 90 },
+    { "key": "retention.member_anonymize_days", "valid_from": "2026-01-01", "value": 30 },
+    { "key": "retention.export_link_hours", "valid_from": "2026-01-01", "value": 24 }
+  ]
+}

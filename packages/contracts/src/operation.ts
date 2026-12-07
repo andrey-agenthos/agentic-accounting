@@ -26,6 +26,8 @@ export type Operation<
   read: boolean;
   errors: readonly ErrorCode[];
   idempotent?: boolean;
+  /** Still allowed while the firm or SP is read-only (expired subscription, closed firm, ended SP): billing and exports. */
+  allowWhenReadOnly?: boolean;
   events?: readonly string[];
   mcp?: { expose: boolean };
 };

@@ -21,6 +21,7 @@ export async function startHarness() {
     API_BASE_URL: 'http://localhost:3000',
     WEB_ORIGINS: 'http://localhost:5173',
     LOG_LEVEL: 'silent',
+    BILLING_WEBHOOK_SECRET: 'test-billing-webhook-secret',
   });
   const mail = new MemoryEmailTransport();
   const app: NestFastifyApplication = await createApp(env, { email: mail });
@@ -48,6 +49,10 @@ export async function startHarness() {
       await tx.insert(schema.sp).values({ id, firmId, name, ownerName: 'Owner' });
       return id;
     }),
+    /** An active paid subscription: lifts the trial limit on the number of SPs. */
+    subscribe: (firmId: string) => t.db.runCrossFirm('test fixture', (tx) => tx.insert(schema.subscription).values({
+      firmId, status: 'active', method: 'CARD', interval: 'MONTH', trialEndsAt: new Date('2026-01-01'),
+    })),
     member: async (firmId: string, email: string, role: 'OWNER' | 'ACCOUNTANT') => {
       const userId = await makeUser(email, email.split('@')[0]!);
       await t.db.runCrossFirm('test fixture', (tx) => tx.insert(schema.firmMember).values({ firmId, userId, role }));
@@ -81,5 +86,5 @@ export async function startHarness() {
     };
   };
 
-  return { t, app, fastify, fixtures, client, mail, stop: async () => { await app.close(); await t.stop(); } };
+  return { t, app, fastify, env, fixtures, client, mail, stop: async () => { await app.close(); await t.stop(); } };
 }

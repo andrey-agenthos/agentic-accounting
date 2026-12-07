@@ -2,6 +2,8 @@ import { enDocuments } from './en.documents';
 /* generated from the prototype key table; edit freely */
 import type { ba } from './ba';
 
+import { enSettings } from './en.settings';
+
 export const en: Record<keyof typeof ba, string> = {
   "app.name": "SP Bookkeeping",
   "app.firm": "Biro Račun Ltd.",
@@ -992,6 +994,7 @@ export const en: Record<keyof typeof ba, string> = {
   "forms.form_1002": "Form 1002 (contributions)",
   "forms.form_1007": "Form 1007 (income tax)",
   // taxes:end
+  ...enSettings,
   "nav.review": "To review",
   "nav.rules": "Rules",
   "matching.evidence.AMOUNT_PEG": "Amount converted at the fixed rate 1.95583",

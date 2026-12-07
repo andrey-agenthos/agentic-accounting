@@ -1,5 +1,7 @@
 import { baDocuments } from './ba.documents';
 /* generated from the prototype key table; edit freely */
+import { baSettings } from './ba.settings';
+
 export const ba = {
   "app.name": "Knjigovodstvo SP",
   "app.firm": "Biro Račun d.o.o.",
@@ -990,6 +992,7 @@ export const ba = {
   "forms.form_1002": "Obrazac 1002 (doprinosi)",
   "forms.form_1007": "Obrazac 1007 (porez na dohodak)",
   // taxes:end
+  ...baSettings,
   "nav.review": "Za potvrdu",
   "nav.rules": "Pravila",
   "matching.evidence.AMOUNT_PEG": "Iznos je preračunat po fiksnom kursu 1,95583",

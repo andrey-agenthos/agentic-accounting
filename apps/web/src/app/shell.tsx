@@ -159,11 +159,13 @@ function UserRow() {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
   return (
     <div className="flex items-center gap-2.5 border-t border-line px-3 py-3">
-      <div className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials}</div>
-      <div className="min-w-0 flex-1 leading-tight">
-        <div className="truncate text-[13px] font-medium">{name}</div>
-        <div className="truncate text-[11.5px] text-fg-faint">{me?.active ? t(`role.${me.active.role}` as MessageKey) : ''}</div>
-      </div>
+      <Link to="/account" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md hover:bg-hover" aria-label={t('nav.account')}>
+        <div className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials}</div>
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-[13px] font-medium">{name}</div>
+          <div className="truncate text-[11.5px] text-fg-faint">{me?.active ? t(`role.${me.active.role}` as MessageKey) : ''}</div>
+        </div>
+      </Link>
       <NotificationBell />
       <Prefs />
     </div>
