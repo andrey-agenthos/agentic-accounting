@@ -10,20 +10,35 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as CalculatorsRouteImport } from './routes/calculators'
 import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as OverviewRouteImport } from './routes/overview'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
+import { Route as SpSpIdCalculatorsRouteImport } from './routes/sp.$spId.calculators'
 import { Route as SpSpIdCustomersRouteImport } from './routes/sp.$spId.customers'
 import { Route as SpSpIdDashboardRouteImport } from './routes/sp.$spId.dashboard'
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
+import { Route as SpSpIdSettingsRouteImport } from './routes/sp.$spId.settings'
 import { Route as SpSpIdStatementFilesRouteImport } from './routes/sp.$spId.statement-files'
 import { Route as SpSpIdStatementsRouteImport } from './routes/sp.$spId.statements'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalculatorsRoute = CalculatorsRouteImport.update({
+  id: '/calculators',
+  path: '/calculators',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrepreneursRoute = EntrepreneursRouteImport.update({
@@ -41,6 +56,11 @@ const OverviewRoute = OverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -49,6 +69,11 @@ const TeamRoute = TeamRouteImport.update({
 const SpSpIdSectionRoute = SpSpIdSectionRouteImport.update({
   id: '/sp/$spId/$section',
   path: '/sp/$spId/$section',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpSpIdCalculatorsRoute = SpSpIdCalculatorsRouteImport.update({
+  id: '/sp/$spId/calculators',
+  path: '/sp/$spId/calculators',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpSpIdCustomersRoute = SpSpIdCustomersRouteImport.update({
@@ -66,6 +91,11 @@ const SpSpIdInvoicesRoute = SpSpIdInvoicesRouteImport.update({
   path: '/sp/$spId/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdSettingsRoute = SpSpIdSettingsRouteImport.update({
+  id: '/sp/$spId/settings',
+  path: '/sp/$spId/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdStatementFilesRoute = SpSpIdStatementFilesRouteImport.update({
   id: '/sp/$spId/statement-files',
   path: '/sp/$spId/statement-files',
@@ -79,41 +109,56 @@ const SpSpIdStatementsRoute = SpSpIdStatementsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/calculators': typeof CalculatorsRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/overview': typeof OverviewRoute
+  '/settings': typeof SettingsRoute
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
+  '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/settings': typeof SpSpIdSettingsRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/calculators': typeof CalculatorsRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/overview': typeof OverviewRoute
+  '/settings': typeof SettingsRoute
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
+  '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/settings': typeof SpSpIdSettingsRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/calculators': typeof CalculatorsRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/overview': typeof OverviewRoute
+  '/settings': typeof SettingsRoute
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
+  '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/settings': typeof SpSpIdSettingsRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
@@ -121,54 +166,74 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
+    | '/calculators'
     | '/entrepreneurs'
     | '/invite'
     | '/overview'
+    | '/settings'
     | '/team'
     | '/sp/$spId/$section'
+    | '/sp/$spId/calculators'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/settings'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
+    | '/calculators'
     | '/entrepreneurs'
     | '/invite'
     | '/overview'
+    | '/settings'
     | '/team'
     | '/sp/$spId/$section'
+    | '/sp/$spId/calculators'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/settings'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   id:
     | '__root__'
     | '/'
+    | '/account'
+    | '/calculators'
     | '/entrepreneurs'
     | '/invite'
     | '/overview'
+    | '/settings'
     | '/team'
     | '/sp/$spId/$section'
+    | '/sp/$spId/calculators'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/settings'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
+  CalculatorsRoute: typeof CalculatorsRoute
   EntrepreneursRoute: typeof EntrepreneursRoute
   InviteRoute: typeof InviteRoute
   OverviewRoute: typeof OverviewRoute
+  SettingsRoute: typeof SettingsRoute
   TeamRoute: typeof TeamRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
+  SpSpIdCalculatorsRoute: typeof SpSpIdCalculatorsRoute
   SpSpIdCustomersRoute: typeof SpSpIdCustomersRoute
   SpSpIdDashboardRoute: typeof SpSpIdDashboardRoute
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
+  SpSpIdSettingsRoute: typeof SpSpIdSettingsRoute
   SpSpIdStatementFilesRoute: typeof SpSpIdStatementFilesRoute
   SpSpIdStatementsRoute: typeof SpSpIdStatementsRoute
 }
@@ -180,6 +245,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calculators': {
+      id: '/calculators'
+      path: '/calculators'
+      fullPath: '/calculators'
+      preLoaderRoute: typeof CalculatorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entrepreneurs': {
@@ -203,6 +282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/team': {
       id: '/team'
       path: '/team'
@@ -215,6 +301,13 @@ declare module '@tanstack/react-router' {
       path: '/sp/$spId/$section'
       fullPath: '/sp/$spId/$section'
       preLoaderRoute: typeof SpSpIdSectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sp/$spId/calculators': {
+      id: '/sp/$spId/calculators'
+      path: '/sp/$spId/calculators'
+      fullPath: '/sp/$spId/calculators'
+      preLoaderRoute: typeof SpSpIdCalculatorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sp/$spId/customers': {
@@ -238,6 +331,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdInvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/settings': {
+      id: '/sp/$spId/settings'
+      path: '/sp/$spId/settings'
+      fullPath: '/sp/$spId/settings'
+      preLoaderRoute: typeof SpSpIdSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/statement-files': {
       id: '/sp/$spId/statement-files'
       path: '/sp/$spId/statement-files'
@@ -257,14 +357,19 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
+  CalculatorsRoute: CalculatorsRoute,
   EntrepreneursRoute: EntrepreneursRoute,
   InviteRoute: InviteRoute,
   OverviewRoute: OverviewRoute,
+  SettingsRoute: SettingsRoute,
   TeamRoute: TeamRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
+  SpSpIdCalculatorsRoute: SpSpIdCalculatorsRoute,
   SpSpIdCustomersRoute: SpSpIdCustomersRoute,
   SpSpIdDashboardRoute: SpSpIdDashboardRoute,
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
+  SpSpIdSettingsRoute: SpSpIdSettingsRoute,
   SpSpIdStatementFilesRoute: SpSpIdStatementFilesRoute,
   SpSpIdStatementsRoute: SpSpIdStatementsRoute,
 }

@@ -37,5 +37,6 @@ import { TransactionsService } from './transactions.service';
     { provide: StubInvoiceRead, useExisting: INVOICE_READ },
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
+  exports: [STORAGE],
 })
 export class StatementsModule {}

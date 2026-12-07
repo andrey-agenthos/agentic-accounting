@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "changelog": ["1: business 02 seed (limit, contributions, income tax brackets, salaries)"],
+  "rows": [
+    { "key": "rs.small_sp.annual_limit", "valid_from": "2020-01-01", "value": "100000.00" },
+    { "key": "rs.income_tax.brackets", "valid_from": "2020-01-01", "value": [
+      { "from": "0", "to": "30000", "fixed": "600" },
+      { "from": "30000", "to": "50000", "rate": "0.02" },
+      { "from": "50000", "to": "60000", "fixed": "1200" },
+      { "from": "60000", "to": "100000", "rate": "0.02" }
+    ] },
+    { "key": "rs.contributions.rate.pio", "valid_from": "2020-01-01", "value": "0.185" },
+    { "key": "rs.contributions.rate.zo", "valid_from": "2020-01-01", "value": "0.102" },
+    { "key": "rs.contributions.rate.zz", "valid_from": "2020-01-01", "value": "0.006" },
+    { "key": "rs.contributions.rate.dz", "valid_from": "2020-01-01", "value": "0.017" },
+    { "key": "rs.contributions.base_share.PRIMARY", "valid_from": "2020-01-01", "value": "0.70" },
+    { "key": "rs.contributions.base_share.SUPPLEMENTARY", "valid_from": "2020-01-01", "value": "0.30" },
+    { "key": "rs.contributions.base_share.ADDITIONAL", "valid_from": "2020-01-01", "value": "0.30" },
+    { "key": "rs.contributions.base_share.ADDITIONAL_EMPLOYED", "valid_from": "2020-01-01", "value": "0.00" },
+    { "key": "rs.contributions.lines.PRIMARY", "valid_from": "2020-01-01", "value": ["PIO", "ZO", "ZZ", "DZ"] },
+    { "key": "rs.contributions.lines.SUPPLEMENTARY", "valid_from": "2020-01-01", "value": ["PIO"] },
+    { "key": "rs.contributions.lines.ADDITIONAL", "valid_from": "2020-01-01", "value": ["PIO"] },
+    { "key": "rs.contributions.lines.ADDITIONAL_EMPLOYED", "valid_from": "2020-01-01", "value": [] },
+    { "key": "rs.salary.avg_gross_monthly.2020", "valid_from": "2020-01-01", "value": "1485.00" },
+    { "key": "rs.salary.avg_gross_monthly.2021", "valid_from": "2020-01-01", "value": "1546.00" },
+    { "key": "rs.salary.avg_gross_monthly.2022", "valid_from": "2020-01-01", "value": "1730.00" },
+    { "key": "rs.salary.avg_gross_monthly.2023", "valid_from": "2020-01-01", "value": "1937.00" },
+    { "key": "rs.salary.avg_gross_monthly.2024", "valid_from": "2020-01-01", "value": "2146.00" },
+    { "key": "rs.salary.avg_gross_monthly.2025", "valid_from": "2020-01-01", "value": "2349.00" },
+    { "key": "rs.salary.reference_year_offset", "valid_from": "2020-01-01", "value": -1 }
+  ]
+}

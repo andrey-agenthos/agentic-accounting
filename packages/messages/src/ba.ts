@@ -1,4 +1,6 @@
 /* generated from the prototype key table; edit freely */
+import { baSettings } from './ba.settings';
+
 export const ba = {
   "app.name": "Knjigovodstvo SP",
   "app.firm": "Biro Račun d.o.o.",
@@ -651,4 +653,5 @@ export const ba = {
   "invoice_form.save": "Sačuvaj izmjene",
   "invoices.col.overdue": "Kašnjenje",
   "common.more": "Više",
+  ...baSettings,
 } as const;

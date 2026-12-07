@@ -3,6 +3,7 @@ import {
   AppError, type ListInput, type ListOutput, type SpFields, type SpRow, type SpUserInfo,
 } from '@sp/contracts';
 import type { Tx } from '@sp/db';
+import { BillingService } from '../billing/billing.service';
 import { InvitationsService } from '../invitations/invitations.service';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
@@ -45,6 +46,7 @@ export class SpsService {
   constructor(
     @Inject(SpsRepository) private readonly repo: SpsRepository,
     @Inject(InvitationsService) private readonly invitations: InvitationsService,
+    @Inject(BillingService) private readonly billing: BillingService,
   ) {}
 
   list(ctx: ScopedContext, input: ListInput): Promise<ListOutput<SpRow>> {
@@ -59,6 +61,8 @@ export class SpsService {
 
   /** A new SP starts as a DRAFT and is assigned to its creator (business 1.4, 5.3 step 4). */
   async create(ctx: ScopedContext, input: SpFields & { name: string }): Promise<SpRow> {
+    // Business 19.4: on the trial, the fourth SP asks to subscribe first.
+    await this.billing.assertCanAddSp(ctx.tx, ctx.firmId);
     const values = toWrite(input);
     if (values.jib) await this.assertJibFree(ctx, values.jib);
     const id = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, { ...values, name: input.name.trim() });

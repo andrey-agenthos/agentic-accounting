@@ -1,6 +1,8 @@
 /* generated from the prototype key table; edit freely */
 import type { ba } from './ba';
 
+import { enSettings } from './en.settings';
+
 export const en: Record<keyof typeof ba, string> = {
   "app.name": "SP Bookkeeping",
   "app.firm": "Biro Račun Ltd.",
@@ -653,4 +655,5 @@ export const en: Record<keyof typeof ba, string> = {
   "invoice_form.save": "Save changes",
   "invoices.col.overdue": "Overdue",
   "common.more": "More",
+  ...enSettings,
 };
