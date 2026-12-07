@@ -17,6 +17,9 @@ import {
   matchingRun, reviewDecide, reviewList, statementUploadsList, statementsBook, statementsCreate, statementsDelete, statementsGet,
   statementsList, statementsResolveWarning, statementsUploadUrls, transactionsGet, transactionsList,
 } from './statements';
+import {
+  reviewAcceptAll, reviewAskSp, reviewMine, reviewSummary, rulesConfirm, rulesDelete, rulesList, rulesUpdate,
+} from './matching';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -30,4 +33,5 @@ export const operations: readonly AnyOperation[] = [
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,
   statementsUploadUrls, statementsCreate, statementUploadsList, statementsList, statementsGet, statementsBook, statementsResolveWarning, statementsDelete,
   transactionsList, transactionsGet, reviewList, reviewDecide, matchingRun,
+  reviewMine, reviewSummary, reviewAcceptAll, reviewAskSp, rulesList, rulesUpdate, rulesConfirm, rulesDelete,
 ];

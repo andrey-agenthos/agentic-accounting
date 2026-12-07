@@ -1,6 +1,5 @@
 import type { FailureReason } from '@sp/contracts';
 import type { Tx } from '@sp/db';
-import type { MatchInvoice } from '@sp/domain';
 
 /**
  * Ports of the statements slice (tech spec 05 §5.11). Services depend on these only; each has a real adapter and an
@@ -10,7 +9,6 @@ import type { MatchInvoice } from '@sp/domain';
 export const STORAGE = Symbol('STORAGE');
 export const DOCUMENT_PARSER = Symbol('DOCUMENT_PARSER');
 export const MATCHING_ENGINE = Symbol('MATCHING_ENGINE');
-export const INVOICE_READ = Symbol('INVOICE_READ');
 export const UPLOAD_SCANNER = Symbol('UPLOAD_SCANNER');
 export const EVENT_HUB = Symbol('EVENT_HUB');
 
@@ -73,16 +71,8 @@ export interface UploadScanner {
   scan(bytes: Uint8Array): Promise<'CLEAN' | 'INFECTED'>;
 }
 
-export type OpenInvoice = MatchInvoice;
-/**
- * Minimal read port over the invoices slice (owned by another session). The statements slice only needs the open
- * invoices of an SP; the adapter on this branch is a stub that returns what a test or a demo puts in it.
- */
-export interface InvoiceReadPort {
-  openInvoices(tx: Tx, spId: string): Promise<OpenInvoice[]>;
-}
-
-export type MatchTarget = { statementId: string } | { spPending: true } | { lineIds: string[] };
+/** `holdAuto`: an undone decision comes back as a question with the same suggestion, never applied again by itself (business 12.2.9, AC-12.2.7). */
+export type MatchTarget = { statementId: string } | { spPending: true } | { lineIds: string[]; holdAuto?: boolean };
 export type MatchSummary = { processed: number; auto: number; review: number; noSuggestion: number };
 /**
  * The whole engine behind one port (tech spec 05 §5.5): the in-house implementation is the default adapter and a
@@ -98,4 +88,14 @@ export interface EventHub {
   publish(scope: { firmId: string; spId: string }, message: LiveMessage): void;
   /** `spId` narrows the audience to one SP (SP users); `spIds` to a set (an accountant's assigned SPs). */
   subscribe(scope: { firmId: string; spId?: string | undefined; spIds?: ReadonlySet<string> | undefined }, listener: (message: LiveMessage, seq: number) => void): () => void;
+}
+
+export const STATEMENT_HOOKS = Symbol('STATEMENT_HOOKS');
+/**
+ * What the matching slice does when a statement changes state (business 12.1.6, 12.1.7): booking writes the effects of
+ * every decided line, deleting reverses them. The statements slice calls this port and knows nothing of invoices.
+ */
+export interface StatementHooks {
+  onBooked(ctx: { tx: Tx; firmId: string; spId: string; actorId: string | null }, statementId: string): Promise<void>;
+  onDeleting(ctx: { tx: Tx; firmId: string; spId: string; actorId: string | null }, statementId: string): Promise<void>;
 }
