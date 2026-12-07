@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { deleteSpDraft, fetchSp } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { SpUserCard } from './sp-user-card';
+import { errorText } from '@/shared/error-text';
 
 const TONE = { DRAFT: 'warning', ACTIVE: 'success', PAUSED: 'progress', CLOSED: 'muted', ENDED: 'muted' } as const;
 
@@ -19,7 +20,7 @@ export function SpDetailSheet({ id, onClose, onEdit }: { id: string | undefined;
   const remove = useMutation({
     mutationFn: () => deleteSpDraft(id!),
     onSuccess: () => { qc.removeQueries({ queryKey: ['firm', 'sp', id] }); void qc.invalidateQueries({ queryKey: ['firm'] }); toast.success(t('sps.deleted')); setConfirm(false); onClose(); },
-    onError: (e) => { toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); setConfirm(false); },
+    onError: (e) => { toast.error(errorText(t, e)); setConfirm(false); },
   });
   const address = sp ? [sp.address, [sp.postal_code, sp.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '';
   const draft = sp?.status === 'DRAFT';

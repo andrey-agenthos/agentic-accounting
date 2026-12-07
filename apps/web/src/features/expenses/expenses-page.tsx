@@ -16,6 +16,7 @@ import { TONE_BAR, useCategoryView } from './categories';
 import { expenseList } from './definition';
 import { ExpenseDialog } from './expense-dialog';
 import { ExpenseSheet } from './expense-sheet';
+import { errorText } from '@/shared/error-text';
 
 export type ExpensesSearch = ListSearch & { month?: string | undefined; manage?: boolean | undefined; cat?: string | undefined; merge?: string | undefined };
 
@@ -95,7 +96,7 @@ export function ExpensesPage({ spId, search, onSearch }: { spId: string; search:
   const apply = useMutation({
     mutationFn: (v: { row: ExpenseRow; categoryId: string | null; similar: boolean }) => categorizeExpenses(spId, [v.row.id], v.categoryId, v.similar),
     onSuccess: () => { refresh(); setPending(null); toast(t('expenses.categorized')); },
-    onError: (e) => { setPending(null); toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); },
+    onError: (e) => { setPending(null); toast.error(errorText(t, e)); },
   });
   /** Change one, then ask "Apply to the N similar?" when there are any (business 14.3, AC-14.4). */
   const onCategory = async (row: ExpenseRow, categoryId: string | null) => {
@@ -105,7 +106,7 @@ export function ExpensesPage({ spId, search, onSearch }: { spId: string; search:
       if (count > 0) setPending({ row, categoryId, similar: count });
       else apply.mutate({ row, categoryId, similar: false });
     } catch (e) {
-      toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+      toast.error(errorText(t, e));
     }
   };
   const definition = useMemo(

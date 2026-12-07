@@ -14,6 +14,7 @@ import { InvoiceDetailSheet } from './detail-sheet';
 import { InvoiceDialog } from './invoice-dialog';
 import { PayDialog } from './pay-dialog';
 import { ReasonDialog } from './reason-dialog';
+import { errorText } from '@/shared/error-text';
 
 type Pending = { row: InvoiceRow; target: 'PAID' | 'CANCELLED' | 'DECLINED' };
 
@@ -29,7 +30,7 @@ export function InvoicesPage({ spId, search, onSearch }: { spId: string; search:
       void qc.invalidateQueries({ queryKey: ['sp', spId] });
       toast(t('invoices.status_changed'));
     },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   /** PAID, CANCELLED and DECLINED need input (date and amount, or a reason); the rest apply at once (business 17.1.3). */
   const onStatus = (row: InvoiceRow, value: string) => {

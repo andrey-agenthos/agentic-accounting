@@ -8,6 +8,7 @@ import { archiveCustomer, deleteCustomer, fetchCustomer } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import type { MessageKey } from '@sp/messages';
 import { ApiError } from '@sp/api-client';
+import { errorText } from '@/shared/error-text';
 
 export function CustomerDetailSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void }) {
   const t = useT();
@@ -15,7 +16,7 @@ export function CustomerDetailSheet({ spId, id, onClose, onEdit }: { spId: strin
   const [confirm, setConfirm] = useState<'archive' | 'delete' | null>(null);
   const { data: c } = useQuery({ queryKey: ['sp', spId, 'customer', id], queryFn: () => fetchCustomer(spId, id!), enabled: !!id });
   const done = (message: MessageKey) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t(message)); setConfirm(null); };
-  const fail = (e: unknown) => { toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); setConfirm(null); };
+  const fail = (e: unknown) => { toast.error(errorText(t, e)); setConfirm(null); };
   const archive = useMutation({ mutationFn: (row: CustomerRow) => archiveCustomer(spId, row), onSuccess: (_, row) => done(row.archived ? 'customers.unarchived' : 'customers.archived'), onError: fail });
   const remove = useMutation({ mutationFn: () => deleteCustomer(spId, id!), onSuccess: () => { qc.removeQueries({ queryKey: ['sp', spId, 'customer', id] }); done('customers.deleted'); onClose(); }, onError: fail });
   const address = c ? [c.address, [c.postal_code, c.city].filter(Boolean).join(' '), c.country].filter(Boolean).join(', ') : '';

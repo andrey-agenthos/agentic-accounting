@@ -6,6 +6,7 @@ import { Button, Dialog, DialogContent, Field, Input, Skeleton, Textarea, toast 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchSendDefaults, sendInvoice } from '@/api';
+import { errorText } from '@/shared/error-text';
 
 const parse = (v: string) => v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,7 +24,7 @@ function SendForm({ spId, invoice, kind, defaults, onClose }: {
   const send = useMutation({
     mutationFn: () => sendInvoice(spId, invoice, { kind, to: parse(to), cc: parse(cc), subject, message }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('invoices.sent')); onClose(); },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   const submit = () => {
     const all = [...parse(to), ...parse(cc)];

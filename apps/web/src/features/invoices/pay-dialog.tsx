@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { recordInvoicePayment } from '@/api';
 import { todayIso } from '@/shared/dates';
+import { errorText } from '@/shared/error-text';
 
 function Body({ spId, invoice, onClose }: { spId: string; invoice: Pick<InvoiceRow, 'id' | 'version' | 'open_amount' | 'currency'>; onClose: () => void }) {
   const t = useT();
@@ -29,7 +30,7 @@ function Body({ spId, invoice, onClose }: { spId: string; invoice: Pick<InvoiceR
     },
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'VALIDATION_FAILED') return setError(t((e.fieldErrors?.['amount'] ?? e.messageKey) as MessageKey));
-      toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+      toast.error(errorText(t, e));
     },
   });
   return (

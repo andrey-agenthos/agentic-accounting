@@ -11,6 +11,7 @@ import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { archiveCategory, createCategory, fetchFirmCategories, mergeCategory, restoreCategory, updateCategory } from '@/api';
 import { COLOR_TONE } from './categories';
+import { errorText } from '@/shared/error-text';
 
 export type CategoriesState = { manage: boolean; cat: string | undefined; merge: string | undefined };
 type Props = CategoriesState & { spId: string; onChange: (patch: Partial<CategoriesState>) => void };
@@ -22,7 +23,7 @@ function useRefresh(spId: string) {
     void qc.invalidateQueries({ queryKey: ['sp', spId] });
   };
 }
-const fail = (t: (k: MessageKey) => string) => (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+const fail = (t: (k: MessageKey) => string) => (e: unknown) => toast.error(errorText(t, e));
 
 function EditDialog({ spId, category, onClose }: { spId: string; category: ExpenseCategory | undefined; onClose: () => void }) {
   const { t } = useI18n();

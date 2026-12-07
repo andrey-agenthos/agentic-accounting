@@ -11,6 +11,7 @@ import { FormDownloads } from '../forms/downloads';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { useCan } from '../statements/use-role';
 import { TAX_STATE_STATUSES } from './definition';
+import { errorText } from '@/shared/error-text';
 
 const pct = (rate: string) => String(Number(rate) * 100).replace('.', ',');
 
@@ -62,7 +63,7 @@ export function TaxSheet({ spId, id, onClose, onPay }: { spId: string; id: strin
   const unmark = useMutation({
     mutationFn: (paymentId: string) => unmarkTaxPaid(spId, id!, paymentId),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); setRemoving(null); toast(t('taxes.unmarked')); },
-    onError: (e) => { setRemoving(null); toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); },
+    onError: (e) => { setRemoving(null); toast.error(errorText(t, e)); },
   });
   const state = tax ? TAX_STATE_STATUSES[tax.state] : undefined;
   const diff = tax ? Number(tax.difference) : 0;

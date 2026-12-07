@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { disableSpUser, enableSpUser, inviteSpUser, resendSpUser, revokeSpUser } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { errorText } from '@/shared/error-text';
 
 type Form = z.infer<typeof SpUserInviteSchema>;
 const TONE = { NOT_INVITED: 'muted', INVITED: 'info', ACTIVE: 'success', DISABLED: 'danger' } as const;
@@ -21,7 +22,7 @@ export function SpUserCard({ sp, className }: { sp: SpRow; className?: string })
   const [confirm, setConfirm] = useState(false);
   const { register, handleSubmit, formState: { errors } } = useForm<Form>({ resolver: zodResolver(SpUserInviteSchema), defaultValues: { email: sp.contact_email ?? '' } });
   const done = (message: MessageKey) => { void qc.invalidateQueries({ queryKey: ['firm'] }); toast.success(t(message)); setConfirm(false); };
-  const fail = (e: unknown) => { toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); setConfirm(false); };
+  const fail = (e: unknown) => { toast.error(errorText(t, e)); setConfirm(false); };
   const invite = useMutation({ mutationFn: (f: Form) => inviteSpUser(sp.id, f.email), onSuccess: () => done('sp_user.sent'), onError: fail });
   const resend = useMutation({ mutationFn: () => resendSpUser(sp.id), onSuccess: () => done('sp_user.sent'), onError: fail });
   const revoke = useMutation({ mutationFn: () => revokeSpUser(sp.id), onSuccess: () => done('sp_user.updated'), onError: fail });

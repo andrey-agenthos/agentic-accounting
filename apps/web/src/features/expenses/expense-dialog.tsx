@@ -9,6 +9,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { createExpense, fetchExpense, fetchLinkCandidates, updateExpense, useCategories } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { pickerCategories, useCategoryView } from './categories';
+import { errorText } from '@/shared/error-text';
 
 const FORM_ID = 'expense-form';
 const NO_LINK = 'none';
@@ -56,7 +57,7 @@ function Body({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof Values, { message: key });
         return;
       }
-      toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+      toast.error(errorText(t, e));
     },
   });
   const err = (m: string | undefined) => (m ? t(m as MessageKey) : undefined);

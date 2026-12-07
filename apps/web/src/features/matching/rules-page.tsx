@@ -11,6 +11,7 @@ import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-searc
 import { DetailRow, DetailSection } from '../shared/detail';
 import { useCan } from '../statements/use-role';
 import { ruleList } from './definition';
+import { errorText } from '@/shared/error-text';
 
 const TONE = { TRUSTED: 'success', SUGGEST: 'warning', DISABLED: 'muted' } as const;
 
@@ -21,7 +22,7 @@ function RuleSheet({ spId, rule, onClose }: { spId: string; rule: RuleRow | unde
   const decider = can('review:decide');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const done = (key: MessageKey) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t(key)); };
-  const fail = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+  const fail = (e: unknown) => toast.error(errorText(t, e));
   const confirm = useMutation({ mutationFn: () => confirmRule(spId, rule!.id), onSuccess: () => { done('rules.confirmed'); onClose(); }, onError: fail });
   const setStatus = useMutation({
     mutationFn: (status: RuleRow['status']) => updateRule(spId, rule!.id, rule!.version, { status }),

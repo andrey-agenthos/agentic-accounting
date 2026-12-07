@@ -11,6 +11,7 @@ import { DetailRow, DetailSection } from '../shared/detail';
 import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from './credit-note-picker';
 import { REVIEW_TYPE_STATUS } from './definition';
 import { useCan } from '../statements/use-role';
+import { errorText } from '@/shared/error-text';
 
 const IN_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'] as const;
 const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'] as const;
@@ -74,7 +75,7 @@ export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: s
 
   const notes = useRefundableCreditNotes(spId, !!id && reviewer && pickClass === 'REFUND_OUT');
   const reset = () => { setPickClass(undefined); setPickCustomer(undefined); setPickInvoice(undefined); setPickNote(undefined); setPartAmount(''); setWriteOff(false); };
-  const fail = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+  const fail = (e: unknown) => toast.error(errorText(t, e));
   const decide = useMutation({
     mutationFn: (d: Parameters<typeof decideTransaction>[2]) => decideTransaction(spId, id!, d),
     onSuccess: (row: TransactionDetail, d) => {

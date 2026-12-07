@@ -10,6 +10,7 @@ import { bookStatement, deleteStatement, fetchStatement, resolveStatementWarning
 import { DetailRow, DetailSection } from '../shared/detail';
 import { STATEMENT_STATUS } from './files-definition';
 import { useCan } from './use-role';
+import { errorText } from '@/shared/error-text';
 
 const SUMMARY_ORDER = ['AUTO', 'CONFIRMED', 'MANUAL', 'REVIEW', 'REVIEW_NO_SUGGESTION', 'SKIPPED_OVERLAP', 'IGNORED'] as const;
 
@@ -20,7 +21,7 @@ export function StatementFileSheet({ spId, id, onClose }: { spId: string; id: st
   const [confirm, setConfirm] = useState<'book' | 'delete' | null>(null);
   const { data: s } = useQuery({ queryKey: ['sp', spId, 'statement', id], queryFn: () => fetchStatement(spId, id!), enabled: !!id });
   const done = (message?: MessageKey) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); if (message) toast.success(t(message)); setConfirm(null); };
-  const fail = (e: unknown) => { toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); setConfirm(null); };
+  const fail = (e: unknown) => { toast.error(errorText(t, e)); setConfirm(null); };
   const book = useMutation({ mutationFn: (row: StatementDetail) => bookStatement(spId, row.id, row.version), onSuccess: () => done('statement_files.booked'), onError: fail });
   const remove = useMutation({ mutationFn: () => deleteStatement(spId, id!), onSuccess: () => { done('statement_files.deleted'); onClose(); }, onError: fail });
   const resolve = useMutation({ mutationFn: (index: number) => resolveStatementWarning(spId, id!, index), onSuccess: () => done(), onError: fail });

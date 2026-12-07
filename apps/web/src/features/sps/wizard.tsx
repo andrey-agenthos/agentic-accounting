@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { activateSp, createSp, fetchSp, inviteSpUser, updateSp } from '@/api';
 import { emptySpForm, rowToSpForm, STEP_FIELDS, toSpFields, type SpForm } from './form';
+import { errorText } from '@/shared/error-text';
 
 const FORM_ID = 'sp-wizard-form';
 const STEP_LABELS = ['sp_wizard.step_basic', 'sp_wizard.step_owner', 'sp_wizard.step_service', 'sp_wizard.step_review'] as const satisfies readonly MessageKey[];
@@ -44,7 +45,7 @@ function Body({ row, step, onStep, onClose }: { row: SpRow | undefined; step: nu
       for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof SpForm, { message: key });
       return;
     }
-    toast.error(t(e.messageKey as MessageKey));
+    toast.error(errorText(t, e));
   };
   const save = useMutation({
     mutationFn: (v: SpForm) => (row ? updateSp(row.id, row.version, toSpFields(v)) : createSp(toSpFields(v) as never)),

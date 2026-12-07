@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { fetchCustomer, saveCustomer } from '@/api';
 import { emptyCustomerForm, rowToForm } from './form';
+import { errorText } from '@/shared/error-text';
 
 const FORM_ID = 'customer-form';
 const CURRENCIES = [{ value: 'BAM', label: 'KM' }, { value: 'EUR', label: 'EUR' }, { value: 'USD', label: 'USD' }];
@@ -36,7 +37,7 @@ function Body({ spId, id, version, initial, onClose }: { spId: string; id: strin
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof CustomerForm, { message: key });
         return;
       }
-      toast.error(t(e.messageKey as MessageKey));
+      toast.error(errorText(t, e));
     },
   });
   const submit = (allowDuplicate: boolean) => handleSubmit((form) => save.mutate({ form, allowDuplicate }));

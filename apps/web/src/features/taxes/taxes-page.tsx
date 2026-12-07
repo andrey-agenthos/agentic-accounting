@@ -13,6 +13,7 @@ import { useCan } from '../statements/use-role';
 import { taxList } from './definition';
 import { PayDialog } from './pay-dialog';
 import { TaxSheet } from './tax-sheet';
+import { errorText } from '@/shared/error-text';
 
 export type TaxesSearch = ListSearch & { year?: number | undefined };
 
@@ -73,7 +74,7 @@ export function TaxesPage({ spId, search, onSearch }: { spId: string; search: Ta
   const sync = useMutation({
     mutationFn: () => syncTaxes(spId, year),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast(t('taxes.synced')); },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   const definition = useMemo(() => taxList(t), [t, locale]);
   const years = useMemo(() => {

@@ -11,6 +11,7 @@ import { useLiveEvents } from '../statements/live-events';
 import { useCan } from '../statements/use-role';
 import { reviewQueue } from './definition';
 import { ReviewSheet } from './review-sheet';
+import { errorText } from '@/shared/error-text';
 
 /** "Za potvrdu": the accountant's queue; an SP user sees only the questions forwarded to them (business 12.5.1). */
 export function ReviewPage({ spId, search, onSearch }: { spId: string; search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void }) {
@@ -21,7 +22,7 @@ export function ReviewPage({ spId, search, onSearch }: { spId: string; search: L
   const accountant = can('review:read');
   const decider = can('review:decide');
   const refresh = () => qc.invalidateQueries({ queryKey: ['sp', spId] });
-  const fail = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+  const fail = (e: unknown) => toast.error(errorText(t, e));
   const summary = useQuery({ queryKey: ['sp', spId, 'review-summary'], queryFn: () => fetchReviewSummary(spId) });
   const [confirmAll, setConfirmAll] = useState(false);
   const visible = useRef<string[]>([]);

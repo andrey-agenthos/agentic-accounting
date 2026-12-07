@@ -6,6 +6,7 @@ import { Dialog, DialogContent, FileDrop, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileUp } from 'lucide-react';
 import { fetchUploads, uploadStatementFiles } from '@/api';
+import { errorText } from '@/shared/error-text';
 
 const ACTIVE = ['QUEUED', 'PROCESSING', 'PENDING_UPLOAD'];
 const TONES = { QUEUED: 'info', PROCESSING: 'info', PENDING_UPLOAD: 'neutral', COMPLETED: 'success', FAILED: 'danger', DUPLICATE: 'warning' } as const;
@@ -37,7 +38,7 @@ export function UploadDialog({ spId, open, onClose }: { spId: string; open: bool
   const send = useMutation({
     mutationFn: (files: File[]) => uploadStatementFiles(spId, files),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
