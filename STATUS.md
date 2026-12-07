@@ -15,7 +15,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 "Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Today every screen is `/UI-unchecked` and web has no tests, so nothing with a screen is Done yet.
 
 - Last updated: 2026-12-07
-- Integration branch: `claude/parallel-session-workflow-a06a9c` (not yet merged to `main`)
+- Integration branch: `claude/parallel-session-workflow-a06a9c`, pushed to `origin/main` at `49aa89f` (`git@github.com:andrey-agenthos/agentic-accounting.git`, GitHub user `andrey-agenthos`). The local `main` branch is old and not in sync.
 - Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 297 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
 
 ## 1. Business slices
@@ -95,3 +95,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Status scheme changed: Done = shippable now; Stub and Needs check are separate statuses |
 | 2026-12-07 | Security/ops baseline merged (`e1fb27f`); migration renumbered to 0013 against the over-limit snapshot; api 278 tests pass |
 | 2026-12-07 | Invoices part 2 merged (`de5fc6f`); migration renumbered 0011 to 0014; api 297 tests pass; no session in flight |
+| 2026-12-07 | Integration branch pushed to `origin/main` (`49aa89f`); remote was empty; only that branch pushed |
