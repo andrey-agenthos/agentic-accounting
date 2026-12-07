@@ -1,5 +1,6 @@
 import type { AttentionKind, Dashboard } from '@sp/contracts';
 import { useI18n, useT } from '@sp/messages/react';
+import { localizeParams } from '@/shared/dates';
 import { BCP47 } from '@sp/messages';
 import { Button, Code, DateText, Figure, Money, StatusBadge, type StatusTone } from '@sp/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -75,7 +76,7 @@ function MonthlyChart({ monthly }: { monthly: Dashboard['monthly'] }) {
 }
 
 export function DashboardPage({ spId, search, onSearch }: { spId: string; search: DashboardSearch; onSearch: (p: DashboardSearch) => void }) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const monthLabel = useMonthLabel();
   const { data: d } = useQuery({ queryKey: ['sp', spId, 'dashboard', search.month ?? 'current'], queryFn: () => fetchDashboard(spId, search.month) });
   if (!d) return <div className="min-h-0 flex-1" />;
@@ -141,7 +142,7 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
               <ul className="divide-y divide-line">
                 {d.attention.map((a) => {
                   const section = ATTENTION_SECTION[a.kind];
-                  const text = t(`dash.attention.${a.kind}`, { count: a.count, ...a.params });
+                  const text = t(`dash.attention.${a.kind}`, { count: a.count, ...localizeParams(a.params, locale) });
                   return (
                     <li key={a.kind} className="flex items-center justify-between gap-3 py-2 text-[13.5px]">
                       <span className="flex min-w-0 items-center gap-2">
