@@ -21,7 +21,6 @@ export async function createApp(env: Env, overrides: { email?: EmailTransport; s
   const security = buildSecurity(env, overrides.security);
   installSecurityHooks(adapter.getInstance(), env, security);
   adapter.getInstance().addHook('onClose', async () => void (await security.redis?.quit().catch(() => undefined)));
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, { email: overrides.email, security }), adapter, { logger: env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'] });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, { email: overrides.email, security, stripeClient: overrides.stripeClient }), adapter, { logger: env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'] });
   app.enableShutdownHooks();
   return app;

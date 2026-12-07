@@ -90,10 +90,10 @@ const EnvSchema = z.object({
   .refine((e) => e.PROCESS_ROLE !== 'worker' || !!e.REDIS_URL, { message: 'REDIS_URL is required when PROCESS_ROLE=worker', path: ['REDIS_URL'] })
   .refine((e) => e.EMAIL_DRIVER !== 'resend' || !!e.RESEND_API_KEY, { message: 'RESEND_API_KEY is required when EMAIL_DRIVER=resend', path: ['RESEND_API_KEY'] })
   .refine((e) => e.EMAIL_DRIVER !== 'resend' || !!e.RESEND_WEBHOOK_SECRET, { message: 'RESEND_WEBHOOK_SECRET is required when EMAIL_DRIVER=resend', path: ['RESEND_WEBHOOK_SECRET'] })
-  .refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
+  .refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] })
   .refine((e) => e.BILLING_DRIVER !== 'stripe' || (!!e.STRIPE_SECRET_KEY && !!e.STRIPE_WEBHOOK_SECRET && !!e.STRIPE_PRICE_ID), {
   message: 'STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and STRIPE_PRICE_ID are required when BILLING_DRIVER=stripe', path: ['BILLING_DRIVER'],
-}).refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
+  });
 export type Env = z.infer<typeof EnvSchema>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {

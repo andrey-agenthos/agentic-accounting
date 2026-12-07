@@ -1,6 +1,6 @@
 {
-  "id": "c09cd840-f7de-4095-9343-2f6287d65ed6",
-  "prevId": "7edf31d3-007b-45be-8736-b262ace6561a",
+  "id": "f6705625-a107-4110-a065-1b98c7e2e627",
+  "prevId": "ea080fe8-e976-455d-8254-483dded90cd9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2492,6 +2492,21 @@
         }
       },
       "indexes": {
+        "invoice_email_provider_idx": {
+          "name": "invoice_email_provider_idx",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "invoice_email_invoice_idx": {
           "name": "invoice_email_invoice_idx",
           "columns": [
@@ -8378,6 +8393,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "provider_message_id": {
+          "name": "provider_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bounced_at": {
+          "name": "bounced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "expires_at": {
           "name": "expires_at",
           "type": "timestamp with time zone",
@@ -8415,6 +8442,21 @@
             },
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notification_provider_message_idx": {
+          "name": "notification_provider_message_idx",
+          "columns": [
+            {
+              "expression": "provider_message_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9187,6 +9229,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bounced_at": {
+          "name": "bounced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "correction": {
           "name": "correction",
           "type": "integer",
@@ -9213,6 +9261,21 @@
             },
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "obligation_email_provider_message_idx": {
+          "name": "obligation_email_provider_message_idx",
+          "columns": [
+            {
+              "expression": "provider_message_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9301,6 +9364,100 @@
         "obligation_email_period_chk": {
           "name": "obligation_email_period_chk",
           "value": "period ~ '^\\d{4}-(0[1-9]|1[0-2])$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.email_event": {
+      "name": "email_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_message_id": {
+          "name": "provider_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recipients": {
+          "name": "recipients",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.email_suppression": {
+      "name": "email_suppression",
+      "schema": "",
+      "columns": {
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "email_suppression_reason_chk": {
+          "name": "email_suppression_reason_chk",
+          "value": "\"email_suppression\".\"reason\" IN ('BOUNCE','COMPLAINT')"
         }
       },
       "isRLSEnabled": false
