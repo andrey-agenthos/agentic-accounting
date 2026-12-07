@@ -8,6 +8,8 @@ export * from './forms';
 export * from './customers';
 export * from './invoices';
 export * from './statements';
+export * from './documents';
+export * from './notifications';
 export * from './sps';
 export * from './team';
 export * from './auth';

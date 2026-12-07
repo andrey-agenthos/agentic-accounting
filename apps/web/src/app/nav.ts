@@ -1,7 +1,7 @@
 import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BarChart3, Briefcase, CalendarCheck, FileText, Files, Landmark, LayoutDashboard, Receipt, Settings, Users, UsersRound, type LucideIcon,
+  BarChart3, Briefcase, CalendarCheck, Coins, FileScan, FileText, Files, Landmark, LayoutDashboard, Receipt, Settings, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 
 export type NavItem = { key: string; label: MessageKey; short?: MessageKey; icon: LucideIcon; to: 'firm' | 'sp'; segment: string; ready: boolean; /** Roles that see the item; all firm roles when omitted. */ roles?: readonly Role[] };
@@ -10,6 +10,7 @@ export const FIRM_NAV: NavItem[] = [
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', ready: true },
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs', ready: true },
   { key: 'team', label: 'nav.team', icon: UsersRound, to: 'firm', segment: 'team', ready: true, roles: ['OWNER'] },
+  { key: 'credits', label: 'nav.credits', icon: Coins, to: 'firm', segment: 'credits', ready: true, roles: ['OWNER', 'ACCOUNTANT'] },
 ];
 
 export const SP_NAV: NavItem[] = [
@@ -17,6 +18,7 @@ export const SP_NAV: NavItem[] = [
   { key: 'invoices', label: 'nav.invoices', icon: FileText, to: 'sp', segment: 'invoices', ready: true },
   { key: 'statements', label: 'nav.statements', icon: Landmark, to: 'sp', segment: 'statements', ready: true },
   { key: 'statement-files', label: 'nav.statement_files', icon: Files, to: 'sp', segment: 'statement-files', ready: true },
+  { key: 'documents', label: 'nav.documents', icon: FileScan, to: 'sp', segment: 'documents', ready: true },
   { key: 'customers', label: 'nav.customers', icon: Users, to: 'sp', segment: 'customers', ready: true },
   { key: 'obligations', label: 'nav.obligations', icon: Receipt, to: 'sp', segment: 'obligations', ready: false },
   { key: 'reports', label: 'nav.reports', icon: BarChart3, to: 'sp', segment: 'reports', ready: false },

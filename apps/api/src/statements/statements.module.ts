@@ -37,5 +37,7 @@ import { TransactionsService } from './transactions.service';
     { provide: StubInvoiceRead, useExisting: INVOICE_READ },
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
+  // Shared with the documents and notifications slices (same storage, scanner and live stream).
+  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB],
 })
 export class StatementsModule {}

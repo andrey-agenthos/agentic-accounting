@@ -1,3 +1,4 @@
+import { enDocuments } from './en.documents';
 /* generated from the prototype key table; edit freely */
 import type { ba } from './ba';
 
@@ -653,4 +654,5 @@ export const en: Record<keyof typeof ba, string> = {
   "invoice_form.save": "Save changes",
   "invoices.col.overdue": "Overdue",
   "common.more": "More",
+  ...enDocuments,
 };

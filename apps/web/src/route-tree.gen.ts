@@ -10,13 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OverviewRouteImport } from './routes/overview'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
 import { Route as SpSpIdCustomersRouteImport } from './routes/sp.$spId.customers'
 import { Route as SpSpIdDashboardRouteImport } from './routes/sp.$spId.dashboard'
+import { Route as SpSpIdDocumentsRouteImport } from './routes/sp.$spId.documents'
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
 import { Route as SpSpIdStatementFilesRouteImport } from './routes/sp.$spId.statement-files'
 import { Route as SpSpIdStatementsRouteImport } from './routes/sp.$spId.statements'
@@ -24,6 +27,11 @@ import { Route as SpSpIdStatementsRouteImport } from './routes/sp.$spId.statemen
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreditsRoute = CreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrepreneursRoute = EntrepreneursRouteImport.update({
@@ -34,6 +42,11 @@ const EntrepreneursRoute = EntrepreneursRouteImport.update({
 const InviteRoute = InviteRouteImport.update({
   id: '/invite',
   path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OverviewRoute = OverviewRouteImport.update({
@@ -61,6 +74,11 @@ const SpSpIdDashboardRoute = SpSpIdDashboardRouteImport.update({
   path: '/sp/$spId/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdDocumentsRoute = SpSpIdDocumentsRouteImport.update({
+  id: '/sp/$spId/documents',
+  path: '/sp/$spId/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdInvoicesRoute = SpSpIdInvoicesRouteImport.update({
   id: '/sp/$spId/invoices',
   path: '/sp/$spId/invoices',
@@ -79,26 +97,32 @@ const SpSpIdStatementsRoute = SpSpIdStatementsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/credits': typeof CreditsRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
+  '/notifications': typeof NotificationsRoute
   '/overview': typeof OverviewRoute
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
+  '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/credits': typeof CreditsRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
+  '/notifications': typeof NotificationsRoute
   '/overview': typeof OverviewRoute
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
+  '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
@@ -106,13 +130,16 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/credits': typeof CreditsRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
+  '/notifications': typeof NotificationsRoute
   '/overview': typeof OverviewRoute
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
+  '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
@@ -121,39 +148,48 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/credits'
     | '/entrepreneurs'
     | '/invite'
+    | '/notifications'
     | '/overview'
     | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
+    | '/sp/$spId/documents'
     | '/sp/$spId/invoices'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/credits'
     | '/entrepreneurs'
     | '/invite'
+    | '/notifications'
     | '/overview'
     | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
+    | '/sp/$spId/documents'
     | '/sp/$spId/invoices'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   id:
     | '__root__'
     | '/'
+    | '/credits'
     | '/entrepreneurs'
     | '/invite'
+    | '/notifications'
     | '/overview'
     | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
+    | '/sp/$spId/documents'
     | '/sp/$spId/invoices'
     | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
@@ -161,13 +197,16 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CreditsRoute: typeof CreditsRoute
   EntrepreneursRoute: typeof EntrepreneursRoute
   InviteRoute: typeof InviteRoute
+  NotificationsRoute: typeof NotificationsRoute
   OverviewRoute: typeof OverviewRoute
   TeamRoute: typeof TeamRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
   SpSpIdCustomersRoute: typeof SpSpIdCustomersRoute
   SpSpIdDashboardRoute: typeof SpSpIdDashboardRoute
+  SpSpIdDocumentsRoute: typeof SpSpIdDocumentsRoute
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
   SpSpIdStatementFilesRoute: typeof SpSpIdStatementFilesRoute
   SpSpIdStatementsRoute: typeof SpSpIdStatementsRoute
@@ -182,6 +221,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/credits': {
+      id: '/credits'
+      path: '/credits'
+      fullPath: '/credits'
+      preLoaderRoute: typeof CreditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/entrepreneurs': {
       id: '/entrepreneurs'
       path: '/entrepreneurs'
@@ -194,6 +240,13 @@ declare module '@tanstack/react-router' {
       path: '/invite'
       fullPath: '/invite'
       preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/overview': {
@@ -231,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdDashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/documents': {
+      id: '/sp/$spId/documents'
+      path: '/sp/$spId/documents'
+      fullPath: '/sp/$spId/documents'
+      preLoaderRoute: typeof SpSpIdDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/invoices': {
       id: '/sp/$spId/invoices'
       path: '/sp/$spId/invoices'
@@ -257,13 +317,16 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CreditsRoute: CreditsRoute,
   EntrepreneursRoute: EntrepreneursRoute,
   InviteRoute: InviteRoute,
+  NotificationsRoute: NotificationsRoute,
   OverviewRoute: OverviewRoute,
   TeamRoute: TeamRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
   SpSpIdCustomersRoute: SpSpIdCustomersRoute,
   SpSpIdDashboardRoute: SpSpIdDashboardRoute,
+  SpSpIdDocumentsRoute: SpSpIdDocumentsRoute,
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
   SpSpIdStatementFilesRoute: SpSpIdStatementFilesRoute,
   SpSpIdStatementsRoute: SpSpIdStatementsRoute,
