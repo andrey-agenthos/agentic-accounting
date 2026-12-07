@@ -1,5 +1,6 @@
 import { enOverLimit } from './en.overlimit';
 import { enSecurity } from './en.security';
+import { enInvoices2 } from './en.invoices2';
 import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
 /* generated from the prototype key table; edit freely */
@@ -998,6 +999,7 @@ export const en: Record<keyof typeof ba, string> = {
   "forms.form_1007": "Form 1007 (income tax)",
   // taxes:end
   ...enSettings,
+  ...enInvoices2,
   "nav.review": "To review",
   "nav.rules": "Rules",
   "matching.evidence.AMOUNT_PEG": "Amount converted at the fixed rate 1.95583",

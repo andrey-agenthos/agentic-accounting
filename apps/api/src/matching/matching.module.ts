@@ -1,5 +1,6 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { MATCHING_ENGINE, STATEMENT_HOOKS } from '../statements/ports';
+import { IncomeBookModule } from '../income-book/income-book.module';
 import { StatementsModule } from '../statements/statements.module';
 import { DisabledAiAssist, FakeAiAssist } from './adapters/ai-assist';
 import { EffectsService } from './effects.service';
@@ -18,7 +19,7 @@ import { MatchingStatementHooks } from './statement-hooks';
  * and deleting. A VorxOS-hosted engine would replace `InHouseMatchingEngine` by binding another class to the token.
  */
 @Module({
-  imports: [forwardRef(() => StatementsModule)],
+  imports: [forwardRef(() => StatementsModule), IncomeBookModule],
   exports: [MATCHING_ENGINE, STATEMENT_HOOKS],
   providers: [
     MatchingRepository, EffectsService, ReviewService, RulesService, MatchingOperations, InHouseMatchingEngine,

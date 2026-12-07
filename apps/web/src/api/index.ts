@@ -1,10 +1,11 @@
 import {
   customersList,
-  invoicesCreate, invoicesDelete, invoicesDeletePayment, invoicesGet, invoicesList, invoicesRecordPayment, invoicesSetStatus, invoicesUpdate,
-  type CustomerRow, type InvoiceDetail, type InvoiceRow, type ListInput, type ListOutput, type ManualStatus,
+  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList,
+  invoicesNextNumber, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
+  type CustomerRow, type InvoiceDetail, type InvoiceRow, type InvoiceSendDefaults, type InvoiceType, type ListInput, type ListOutput, type ManualStatus,
 } from '@sp/contracts';
 import type { z } from 'zod';
-import type { InvoiceCreateSchema } from '@sp/contracts';
+import type { CreditNoteInputSchema, InvoiceCreateSchema, InvoicePreviewSchema, InvoiceSendSchema } from '@sp/contracts';
 import { api } from './client';
 
 /** The only module screens call for data; every call goes through the typed client. */
@@ -25,6 +26,21 @@ export const recordInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 
 export const deleteInvoicePayment = (spId: string, id: string, paymentId: string): Promise<InvoiceDetail> =>
   api.call(invoicesDeletePayment, { params: { spId, id, paymentId } });
 export const deleteInvoice = (spId: string, id: string) => api.call(invoicesDelete, { params: { spId, id } });
+/* ---------------- invoices part 2: numbering, convert, duplicate, credit notes, PDF, email (business 17.2) ---------------- */
+export const fetchNextInvoiceNumber = (spId: string, type: InvoiceType, issuedAt: string): Promise<string> =>
+  api.call(invoicesNextNumber, { params: { spId }, body: { type, issued_at: issuedAt } }).then((r) => r.number);
+export const convertProforma = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>): Promise<InvoiceDetail> =>
+  api.call(invoicesConvert, { params: { spId, id: inv.id }, body: { expected_version: inv.version } });
+export const duplicateInvoice = (spId: string, id: string): Promise<InvoiceDetail> => api.call(invoicesDuplicate, { params: { spId, id } });
+export const createCreditNote = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, input: Omit<z.input<typeof CreditNoteInputSchema>, 'expected_version'>): Promise<InvoiceDetail> =>
+  api.call(invoicesCreateCreditNote, { params: { spId, id: inv.id }, body: { ...input, expected_version: inv.version } });
+export const fetchInvoicePdf = (spId: string, id: string) => api.call(invoicesPdf, { params: { spId, id } });
+export const previewInvoicePdf = (spId: string, body: z.input<typeof InvoicePreviewSchema>) => api.call(invoicesPreviewPdf, { params: { spId }, body });
+export const fetchSendDefaults = (spId: string, id: string, kind: 'INVOICE' | 'REMINDER'): Promise<InvoiceSendDefaults> =>
+  api.call(invoicesSendDefaults, { params: { spId, id }, body: { kind } });
+export const sendInvoice = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, input: Omit<z.input<typeof InvoiceSendSchema>, 'expected_version'>): Promise<InvoiceDetail> =>
+  api.call(invoicesSend, { params: { spId, id: inv.id }, body: { ...input, expected_version: inv.version } });
+
 /** Options of the customer pickers (invoice form, list filter). Archived customers are not offered. */
 export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]> {
   return (await api.call(customersList, { params: { spId }, body: { first: 200, sort: [{ field: 'name', direction: 'asc' }] } })).items;

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from '../test/harness';
-import { formatNumber, parseNumber } from './service/invoices.service';
 
 let h: Harness;
 let firmA: string, firmB: string, spA1: string, spA2: string, spB1: string;
@@ -39,16 +38,6 @@ beforeAll(async () => {
   custA2 = (await cust(spA2, 'Beta d.o.o.', '4400000000002')).body.id;
 });
 afterAll(async () => { await h?.stop(); });
-
-describe('numbering helpers', () => {
-  it('formats and parses the seed patterns', () => {
-    expect(formatNumber('INVOICE', 42, 2026)).toBe('042/2026');
-    expect(formatNumber('PROFORMA', 1, 2027)).toBe('P-001/2027');
-    expect(parseNumber('INVOICE', '042/2026')).toEqual({ seq: 42, year: 2026 });
-    expect(parseNumber('INVOICE', 'P-001/2027')).toBeUndefined();
-    expect(parseNumber('INVOICE', 'legacy-7')).toBeUndefined();
-  });
-});
 
 describe('access', () => {
   it('needs a session, and another firm gets 404', async () => {

@@ -12,10 +12,11 @@ export type MatchDirection = 'IN' | 'OUT';
 export type MatchBand = 'CERTAIN' | 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE';
 export type LineClass =
   | 'CUSTOMER_PAYMENT' | 'INCOME_NO_INVOICE' | 'OWN_TRANSFER_IN'
-  | 'EXPENSE' | 'BANK_FEE' | 'OWN_TRANSFER_OUT' | 'IGNORE';
+  | 'EXPENSE' | 'BANK_FEE' | 'OWN_TRANSFER_OUT' | 'REFUND_OUT' | 'IGNORE';
 export const LINE_CLASSES: readonly LineClass[] = [
   'CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE',
 ];
+/** `REFUND_OUT` is decided by a human only (it needs a credit note): the engine and the AI never assign it (business 17.2.5a). */
 
 /** Config seeds (business 12.1.5); they become `matching.*` settings when the settings slice exists. */
 export const MATCHING_CONFIG = {

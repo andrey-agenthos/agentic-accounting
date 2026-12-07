@@ -36,6 +36,8 @@ export const ERROR_CODES = [
   'DOCUMENT_DUPLICATE',
   'CAPTCHA_REQUIRED',
   'CAPTCHA_FAILED',
+  'EMAIL_QUOTA_EXCEEDED',
+  'EMAIL_FAILED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -86,6 +88,8 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   DOCUMENT_DUPLICATE: 409,
   CAPTCHA_REQUIRED: 422,
   CAPTCHA_FAILED: 422,
+  EMAIL_QUOTA_EXCEEDED: 429,
+  EMAIL_FAILED: 502,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */

@@ -9,7 +9,7 @@ const msg = (k: MessageKey) => ({ message: k });
 /** Amount columns of the legal book (business 13.2). `pdv` is always 0 for a small SP and is never typed. */
 export const INCOME_BOOK_COLUMNS = ['products', 'goods', 'services', 'other', 'financial'] as const;
 export type IncomeBookColumn = (typeof INCOME_BOOK_COLUMNS)[number];
-export const INCOME_SOURCES = ['STATEMENT', 'MANUAL', 'INVOICE_MANUAL', 'CASH_REPORT'] as const;
+export const INCOME_SOURCES = ['STATEMENT', 'MANUAL', 'INVOICE_MANUAL', 'CASH_REPORT', 'REFUND'] as const;
 export type IncomeSource = (typeof INCOME_SOURCES)[number];
 export const INCOME_STATUSES = ['ACTIVE', 'STORNO'] as const;
 export type IncomeStatus = (typeof INCOME_STATUSES)[number];

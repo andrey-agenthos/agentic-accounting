@@ -80,7 +80,7 @@ export class MatchingRepository {
   async decidedWithoutEffects(tx: Tx, statementId: string): Promise<LineRow[]> {
     const r = await tx.execute(sql`
       SELECT l.id FROM statement_line l
-      WHERE l.statement_id = ${statementId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class = 'CUSTOMER_PAYMENT'
+      WHERE l.statement_id = ${statementId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class IN ('CUSTOMER_PAYMENT','REFUND_OUT')
         AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)
       ORDER BY l.posted_at, l.row_index`);
     const ids = (r.rows as { id: string }[]).map((x) => x.id);
@@ -117,18 +117,31 @@ export class MatchingRepository {
     const fromStatements = await tx.selectDistinct({ n: schema.statement.bankName }).from(schema.statement).where(eq(schema.statement.spId, spId));
     return [...rows, ...fromStatements].flatMap((x) => (x.n ? [x.n] : []));
   }
+  /** A credit note with money still to go back: what is due, in its currency (business 17.2.5a). */
+  async refundDue(tx: Tx, spId: string, creditNoteId: string): Promise<{ due: string; currency: string; customerId: string } | undefined> {
+    const r = await tx.execute(sql`
+      SELECT c.customer_id, c.currency,
+        greatest(least(c.total - c.paid_amount,
+          greatest(o.paid_amount - (o.total - o.credited_amount), 0)
+            - coalesce((SELECT sum(x.paid_amount) FROM invoice x WHERE x.credit_of_invoice_id = o.id AND x.id <> c.id), 0) - c.paid_amount), 0)::numeric(14,2) AS due
+      FROM invoice c JOIN invoice o ON o.id = c.credit_of_invoice_id
+      WHERE c.id = ${creditNoteId} AND c.sp_id = ${spId} AND c.type = 'CREDIT_NOTE' AND c.status <> 'DRAFT' FOR UPDATE OF c`);
+    const row = r.rows[0] as { customer_id: string; currency: string; due: string } | undefined;
+    return row && Number(row.due) > 0 ? { due: String(row.due), currency: row.currency.trim(), customerId: row.customer_id } : undefined;
+  }
+
   /** Open invoices of an SP (business 12.2.1): INVOICE, ISSUED/SENT/PARTIALLY_PAID, not draft, with their open balance. */
   async openInvoices(tx: Tx, spId: string): Promise<MatchInvoice[]> {
     const i = schema.invoice;
     const rows = await tx.select({
-      id: i.id, number: i.number, customerId: i.customerId, customerName: schema.customer.name, total: i.total, paid: i.paidAmount, off: i.writtenOffAmount,
+      id: i.id, number: i.number, customerId: i.customerId, customerName: schema.customer.name, total: i.total, paid: i.paidAmount, off: i.writtenOffAmount, credited: i.creditedAmount,
       currency: i.currency, issueDate: i.issueDate,
     }).from(i).innerJoin(schema.customer, eq(schema.customer.id, i.customerId))
       .where(and(eq(i.spId, spId), eq(i.type, 'INVOICE'), inArray(i.status, ['ISSUED', 'SENT', 'PARTIALLY_PAID']), sql`${i.number} IS NOT NULL`))
       .orderBy(asc(i.issueDate), asc(i.number));
     return rows.map((x) => ({
       id: x.id, number: x.number!, customerId: x.customerId, customerName: x.customerName,
-      openAmount: subMoney(subMoney(x.total, x.paid), x.off),
+      openAmount: subMoney(subMoney(subMoney(x.total, x.credited), x.paid), x.off),
       currency: x.currency.trim(), issueDate: x.issueDate,
     }));
   }

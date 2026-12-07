@@ -79,6 +79,7 @@ export type EntryInsert = {
   invoicePaymentId?: string | null;
   invoiceId?: string | null;
   customerId?: string | null;
+  creditNoteId?: string | null;
 };
 type Scope = { firmId: string; spId: string; actorId: string | null };
 
@@ -125,7 +126,7 @@ export class IncomeBookRepository {
       .values({
         firmId: scope.firmId, spId: scope.spId, year: v.year, entryNumber: v.entryNumber, postedAt: v.postedAt, description: v.description,
         ...v.amounts, pdv: '0.00', source: v.source,
-        statementLineId: v.statementLineId ?? null, invoicePaymentId: v.invoicePaymentId ?? null, invoiceId: v.invoiceId ?? null, customerId: v.customerId ?? null,
+        statementLineId: v.statementLineId ?? null, invoicePaymentId: v.invoicePaymentId ?? null, invoiceId: v.invoiceId ?? null, customerId: v.customerId ?? null, creditNoteId: v.creditNoteId ?? null,
         createdBy: scope.actorId, updatedBy: scope.actorId,
       })
       .returning({ id: e.id });

@@ -30,7 +30,9 @@ export function toSpSettings(
   r: SpRow, fees: { id: string; validFrom: string; amount: string }[], restrictedReadOnly: boolean,
 ): SpSettings {
   return {
-    sp_id: r.spId, invoice_number_pattern: r.invoiceNumberPattern, payment_terms_days: r.paymentTermsDays,
+    sp_id: r.spId, invoice_number_pattern: r.invoiceNumberPattern, proforma_number_pattern: r.proformaNumberPattern,
+    credit_note_number_pattern: r.creditNoteNumberPattern, number_width: r.numberWidth, number_reset_yearly: r.numberResetYearly, logo: r.logo,
+    show_bam_equivalent: r.showBamEquivalent, show_payment_reference: r.showPaymentReference, payment_terms_days: r.paymentTermsDays,
     default_income_column: r.defaultIncomeColumn as SpSettings['default_income_column'], template: r.template as SpSettings['template'],
     accent_color: r.accentColor, document_language: r.documentLanguage as SpSettings['document_language'], notes: r.notes, footer: r.footer,
     place_of_issue: r.placeOfIssue, valid_without_stamp: r.validWithoutStamp, non_vat_note: r.nonVatNote, treasury_account: r.treasuryAccount,

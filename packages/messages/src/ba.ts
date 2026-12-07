@@ -1,5 +1,6 @@
 import { baOverLimit } from './ba.overlimit';
 import { baSecurity } from './ba.security';
+import { baInvoices2 } from './ba.invoices2';
 import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
 /* generated from the prototype key table; edit freely */
@@ -996,6 +997,7 @@ export const ba = {
   "forms.form_1007": "Obrazac 1007 (porez na dohodak)",
   // taxes:end
   ...baSettings,
+  ...baInvoices2,
   "nav.review": "Za potvrdu",
   "nav.rules": "Pravila",
   "matching.evidence.AMOUNT_PEG": "Iznos je preračunat po fiksnom kursu 1,95583",

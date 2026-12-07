@@ -40,6 +40,8 @@ export const incomeEntry = pgTable(
     invoicePaymentId: uuid('invoice_payment_id').references(() => invoicePayment.id, { onDelete: 'set null' }),
     invoiceId: uuid('invoice_id').references(() => invoice.id),
     customerId: uuid('customer_id').references(() => customer.id),
+    /** REFUND entries: the credit note the money left for (business 17.2.5a). */
+    creditNoteId: uuid('credit_note_id').references(() => invoice.id),
     /** Set when the user acknowledged an automatic entry ("U redu"); null for a hand entry or one still unseen. */
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
     /** Which book the row belongs to (business 22.2). Only the income book (KPR) exists in the MVP. */
@@ -54,11 +56,12 @@ export const incomeEntry = pgTable(
     index('income_entry_sp_date_idx').on(t.spId, t.postedAt, t.id),
     index('income_entry_invoice_idx').on(t.invoiceId),
     index('income_entry_line_idx').on(t.statementLineId),
-    check('income_entry_source_chk', sql`source IN ('STATEMENT','MANUAL','INVOICE_MANUAL','CASH_REPORT')`),
+    check('income_entry_source_chk', sql`source IN ('STATEMENT','MANUAL','INVOICE_MANUAL','CASH_REPORT','REFUND')`),
     check('income_entry_book_type_chk', sql`book_type IN ('KPR','KIF','KUF')`),
     check('income_entry_status_chk', sql`status IN ('ACTIVE','STORNO')`),
     check('income_entry_total_chk', sql`total = products + goods + services + other + financial + pdv`),
-    check('income_entry_amounts_chk', sql`products >= 0 AND goods >= 0 AND services >= 0 AND other >= 0 AND financial >= 0 AND pdv >= 0`),
+    // A refund is the only negative entry (business 17.2.5a, Q-MA-04).
+    check('income_entry_amounts_chk', sql`source = 'REFUND' OR (products >= 0 AND goods >= 0 AND services >= 0 AND other >= 0 AND financial >= 0 AND pdv >= 0)`),
     check('income_entry_year_chk', sql`year = extract(year FROM posted_at)::int`),
   ],
 );

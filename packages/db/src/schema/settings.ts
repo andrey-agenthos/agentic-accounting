@@ -94,6 +94,15 @@ export const spSettings = pgTable(
     spId: uuid('sp_id').notNull(),
     // Fakturisanje.
     invoiceNumberPattern: text('invoice_number_pattern').notNull().default('{N}/{YYYY}'),
+    proformaNumberPattern: text('proforma_number_pattern').notNull().default('P-{N}/{YYYY}'),
+    creditNoteNumberPattern: text('credit_note_number_pattern').notNull().default('KO-{N}/{YYYY}'),
+    /** Zero padding of `{N}` and whether the counter restarts every year (business 17.2.2). */
+    numberWidth: integer('number_width').notNull().default(3),
+    numberResetYearly: boolean('number_reset_yearly').notNull().default(true),
+    /** A small PNG or JPEG as a data URL (business 17.2.4). */
+    logo: text('logo'),
+    showBamEquivalent: boolean('show_bam_equivalent').notNull().default(true),
+    showPaymentReference: boolean('show_payment_reference').notNull().default(false),
     paymentTermsDays: integer('payment_terms_days').notNull().default(15),
     defaultIncomeColumn: text('default_income_column').notNull().default('services'),
     template: text('template').notNull().default('classic'),
@@ -120,6 +129,8 @@ export const spSettings = pgTable(
     uniqueIndex('sp_settings_sp_uq').on(t.spId),
     check('sp_settings_income_column_chk', sql`default_income_column IN ('services','goods','products','other')`),
     check('sp_settings_language_chk', sql`document_language IN ('ba','en')`),
+    check('sp_settings_template_chk', sql`template IN ('classic','modern')`),
+    check('sp_settings_width_chk', sql`number_width BETWEEN 1 AND 9`),
     check('sp_settings_terms_chk', sql`payment_terms_days BETWEEN 0 AND 365`),
     index('sp_settings_purge_idx').on(t.purgeAfter).where(sql`purge_after IS NOT NULL`),
   ],

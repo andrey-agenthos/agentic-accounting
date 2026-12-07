@@ -16,7 +16,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 - Last updated: 2026-12-07
 - Integration branch: `claude/parallel-session-workflow-a06a9c` (not yet merged to `main`)
-- Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 278 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
+- Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 297 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
 
 ## 1. Business slices
 
@@ -25,7 +25,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 1 | Auth, sign-in, firm + SP onboarding, team, invitations | business 01, 05; tech 04 | Needs check | `/UI-unchecked`; no captcha or rate limits yet (secops) |
 | 2 | Customers | 16 | Needs check | `/UI-unchecked` |
 | 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Needs check | `/UI-unchecked` |
-| 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | In progress | session `invoices2-slice`, migration 0011 |
+| 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | Stub | merged; `/stub` invoice emails go through the dev transport (no Resend); `/UI-unchecked`; PDF layout not compared to a real invoice sample |
 | 5 | Bank statements | 11 | Stub | `/stub` fake VorxOS parser, local/memory storage instead of R2; `/UI-unchecked` |
 | 6 | Matching and review queue | 12.1-12.5 | Stub | `/stub` AI adapter (no Anthropic call); `/UI-unchecked` |
 | 7 | Income book | 13 | Needs check | `/UI-unchecked` (pay-dialog toggle and mobile view never checked) |
@@ -67,15 +67,16 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 0008 | taxes | merged |
 | 0009 | settings_calculators | merged |
 | 0010 | obligations | merged |
-| 0011 | invoices part 2 | reserved, in progress |
+| 0011 | (unused: invoices part 2 was renumbered to 0014 to follow the over-limit and audit snapshots) | none |
 | 0012 | over-limit | merged |
 | 0013 | audit_chain (hash-chained audit) | merged |
+| 0014 | invoices2 (numbering, templates, credit notes, email log) | merged |
 
 ## 4. Work in flight
 
 | Session | Branch | Task | State |
 |---|---|---|---|
-| `invoices2-slice` | to be reported | Invoices part 2 | running |
+| `invoices2-slice` | `claude/invoices2-slice-a31133` | Invoices part 2 | merged |
 | `overlimit-slice` | `claude/overlimit-slice-e23bdd` | Over-limit handling | merged |
 | `secops-slice` | `claude/secops-slice-2b0d21` | Security, observability, deploy baseline | merged |
 
@@ -93,3 +94,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Over-limit slice merged (`52b9a96`); typecheck green, api 256 pass |
 | 2026-12-07 | Status scheme changed: Done = shippable now; Stub and Needs check are separate statuses |
 | 2026-12-07 | Security/ops baseline merged (`e1fb27f`); migration renumbered to 0013 against the over-limit snapshot; api 278 tests pass |
+| 2026-12-07 | Invoices part 2 merged (`de5fc6f`); migration renumbered 0011 to 0014; api 297 tests pass; no session in flight |

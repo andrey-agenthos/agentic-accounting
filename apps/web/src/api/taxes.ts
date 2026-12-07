@@ -17,10 +17,20 @@ export const listForms = (spId: string, input: ListInput): Promise<ListOutput<Fo
 export const downloadForm = (spId: string, obligationId: string, format: 'PDF' | 'XML', returnType: 'O' | 'I' = 'O'): Promise<FormFile> =>
   api.call(formsDownload, { params: { spId }, body: { obligation_id: obligationId, format, return_type: returnType } });
 
+/** Decodes a base64 file payload (forms, invoice PDFs) into a Blob. */
+export const fileToBlob = (file: { content_type: string; data_base64: string }): Blob =>
+  new Blob([Uint8Array.from(atob(file.data_base64), (c) => c.charCodeAt(0))], { type: file.content_type });
+
+/** Opens a PDF in a new tab (preview); the blob URL is released later. */
+export function openPdf(file: { content_type: string; data_base64: string }): void {
+  const url = URL.createObjectURL(fileToBlob(file));
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /** Saves a downloaded form through a temporary link; the content arrives base64 encoded. */
-export function saveFormFile(file: FormFile): void {
-  const bytes = Uint8Array.from(atob(file.data_base64), (c) => c.charCodeAt(0));
-  const url = URL.createObjectURL(new Blob([bytes], { type: file.content_type }));
+export function saveFormFile(file: { filename: string; content_type: string; data_base64: string }): void {
+  const url = URL.createObjectURL(fileToBlob(file));
   const a = document.createElement('a');
   a.href = url;
   a.download = file.filename;

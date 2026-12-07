@@ -51,7 +51,7 @@ export function InvoicesPage({ spId, search, onSearch }: { spId: string; search:
         onStatusChange={(row, _k, v) => onStatus(row, v)}
         actions={<Button variant="primary" onClick={() => onSearch({ new: true })}><Plus />{t('invoices.new')}</Button>}
       />
-      <InvoiceDetailSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} onEdit={(id) => onSearch({ edit: id })} />
+      <InvoiceDetailSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} onEdit={(id) => onSearch({ item: undefined, edit: id })} onOpen={(id) => onSearch({ item: id })} />
       <InvoiceDialog spId={spId} open={!!search.new || !!search.edit} id={search.edit} onClose={() => onSearch({ new: undefined, edit: undefined })} />
       <PayDialog spId={spId} invoice={pending?.target === 'PAID' ? pending.row : null} onClose={() => setPending(null)} />
       <ReasonDialog

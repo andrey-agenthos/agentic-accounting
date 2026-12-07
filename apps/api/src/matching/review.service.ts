@@ -11,7 +11,7 @@ import { EffectsService } from './effects.service';
 import { MatchingRepository } from './matching.repository';
 
 const IN_CLASSES: readonly LineClass[] = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'];
-const OUT_CLASSES: readonly LineClass[] = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE'];
+const OUT_CLASSES: readonly LineClass[] = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'];
 const DECIDED = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
 const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
 const TOLERANCE = '0.01';
@@ -134,7 +134,21 @@ export class ReviewService {
       if (allocations.length === 0 && d.invoice_id) allocations = [{ invoice_id: d.invoice_id, amount: '', ...(d.write_off ? { write_off: true } : {}) }];
       resolution = 'MANUAL';
     }
-    if (cls !== 'CUSTOMER_PAYMENT') allocations = [];
+    if (cls !== 'CUSTOMER_PAYMENT' && cls !== 'REFUND_OUT') allocations = [];
+    if (cls === 'REFUND_OUT') {
+      // The allocation names the credit note (in `invoice_id`) the money went back for; it must have a refund still due (business 17.2.5a).
+      if (allocations.length !== 1) throw new AppError('VALIDATION_FAILED', undefined, { invoice_id: 'common.required' });
+      const a = allocations[0]!;
+      const due = await this.repo.refundDue(ctx.tx, spId, a.invoice_id);
+      if (!due || due.currency !== line.currency.trim()) throw new AppError('VALIDATION_FAILED', undefined, { invoice_id: 'errors.NOT_FOUND' });
+      const paidOut = line.amount.replace('-', ''); // an outgoing line is stored negative; the refund is its magnitude
+      const amount = a.amount === '' ? (compareMoney(paidOut, due.due) < 0 ? paidOut : due.due) : a.amount;
+      if (compareMoney(amount, '0.00') <= 0 || compareMoney(subMoney(amount, due.due), TOLERANCE) > 0 || compareMoney(subMoney(amount, paidOut), TOLERANCE) > 0) {
+        throw new AppError('VALIDATION_FAILED', undefined, { allocations: 'errors.VALIDATION_FAILED' });
+      }
+      allocations = [{ invoice_id: a.invoice_id, amount }];
+      customerId = due.customerId;
+    }
     if (cls === 'CUSTOMER_PAYMENT') {
       if (allocations.length === 0) throw new AppError('VALIDATION_FAILED', undefined, { invoice_id: 'common.required' });
       allocations = await this.validated(ctx, spId, line, allocations);
