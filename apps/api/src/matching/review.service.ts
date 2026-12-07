@@ -1,0 +1,229 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AppError, can, type Decision, type ListInput, type ListOutput, type ReviewSummary, type Suggestion, type TransactionDetail, type TransactionRow,
+} from '@sp/contracts';
+import { compareMoney, convertAtPeg, ruleKeysOf, subMoney, type LineClass } from '@sp/domain';
+import { recordAudit } from '../platform/audit';
+import type { ScopedContext } from '../platform/operations';
+import { EVENT_HUB, MATCHING_ENGINE, type EventHub, type MatchingEngine } from '../statements/ports';
+import { StatementsRepository, toTransactionDetail, type LineRow } from '../statements/statements.repository';
+import { EffectsService } from './effects.service';
+import { MatchingRepository } from './matching.repository';
+
+const IN_CLASSES: readonly LineClass[] = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'];
+const OUT_CLASSES: readonly LineClass[] = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE'];
+const DECIDED = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
+const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
+const TOLERANCE = '0.01';
+
+type Alloc = { invoice_id: string; amount: string; write_off?: boolean };
+type Decided = { resolution: 'CONFIRMED' | 'MANUAL' | 'IGNORED'; class: LineClass; customerId: string | null; allocations: Alloc[]; remember: boolean };
+
+/**
+ * The review queue's one-click answers and everything they cause (business 12.5.2): the decision, its effects on
+ * invoices, the rule it teaches, the audit entry and the live event. The same path serves an accountant and an SP user;
+ * what an SP user may answer is decided here, once.
+ */
+@Injectable()
+export class ReviewService {
+  constructor(
+    @Inject(MatchingRepository) private readonly repo: MatchingRepository,
+    @Inject(StatementsRepository) private readonly statements: StatementsRepository,
+    @Inject(EffectsService) private readonly effects: EffectsService,
+    @Inject(MATCHING_ENGINE) private readonly engine: MatchingEngine,
+    @Inject(EVENT_HUB) private readonly hub: EventHub,
+  ) {}
+
+  /* ---------------- reading ---------------- */
+
+  /** The accountant's queue: every line waiting for a human. */
+  review(ctx: ScopedContext, spId: string, input: ListInput): Promise<ListOutput<TransactionRow>> {
+    return this.statements.listTransactions(ctx.tx, spId, input, { reviewOnly: true });
+  }
+
+  /** The SP user's questions: only what was forwarded to them (Q-T-01). */
+  mine(ctx: ScopedContext, spId: string, input: ListInput): Promise<ListOutput<TransactionRow>> {
+    return this.statements.listTransactions(ctx.tx, spId, input, { askedOnly: true });
+  }
+
+  async summary(ctx: ScopedContext, spId: string): Promise<ReviewSummary> {
+    const s = await this.repo.reviewSummary(ctx.tx, spId, !can(ctx.role, 'review:read'));
+    return { total: s.total, acceptable: s.acceptable, asked_sp: s.asked, by_type: s.byType };
+  }
+
+  private async detail(ctx: ScopedContext, spId: string, id: string): Promise<TransactionDetail> {
+    const raw = await this.statements.findTransactionRaw(ctx.tx, spId, id);
+    if (!raw) throw new AppError('NOT_FOUND');
+    return toTransactionDetail(raw, can(ctx.role, 'review:read') || Boolean(raw['ask_sp']));
+  }
+
+  /* ---------------- one decision ---------------- */
+
+  async decide(ctx: ScopedContext, spId: string, id: string, d: Decision): Promise<TransactionDetail> {
+    const found = await this.repo.findLine(ctx.tx, spId, id);
+    if (!found) throw new AppError('NOT_FOUND');
+    const { line, statementStatus } = found;
+    this.assertMayAnswer(ctx, line);
+    if (line.version !== d.expected_version) throw new AppError('VERSION_CONFLICT', { current: await this.detail(ctx, spId, id) });
+    const before = await this.detail(ctx, spId, id);
+    await this.apply(ctx, spId, line, statementStatus, d);
+    const after = await this.detail(ctx, spId, id);
+    await recordAudit(ctx.tx, ctx, { action: `transaction.${d.action.toLowerCase()}`, entity: 'statement_line', entityId: id, spId, before: this.audit(before), after: this.audit(after) });
+    ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'transaction.decided', entity: 'statement_line', id, status: after.resolution }));
+    return after;
+  }
+
+  /** An SP user answers only what was forwarded to them; an accountant answers anything (business 12.5.1). */
+  private assertMayAnswer(ctx: ScopedContext, line: LineRow): void {
+    if (can(ctx.role, 'review:decide')) return;
+    if (!line.askSp) throw new AppError('FORBIDDEN');
+  }
+
+  private async apply(ctx: ScopedContext, spId: string, line: LineRow, statementStatus: string, d: Decision): Promise<void> {
+    const actorType = ctx.actor.type === 'sp_user' ? 'sp_user' : 'member';
+    const decidedBy = `${actorType}:${ctx.actor.id}`;
+    const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
+    const now = new Date();
+
+    if (d.action === 'UNDO') {
+      if (!DECIDED.includes(line.resolution)) throw new AppError('INVALID_STATE');
+      await this.effects.reverse(ctx.tx, scope, line.id);
+      if (line.appliedRuleId) await this.repo.reverseRule(ctx.tx, line.appliedRuleId);
+      await this.repo.reverseRulesFromLine(ctx.tx, line.id);
+      await this.repo.updateLine(ctx.tx, line.id, {
+        resolution: 'PENDING', class: null, confidenceBand: null, score: null, evidence: [], suggestions: [], allocations: [], reviewType: null,
+        matchedCustomerId: null, matchedInvoiceId: null, appliedRuleId: null, decidedBy: null, decidedAt: null,
+      });
+      await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { lineIds: [line.id], holdAuto: true });
+      return;
+    }
+    if (!OPEN.includes(line.resolution)) throw new AppError('INVALID_STATE');
+
+    const decided = await this.resolve(ctx, spId, line, d);
+    await this.repo.updateLine(ctx.tx, line.id, {
+      resolution: decided.resolution, class: decided.class, matchedCustomerId: decided.customerId, matchedInvoiceId: decided.allocations[0]?.invoice_id ?? null,
+      allocations: decided.allocations, decidedBy, decidedAt: now, appliedRuleId: null, reviewType: null, askSp: false,
+      confidenceBand: decided.resolution === 'CONFIRMED' ? (line.confidenceBand ?? 'CERTAIN') : 'CERTAIN', score: 100,
+    });
+    // A decision in a booked statement acts at once; otherwise at "Potvrdi i proknjiži" (business 12.1.8).
+    if (statementStatus === 'BOOKED' && !(await this.effects.apply(ctx.tx, scope, line.id))) throw new AppError('INVALID_STATE');
+    if (decided.remember) await this.learn(ctx, spId, line, decided, actorType);
+  }
+
+  /** The decision as data: class, customer and allocations, validated against what is really open. */
+  private async resolve(ctx: ScopedContext, spId: string, line: LineRow, d: Exclude<Decision, { action: 'UNDO' }>): Promise<Decided> {
+    if (d.action === 'IGNORE') return { resolution: 'IGNORED', class: 'IGNORE', customerId: null, allocations: [], remember: d.remember ?? true };
+
+    let cls: LineClass;
+    let customerId: string | null;
+    let allocations: Alloc[] = [];
+    let resolution: 'CONFIRMED' | 'MANUAL';
+    if (d.action === 'ACCEPT') {
+      const top = (line.suggestions as Suggestion[])[d.suggestion_index ?? 0];
+      if (!top) throw new AppError('INVALID_STATE');
+      cls = top.class;
+      customerId = top.customer_id;
+      allocations = (top.allocations ?? []).map((a) => ({ invoice_id: a.invoice_id, amount: a.amount, ...(top.write_off ? { write_off: true } : {}) }));
+      resolution = 'CONFIRMED';
+    } else {
+      const allowed = line.direction === 'IN' ? IN_CLASSES : OUT_CLASSES;
+      if (!allowed.includes(d.class)) throw new AppError('VALIDATION_FAILED', undefined, { class: 'errors.VALIDATION_FAILED' });
+      cls = d.class;
+      customerId = d.customer_id ?? null;
+      allocations = (d.allocations ?? []).map((a) => ({ invoice_id: a.invoice_id, amount: a.amount, ...(d.write_off ? { write_off: true } : {}) }));
+      if (allocations.length === 0 && d.invoice_id) allocations = [{ invoice_id: d.invoice_id, amount: '', ...(d.write_off ? { write_off: true } : {}) }];
+      resolution = 'MANUAL';
+    }
+    if (cls !== 'CUSTOMER_PAYMENT') allocations = [];
+    if (cls === 'CUSTOMER_PAYMENT') {
+      if (allocations.length === 0) throw new AppError('VALIDATION_FAILED', undefined, { invoice_id: 'common.required' });
+      allocations = await this.validated(ctx, spId, line, allocations);
+      const invoices = await this.repo.openInvoices(ctx.tx, spId);
+      const first = invoices.find((i) => i.id === allocations[0]!.invoice_id);
+      customerId = first?.customerId ?? customerId;
+    }
+    if (customerId && !(await this.repo.customerExists(ctx.tx, spId, customerId))) throw new AppError('VALIDATION_FAILED', undefined, { customer_id: 'errors.NOT_FOUND' });
+    return { resolution, class: cls, customerId, allocations, remember: d.remember ?? true };
+  }
+
+  /** Each part must go to an open invoice, not exceed its balance, and all parts together not exceed the line (business 12.2.6). */
+  private async validated(ctx: ScopedContext, spId: string, line: LineRow, allocations: Alloc[]): Promise<Alloc[]> {
+    const open = await this.repo.openInvoices(ctx.tx, spId);
+    const currency = line.currency.trim();
+    let total = '0.00';
+    const out: Alloc[] = [];
+    for (const a of allocations) {
+      const inv = open.find((i) => i.id === a.invoice_id);
+      if (!inv) throw new AppError('VALIDATION_FAILED', undefined, { invoice_id: 'errors.NOT_FOUND' });
+      const balance = convertAtPeg(inv.openAmount, inv.currency, currency);
+      if (balance === undefined) throw new AppError('VALIDATION_FAILED', undefined, { invoice_id: 'errors.VALIDATION_FAILED' });
+      const remaining = subMoney(line.amount, total);
+      // No amount given (the user picked an invoice): everything that fits.
+      const amount = a.amount === '' ? (compareMoney(remaining, balance) < 0 ? remaining : balance) : a.amount;
+      if (compareMoney(amount, '0.00') <= 0 || compareMoney(subMoney(amount, balance), TOLERANCE) > 0) throw new AppError('VALIDATION_FAILED', undefined, { allocations: 'errors.VALIDATION_FAILED' });
+      total = subMoney(total, `-${amount}`);
+      out.push({ ...a, amount });
+    }
+    if (compareMoney(subMoney(total, line.amount), TOLERANCE) > 0) throw new AppError('VALIDATION_FAILED', undefined, { allocations: 'errors.VALIDATION_FAILED' });
+    return out;
+  }
+
+  /**
+   * "Zapamti za slične" (business 12.4.3): an SP-scope rule from the best key. A payer linked to a customer teaches the
+   * account and the name key. A rule taught by an SP user only suggests until an accountant confirms it (Q-T-02).
+   */
+  private async learn(ctx: ScopedContext, spId: string, line: LineRow, d: Decided, actorType: 'member' | 'sp_user'): Promise<void> {
+    const keys = ruleKeysOf({ counterpartyAccount: line.counterpartyAccount, counterpartyName: line.counterpartyName, description: line.description });
+    const linksCustomer = d.class === 'CUSTOMER_PAYMENT' && d.customerId !== null;
+    const chosen = linksCustomer ? keys : keys.slice(0, 1);
+    for (const key of chosen) {
+      await this.repo.upsertRule(ctx.tx, { firmId: ctx.firmId, spId, actorType, actorId: ctx.actor.id, lineId: line.id }, {
+        direction: line.direction as 'IN' | 'OUT', keyType: key.keyType, key: key.key, outcomeClass: d.class, customerId: d.customerId,
+        status: actorType === 'member' ? 'TRUSTED' : 'SUGGEST', amount: line.amount.replace('-', ''),
+      });
+    }
+  }
+
+  private audit(t: TransactionDetail) {
+    return { resolution: t.resolution, class: t.class, customer: t.matched_customer_id, invoice: t.matched_invoice_id };
+  }
+
+  /* ---------------- bulk and forwarding ---------------- */
+
+  /** "Prihvati sve predložene": the HIGH suggestion of each listed item, nothing else (business 12.5.2). */
+  async acceptAll(ctx: ScopedContext, spId: string, ids: readonly string[]): Promise<{ done: number; skipped: number }> {
+    const rows = await this.repo.linesByIds(ctx.tx, spId, ids);
+    let done = 0;
+    for (const { line, statementStatus } of rows) {
+      const top = (line.suggestions as Suggestion[])[0];
+      if (line.resolution !== 'REVIEW' || line.confidenceBand !== 'HIGH' || !top) continue;
+      await this.apply(ctx, spId, line, statementStatus, { action: 'ACCEPT', expected_version: line.version, remember: true, suggestion_index: 0 });
+      await recordAudit(ctx.tx, ctx, { action: 'transaction.accept', entity: 'statement_line', entityId: line.id, spId, after: { bulk: true } });
+      done++;
+    }
+    if (done > 0) ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'transaction.decided', entity: 'sp', id: spId, status: 'BULK' }));
+    return { done, skipped: ids.length - done };
+  }
+
+  /** "Pitaj preduzetnika": the SP user sees and answers these items; the rest stays accountant-only (Q-T-01). */
+  async askSp(ctx: ScopedContext, spId: string, ids: readonly string[], ask: boolean): Promise<{ done: number; skipped: number }> {
+    const rows = await this.repo.linesByIds(ctx.tx, spId, ids);
+    let done = 0;
+    for (const { line } of rows) {
+      if (!['REVIEW', 'REVIEW_NO_SUGGESTION'].includes(line.resolution) || line.askSp === ask) continue;
+      await this.repo.updateLine(ctx.tx, line.id, { askSp: ask });
+      done++;
+    }
+    await recordAudit(ctx.tx, ctx, { action: ask ? 'transaction.ask_sp' : 'transaction.withdraw_ask', entity: 'sp', entityId: spId, spId, after: { count: done } });
+    ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'transaction.asked', entity: 'sp', id: spId }));
+    return { done, skipped: ids.length - done };
+  }
+
+  /** "Ponovo upari": the engine over the SP's pending and review lines. Idempotent. */
+  async run(ctx: ScopedContext, spId: string): Promise<{ processed: number; auto: number; review: number }> {
+    const s = await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { spPending: true });
+    await recordAudit(ctx.tx, ctx, { action: 'matching.run', entity: 'sp', entityId: spId, spId, after: s });
+    ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'matching.run', entity: 'sp', id: spId, status: 'DONE' }));
+    return { processed: s.processed, auto: s.auto, review: s.review + s.noSuggestion };
+  }
+}

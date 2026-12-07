@@ -3,7 +3,6 @@ import { sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
 import { FakeDocumentParser } from './adapters/fake-parser';
 import { MemoryStorage } from './adapters/storage';
-import { StubInvoiceRead } from './adapters/stubs';
 import { StatementProcessor } from './processing/statement-processor';
 import type { ParsedLine, ParsedStatement } from './ports';
 
@@ -11,8 +10,9 @@ let h: Harness;
 let firmA: string, firmB: string;
 let spA1: string, spA2: string, spB1: string;
 let owner: ReturnType<Harness['client']>, accountant: ReturnType<Harness['client']>, spUser: ReturnType<Harness['client']>, other: ReturnType<Harness['client']>;
-let processor: StatementProcessor, parser: FakeDocumentParser, storage: MemoryStorage, invoices: StubInvoiceRead;
+let processor: StatementProcessor, parser: FakeDocumentParser, storage: MemoryStorage;
 let acme: string;
+let invoiceA: string;
 
 const ACCOUNT = '555-000-0012345-67';
 const OWN = '555-000-0099999-11';
@@ -41,7 +41,6 @@ beforeAll(async () => {
   processor = h.app.get(StatementProcessor, { strict: false });
   parser = h.app.get(FakeDocumentParser, { strict: false });
   storage = h.app.get(MemoryStorage, { strict: false });
-  invoices = h.app.get(StubInvoiceRead, { strict: false });
   firmA = await h.fixtures.firm('Biro A');
   firmB = await h.fixtures.firm('Biro B');
   spA1 = await h.fixtures.sp(firmA, 'SP A1');
@@ -63,6 +62,14 @@ beforeAll(async () => {
   await h.t.db.runCrossFirm('test fixture', (tx) => tx.execute(sql`INSERT INTO bank_account (id, firm_id, sp_id, account_number, currency, origin) VALUES (gen_random_uuid(), ${firmA}, ${spA1}, ${OWN.replace(/\D/g, '')}, 'BAM', 'MANUAL')`));
 });
 afterAll(async () => { await h?.stop(); });
+
+/** An issued invoice with a free-text number, as an imported legacy invoice would have (the numbering of the invoices slice is not under test here). */
+async function seedInvoice(spId: string, firmId: string, customerId: string, number: string, total: string, currency = 'BAM', issueDate = '2026-09-20'): Promise<string> {
+  const r = await h.t.db.runCrossFirm('test fixture', (tx) => tx.execute(sql`
+    INSERT INTO invoice (id, firm_id, sp_id, type, number, customer_id, issue_date, due_date, currency, total, status)
+    VALUES (gen_random_uuid(), ${firmId}, ${spId}, 'INVOICE', ${number}, ${customerId}, ${issueDate}::date, ${issueDate}::date + 15, ${currency}, ${total}, 'ISSUED') RETURNING id`));
+  return (r.rows[0] as { id: string }).id;
+}
 
 const q = (c: typeof owner, spId: string, path: string, body: Record<string, unknown> = {}) => c.call('POST', `/sp/${spId}/${path}`, { first: 100, ...body });
 
@@ -91,7 +98,7 @@ describe('upload path', () => {
       { posted_at: '2026-10-05', amount: '1200.00', counterparty_name: 'ACME d.o.o.', description: 'Uplata po fakturi 2026-014', reference: '2026-014' },
       { posted_at: '2026-10-06', amount: '-45.90', counterparty_name: 'M:TEL', description: 'Račun za telefon' },
     ], { statement_number: '10/2026' });
-    invoices.set(spA1, [{ id: '00000000-0000-7000-8000-0000000a0001', number: '2026-014', customerId: acme, customerName: 'ACME d.o.o.', openAmount: '1200.00', currency: 'BAM' }]);
+    invoiceA = await seedInvoice(spA1, firmA, acme, '2026-014', '1200.00');
     const res = await upload(owner, spA1, [{ name: 'izvod-10.pdf', bytes: pdf([stmt]) }]);
     expect(res.status).toBe(201);
     expect(res.body.items[0]).toMatchObject({ status: 'QUEUED', queue_position: 0, file_name: 'izvod-10.pdf' });
@@ -215,10 +222,11 @@ describe('matching and the review queue', () => {
     expect(get('M. NOVAKOVIC')).toMatchObject({ resolution: 'AUTO', class: 'OWN_TRANSFER_IN', band: 'CERTAIN' });
     expect(get('UPWORK')).toMatchObject({ resolution: 'REVIEW_NO_SUGGESTION', class: null });
     expect(get('ACME')).toMatchObject({ resolution: 'REVIEW', class: 'INCOME_NO_INVOICE', matched_customer_id: null });
-    expect(get('Nova banka')).toMatchObject({ resolution: 'REVIEW', class: 'BANK_FEE' });
+    // AC-12.3.7: the SP's own bank charging a described fee is CERTAIN (OUT-C7).
+    expect(get('Nova banka')).toMatchObject({ resolution: 'AUTO', class: 'BANK_FEE', band: 'CERTAIN' });
     expect(get('M:TEL')).toMatchObject({ resolution: 'REVIEW_NO_SUGGESTION' });
     // The invoice line of the first test was CERTAIN (number + exact amount + one candidate).
-    expect((await linesOf(sp())).find((l) => l.statement === '10/2026' && l.direction === 'IN')).toMatchObject({ resolution: 'AUTO', class: 'CUSTOMER_PAYMENT', matched: 'ACME d.o.o.', matched_invoice_id: '00000000-0000-7000-8000-0000000a0001' });
+    expect((await linesOf(sp())).find((l) => l.statement === '10/2026' && l.direction === 'IN')).toMatchObject({ resolution: 'AUTO', class: 'CUSTOMER_PAYMENT', matched: 'ACME d.o.o.', matched_invoice_id: invoiceA });
   });
 
   it('the review queue is for accountants: an SP user gets 403, and sees no advice on a line', async () => {
@@ -226,7 +234,7 @@ describe('matching and the review queue', () => {
     const queue = await q(owner, sp(), 'review/query');
     expect(queue.status).toBe(200);
     expect(queue.body.items.every((r: any) => r.resolution.startsWith('REVIEW'))).toBe(true);
-    expect(queue.body.items.filter((r: any) => r.statement === '11/2026')).toHaveLength(4);
+    expect(queue.body.items.filter((r: any) => r.statement === '11/2026')).toHaveLength(3);
     const acmeLine = byText(lines, 'ACME DOO');
     const asAccountant = await accountant.call('GET', `/sp/${sp()}/transactions/${acmeLine.id}`);
     expect(asAccountant.body.suggestions[0]).toMatchObject({ class: 'INCOME_NO_INVOICE', customer_id: acme, band: 'MEDIUM' });
@@ -271,8 +279,8 @@ describe('matching and the review queue', () => {
     expect(foreign.status).toBe(400);
     const ok = await accountant.call('POST', `/sp/${sp()}/transactions/${upwork.id}/decide`, { action: 'CHOOSE', expected_version: upwork.version, class: 'INCOME_NO_INVOICE', remember: false });
     expect(ok.body).toMatchObject({ resolution: 'MANUAL', class: 'INCOME_NO_INVOICE' });
-    const fee = byText(await linesOf(sp()), 'Naknada');
-    expect((await accountant.call('POST', `/sp/${sp()}/transactions/${fee.id}/decide`, { action: 'IGNORE', expected_version: fee.version })).body.resolution).toBe('IGNORED');
+    const mtel = byText(await linesOf(sp()), 'M:TEL');
+    expect((await accountant.call('POST', `/sp/${sp()}/transactions/${mtel.id}/decide`, { action: 'IGNORE', expected_version: mtel.version, remember: false })).body.resolution).toBe('IGNORED');
 
     const a = await owner.call('POST', `/sp/${sp()}/matching/run`);
     const b = await owner.call('POST', `/sp/${sp()}/matching/run`);

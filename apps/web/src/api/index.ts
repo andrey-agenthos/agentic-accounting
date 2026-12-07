@@ -6,7 +6,7 @@ import {
 import type { z } from 'zod';
 import type { InvoiceCreateSchema } from '@sp/contracts';
 import {
-  invoicesOf, overviewRows, spById,
+  overviewRows,
   type OverviewRow,
 } from '@/mock/data';
 import { runList } from './local-list';
@@ -29,8 +29,6 @@ export async function listOverview(input: ListInput): Promise<ListOutput<Overvie
 }
 
 export const getOverviewRow = (id: string) => overviewRows().find((r) => r.id === id);
-/** Mock lookup kept for the statements screen, which still matches against mocked invoices (slice 12). */
-export const getInvoice = (spId: string, id: string) => invoicesOf(spId).find((r) => r.id === id);
 export * from './customers';
 /* ---------------- invoices: the API (business slice 17) ---------------- */
 type InvoiceInput = z.input<typeof InvoiceCreateSchema>;
@@ -55,5 +53,7 @@ export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]>
 export * from './team';
 export * from './sps';
 export * from './statements';
+export * from './matching';
 export * from './ledger';
 export * from './taxes';
+export * from './documents';

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { FailureReason } from '@sp/contracts';
 import { sql, type Database, type Tx } from '@sp/db';
 import { normalizeName } from '@sp/domain';
@@ -9,6 +9,7 @@ import {
   DOCUMENT_PARSER, EVENT_HUB, MATCHING_ENGINE, STORAGE,
   type DocumentParser, type EventHub, type MatchingEngine, type ParsedStatement, type Storage,
 } from '../ports';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { StatementsRepository, type LineInsert } from '../statements.repository';
 
 type Claimed = { id: string; firmId: string; spId: string; fileName: string; storageKey: string };
@@ -40,6 +41,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
     @Inject(MATCHING_ENGINE) private readonly engine: MatchingEngine,
     @Inject(EVENT_HUB) private readonly hub: EventHub,
     @Inject(StatementsRepository) private readonly repo: StatementsRepository,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
   ) {}
 
   /** In tests the queue is driven by calling `tick()`; elsewhere a timer runs it when this process is the worker. */
@@ -116,6 +118,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
   private async fail(u: { id: string; firmId: string; spId: string }, reason: FailureReason): Promise<void> {
     await this.scoped(u.firmId, (tx) => this.repo.setUpload(tx, u.id, { status: 'FAILED', failureReason: reason, finishedAt: new Date() }));
     this.publish(u, 'FAILED');
+    void this.notifications?.statementUpload(u, 'FAILED', { reason });
   }
 
   private async requeueStuck(): Promise<void> {
@@ -159,6 +162,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
       return created;
     });
     this.publish(u, 'COMPLETED');
+    void this.notifications?.statementUpload(u, 'COMPLETED', { statements: ids.length });
     for (const id of ids) this.hub.publish({ firmId: u.firmId, spId: u.spId }, { type: 'statement.imported', entity: 'statement', id, status: 'PARSED' });
     return true;
   }

@@ -27,6 +27,8 @@ export const ERROR_CODES = [
   'STATEMENT_NOT_BOOKABLE',
   'FORM_DATA_MISSING',
   'CONFIG_MISSING',
+  'INSUFFICIENT_CREDITS',
+  'DOCUMENT_DUPLICATE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -68,6 +70,8 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   STATEMENT_NOT_BOOKABLE: 409,
   FORM_DATA_MISSING: 409,
   CONFIG_MISSING: 409,
+  INSUFFICIENT_CREDITS: 402,
+  DOCUMENT_DUPLICATE: 409,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */

@@ -103,7 +103,8 @@ CREATE UNIQUE INDEX "income_entry_number_uq" ON "income_entry" USING btree ("sp_
 CREATE UNIQUE INDEX "income_entry_payment_uq" ON "income_entry" USING btree ("invoice_payment_id") WHERE status = 'ACTIVE' AND invoice_payment_id IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "income_entry_sp_date_idx" ON "income_entry" USING btree ("sp_id","posted_at","id");--> statement-breakpoint
 CREATE INDEX "income_entry_invoice_idx" ON "income_entry" USING btree ("invoice_id");--> statement-breakpoint
-CREATE INDEX "income_entry_line_idx" ON "income_entry" USING btree ("statement_line_id");--> statement-breakpoint
+CREATE INDEX "income_entry_line_idx" ON "income_entry" USING btree ("statement_line_id");
+--> statement-breakpoint
 -- Row level security for the ledger slice (tech spec 03 §3.2): firm layer, then the SP restriction.
 DO $$
 DECLARE t text;
