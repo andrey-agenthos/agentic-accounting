@@ -597,6 +597,8 @@ export const ba = {
   "login.password": "Lozinka",
   "login.submit": "Prijavi se",
   "login.sign_out": "Odjava",
+  "login.hero_title": "Knjigovodstvo bez papira, na jednom mjestu.",
+  "login.hero_text": "Fakture, izvodi i kupci vaših preduzetnika, uvijek ažurni i spremni za mjesečni pregled.",
   "dashboard.title": "Kontrolna tabla",
   "dashboard.subtitle": "Pregled za decembar 2026",
   "dashboard.income_ytd": "Prihod od početka godine",
