@@ -21,17 +21,19 @@ import type { SecurityServices } from './security/security';
 import { ConfigModule } from './config/config.module';
 import { SettingsModule } from './settings/settings.module';
 import { BillingModule } from './billing/billing.module';
+import type { StripeClientLike } from './billing/stripe-billing';
 import { LifecycleModule } from './lifecycle/lifecycle.module';
 import { CalculatorsModule } from './calculators/calculators.module';
 import { EmailWebhookModule } from './email/email-webhook.module';
 
 @Module({})
 export class AppModule {
-  static forRoot(env: Env, overrides: { email?: EmailTransport; security: SecurityServices }): DynamicModule {
+  static forRoot(env: Env, overrides: { email?: EmailTransport; security: SecurityServices; stripeClient?: StripeClientLike }): DynamicModule {
     return { module: AppModule, imports: [
         PlatformModule.forRoot(env, overrides), SecurityModule.forRoot(overrides.security), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule,
         DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
         SettingsModule, BillingModule, LifecycleModule, CalculatorsModule, EmailWebhookModule,
+        SettingsModule, BillingModule.forRoot({ stripeClient: overrides.stripeClient }), LifecycleModule, CalculatorsModule,
       ] };
   }
 }

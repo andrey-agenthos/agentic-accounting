@@ -4,7 +4,7 @@ import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Money, Select, StatusBadge, type StatusTone, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { cancelBilling, fetchBilling, resumeBilling, setBillingPlan } from '@/api';
+import { cancelBilling, fetchBilling, openBillingPortal, resumeBilling, setBillingPlan, startBillingCheckout } from '@/api';
 import { DetailRow } from '../shared/detail';
 import { Card, useErrorToast } from './common';
 
@@ -21,10 +21,16 @@ export function BillingTab({ canManage }: { canManage: boolean }) {
   const done = (msg: MessageKey) => () => { void qc.invalidateQueries({ queryKey: ['firm', 'billing'] }); toast.success(t(msg)); };
   const plan = useMutation({ mutationFn: () => setBillingPlan(method ?? data!.subscription.method ?? 'CARD', interval ?? data!.subscription.interval), onSuccess: done('billing.plan_saved'), onError });
   const cancel = useMutation({ mutationFn: cancelBilling, onSuccess: () => { setConfirmCancel(false); done('billing.cancelled')(); }, onError });
+  // Card payment at the provider: the browser leaves for Stripe Checkout or the Billing Portal and returns to this tab.
+  const toProvider = { onSuccess: (r: { url: string }) => { window.location.assign(r.url); }, onError };
+  const checkout = useMutation({ mutationFn: (i: BillingInterval) => startBillingCheckout(i), ...toProvider });
+  const portal = useMutation({ mutationFn: openBillingPortal, ...toProvider });
   const resume = useMutation({ mutationFn: resumeBilling, onSuccess: done('billing.resumed'), onError });
   if (!data) return null;
   const { subscription: s, pricing: p, next_charge: n, usage } = data;
   const subscribed = s.status === 'active' || s.status === 'past_due';
+  const chosenMethod = method ?? s.method ?? 'CARD';
+  const viaCheckout = data.card_provider === 'stripe' && chosenMethod === 'CARD' && !s.card_managed;
   return (
     <>
       <Card title={t('billing.title')} hint={t('billing.hint', { price: p.price_per_active_sp })}>
@@ -43,12 +49,14 @@ export function BillingTab({ canManage }: { canManage: boolean }) {
       </Card>
       {canManage ? (
         <Card title={t('billing.plan_title')}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Select value={method ?? s.method ?? 'CARD'} onValueChange={(v) => setMethod(v as PaymentMethod)} options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(`billing.method.${m}` as MessageKey) }))} />
+          {s.card_managed ? null : <div className="grid gap-3 sm:grid-cols-2">
+            <Select value={chosenMethod} onValueChange={(v) => setMethod(v as PaymentMethod)} options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(`billing.method.${m}` as MessageKey) }))} />
             <Select value={interval ?? s.interval} onValueChange={(v) => setInterval(v as BillingInterval)} options={BILLING_INTERVALS.map((i) => ({ value: i, label: t(`billing.interval.${i}` as MessageKey) }))} />
-          </div>
+          </div>}
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" disabled={plan.isPending} onClick={() => plan.mutate()}>{t(subscribed ? 'billing.change_plan' : 'billing.subscribe')}</Button>
+            {s.card_managed ? <Button variant="primary" disabled={portal.isPending} onClick={() => portal.mutate()}>{t('billing.manage_card')}</Button>
+              : viaCheckout ? <Button variant="primary" disabled={checkout.isPending} onClick={() => checkout.mutate(interval ?? s.interval)}>{t('billing.pay_by_card')}</Button>
+              : <Button variant="primary" disabled={plan.isPending} onClick={() => plan.mutate()}>{t(subscribed ? 'billing.change_plan' : 'billing.subscribe')}</Button>}
             {s.cancel_at_period_end ? <Button onClick={() => resume.mutate()}>{t('billing.resume')}</Button> : subscribed ? <Button variant="ghost" onClick={() => setConfirmCancel(true)}>{t('billing.cancel')}</Button> : null}
           </div>
         </Card>
@@ -66,7 +74,7 @@ export function BillingTab({ canManage }: { canManage: boolean }) {
           {data.invoices.map((i) => (
             <li key={i.id} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
               <span><span className="font-medium">{i.number}</span> · <DateText value={i.period_start} short /> – <DateText value={i.period_end} short /></span>
-              <span className="flex items-center gap-2"><Money amount={i.amount} /><StatusBadge tone={i.status === 'PAID' ? 'success' : i.status === 'FAILED' ? 'danger' : 'warning'}>{t(`billing.invoice_status.${i.status}` as MessageKey)}</StatusBadge></span>
+              <span className="flex items-center gap-2">{i.url ? <a className="text-accent underline" href={i.url} target="_blank" rel="noreferrer">{t('billing.invoice_open')}</a> : null}<Money amount={i.amount} /><StatusBadge tone={i.status === 'PAID' ? 'success' : i.status === 'FAILED' ? 'danger' : 'warning'}>{t(`billing.invoice_status.${i.status}` as MessageKey)}</StatusBadge></span>
             </li>
           ))}
         </ul>

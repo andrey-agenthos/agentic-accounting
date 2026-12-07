@@ -37,7 +37,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 13 | Notifications | 18 | Stub | `/stub` dev email transport (no Resend); `/UI-unchecked` |
 | 14 | Obligations, monthly email run, service fee | 08 | Stub | `/stub` in-process jobs instead of BullMQ/Redis, dev email transport; `/draft-config`; `/UI-unchecked` |
 | 15 | Accountant overview and SP dashboard | 06, 07 | Needs check | on the real API; `/UI-unchecked`. Check that no `/mock` is left in `apps/web/src/mock` for these screens |
-| 16 | Settings, billing, export, deletion | 19 | Stub | `/stub` payment provider; `/UI-unchecked` |
+| 16 | Settings, billing, export, deletion | 19 | Stub | Stripe adapter built and tested against a fake client (Checkout, Portal, quantity sync, signed idempotent webhook, migration 0016); needs Stripe account, price and keys; stub remains the default driver; `/UI-unchecked` |
 | 17 | Calculators | 20 | Needs check | `/draft-config`; `/UI-unchecked` |
 | 18 | Over-100k placeholder | 22 | Needs check | tax stop and over-limit MVP merged (AC-22.1 to 22.3, migration 0012, 256 api tests); banner and badge `/UI-unchecked`; data-model fields are as reported by the session, not independently verified |
 | 19 | Read-only MCP server | tech T-03/T-04 | Needs check | tools generated from `mcp: { expose: true }` reads; per-tool output not tested |

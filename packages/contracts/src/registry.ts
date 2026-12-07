@@ -23,7 +23,7 @@ import {
   firmBankAccountsCreate, firmBankAccountsDelete, firmBankAccountsList, firmBankAccountsUpdate, firmSettingsGet, firmSettingsUpdate,
   spBankAccountsCreate, spBankAccountsList, spBankAccountsUpdate, spFeeAdd, spFeeRemove, spSettingsGet, spSettingsUpdate,
 } from './settings';
-import { billingCancel, billingGet, billingResume, billingSetPlan, billingWebhook } from './billing';
+import { billingCancel, billingCheckout, billingGet, billingPortal, billingResume, billingSetPlan, billingWebhook } from './billing';
 import {
   firmClose, firmExportsLink, firmExportsList, firmExportsRequest, spExportsLink, spExportsList, spExportsRequest, spsEnd,
 } from './lifecycle';
@@ -67,7 +67,7 @@ export const operations: readonly AnyOperation[] = [
   accountGet, accountUpdate, accountPreferences, accountExport, accountDelete,
   firmSettingsGet, firmSettingsUpdate, firmBankAccountsList, firmBankAccountsCreate, firmBankAccountsUpdate, firmBankAccountsDelete,
   spSettingsGet, spSettingsUpdate, spFeeAdd, spFeeRemove, spBankAccountsList, spBankAccountsCreate, spBankAccountsUpdate,
-  billingGet, billingSetPlan, billingCancel, billingResume, billingWebhook,
+  billingGet, billingSetPlan, billingCancel, billingResume, billingCheckout, billingPortal, billingWebhook,
   spExportsRequest, spExportsList, spExportsLink, firmExportsRequest, firmExportsList, firmExportsLink, spsEnd, firmClose,
   calculatorsConfig, calculatorsCalculate, calculatorsSpContext,
   reviewMine, reviewSummary, reviewAcceptAll, reviewAskSp, rulesList, rulesUpdate, rulesConfirm, rulesDelete,

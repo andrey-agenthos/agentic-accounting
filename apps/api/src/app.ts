@@ -4,12 +4,13 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { randomUUID } from 'node:crypto';
 import { AppModule } from './app.module';
 import type { Env } from './env';
+import type { StripeClientLike } from './billing/stripe-billing';
 import type { EmailTransport } from './platform/email';
 import { buildSecurity, installSecurityHooks, type SecurityServices } from './security/security';
 import { loggerOptions, requestLogController } from './security/logger';
 
 /** Builds the application (used by main.ts and by tests, which pass their own env). */
-export async function createApp(env: Env, overrides: { email?: EmailTransport; security?: Partial<Pick<SecurityServices, 'limiter' | 'captcha' | 'reporter'>>; logStream?: { write(msg: string): void } } = {}): Promise<NestFastifyApplication> {
+export async function createApp(env: Env, overrides: { email?: EmailTransport; stripeClient?: StripeClientLike; security?: Partial<Pick<SecurityServices, 'limiter' | 'captcha' | 'reporter'>>; logStream?: { write(msg: string): void } } = {}): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({
     logger: loggerOptions(env, overrides.logStream),
     logController: requestLogController(),
@@ -21,6 +22,7 @@ export async function createApp(env: Env, overrides: { email?: EmailTransport; s
   installSecurityHooks(adapter.getInstance(), env, security);
   adapter.getInstance().addHook('onClose', async () => void (await security.redis?.quit().catch(() => undefined)));
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, { email: overrides.email, security }), adapter, { logger: env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'] });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, { email: overrides.email, security, stripeClient: overrides.stripeClient }), adapter, { logger: env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'] });
   app.enableShutdownHooks();
   return app;
 }

@@ -1,6 +1,6 @@
 import {
   accountDelete, accountExport, accountGet, accountPreferences, accountUpdate,
-  billingCancel, billingGet, billingResume, billingSetPlan,
+  billingCancel, billingCheckout, billingGet, billingPortal, billingResume, billingSetPlan,
   calculatorsCalculate, calculatorsConfig, calculatorsSpContext,
   firmBankAccountsCreate, firmBankAccountsDelete, firmBankAccountsList, firmBankAccountsUpdate,
   firmClose, firmExportsLink, firmExportsList, firmExportsRequest, firmSettingsGet, firmSettingsUpdate,
@@ -38,6 +38,8 @@ export const updateSpBankAccount = (spId: string, id: string, version: number, b
 
 export const fetchBilling = () => api.call(billingGet, {});
 export const setBillingPlan = (method: PaymentMethod, interval: BillingInterval) => api.call(billingSetPlan, { body: { method, interval } });
+export const startBillingCheckout = (interval: BillingInterval) => api.call(billingCheckout, { body: { interval } });
+export const openBillingPortal = () => api.call(billingPortal, {});
 export const cancelBilling = () => api.call(billingCancel, {});
 export const resumeBilling = () => api.call(billingResume, {});
 

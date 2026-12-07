@@ -3,6 +3,7 @@ import type { HTTPMethods } from 'fastify';
 import { newId, schema } from '@sp/db';
 import { startTestDatabase, type TestDatabase } from '@sp/db/testing';
 import { createApp } from '../app';
+import type { StripeClientLike } from '../billing/stripe-billing';
 import { loadEnv } from '../env';
 import { hashPassword } from '../platform/auth';
 import { MemoryEmailTransport } from '../platform/email';
@@ -11,7 +12,7 @@ export const PASSWORD = 'correct horse battery staple';
 
 export type Harness = Awaited<ReturnType<typeof startHarness>>;
 
-export async function startHarness(opts: { env?: Record<string, string>; security?: NonNullable<Parameters<typeof createApp>[1]>['security']; logStream?: { write(msg: string): void } } = {}) {
+export async function startHarness(opts: { env?: Record<string, string>; security?: NonNullable<Parameters<typeof createApp>[1]>['security']; logStream?: { write(msg: string): void }; stripeClient?: StripeClientLike } = {}) {
   const t: TestDatabase = await startTestDatabase();
   const env = loadEnv({
     NODE_ENV: 'test',
@@ -25,7 +26,7 @@ export async function startHarness(opts: { env?: Record<string, string>; securit
     ...opts.env,
   });
   const mail = new MemoryEmailTransport();
-  const app: NestFastifyApplication = await createApp(env, { email: mail, security: opts.security, logStream: opts.logStream });
+  const app: NestFastifyApplication = await createApp(env, { email: mail, security: opts.security, logStream: opts.logStream, stripeClient: opts.stripeClient });
   await app.init();
   const fastify = app.getHttpAdapter().getInstance();
   await fastify.ready();
