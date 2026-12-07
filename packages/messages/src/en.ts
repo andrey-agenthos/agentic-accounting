@@ -1,3 +1,4 @@
+import { enDocuments } from './en.documents';
 /* generated from the prototype key table; edit freely */
 import type { ba } from './ba';
 
@@ -944,4 +945,5 @@ export const en: Record<keyof typeof ba, string> = {
   "rules.outcome": "Outcome",
   "rules.amount_range": "Observed amounts",
   "rules.hits_detail": "{hits} hits, {reversals} reversed",
+  ...enDocuments,
 };

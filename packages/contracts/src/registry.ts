@@ -28,6 +28,11 @@ import {
   expenseCategoriesList, expensesCategorize, expensesCreate, expensesDelete, expensesGet, expensesLinkCandidates, expensesList, expensesSimilar,
   expensesSummary, expensesUpdate,
 } from './expenses';
+import {
+  creditsBuyPack, creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
+  documentsRegister, documentsScan, documentsUploadUrls,
+} from './documents';
+import { notificationsList, notificationsMark, notificationsPreferences, notificationsSetPreferences, notificationsUnread } from './notifications';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -45,4 +50,7 @@ export const operations: readonly AnyOperation[] = [
   incomeBookList, incomeBookSummary, incomeBookGet, incomeBookCreate, incomeBookFromPayment, incomeBookUpdate, incomeBookStorno,
   expensesList, expensesSummary, expensesLinkCandidates, expensesGet, expensesCreate, expensesUpdate, expensesCategorize, expensesSimilar, expensesDelete,
   expenseCategoriesList, categoriesFirmList, categoriesCreate, categoriesUpdate, categoriesArchive, categoriesRestore, categoriesMerge,
+  documentsUploadUrls, documentsRegister, documentsQuote, documentsScan, documentsManual, documentsList, documentsGet, documentsConfirm, documentsDiscard,
+  creditsGet, creditsLedger, creditsBuyPack,
+  notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
 ];

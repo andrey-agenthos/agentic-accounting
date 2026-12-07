@@ -21,7 +21,6 @@ import { TransactionsService } from './transactions.service';
  */
 @Module({
   imports: [forwardRef(() => MatchingModule)],
-  exports: [EVENT_HUB, StatementsRepository],
   providers: [
     StatementsRepository, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor,
     {
@@ -36,5 +35,7 @@ import { TransactionsService } from './transactions.service';
     { provide: FakeDocumentParser, useExisting: DOCUMENT_PARSER },
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
+  // Shared with the documents and notifications slices (same storage, scanner and live stream).
+  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository],
 })
 export class StatementsModule {}

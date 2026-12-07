@@ -11,6 +11,8 @@ export * from './statements';
 export * from './matching';
 export * from './income-book';
 export * from './expenses';
+export * from './documents';
+export * from './notifications';
 export * from './sps';
 export * from './team';
 export * from './auth';

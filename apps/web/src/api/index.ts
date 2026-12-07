@@ -55,3 +55,4 @@ export * from './sps';
 export * from './statements';
 export * from './matching';
 export * from './ledger';
+export * from './documents';

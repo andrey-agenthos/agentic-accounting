@@ -1,3 +1,4 @@
+import { baDocuments } from './ba.documents';
 /* generated from the prototype key table; edit freely */
 export const ba = {
   "app.name": "Knjigovodstvo SP",
@@ -942,4 +943,5 @@ export const ba = {
   "rules.outcome": "Ishod",
   "rules.amount_range": "Zabilježeni iznosi",
   "rules.hits_detail": "{hits} pogodaka, {reversals} poništenih",
+  ...baDocuments,
 } as const;
