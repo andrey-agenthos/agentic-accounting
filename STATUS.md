@@ -8,38 +8,38 @@ Single tracking file for how complete the app is. Updated after every merge or c
 |---|---|
 | **Done** | Built, tested, checked in a browser, no mock or stub anywhere in its path. It can be shipped now. |
 | **Stub** | Built and working, but a stand-in replaces something real (`/stub`: fake parser, no R2, no Resend, no BullMQ, no payment provider, no AI call) or runs on sample data (`/mock`). Not shippable until the stand-in is replaced. |
-| **Needs check** | Built with no stand-in, but not yet shippable for another reason: screens never opened in a browser (`/UI-unchecked`), config awaiting accountant sign-off (`/draft-config`), or our own layout where an official one is required (`/own-layout`). |
+| **Needs check** | Built with no stand-in, but not yet shippable for another reason: screens never opened in a browser (`/UI-partial`), config awaiting accountant sign-off (`/draft-config`), or our own layout where an official one is required (`/own-layout`). |
 | **In progress** | A session is working on it now. |
 | **Not started** | No code. |
 
-"Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Today every screen is `/UI-unchecked` and web has no tests, so nothing with a screen is Done yet.
+"Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Every screen was opened in a browser once (`docs/ui-verification.md`), but create/save flows and several phone layouts were not exercised, so every screen is still `/UI-partial` and nothing with a screen is Done yet.
 
 - Last updated: 2026-12-07
 - Integration branch: `claude/parallel-session-workflow-a06a9c`, pushed to `origin/main` at `49aa89f` (`git@github.com:andrey-agenthos/agentic-accounting.git`, GitHub user `andrey-agenthos`). The local `main` branch is old and not in sync.
-- Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 344 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
+- Health of the integration branch: typecheck 9/9 packages green. `pnpm test` passes across the workspace (api 378, plus domain, contracts, db, email, api-client, messages, ui and web suites). Web now has a small test setup. Nothing has been run against a real third-party service.
 
 ## 1. Business slices
 
 | # | Slice | Spec | Status | Notes |
 |---|---|---|---|---|
-| 1 | Auth, sign-in, firm + SP onboarding, team, invitations | business 01, 05; tech 04 | Needs check | `/UI-unchecked`; no captcha or rate limits yet (secops) |
-| 2 | Customers | 16 | Needs check | `/UI-unchecked` |
-| 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Needs check | `/UI-unchecked` |
-| 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | Stub | merged; `/stub` invoice emails go through the dev transport (no Resend); `/UI-unchecked`; PDF layout not compared to a real invoice sample |
-| 5 | Bank statements | 11 | Stub | `/stub` fake VorxOS parser, local/memory storage instead of R2; `/UI-unchecked` |
-| 6 | Matching and review queue | 12.1-12.5 | Stub | `AnthropicAiAssist` built (`AI_DRIVER=anthropic`, tested against a fake client only, never against the real API: needs `ANTHROPIC_API_KEY`); `/UI-unchecked` |
-| 7 | Income book | 13 | Needs check | `/UI-unchecked` (pay-dialog toggle and mobile view never checked) |
-| 8 | Expenses and categories | 14 | Needs check | `/UI-unchecked` |
-| 9 | Taxes and contributions | 15 | Needs check | `/draft-config` rates and salaries (Q-RS-05); `/UI-unchecked` |
-| 10 | Forms 1002 and 1007 (XML, PDF) | 10 | Needs check | `/own-layout` official layouts and QR slips missing (Q-T-10); `/UI-unchecked` |
+| 1 | Auth, sign-in, firm + SP onboarding, team, invitations | business 01, 05; tech 04 | Needs check | `/UI-partial`; no captcha or rate limits yet (secops) |
+| 2 | Customers | 16 | Needs check | `/UI-partial` |
+| 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Needs check | `/UI-partial` |
+| 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | Stub | merged; `/stub` invoice emails go through the dev transport (no Resend); `/UI-partial`; PDF layout not compared to a real invoice sample |
+| 5 | Bank statements | 11 | Stub | `/stub` fake VorxOS parser, local/memory storage instead of R2; `/UI-partial` |
+| 6 | Matching and review queue | 12.1-12.5 | Stub | `AnthropicAiAssist` built (`AI_DRIVER=anthropic`, tested against a fake client only, never against the real API: needs `ANTHROPIC_API_KEY`); `/UI-partial` |
+| 7 | Income book | 13 | Needs check | `/UI-partial` (pay-dialog toggle and mobile view never checked) |
+| 8 | Expenses and categories | 14 | Needs check | `/UI-partial` |
+| 9 | Taxes and contributions | 15 | Needs check | `/draft-config` rates and salaries (Q-RS-05); `/UI-partial` |
+| 10 | Forms 1002 and 1007 (XML, PDF) | 10 | Needs check | `/own-layout` official layouts and QR slips missing (Q-T-10); `/UI-partial` |
 | 11 | Annual return, form 1011 | 10, 15 | Not started | needs official layouts |
-| 12 | Document upload, OCR, credits | 09 | Stub | `/stub` storage (no R2) and OCR (no VorxOS); `/UI-unchecked` |
-| 13 | Notifications | 18 | Stub | `/stub` dev email transport (no Resend); `/UI-unchecked` |
-| 14 | Obligations, monthly email run, service fee | 08 | Stub | `/stub` in-process jobs instead of BullMQ/Redis, dev email transport; `/draft-config`; `/UI-unchecked` |
-| 15 | Accountant overview and SP dashboard | 06, 07 | Needs check | on the real API; `/UI-unchecked`. Check that no `/mock` is left in `apps/web/src/mock` for these screens |
-| 16 | Settings, billing, export, deletion | 19 | Stub | Stripe adapter built and tested against a fake client (Checkout, Portal, quantity sync, signed idempotent webhook, migration 0016); needs Stripe account, price and keys; stub remains the default driver; `/UI-unchecked` |
-| 17 | Calculators | 20 | Needs check | `/draft-config`; `/UI-unchecked` |
-| 18 | Over-100k placeholder | 22 | Needs check | tax stop and over-limit MVP merged (AC-22.1 to 22.3, migration 0012, 256 api tests); banner and badge `/UI-unchecked`; data-model fields are as reported by the session, not independently verified |
+| 12 | Document upload, OCR, credits | 09 | Stub | `/stub` storage (no R2) and OCR (no VorxOS); `/UI-partial` |
+| 13 | Notifications | 18 | Stub | `/stub` dev email transport (no Resend); `/UI-partial` |
+| 14 | Obligations, monthly email run, service fee | 08 | Stub | `/stub` in-process jobs instead of BullMQ/Redis, dev email transport; `/draft-config`; `/UI-partial` |
+| 15 | Accountant overview and SP dashboard | 06, 07 | Needs check | on the real API; `/UI-partial`. Check that no `/mock` is left in `apps/web/src/mock` for these screens |
+| 16 | Settings, billing, export, deletion | 19 | Stub | Stripe adapter built and tested against a fake client (Checkout, Portal, quantity sync, signed idempotent webhook, migration 0016); needs Stripe account, price and keys; stub remains the default driver; `/UI-partial` |
+| 17 | Calculators | 20 | Needs check | `/draft-config`; `/UI-partial` |
+| 18 | Over-100k placeholder | 22 | Needs check | tax stop and over-limit MVP merged (AC-22.1 to 22.3, migration 0012, 256 api tests); banner and badge `/UI-partial`; data-model fields are as reported by the session, not independently verified |
 | 19 | Read-only MCP server | tech T-03/T-04 | Needs check | tools generated from `mcp: { expose: true }` reads; per-tool output not tested |
 
 ## 2. Platform, quality and operations
@@ -52,9 +52,9 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | VorxOS parser/OCR client + webhook | tech 05 §5.4 | Stub | adapter merged, tested against a local fake; `/stub` until an account exists; request/response shapes are assumptions (listed in the session report) to verify against VorxOS docs |
 | Anthropic matching AI adapter | business 12.4, T-15 | Stub | adapter merged (`AI_DRIVER=anthropic`), tested with a fake client; never called the real API |
 | Redis + BullMQ jobs, worker, SSE pub/sub, rate limiter | tech 05 §5.1, T-20 | Needs check | merged; tested against a real Redis in tests; not run on Railway Redis; worker service not deployed |
-| Resend email adapter + React Email templates | T-13 | In progress | session `resend-adapter` resumed after a usage-limit stop |
-| Stripe billing adapter + webhooks | business 19.4 | In progress | session `stripe-adapter` resumed after a usage-limit stop |
-| Browser verification and web tests | tech 11, 10 | In progress | session `browser-pass`: partial pass committed on `claude/browser-pass-c04371`, resumed; vitest still missing in 4 packages |
+| Resend email adapter + React Email templates | T-13 | Stub | merged (`EMAIL_DRIVER=resend`, webhook, suppression list, `packages/email` templates, migration 0015); tested against a local fake; no real account or domain yet |
+| Stripe billing adapter + webhooks | business 19.4 | Stub | merged (`BILLING_DRIVER=stripe`, Checkout, Portal, webhook, migration 0016); tested with a fake client and signed fixtures; no real Stripe account, products or keys yet |
+| Browser verification and web tests | tech 11, 10 | Needs check | merged; every screen opened once at desktop, most at phone width, three roles, `ba` and `en` (`docs/ui-verification.md`); create/save flows, wizard steps 2-4, upload/OCR and the over-limit banner not exercised; web, messages, ui and api-client now have real tests |
 | Fresh visual design, dark theme decision (Q-T-09) | tech 09; business 21 | Not started | |
 | Browser check of all screens, mobile layouts | tech 11 | Not started | |
 | Web tests; vitest in `messages`, `ui`, `api-client` | tech 10 | Not started | |
@@ -77,6 +77,8 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 0012 | over-limit | merged |
 | 0013 | audit_chain (hash-chained audit) | merged |
 | 0014 | invoices2 (numbering, templates, credit notes, email log) | merged |
+| 0015 | email_events (Resend webhook, suppression) | merged |
+| 0016 | stripe_billing | merged |
 
 ## 4. Work in flight
 
@@ -104,3 +106,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Integration branch pushed to `origin/main` (`49aa89f`); remote was empty; only that branch pushed |
 | 2026-12-07 | Redis adapters on branch claude/redis-adapter-9f373b: BullMQ `Jobs`, worker entrypoint, Redis `EventHub` and `RateLimiter`, selected by `REDIS_URL`; tested on real Redis (Testcontainers). Not yet run against Railway Redis, so BullMQ/Redis stays Stub until then |
 | 2026-12-07 | Fourth wave: R2, Anthropic, VorxOS and Redis adapters merged (api 344 tests pass). Resend, Stripe and browser pass stopped by a usage limit and resumed |
+| 2026-12-07 | Resend, Stripe and browser pass merged; Stripe migration regenerated against the 0015 snapshot with its RLS re-added; `pnpm test` green across 9 packages; browser pass fixed UI defects (see docs/ui-verification.md). Not yet pushed |
