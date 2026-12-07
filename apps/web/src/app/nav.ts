@@ -1,13 +1,14 @@
 import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BarChart3, BookOpen, Briefcase, Coins, FileScan, CalendarCheck, FileText, Files, Landmark, ListChecks, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, UsersRound, type LucideIcon,
+  BarChart3, BookOpen, Briefcase, Coins, FileScan, CalendarCheck, FileText, Files, Landmark, ListChecks, Scale, LayoutDashboard, Receipt, Send, Settings, Wallet, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 
 export type NavItem = { key: string; label: MessageKey; short?: MessageKey; icon: LucideIcon; to: 'firm' | 'sp'; segment: string; ready: boolean; /** Roles that see the item; all firm roles when omitted. */ roles?: readonly Role[] };
 
 export const FIRM_NAV: NavItem[] = [
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', ready: true },
+  { key: 'email-run', label: 'nav.email_run', icon: Send, to: 'firm', segment: 'email-run', ready: true, roles: ['OWNER', 'ACCOUNTANT'] },
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs', ready: true },
   { key: 'team', label: 'nav.team', icon: UsersRound, to: 'firm', segment: 'team', ready: true, roles: ['OWNER'] },
   { key: 'credits', label: 'nav.credits', icon: Coins, to: 'firm', segment: 'credits', ready: true, roles: ['OWNER', 'ACCOUNTANT'] },

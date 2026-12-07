@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as EmailRunRouteImport } from './routes/email-run'
 import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -36,6 +37,11 @@ const IndexRoute = IndexRouteImport.update({
 const CreditsRoute = CreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmailRunRoute = EmailRunRouteImport.update({
+  id: '/email-run',
+  path: '/email-run',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrepreneursRoute = EntrepreneursRouteImport.update({
@@ -122,6 +128,7 @@ const SpSpIdStatementsRoute = SpSpIdStatementsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/credits': typeof CreditsRoute
+  '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/credits': typeof CreditsRoute
+  '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/credits': typeof CreditsRoute
+  '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/credits'
+    | '/email-run'
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
@@ -205,6 +215,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/credits'
+    | '/email-run'
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
@@ -225,6 +236,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/credits'
+    | '/email-run'
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
@@ -246,6 +258,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CreditsRoute: typeof CreditsRoute
+  EmailRunRoute: typeof EmailRunRoute
   EntrepreneursRoute: typeof EntrepreneursRoute
   InviteRoute: typeof InviteRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -278,6 +291,13 @@ declare module '@tanstack/react-router' {
       path: '/credits'
       fullPath: '/credits'
       preLoaderRoute: typeof CreditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/email-run': {
+      id: '/email-run'
+      path: '/email-run'
+      fullPath: '/email-run'
+      preLoaderRoute: typeof EmailRunRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entrepreneurs': {
@@ -398,6 +418,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CreditsRoute: CreditsRoute,
+  EmailRunRoute: EmailRunRoute,
   EntrepreneursRoute: EntrepreneursRoute,
   InviteRoute: InviteRoute,
   NotificationsRoute: NotificationsRoute,

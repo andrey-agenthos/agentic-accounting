@@ -5,31 +5,11 @@ import {
 } from '@sp/contracts';
 import type { z } from 'zod';
 import type { InvoiceCreateSchema } from '@sp/contracts';
-import {
-  overviewRows,
-  type OverviewRow,
-} from '@/mock/data';
-import { runList } from './local-list';
-import { sleep } from '@/mock/rng';
 import { api } from './client';
 
-/**
- * The only module screens call for data. Today it answers from the in-memory mock after a small delay;
- * when apps/api exists, this file is replaced by the generated typed client (tech spec 02) and nothing else changes.
- */
-const LATENCY = 220;
-
-export async function listOverview(input: ListInput): Promise<ListOutput<OverviewRow>> {
-  await sleep(LATENCY);
-  return runList(overviewRows(), input, {
-    search: (r) => `${r.name} ${r.owner}`,
-    numeric: ['income', 'expenses', 'invoices_issued', 'invoices_paid', 'contributions', 'income_tax', 'service_fee', 'total_due', 'limit_progress', 'review_count'],
-    moneyKeys: ['income', 'expenses', 'contributions', 'income_tax', 'service_fee', 'total_due'],
-  });
-}
-
-export const getOverviewRow = (id: string) => overviewRows().find((r) => r.id === id);
+/** The only module screens call for data; every call goes through the typed client. */
 export * from './customers';
+export * from './obligations';
 /* ---------------- invoices: the API (business slice 17) ---------------- */
 type InvoiceInput = z.input<typeof InvoiceCreateSchema>;
 export const listInvoices = (spId: string, input: ListInput): Promise<ListOutput<InvoiceRow>> => api.call(invoicesList, { params: { spId }, body: input });

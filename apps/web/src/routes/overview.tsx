@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { OverviewPage } from '@/features/overview/overview-page';
+import { OverviewPage, type OverviewSearch } from '@/features/overview/overview-page';
+import { isMonth } from '@/shared/dates';
 import { validateListSearch } from '@/shared/list-search';
 
 export const Route = createFileRoute('/overview')({
-  validateSearch: validateListSearch,
+  validateSearch: (raw: Record<string, unknown>): OverviewSearch => ({ ...validateListSearch(raw), month: isMonth(raw['month']) ? raw['month'] : undefined }),
   component: function Page() {
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
