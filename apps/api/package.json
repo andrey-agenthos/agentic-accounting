@@ -12,6 +12,7 @@
     "db:seed:dev": "tsx --env-file-if-exists=.env src/cli/seed-dev.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-fastify": "12.6.3",

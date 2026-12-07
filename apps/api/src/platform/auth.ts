@@ -1,5 +1,6 @@
 import { hash, verify } from '@node-rs/argon2';
 import { betterAuth } from 'better-auth';
+import { bearer } from 'better-auth/plugins';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { schema, newId, type Database } from '@sp/db';
 import type { Env } from '../env';
@@ -18,6 +19,8 @@ export function createAuth(db: Database, env: Env) {
       provider: 'pg',
       schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
     }),
+    // Bearer session tokens are how the read-only MCP endpoint authenticates (tech spec 04 §4.6).
+    plugins: [bearer()],
     secret: env.AUTH_SECRET,
     baseURL: env.API_BASE_URL,
     trustedOrigins: env.WEB_ORIGINS,
