@@ -33,6 +33,8 @@ export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]>
 export * from './team';
 export * from './sps';
 export * from './statements';
+export * from './settings';
 export * from './matching';
 export * from './ledger';
+export * from './taxes';
 export * from './documents';

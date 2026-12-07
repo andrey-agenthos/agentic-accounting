@@ -5,6 +5,7 @@ import type { Database } from '@sp/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Env } from '../env';
+import { assertWritable } from '../billing/lockout';
 import { assertSpAccess, chooseContext, loadContexts } from './access';
 import type { AuthInstance } from './auth';
 import { fieldErrorsOf, installErrorHandling } from './errors';
@@ -126,6 +127,8 @@ export class OperationRegistrar implements OnApplicationBootstrap {
       { firmId: active.firm_id, spId: role === 'SP_USER' ? (active.sp_id ?? undefined) : undefined, actor },
       async (tx) => {
         if (spId) await assertSpAccess(tx, { role, userId: user.id, firmId: active.firm_id }, spId);
+        // Business 19.4, 19.6: an expired, closed or ended workspace accepts no new bookings (billing and exports stay open).
+        if (!op.read && !op.allowWhenReadOnly) await assertWritable(tx, { firmId: active.firm_id, spId });
         const ctx: ScopedContext = { ...userCtx, tx, firmId: active.firm_id, role, actor, spId, afterCommit: (fn) => after.push(fn) };
         return binding.handler(ctx as never, { params: parsedParams, body: parsedBody });
       },

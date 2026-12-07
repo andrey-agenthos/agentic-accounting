@@ -18,6 +18,16 @@ import {
   statementsList, statementsResolveWarning, statementsUploadUrls, transactionsGet, transactionsList,
 } from './statements';
 import {
+  accountDelete, accountExport, accountGet, accountPreferences, accountUpdate,
+  firmBankAccountsCreate, firmBankAccountsDelete, firmBankAccountsList, firmBankAccountsUpdate, firmSettingsGet, firmSettingsUpdate,
+  spBankAccountsCreate, spBankAccountsList, spBankAccountsUpdate, spFeeAdd, spFeeRemove, spSettingsGet, spSettingsUpdate,
+} from './settings';
+import { billingCancel, billingGet, billingResume, billingSetPlan, billingWebhook } from './billing';
+import {
+  firmClose, firmExportsLink, firmExportsList, firmExportsRequest, spExportsLink, spExportsList, spExportsRequest, spsEnd,
+} from './lifecycle';
+import { calculatorsCalculate, calculatorsConfig, calculatorsSpContext } from './calculators';
+import {
   reviewAcceptAll, reviewAskSp, reviewMine, reviewSummary, rulesConfirm, rulesDelete, rulesList, rulesUpdate,
 } from './matching';
 import {
@@ -28,6 +38,7 @@ import {
   expenseCategoriesList, expensesCategorize, expensesCreate, expensesDelete, expensesGet, expensesLinkCandidates, expensesList, expensesSimilar,
   expensesSummary, expensesUpdate,
 } from './expenses';
+import { formsDownload, formsList, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from './taxes';
 import {
   creditsBuyPack, creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
   documentsRegister, documentsScan, documentsUploadUrls,
@@ -50,10 +61,18 @@ export const operations: readonly AnyOperation[] = [
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,
   statementsUploadUrls, statementsCreate, statementUploadsList, statementsList, statementsGet, statementsBook, statementsResolveWarning, statementsDelete,
   transactionsList, transactionsGet, reviewList, reviewDecide, matchingRun,
+  // settings, billing, export, deletion, calculators
+  accountGet, accountUpdate, accountPreferences, accountExport, accountDelete,
+  firmSettingsGet, firmSettingsUpdate, firmBankAccountsList, firmBankAccountsCreate, firmBankAccountsUpdate, firmBankAccountsDelete,
+  spSettingsGet, spSettingsUpdate, spFeeAdd, spFeeRemove, spBankAccountsList, spBankAccountsCreate, spBankAccountsUpdate,
+  billingGet, billingSetPlan, billingCancel, billingResume, billingWebhook,
+  spExportsRequest, spExportsList, spExportsLink, firmExportsRequest, firmExportsList, firmExportsLink, spsEnd, firmClose,
+  calculatorsConfig, calculatorsCalculate, calculatorsSpContext,
   reviewMine, reviewSummary, reviewAcceptAll, reviewAskSp, rulesList, rulesUpdate, rulesConfirm, rulesDelete,
   incomeBookList, incomeBookSummary, incomeBookGet, incomeBookCreate, incomeBookFromPayment, incomeBookUpdate, incomeBookStorno,
   expensesList, expensesSummary, expensesLinkCandidates, expensesGet, expensesCreate, expensesUpdate, expensesCategorize, expensesSimilar, expensesDelete,
   expenseCategoriesList, categoriesFirmList, categoriesCreate, categoriesUpdate, categoriesArchive, categoriesRestore, categoriesMerge,
+  taxesList, taxesSummary, taxesGet, taxesSync, taxesMarkPaid, taxesUnmarkPaid, formsList, formsDownload,
   documentsUploadUrls, documentsRegister, documentsQuote, documentsScan, documentsManual, documentsList, documentsGet, documentsConfirm, documentsDiscard,
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,

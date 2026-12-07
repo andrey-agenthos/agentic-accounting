@@ -49,7 +49,7 @@ describe('catalog', () => {
       WHERE n.nspname = 'public' AND cl.relkind = 'r'`)).rows;
     await c.end();
     const tenant = tables.filter((r) => r.has_firm || r.relname === 'firm');
-    expect(tenant.map((r) => r.relname).sort()).toEqual(['audit_event', 'bank_account', 'credit_ledger', 'customer', 'document', 'expense', 'expense_category', 'fee_schedule', 'firm', 'firm_member', 'income_entry', 'invitation', 'invoice', 'invoice_line', 'invoice_payment', 'match_ai_call', 'match_effect', 'match_rule', 'notification', 'notification_preference', 'obligation', 'obligation_email', 'sp', 'sp_assignment', 'sp_user', 'statement', 'statement_line', 'statement_upload']);
+    expect(tenant.map((r) => r.relname).sort()).toEqual(['audit_event', 'bank_account', 'billing_invoice', 'credit_ledger', 'customer', 'data_export', 'document', 'expense', 'expense_category', 'fee_schedule', 'firm', 'firm_bank_account', 'firm_member', 'firm_settings', 'generated_document', 'income_entry', 'invitation', 'invoice', 'invoice_line', 'invoice_payment', 'match_ai_call', 'match_effect', 'match_rule', 'notification', 'notification_preference', 'obligation', 'obligation_email', 'sp', 'sp_assignment', 'sp_fee_schedule', 'sp_lifecycle_event', 'sp_settings', 'sp_user', 'statement', 'statement_line', 'statement_upload', 'subscription', 'tax_obligation', 'tax_obligation_payment']);
     for (const r of tenant) {
       expect(r.relrowsecurity, `${r.relname} rls`).toBe(true);
       expect(r.relforcerowsecurity, `${r.relname} force`).toBe(true);
