@@ -73,7 +73,7 @@ function ReviewForm({ spId, doc, onDone }: { spId: string; doc: DocumentDetail; 
   });
   const options = [...(invoice ? [{ value: NEW_CUSTOMER, label: t('documents.review.customer_new') }] : []), ...customers];
   return (
-    <form id="document-review" className="flex flex-col gap-3 px-5 py-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate id="document-review" className="flex flex-col gap-3 px-5 py-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       <p className="text-[12.5px] text-fg-muted">{t(doc.source === 'MANUAL' ? 'documents.review.manual_hint' : 'documents.review.hint')}</p>
       {doc.extraction?.warnings.map((w) => (
         <p key={w.code} className="rounded-md bg-st-warning-bg px-3 py-2 text-[12.5px] text-st-warning">{t(`documents.review.warning.${w.code}` as MessageKey, { detail: w.detail ?? '' })}</p>

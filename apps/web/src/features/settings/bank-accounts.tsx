@@ -103,7 +103,7 @@ function BankDialog({ scope, row, onClose, queryKey }: { scope: { kind: 'firm' }
         title={t(row ? 'settings.bank_edit' : 'settings.bank_new')}
         footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" form="bank-form" variant="primary" disabled={save.isPending}>{t('common.save')}</Button></>}
       >
-        <form id="bank-form" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+        <form noValidate id="bank-form" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
           <Field label={t('settings.bank_name')}><Input {...register('bank_name')} /></Field>
           <Field label={t('settings.bank_account_number')} error={errorText(t, errors.account_number?.message)}><Input autoFocus {...register('account_number')} /></Field>
           <Field label={t('settings.bank_iban')} error={errorText(t, errors.iban?.message)}><Input {...register('iban')} /></Field>

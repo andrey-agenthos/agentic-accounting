@@ -56,7 +56,7 @@ function Body({ spId, entry, year, onClose }: { spId: string; entry: IncomeEntry
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
           <Field label={t('income_form.date')} error={err(errors.posted_at?.message)}>
             {hand ? (
               <Controller control={control} name="posted_at" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('filter.from')} />} />

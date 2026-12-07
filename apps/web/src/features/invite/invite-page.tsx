@@ -46,7 +46,7 @@ function NewAccountForm({ token, preview }: { token: string; preview: Invitation
   });
   const error = accept.error instanceof ApiError ? (accept.error.messageKey as MessageKey) : accept.isError ? 'errors.INTERNAL' : undefined;
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => accept.mutate(f))(e)}>
+    <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => accept.mutate(f))(e)}>
       <Field label={t('login.email')}><Input value={preview.email} readOnly disabled /></Field>
       <Field label={t('invite.name')} error={errors.name?.message ? t(errors.name.message as MessageKey) : undefined}><Input autoComplete="name" autoFocus {...register('name')} /></Field>
       <Field label={t('invite.password')} hint={t('invite.password_hint')} error={errors.password?.message ? t(errors.password.message as MessageKey) : error ? t(error) : undefined}>
@@ -80,7 +80,7 @@ function ExistingAccount({ token, preview }: { token: string; preview: Invitatio
     );
   }
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => login.mutate(f))(e)}>
+    <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => login.mutate(f))(e)}>
       <p className="text-[13px] text-fg-muted">{t('invite.signin_hint')}</p>
       <Field label={t('login.email')}><Input value={preview.email} readOnly disabled /></Field>
       <Field label={t('login.password')} error={error ? t(error) : undefined}><Input type="password" autoComplete="current-password" autoFocus {...register('password')} /></Field>

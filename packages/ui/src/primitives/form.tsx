@@ -3,7 +3,7 @@ import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import { Check, ChevronDown, Minus } from 'lucide-react';
-import { cloneElement, isValidElement, type ComponentProps, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { cloneElement, isValidElement, useId, type ComponentProps, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../cn';
 
 const field =
@@ -34,11 +34,24 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const generated = useId();
+  const child = isValidElement<{ id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }>(children) ? children : null;
+  // The label points at the control: reuse the control's own id when it has one, else give it a generated one.
+  const controlId = child ? (child.props.id ?? generated) : undefined;
+  const noteId = `${generated}-note`;
+  const describedBy = error || hint ? noteId : undefined;
+  const control = child
+    ? cloneElement(child, {
+        id: controlId,
+        ...(error ? { 'aria-invalid': true } : {}),
+        ...(describedBy && !child.props['aria-describedby'] ? { 'aria-describedby': describedBy } : {}),
+      })
+    : children;
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <Label>{label}</Label>
-      {error && isValidElement<{ 'aria-invalid'?: boolean }>(children) ? cloneElement(children, { 'aria-invalid': true }) : children}
-      {error ? <p role="alert" className="text-[12px] text-danger">{error}</p> : hint ? <p className="text-[12px] text-fg-faint">{hint}</p> : null}
+      <Label {...(controlId ? { htmlFor: controlId } : {})}>{label}</Label>
+      {control}
+      {error ? <p id={noteId} role="alert" className="text-[12px] text-danger">{error}</p> : hint ? <p id={noteId} className="text-[12px] text-fg-faint">{hint}</p> : null}
     </div>
   );
 }

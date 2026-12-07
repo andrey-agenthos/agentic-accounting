@@ -76,7 +76,8 @@ export class InvoiceMailService {
         const result = this.mail.deliver ? await this.mail.deliver(message) : await this.mail.send(message);
         if (k === 0 && result && result.id) providerId = result.id;
       }
-    } catch {
+    } catch (e) {
+      console.error('invoice send failed', e);
       throw new AppError('EMAIL_FAILED');
     }
     await this.repo.insertEmail(ctx.tx, scope, id, { kind: input.kind, to: input.to, cc: input.cc, subject: input.subject, status: 'SENT', providerId: providerId ?? null });

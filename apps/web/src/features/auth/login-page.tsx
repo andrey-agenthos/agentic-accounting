@@ -24,7 +24,7 @@ export function LoginPage() {
   return (
     <main className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(420px,38%)_1fr]">
       <section className="flex items-center justify-center p-6 sm:p-10">
-        <form onSubmit={handleSubmit((f) => login.mutate(f))} className="flex w-full max-w-sm flex-col gap-5">
+        <form noValidate onSubmit={handleSubmit((f) => login.mutate(f))} className="flex w-full max-w-sm flex-col gap-5">
           <div>
             <h1 className="text-[26px] font-semibold tracking-tight">{t('login.title')}</h1>
             <p className="mt-1.5 text-[14px] text-fg-muted">{t('login.hint')}</p>

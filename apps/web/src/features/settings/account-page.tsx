@@ -24,7 +24,7 @@ function ProfileCard({ account }: { account: Account }) {
     onError,
   });
   return (
-    <form onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       <Card title={t('account.profile')}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('account.name')} error={errorText(t, errors.name?.message)}><Input {...register('name')} /></Field>

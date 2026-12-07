@@ -73,7 +73,7 @@ function Body({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
           <Field label={t('expense_form.title')} error={err(errors.title?.message)}>
             <Input autoFocus {...register('title', { required: 'expense_form.err_title' })} />
           </Field>

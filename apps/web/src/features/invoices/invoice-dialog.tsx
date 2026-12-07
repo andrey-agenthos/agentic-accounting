@@ -112,7 +112,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
           </>
         }
       >
-        <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
+        <form noValidate className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('invoice_form.type')}>
               <Controller control={control} name="type" render={({ field }) => (

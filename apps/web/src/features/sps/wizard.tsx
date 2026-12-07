@@ -104,7 +104,7 @@ function Body({ row, step, onStep, onClose }: { row: SpRow | undefined; step: nu
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (step < lastEditStep) void go(step + 1); else if (step === 3) void finish(); }}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (step < lastEditStep) void go(step + 1); else if (step === 3) void finish(); }}>
           {step === 1 ? (
             <>
               <Field label={t('sp_form.name')} error={err(errors.name?.message)}><Input autoFocus {...register('name')} /></Field>

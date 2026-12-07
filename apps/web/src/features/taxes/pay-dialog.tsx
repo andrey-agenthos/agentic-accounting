@@ -45,7 +45,7 @@ export function PayDialog({ spId, tax, onClose }: { spId: string; tax: TaxDetail
           </>
         }
       >
-        <form id={FORM_ID} className="grid grid-cols-2 gap-3" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
+        <form noValidate id={FORM_ID} className="grid grid-cols-2 gap-3" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
           <Field label={t('taxes.pay_date')} error={err(errors.paid_on?.message)}>
             <Controller control={control} name="paid_on" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('filter.from')} />} />
           </Field>

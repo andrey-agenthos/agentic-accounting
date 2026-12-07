@@ -39,7 +39,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => invite.mutate(f))(e)}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => invite.mutate(f))(e)}>
           <Field label={t('invite_form.email')} error={errors.email?.message ? t(errors.email.message as MessageKey) : undefined}>
             <Input type="email" autoFocus {...register('email')} />
           </Field>

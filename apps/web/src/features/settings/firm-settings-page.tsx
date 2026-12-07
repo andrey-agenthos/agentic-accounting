@@ -35,7 +35,7 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
     <Field label={t(label)} error={errorText(t, errors[name]?.message as string | undefined)}><Input disabled={readOnly} {...register(name as 'name')} /></Field>
   );
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       <Card title={t('settings.firm_profile')}>
         <div className="grid gap-4 sm:grid-cols-2">
           {text('name', 'settings.firm_name')}

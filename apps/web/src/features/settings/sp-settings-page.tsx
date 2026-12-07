@@ -86,7 +86,7 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
   };
   const toggle = (name: 'auto_apply_classes' | 'email_opt_outs', value: string, on: boolean, current: string[]) => (on ? [...current, value] : current.filter((v) => v !== value));
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       {part === 'invoicing' ? (
         <Card title={t('settings.invoicing_title')}>
           <div className="grid gap-4 sm:grid-cols-2">

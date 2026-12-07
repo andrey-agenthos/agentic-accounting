@@ -36,7 +36,7 @@ export function SpUserCard({ sp, className }: { sp: SpRow; className?: string })
         {expires_at ? <DetailRow label={t('sp_user.expires')}><DateText value={expires_at} /></DetailRow> : null}
       </dl>
       {state === 'NOT_INVITED' ? (
-        <form className="mt-3 flex flex-col gap-3" onSubmit={(e) => void handleSubmit((f) => invite.mutate(f))(e)}>
+        <form noValidate className="mt-3 flex flex-col gap-3" onSubmit={(e) => void handleSubmit((f) => invite.mutate(f))(e)}>
           <p className="text-[12.5px] text-fg-muted">{t('sp_user.not_invited')}</p>
           <Field label={t('sp_user.email')} error={errors.email?.message ? t(errors.email.message as MessageKey) : undefined}><Input type="email" {...register('email')} /></Field>
           <Button type="submit" variant="secondary" disabled={invite.isPending}>{t('sp_user.send')}</Button>

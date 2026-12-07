@@ -57,7 +57,7 @@ function Body({ spId, id, version, initial, onClose }: { spId: string; id: strin
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void submit(false)(e)}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void submit(false)(e)}>
           {duplicate !== null ? (
             <div role="alert" className="rounded-md border border-st-warning/40 bg-st-warning-bg px-3 py-2.5 text-[13px]">
               <div className="font-medium">{t('customer_form.duplicate_title')}</div>
