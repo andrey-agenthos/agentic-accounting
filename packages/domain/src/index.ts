@@ -10,3 +10,4 @@ export * from './rs/income-tax';
 export * from './rs/obligations';
 export * from './calculators';
 export * from './over-limit';
+export * from './rs/forms';

@@ -46,7 +46,7 @@
 | Q-T-03 | Which notifications go to SP users (business 18) | All SP-addressed ones in app and email; accountant digests unchanged |
 | Q-T-09 | Dark theme in the MVP? | Tokens support it; shipping it is a design decision (09 §9.3) |
 | Q-T-04 | Does billing count SP-user seats? | No: price is per active SP, unlimited seats (business Q-BI-01) |
-| Q-T-10 | PDF/XML official form layouts and slips QR format | Fetched at build time (business 91); golden-file tests added when obtained |
+| Q-T-10 | PDF/XML official form layouts and slips QR format | Partly resolved 2026-12-07: layouts of 1002 and 1007 and the slips ported from the previous app (`apps/api/src/taxes/forms/official`), 1002 XML equals the previous app's. No XSD, no official sample and no QR format available; golden files compare with the previous app's output (`__golden__/old-app-oracle.json`) |
 | Q-T-11 | Passkeys | Later; model already supports them |
 | Q-T-12 | Do invited accountants and SP users also choose a username? | No: generated from the email, editable in settings; sign-in accepts email or username for everyone |
 | Q-T-13 | Should an existing-email sign-up reveal that the account exists? | Yes (clear message plus a sign-in link), protected by Turnstile and rate limits; the alternative is a neutral "check your email" message |

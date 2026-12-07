@@ -1,22 +1,6 @@
-import { createRequire } from 'node:module';
-import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
+import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
+import { registerFonts } from './official/fonts';
 import type { FormModel } from './ports';
-
-const require = createRequire(import.meta.url);
-let fontsReady = false;
-/** DejaVu carries the Latin-Extended letters of Bosnian (č ć đ š ž); the PDF standard fonts do not. */
-function registerFonts(): void {
-  if (fontsReady) return;
-  Font.register({
-    family: 'DejaVu',
-    fonts: [
-      { src: require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf') },
-      { src: require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf'), fontWeight: 'bold' },
-    ],
-  });
-  Font.registerHyphenationCallback((w) => [w]);
-  fontsReady = true;
-}
 
 const s = StyleSheet.create({
   page: { padding: 32, fontFamily: 'DejaVu', fontSize: 8.5, color: '#111' },

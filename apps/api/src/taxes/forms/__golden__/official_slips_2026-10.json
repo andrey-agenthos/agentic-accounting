@@ -1,0 +1,36 @@
+[
+  {
+    "kind": "CONTRIBUTIONS",
+    "title": "Uplata doprinosa",
+    "payer": "Test SP Marko Marković, Ulica Cara Dušana 1, 051123456",
+    "purpose": "Uplata doprinosa za oktobar 2026",
+    "recipient": "Budžet Republike Srpske",
+    "recipientAccount": "5670000000000000",
+    "amount": "509.74",
+    "payerId": "4400000000001",
+    "revenueCode": "712199",
+    "municipality": "014",
+    "budgetOrg": "9999999",
+    "reference": "0000000000",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-10-31",
+    "paymentDate": null
+  },
+  {
+    "kind": "INCOME_TAX",
+    "title": "Uplata poreza",
+    "payer": "Test SP Marko Marković, Ulica Cara Dušana 1, 051123456",
+    "purpose": "Porez za oktobar 2026",
+    "recipient": "Budžet Republike Srpske",
+    "recipientAccount": "5670000000000000",
+    "amount": "60.00",
+    "payerId": "4400000000001",
+    "revenueCode": "713111",
+    "municipality": "014",
+    "budgetOrg": "9999999",
+    "reference": "0000000000",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-10-31",
+    "paymentDate": null
+  }
+]

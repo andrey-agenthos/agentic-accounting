@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { formsDownload, formsList, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from '@sp/contracts';
+import { formsDownload, formsList, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from '@sp/contracts';
 import { OperationRegistry } from '../../platform/operations';
 import { FormsService } from '../service/forms.service';
 import { TaxesService } from '../service/taxes.service';
@@ -23,5 +23,6 @@ export class TaxesOperations implements OnModuleInit {
     r.scoped(taxesUnmarkPaid, (ctx, { params }) => this.taxes.unmarkPaid(ctx, params.spId, params.id, params.paymentId));
     r.scoped(formsList, (ctx, { params, body }) => this.forms.list(ctx, params.spId, body));
     r.scoped(formsDownload, (ctx, { params, body }) => this.forms.download(ctx, params.spId, body));
+    r.scoped(formsSlips, (ctx, { params, body }) => this.forms.slips(ctx, params.spId, body.obligation_id));
   }
 }

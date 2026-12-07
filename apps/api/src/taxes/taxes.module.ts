@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TaxClock } from './config/clock';
 import { RsConfig } from './config/rs-config';
+import { OfficialLayoutForms } from './forms/official/official-layout';
 import { OwnLayoutForms } from './forms/own-layout';
 import { OFFICIAL_FORMS } from './forms/ports';
 import { TaxesOperations } from './operations/taxes.operations';
@@ -12,7 +13,8 @@ import { TaxesService } from './service/taxes.service';
 @Module({
   providers: [
     TaxesRepository, RsConfig, TaxClock, TaxesService, FormsService, TaxesOperations,
-    { provide: OFFICIAL_FORMS, useClass: OwnLayoutForms },
+    // The official layouts are the default; FORMS_LAYOUT=own selects our own PDF layout (the XML is the same).
+    { provide: OFFICIAL_FORMS, useFactory: () => (process.env['FORMS_LAYOUT'] === 'own' ? new OwnLayoutForms() : new OfficialLayoutForms()) },
   ],
   exports: [TaxesService, FormsService, RsConfig],
 })

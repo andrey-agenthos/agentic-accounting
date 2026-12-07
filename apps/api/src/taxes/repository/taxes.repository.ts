@@ -134,6 +134,12 @@ export class TaxesRepository {
     return rows.map((p) => ({ id: p.id, amount: p.amount, paid_on: p.paidOn, source: p.source as 'MANUAL' | 'STATEMENT', statement_line_id: p.statementLineId, expenseId: p.expenseId }));
   }
 
+  /** The SP's treasury account for slips (settings, restricted row); null when none is set. */
+  async treasuryAccount(tx: Tx, spId: string): Promise<string | null> {
+    const [row] = await tx.select({ a: schema.spSettings.treasuryAccount }).from(schema.spSettings).where(eq(schema.spSettings.spId, spId));
+    return row?.a ?? null;
+  }
+
   async sp(tx: Tx, spId: string) {
     const [row] = await tx.select().from(schema.sp).where(eq(schema.sp.id, spId));
     return row;

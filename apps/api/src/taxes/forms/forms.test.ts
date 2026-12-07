@@ -22,6 +22,7 @@ function golden(name: string, actual: string): void {
   expect(actual).toBe(readFileSync(path, 'utf8'));
 }
 
+const TODAY = '2026-12-07';
 const config = new RsConfig();
 const service = new FormsService(null as never, null as never, config, new OwnLayoutForms());
 const sp = {
@@ -41,7 +42,7 @@ function contribution(year: number, month: number, events: Parameters<typeof bui
 describe('form 1002', () => {
   const primary = contribution(2026, 10, [{ kind: 'ACTIVITY', on: '2020-01-01', activityType: 'PRIMARY' }]);
   it('maps a PRIMARY month (AC-10.1)', () => {
-    const { xml } = new OwnLayoutForms().build1002(service.data1002(sp, primary, 'O'));
+    const { xml } = new OwnLayoutForms().build1002(service.data1002(sp, primary, 'O', TODAY));
     expect(xml).toContain('<VRSTA_PRIHODA>712199</VRSTA_PRIHODA>');
     expect(xml).toContain('<IZNOS_OBAVEZE>509.74</IZNOS_OBAVEZE>');
     expect(xml).toContain('<OSNOVICA_ZA_VI6>1644.30</OSNOVICA_ZA_VI6>');
@@ -50,7 +51,7 @@ describe('form 1002', () => {
     expect(xml).toContain('<SIFRA_OPSTINE>014</SIFRA_OPSTINE>');
   });
   it('matches the golden XML and model byte for byte (AC-10.2)', () => {
-    const built = new OwnLayoutForms().build1002(service.data1002(sp, primary, 'O'));
+    const built = new OwnLayoutForms().build1002(service.data1002(sp, primary, 'O', TODAY));
     golden('1002_primary_2026-10.xml', built.xml);
     golden('1002_primary_2026-10.model.json', `${JSON.stringify(built.model, null, 2)}\n`);
   });
@@ -58,16 +59,16 @@ describe('form 1002', () => {
     const june = contribution(2026, 6, [
       { kind: 'ACTIVITY', on: '2020-01-01', activityType: 'PRIMARY' }, { kind: 'ACTIVITY', on: '2026-06-11', activityType: 'SUPPLEMENTARY' },
     ]);
-    const data = service.data1002(sp, june, 'O');
+    const data = service.data1002(sp, june, 'O', TODAY);
     expect(data.rows.map((r) => [r.from, r.to, r.hours, r.typeCode])).toEqual([['2026-06-01', '2026-06-10', 64, '046'], ['2026-06-11', '2026-06-30', 112, '058']]);
     expect(data.liabilities).toEqual([{ revenueCode: '712199', amount: '169.92' }, { revenueCode: '712129', amount: '86.91' }]);
     golden('1002_split_2026-06.xml', new OwnLayoutForms().build1002(data).xml);
   });
   it('amended returns carry TIP_PRIJAVE I', () => {
-    expect(new OwnLayoutForms().build1002(service.data1002(sp, primary, 'I')).xml).toContain('<TIP_PRIJAVE>I</TIP_PRIJAVE>');
+    expect(new OwnLayoutForms().build1002(service.data1002(sp, primary, 'I', TODAY)).xml).toContain('<TIP_PRIJAVE>I</TIP_PRIJAVE>');
   });
   it('escapes XML text', () => {
-    const { xml } = new OwnLayoutForms().build1002({ ...service.data1002(sp, primary, 'O'), rows: service.data1002(sp, primary, 'O').rows.map((r) => ({ ...r, name: 'A & B <c>' })) });
+    const { xml } = new OwnLayoutForms().build1002({ ...service.data1002(sp, primary, 'O', TODAY), rows: service.data1002(sp, primary, 'O', TODAY).rows.map((r) => ({ ...r, name: 'A & B <c>' })) });
     expect(xml).toContain('A &amp; B &lt;c&gt;');
   });
 });
@@ -92,7 +93,7 @@ describe('form 1007', () => {
 describe('pdf', () => {
   it('renders a real PDF with Bosnian letters', async () => {
     const forms = new OwnLayoutForms();
-    const built = forms.build1002(service.data1002(sp, contribution(2026, 10, [{ kind: 'ACTIVITY', on: '2020-01-01', activityType: 'PRIMARY' }]), 'O'));
+    const built = forms.build1002(service.data1002(sp, contribution(2026, 10, [{ kind: 'ACTIVITY', on: '2020-01-01', activityType: 'PRIMARY' }]), 'O', TODAY));
     const pdf = await forms.renderPdf(built.model);
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.length).toBeGreaterThan(2000);

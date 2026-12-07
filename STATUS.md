@@ -8,7 +8,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 |---|---|
 | **Done** | Built, tested, checked in a browser, no mock or stub anywhere in its path. It can be shipped now. |
 | **Stub** | Built and working, but a stand-in replaces something real (`/stub`: fake parser, no R2, no Resend, no BullMQ, no payment provider, no AI call) or runs on sample data (`/mock`). Not shippable until the stand-in is replaced. |
-| **Needs check** | Built with no stand-in, but not yet shippable for another reason: screens never opened in a browser (`/UI-partial`), config awaiting accountant sign-off (`/draft-config`), or our own layout where an official one is required (`/own-layout`). |
+| **Needs check** | Built with no stand-in, but not yet shippable for another reason: screens never opened in a browser (`/UI-partial`), config awaiting accountant sign-off (`/draft-config`), or our own layout where an official one is required (`/own-layout`, none left today). |
 | **In progress** | A session is working on it now. |
 | **Not started** | No code. |
 
@@ -31,7 +31,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 7 | Income book | 13 | Needs check | `/UI-partial` (pay-dialog toggle and mobile view never checked) |
 | 8 | Expenses and categories | 14 | Needs check | `/UI-partial` |
 | 9 | Taxes and contributions | 15 | Needs check | `/draft-config` rates and salaries (Q-RS-05); `/UI-partial` |
-| 10 | Forms 1002 and 1007 (XML, PDF) | 10 | Needs check | `/own-layout` official layouts and QR slips missing (Q-T-10); `/UI-partial` |
+| 10 | Forms 1002 and 1007 (XML, PDF), payment slips | 10 | Needs check | Official layouts of 1002 (2 pages), 1007 and the slips are ported from the previous app and the default (`FORMS_LAYOUT=own` selects our own PDF layout); `/own-layout` is gone. Still open: layouts and XML never checked against the real Tax Administration (no XSD or sample, Q-T-10), 1007 XML has no official source, slips have no QR (Q-FO-04); `/UI-partial` |
 | 11 | Annual return, form 1011 | 10, 15 | Not started | needs official layouts |
 | 12 | Document upload, OCR, credits | 09 | Stub | `/stub` storage (no R2) and OCR (no VorxOS); `/UI-partial` |
 | 13 | Notifications | 18 | Stub | `/stub` dev email transport (no Resend); `/UI-partial` |

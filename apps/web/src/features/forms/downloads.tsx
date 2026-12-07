@@ -4,8 +4,8 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, toast } from '@sp/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Download, FileCode, FileText } from 'lucide-react';
-import { downloadForm, saveFormFile } from '@/api';
+import { Download, FileCode, FileText, Receipt } from 'lucide-react';
+import { downloadForm, downloadSlips, saveFormFile } from '@/api';
 import { useCan } from '../statements/use-role';
 
 /** PDF / XML / amended-return buttons of one obligation's form (business 10.3 to 10.5). */
@@ -14,7 +14,7 @@ export function FormDownloads({ spId, obligationId, form }: { spId: string; obli
   const qc = useQueryClient();
   const can = useCan();
   const run = useMutation({
-    mutationFn: (v: { format: 'PDF' | 'XML'; returnType: 'O' | 'I' }) => downloadForm(spId, obligationId, v.format, v.returnType),
+    mutationFn: (v: { format: 'PDF' | 'XML' | 'SLIPS'; returnType: 'O' | 'I' }) => (v.format === 'SLIPS' ? downloadSlips(spId, obligationId) : downloadForm(spId, obligationId, v.format, v.returnType)),
     onSuccess: (file) => { saveFormFile(file); void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast(t('forms.downloaded')); },
     onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
   });
@@ -29,6 +29,7 @@ export function FormDownloads({ spId, obligationId, form }: { spId: string; obli
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" disabled={blocked} onClick={() => run.mutate({ format: 'PDF', returnType: 'O' })}><FileText />{t('forms.download_pdf')}</Button>
         <Button variant="secondary" disabled={blocked} onClick={() => run.mutate({ format: 'XML', returnType: 'O' })}><FileCode />{t('forms.download_xml')}</Button>
+        <Button variant="secondary" disabled={blocked} onClick={() => run.mutate({ format: 'SLIPS', returnType: 'O' })}><Receipt />{t('forms.download_slips')}</Button>
         {form?.changed_after_download ? (
           <Button variant="secondary" disabled={blocked} onClick={() => run.mutate({ format: 'XML', returnType: 'I' })}><Download />{t('forms.download_amended')}</Button>
         ) : null}
