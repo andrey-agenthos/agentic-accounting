@@ -13,6 +13,11 @@ const EnvSchema = z.object({
   /** Public base URL of the API, as the browser sees it (cookie scope and Better Auth's origin checks). */
   API_BASE_URL: z.string().url(),
   /** Origins allowed to send mutating requests with the session cookie (CSRF defence), comma separated. */
+  /** Resend API key. Without it mail is written to the log instead of sent (development). */
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default('Knjigovodstvo SP <no-reply@example.com>'),
+  /** Invitation validity (business `auth.invite_days`). */
+  INVITE_DAYS: z.coerce.number().int().min(1).max(60).default(14),
   WEB_ORIGINS: z.string().min(1).transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
 });
 export type Env = z.infer<typeof EnvSchema>;

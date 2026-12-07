@@ -14,6 +14,14 @@ export const ERROR_CODES = [
   'INTERNAL',
   'CUSTOMER_DUPLICATE',
   'CUSTOMER_HAS_INVOICES',
+  'SP_JIB_DUPLICATE',
+  'SP_INCOMPLETE',
+  'INVALID_STATE',
+  'LAST_OWNER',
+  'ALREADY_MEMBER',
+  'SP_USER_EXISTS',
+  'INVITATION_INVALID',
+  'INVITATION_EMAIL_MISMATCH',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -42,6 +50,14 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   INTERNAL: 500,
   CUSTOMER_DUPLICATE: 409,
   CUSTOMER_HAS_INVOICES: 409,
+  SP_JIB_DUPLICATE: 409,
+  SP_INCOMPLETE: 409,
+  INVALID_STATE: 409,
+  LAST_OWNER: 409,
+  ALREADY_MEMBER: 409,
+  SP_USER_EXISTS: 409,
+  INVITATION_INVALID: 410,
+  INVITATION_EMAIL_MISMATCH: 403,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */

@@ -11,6 +11,8 @@ export type ListSearch = {
   item?: string | undefined;
   new?: boolean | undefined;
   edit?: string | undefined;
+  /** Wizard step of `?new` / `?edit` dialogs. */
+  step?: number | undefined;
 };
 
 const str = (v: unknown) => (typeof v === 'string' && v.length > 0 ? v : undefined);
@@ -25,6 +27,7 @@ export function validateListSearch(raw: Record<string, unknown>): ListSearch {
     item: str(raw['item']),
     new: raw['new'] === true || raw['new'] === 'true' ? true : undefined,
     edit: str(raw['edit']),
+    step: Number.isInteger(Number(raw['step'])) && Number(raw['step']) >= 1 && Number(raw['step']) <= 9 ? Number(raw['step']) : undefined,
   };
 }
 

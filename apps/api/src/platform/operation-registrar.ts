@@ -87,7 +87,7 @@ export class OperationRegistrar implements OnApplicationBootstrap {
 
     const finish = (output: unknown) => {
       if (cookies.length > 0) void reply.header('set-cookie', cookies);
-      void reply.status(op.name.endsWith('.create') ? 201 : 200);
+      void reply.status(/\.(create|invite)$/.test(op.name) ? 201 : 200);
       return op.output.parse(output);
     };
     const params = () => parse(op.params as z.ZodType | undefined, req.params);
@@ -121,14 +121,18 @@ export class OperationRegistrar implements OnApplicationBootstrap {
     const parsedBody = body();
 
     const actor = { type: role === 'SP_USER' ? ('sp_user' as const) : ('member' as const), id: user.id };
+    const after: Array<() => Promise<void>> = [];
     const output = await this.db.runInScope(
       { firmId: active.firm_id, spId: role === 'SP_USER' ? (active.sp_id ?? undefined) : undefined, actor },
       async (tx) => {
         if (spId) await assertSpAccess(tx, { role, userId: user.id, firmId: active.firm_id }, spId);
-        const ctx: ScopedContext = { ...userCtx, tx, firmId: active.firm_id, role, actor, spId };
+        const ctx: ScopedContext = { ...userCtx, tx, firmId: active.firm_id, role, actor, spId, afterCommit: (fn) => after.push(fn) };
         return binding.handler(ctx as never, { params: parsedParams, body: parsedBody });
       },
     );
+    for (const fn of after) {
+      await fn().catch((err: unknown) => req.log.error({ err }, 'after-commit task failed'));
+    }
     return finish(output);
   }
 }

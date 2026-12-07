@@ -1,3 +1,4 @@
+import type { Me } from '@sp/contracts';
 import { useI18n, useT } from '@sp/messages/react';
 import { Button, Combobox, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
@@ -53,7 +54,7 @@ function NavLink({ item, spId, onNavigate }: { item: NavItem; spId: string; onNa
     </>
   );
   if (item.to === 'firm') {
-    return <Link to="/overview" className={cls} onClick={onNavigate}>{inner}</Link>;
+    return <Link to={`/${item.segment}` as '/overview'} className={cls} onClick={onNavigate}>{inner}</Link>;
   }
   return (
     <Link to="/sp/$spId/$section" params={{ spId, section: item.segment }} className={cls} onClick={onNavigate}>
@@ -116,13 +117,14 @@ function Prefs({ className }: { className?: string }) {
 
 function NavBody({ spId, onNavigate }: { spId: string; onNavigate?: () => void }) {
   const t = useT();
+  const role = useQueryClient().getQueryData<Me | null>(['me'])?.active?.role;
   const sp = SPS.find((s) => s.id === spId)!;
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-2" aria-label={t('nav.menu')}>
-      <div className="flex flex-col gap-0.5">
+      {role === 'SP_USER' ? null : <div className="flex flex-col gap-0.5">
         <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.firm')}</div>
-        {FIRM_NAV.map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
-      </div>
+        {FIRM_NAV.filter((i) => !i.roles || (role && i.roles.includes(role))).map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
+      </div>}
       <div className="flex flex-col gap-0.5">
         <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.workspace')}</div>
         <div className="mb-1.5 px-0.5">

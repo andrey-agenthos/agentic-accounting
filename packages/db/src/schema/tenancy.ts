@@ -1,4 +1,4 @@
-import { boolean, check, foreignKey, index, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, foreignKey, index, numeric, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { standardColumns } from './common';
 import { user } from './auth';
@@ -37,10 +37,35 @@ export const sp = pgTable(
     name: text('name').notNull(),
     ownerName: text('owner_name').notNull(),
     jib: text('jib'),
+    /** DRAFT until the onboarding wizard is finished (business 5.3, 5.5). */
     status: text('status').notNull().default('ACTIVE'),
+    // Step 1: Osnovno.
+    activityCode: text('activity_code'),
+    activityType: text('activity_type'),
+    registrationDate: date('registration_date', { mode: 'string' }),
+    municipality: text('municipality'),
+    address: text('address'),
+    city: text('city'),
+    postalCode: text('postal_code'),
+    smallEntrepreneur: boolean('small_entrepreneur').notNull().default(false),
+    // Step 2: Vlasnik. The JMBG is stored whole and only ever returned masked.
+    jmbg: text('jmbg'),
+    contactEmail: text('contact_email'),
+    secondEmail: text('second_email'),
+    phone: text('phone'),
+    homeAddress: text('home_address'),
+    // Step 4: Usluga biroa.
+    monthlyFee: numeric('monthly_fee', { precision: 14, scale: 2 }),
   },
   // A constraint, not an index: the composite FKs below are created in the same migration step as the tables.
-  (t) => [unique('sp_id_firm_uq').on(t.id, t.firmId), index('sp_firm_idx').on(t.firmId)],
+  (t) => [
+    unique('sp_id_firm_uq').on(t.id, t.firmId),
+    index('sp_firm_idx').on(t.firmId),
+    // R-5.3: one JIB per firm.
+    uniqueIndex('sp_firm_jib_uq').on(t.firmId, t.jib).where(sql`jib IS NOT NULL`),
+    check('sp_status_chk', sql`status IN ('DRAFT','ACTIVE','PAUSED','CLOSED','ENDED')`),
+    check('sp_activity_type_chk', sql`activity_type IS NULL OR activity_type IN ('PRIMARY','SUPPLEMENTARY','ADDITIONAL')`),
+  ],
 );
 
 /** Which SPs an ACCOUNTANT may work in. A permission-layer rule, not RLS (tech spec 03 §3.4). */
@@ -72,6 +97,43 @@ export const spUser = pgTable(
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     uniqueIndex('sp_user_user_uq').on(t.userId),
+    // One SP user per SP in the MVP (business 5.2a).
+    uniqueIndex('sp_user_sp_uq').on(t.spId),
     index('sp_user_sp_idx').on(t.spId),
+  ],
+);
+
+/**
+ * A pending invitation of a team member (kind MEMBER) or of an SP's owner (kind SP_USER). The account and the
+ * membership are created on acceptance; until then the invitation is the only record (business 5.2, 5.2a).
+ * The token is shown once, in the email; only its SHA-256 is stored.
+ */
+export const invitation = pgTable(
+  'invitation',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull().references(() => firm.id),
+    /** Set for SP_USER invitations. */
+    spId: uuid('sp_id'),
+    kind: text('kind').notNull(),
+    email: text('email').notNull(),
+    /** Role of the invited member (kind MEMBER). */
+    role: text('role'),
+    tokenHash: text('token_hash').notNull(),
+    status: text('status').notNull().default('PENDING'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    invitedBy: uuid('invited_by').notNull().references(() => user.id),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    acceptedBy: uuid('accepted_by').references(() => user.id),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    uniqueIndex('invitation_token_uq').on(t.tokenHash),
+    index('invitation_firm_idx').on(t.firmId, t.status),
+    // One open invitation per email and firm (members), one per SP (SP users): the service checks, these make it race-safe.
+    uniqueIndex('invitation_open_member_uq').on(t.firmId, t.email).where(sql`kind = 'MEMBER' AND status = 'PENDING'`),
+    uniqueIndex('invitation_open_sp_uq').on(t.spId).where(sql`kind = 'SP_USER' AND status = 'PENDING'`),
+    check('invitation_kind_chk', sql`(kind = 'MEMBER' AND sp_id IS NULL AND role IN ('OWNER','ACCOUNTANT')) OR (kind = 'SP_USER' AND sp_id IS NOT NULL AND role IS NULL)`),
+    check('invitation_status_chk', sql`status IN ('PENDING','ACCEPTED','REVOKED')`),
   ],
 );

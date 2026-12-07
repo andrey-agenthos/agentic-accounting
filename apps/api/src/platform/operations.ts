@@ -20,6 +20,11 @@ export type ScopedContext = UserContext & {
   actor: Actor;
   /** The SP of the path for `sp`-scoped operations. */
   spId: string | null;
+  /**
+   * Runs after the transaction commits (a failure is logged, never thrown): mail goes out only for changes that
+   * were saved. A durable outbox replaces this when the worker exists (tech spec 05).
+   */
+  afterCommit: (fn: () => Promise<void>) => void;
 };
 
 type Input<Op> = { params: InferParams<Op>; body: InferBody<Op> };

@@ -106,3 +106,6 @@ export async function setLineResolution(spId: string, id: string, resolution: St
   const l = getLine(spId, id);
   if (l) l.resolution = resolution;
 }
+
+export * from './team';
+export * from './sps';

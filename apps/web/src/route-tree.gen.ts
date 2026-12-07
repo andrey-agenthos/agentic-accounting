@@ -10,7 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
+import { Route as InviteRouteImport } from './routes/invite'
 import { Route as OverviewRouteImport } from './routes/overview'
+import { Route as TeamRouteImport } from './routes/team'
 import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
 import { Route as SpSpIdCustomersRouteImport } from './routes/sp.$spId.customers'
 import { Route as SpSpIdDashboardRouteImport } from './routes/sp.$spId.dashboard'
@@ -22,9 +25,24 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EntrepreneursRoute = EntrepreneursRouteImport.update({
+  id: '/entrepreneurs',
+  path: '/entrepreneurs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OverviewRoute = OverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamRoute = TeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpSpIdSectionRoute = SpSpIdSectionRouteImport.update({
@@ -55,7 +73,10 @@ const SpSpIdStatementsRoute = SpSpIdStatementsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/entrepreneurs': typeof EntrepreneursRoute
+  '/invite': typeof InviteRoute
   '/overview': typeof OverviewRoute
+  '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
@@ -64,7 +85,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/entrepreneurs': typeof EntrepreneursRoute
+  '/invite': typeof InviteRoute
   '/overview': typeof OverviewRoute
+  '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
@@ -74,7 +98,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/entrepreneurs': typeof EntrepreneursRoute
+  '/invite': typeof InviteRoute
   '/overview': typeof OverviewRoute
+  '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
@@ -85,7 +112,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/entrepreneurs'
+    | '/invite'
     | '/overview'
+    | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
@@ -94,7 +124,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/entrepreneurs'
+    | '/invite'
     | '/overview'
+    | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
@@ -103,7 +136,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/entrepreneurs'
+    | '/invite'
     | '/overview'
+    | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
@@ -113,7 +149,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EntrepreneursRoute: typeof EntrepreneursRoute
+  InviteRoute: typeof InviteRoute
   OverviewRoute: typeof OverviewRoute
+  TeamRoute: typeof TeamRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
   SpSpIdCustomersRoute: typeof SpSpIdCustomersRoute
   SpSpIdDashboardRoute: typeof SpSpIdDashboardRoute
@@ -130,11 +169,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/entrepreneurs': {
+      id: '/entrepreneurs'
+      path: '/entrepreneurs'
+      fullPath: '/entrepreneurs'
+      preLoaderRoute: typeof EntrepreneursRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/overview': {
       id: '/overview'
       path: '/overview'
       fullPath: '/overview'
       preLoaderRoute: typeof OverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/team': {
+      id: '/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof TeamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sp/$spId/$section': {
@@ -177,7 +237,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EntrepreneursRoute: EntrepreneursRoute,
+  InviteRoute: InviteRoute,
   OverviewRoute: OverviewRoute,
+  TeamRoute: TeamRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
   SpSpIdCustomersRoute: SpSpIdCustomersRoute,
   SpSpIdDashboardRoute: SpSpIdDashboardRoute,

@@ -1,11 +1,15 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Env } from './env';
+import type { EmailTransport } from './platform/email';
+import { InvitationsModule } from './invitations/invitations.module';
+import { SpsModule } from './sps/sps.module';
+import { TeamModule } from './team/team.module';
 import { CustomersModule } from './customers/customers.module';
 import { PlatformModule } from './platform/platform.module';
 
 @Module({})
 export class AppModule {
-  static forRoot(env: Env): DynamicModule {
-    return { module: AppModule, imports: [PlatformModule.forRoot(env), CustomersModule] };
+  static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
+    return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, InvitationsModule, SpsModule, TeamModule] };
   }
 }

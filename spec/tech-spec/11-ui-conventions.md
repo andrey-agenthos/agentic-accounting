@@ -90,6 +90,9 @@ Opened from the gear. A centered dialog titled "Postavke tabele" with the descri
 ## 11.10 Page types other than lists
 - **Dashboard:** `max-w-[1200px]` centered, 16/24 px padding, scrolls as a page. KPI cards in a 2-column (phone) / 4-column grid, then chart and limit cards, then a latest-items card. Cards: `rounded-lg border bg-surface p-4`, 12 px uppercase muted title, large mono value. KPI numbers are 19 px on phones, 24 px on desktop.
 - **Placeholder:** a centered icon, "Uskoro" and a one-line explanation.
+- **Onboarding wizard:** a dialog (`/entrepreneurs?new=true&step=N`, then `?edit=<id>&step=N`) with four steps (Basic, Owner, Service, Review). The first "Dalje" creates the SP as `DRAFT`; each step autosaves; "Završi" activates. A duplicate JIB shows an inline notice linking to the existing SP.
+- **Team page (`/team`, owner only):** a normal list page (member, role, status, assigned SPs) with an invite dialog and a detail sheet for role, assignments, disable/enable and remove. Pending invitations appear as rows with status "Pozvan".
+- **Public invite page (`/invite?token=`):** renders outside the shell and auth gate: preview of the invitation, then a new-account form or an existing-account sign-in, then redirect.
 - New page types need an addition to this file first.
 
 ## 11.11 Phones (< 768 px)

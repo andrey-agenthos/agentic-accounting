@@ -5,7 +5,8 @@ import { createAuth } from './auth';
 import { AuthOperations } from './auth.operations';
 import { OperationRegistrar } from './operation-registrar';
 import { OperationRegistry } from './operations';
-import { AUTH, DATABASE, ENV } from './tokens';
+import { LogEmailTransport, ResendEmailTransport, type EmailTransport } from './email';
+import { AUTH, DATABASE, EMAIL, ENV } from './tokens';
 
 /** Closes the connection pools when the application shuts down. */
 @Injectable()
@@ -19,19 +20,23 @@ class PlatformShutdown implements OnModuleDestroy {
 @Global()
 @Module({})
 export class PlatformModule {
-  static forRoot(env: Env): DynamicModule {
+  static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
     return {
       module: PlatformModule,
       providers: [
         { provide: ENV, useValue: env },
         { provide: DATABASE, inject: [ENV], useFactory: (e: Env) => new Database({ url: e.DATABASE_URL, systemUrl: e.DATABASE_SYSTEM_URL }) },
         { provide: AUTH, inject: [DATABASE, ENV], useFactory: (db: Database, e: Env) => createAuth(db, e) },
+        {
+          provide: EMAIL,
+          useValue: overrides.email ?? (env.RESEND_API_KEY ? new ResendEmailTransport(env.RESEND_API_KEY, env.EMAIL_FROM) : new LogEmailTransport()),
+        },
         OperationRegistry,
         OperationRegistrar,
         AuthOperations,
         PlatformShutdown,
       ],
-      exports: [ENV, DATABASE, AUTH, OperationRegistry],
+      exports: [ENV, DATABASE, AUTH, EMAIL, OperationRegistry],
     };
   }
 }

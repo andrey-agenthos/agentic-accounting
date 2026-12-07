@@ -1,12 +1,15 @@
+import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BarChart3, CalendarCheck, FileText, Landmark, LayoutDashboard, Receipt, Settings, Users, type LucideIcon,
+  BarChart3, Briefcase, CalendarCheck, FileText, Landmark, LayoutDashboard, Receipt, Settings, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 
-export type NavItem = { key: string; label: MessageKey; short?: MessageKey; icon: LucideIcon; to: 'firm' | 'sp'; segment: string; ready: boolean };
+export type NavItem = { key: string; label: MessageKey; short?: MessageKey; icon: LucideIcon; to: 'firm' | 'sp'; segment: string; ready: boolean; /** Roles that see the item; all firm roles when omitted. */ roles?: readonly Role[] };
 
 export const FIRM_NAV: NavItem[] = [
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', ready: true },
+  { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs', ready: true },
+  { key: 'team', label: 'nav.team', icon: UsersRound, to: 'firm', segment: 'team', ready: true, roles: ['OWNER'] },
 ];
 
 export const SP_NAV: NavItem[] = [

@@ -5,6 +5,7 @@ import { startTestDatabase, type TestDatabase } from '@sp/db/testing';
 import { createApp } from '../app';
 import { loadEnv } from '../env';
 import { hashPassword } from '../platform/auth';
+import { MemoryEmailTransport } from '../platform/email';
 
 export const PASSWORD = 'correct horse battery staple';
 
@@ -21,7 +22,8 @@ export async function startHarness() {
     WEB_ORIGINS: 'http://localhost:5173',
     LOG_LEVEL: 'silent',
   });
-  const app: NestFastifyApplication = await createApp(env);
+  const mail = new MemoryEmailTransport();
+  const app: NestFastifyApplication = await createApp(env, { email: mail });
   await app.init();
   const fastify = app.getHttpAdapter().getInstance();
   await fastify.ready();
@@ -79,5 +81,5 @@ export async function startHarness() {
     };
   };
 
-  return { t, app, fastify, fixtures, client, stop: async () => { await app.close(); await t.stop(); } };
+  return { t, app, fastify, fixtures, client, mail, stop: async () => { await app.close(); await t.stop(); } };
 }

@@ -25,8 +25,8 @@
 
 ## 4.3 SP invitation
 1. Accountant opens the SP → "Pozovi preduzetnika" → enters email.
-2. API creates `sp_user` (status `INVITED`) and a one-time token (hashed in DB, 7-day expiry, single use), sends the React Email invite via Resend.
-3. SP sets a password (zxcvbn ≥ 3) and, if the firm requires it, enrolls TOTP. Status becomes `ACTIVE`.
+2. API creates an `invitation` row (kind `SP_USER`, status `PENDING`) with a 256-bit one-time token (only its SHA-256 is stored, 14-day expiry per the business spec, single use) and sends the invite through the `EmailTransport` port (Resend in production) after the transaction commits. `sp_user.user_id` is NOT NULL, so the `sp_user` row (status `ACTIVE`) is created only when the invitation is accepted; "INVITED" is derived from a pending invitation. Firm members are invited the same way (kind `MEMBER`, creating `firm_member` on acceptance).
+3. SP sets a password (min 10 characters today; zxcvbn ≥ 3 deferred) and, if the firm requires it, enrolls TOTP. Status becomes `ACTIVE`.
 4. Accountant can revoke, resend or disable at any time; disabling ends all sessions.
 Audit events for every step; the invitation email names the firm and the accountant.
 

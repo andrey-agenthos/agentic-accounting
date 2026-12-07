@@ -6,6 +6,8 @@ export * from './filter';
 export * from './list';
 export * from './forms';
 export * from './customers';
+export * from './sps';
+export * from './team';
 export * from './auth';
 export * from './registry';
 export * from './openapi';
