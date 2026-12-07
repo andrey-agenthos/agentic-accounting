@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Banner, Button, Checkbox, cn, Dialog, DialogContent, Field, Input, Money, StatusBadge, Switch } from './index';
+import { Banner, Button, Checkbox, cn, DatePicker, Dialog, DialogContent, Field, Input, Money, StatusBadge, Switch } from './index';
 
 describe('cn', () => {
   it('merges and de-duplicates tailwind classes', () => {
@@ -90,5 +90,14 @@ describe('Field', () => {
     render(<Field label="Name" hint="h"><Input aria-label="n" /></Field>);
     expect(screen.getByLabelText('n')).not.toHaveAttribute('aria-invalid');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('DatePicker', () => {
+  it.each([['bs', /mart/i], ['en', /march/i]])('names the month in the page language (%s)', async (lang, month) => {
+    document.documentElement.lang = lang!;
+    render(<DatePicker value="2026-03-10" onChange={() => undefined} placeholder="Pick" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(await screen.findByText(month as RegExp)).toBeInTheDocument();
   });
 });
