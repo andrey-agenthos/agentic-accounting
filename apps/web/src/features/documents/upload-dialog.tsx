@@ -9,6 +9,7 @@ import { FileUp } from 'lucide-react';
 import { useState } from 'react';
 import { markManual, quoteScan, scanDocuments, uploadDocuments } from '@/api';
 import { useCan } from '../statements/use-role';
+import { errorText } from '@/shared/error-text';
 
 const TONES = { UPLOADED: 'info', FAILED: 'danger', DUPLICATE: 'warning' } as const;
 
@@ -27,7 +28,7 @@ export function UploadDialog({ spId, open, onClose, onOpenDocument, initialKind 
   const [kind, setKind] = useState<DocumentKind>(initialKind ?? 'SUPPLIER_BILL');
   const [rows, setRows] = useState<DocumentRow[]>([]);
   const reset = () => { setRows([]); onClose(); };
-  const fail = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+  const fail = (e: unknown) => toast.error(errorText(t, e));
 
   const ready = rows.filter((r) => r.status === 'UPLOADED');
   const scannable = ready.filter((r) => (r.page_count ?? 0) <= OCR_MAX_PAGES);

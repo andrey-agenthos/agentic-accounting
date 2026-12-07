@@ -11,6 +11,7 @@ import { fetchObligations, fetchOverviewRow, markObligationPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { LimitBar } from './limit-bar';
+import { errorText } from '@/shared/error-text';
 
 const STATE_TONE: Record<string, StatusTone> = { ready: 'success', review: 'warning', missing_statement: 'danger', emailed: 'sent' };
 const OBLIGATION_TONE: Record<ObligationRow['status'], StatusTone> = { OPEN: 'warning', PAID: 'success', PAID_PARTLY: 'progress', WAIVED: 'neutral' };
@@ -51,7 +52,7 @@ export function OverviewDetailSheet({ id, month, onClose }: { id: string | undef
       toast.success(t('invoices.paid_recorded'));
       setPaying(null);
     },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   const r = row.data;
   return (

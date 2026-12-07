@@ -12,7 +12,7 @@ import type { z } from 'zod';
 import { addSpFee, endSp, fetchSp, fetchSpSettings, fileToBlob, previewInvoicePdf, removeSpFee, saveSpSettings } from '@/api';
 import { useCan } from '../statements/use-role';
 import { BankAccounts } from './bank-accounts';
-import { Card, TabbedPage, errorText, useErrorToast } from './common';
+import { Card, TabbedPage, fieldError, useErrorToast } from './common';
 import { DataCard } from './data-card';
 
 type Form = z.input<typeof SpSettingsFormSchema>;
@@ -86,19 +86,19 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
   };
   const toggle = (name: 'auto_apply_classes' | 'email_opt_outs', value: string, on: boolean, current: string[]) => (on ? [...current, value] : current.filter((v) => v !== value));
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       {part === 'invoicing' ? (
         <Card title={t('settings.invoicing_title')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('settings.number_pattern')} hint={t('settings.number_pattern_hint')} error={errorText(t, errors.invoice_number_pattern?.message)}><Input {...register('invoice_number_pattern')} /></Field>
-            <Field label={t('settings.payment_terms')} error={errorText(t, errors.payment_terms_days?.message)}><Input type="number" min={0} max={365} {...register('payment_terms_days', { valueAsNumber: true })} /></Field>
+            <Field label={t('settings.number_pattern')} hint={t('settings.number_pattern_hint')} error={fieldError(t, errors.invoice_number_pattern?.message)}><Input {...register('invoice_number_pattern')} /></Field>
+            <Field label={t('settings.payment_terms')} error={fieldError(t, errors.payment_terms_days?.message)}><Input type="number" min={0} max={365} {...register('payment_terms_days', { valueAsNumber: true })} /></Field>
             <Field label={t('settings.income_column')}>
               <Controller control={control} name="default_income_column" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={INCOME_COLUMN_VALUES.map((c) => ({ value: c, label: t(`settings.income_column.${c}` as MessageKey) }))} />} />
             </Field>
             <Field label={t('settings.template')}>
               <Controller control={control} name="template" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={INVOICE_TEMPLATES.map((c) => ({ value: c, label: t(`settings.template.${c}` as MessageKey) }))} />} />
             </Field>
-            <Field label={t('settings.accent_color')} error={errorText(t, errors.accent_color?.message)}>
+            <Field label={t('settings.accent_color')} error={fieldError(t, errors.accent_color?.message)}>
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap gap-2">
                   {ACCENT_PRESETS.map((c) => (
@@ -118,7 +118,7 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
             <Field label={t('settings.footer')} className="sm:col-span-2"><Textarea rows={2} {...register('footer')} /></Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('settings.logo')} error={errorText(t, errors.logo?.message)} className="sm:col-span-2">
+            <Field label={t('settings.logo')} error={fieldError(t, errors.logo?.message)} className="sm:col-span-2">
               <div className="flex items-center gap-3">
                 {logo ? <img src={logo} alt="" className="h-12 max-w-40 rounded border border-line object-contain" /> : null}
                 <FileDrop multiple={false} accept="image/png,image/jpeg" onFiles={pickLogo} className="flex-1 rounded-md border border-dashed border-line px-3 py-2.5 text-[13px] text-fg-muted">{t('settings.logo_pick')}</FileDrop>
@@ -145,9 +145,9 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
         <>
           <Card title={t('settings.numbering_title')}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('settings.proforma_pattern')} hint={t('settings.number_pattern_hint')} error={errorText(t, errors.proforma_number_pattern?.message)}><Input {...register('proforma_number_pattern')} /></Field>
-              <Field label={t('settings.credit_pattern')} hint={t('settings.number_pattern_hint')} error={errorText(t, errors.credit_note_number_pattern?.message)}><Input {...register('credit_note_number_pattern')} /></Field>
-              <Field label={t('settings.number_width')} error={errorText(t, errors.number_width?.message)}><Input type="number" min={1} max={9} {...register('number_width', { valueAsNumber: true })} /></Field>
+              <Field label={t('settings.proforma_pattern')} hint={t('settings.number_pattern_hint')} error={fieldError(t, errors.proforma_number_pattern?.message)}><Input {...register('proforma_number_pattern')} /></Field>
+              <Field label={t('settings.credit_pattern')} hint={t('settings.number_pattern_hint')} error={fieldError(t, errors.credit_note_number_pattern?.message)}><Input {...register('credit_note_number_pattern')} /></Field>
+              <Field label={t('settings.number_width')} error={fieldError(t, errors.number_width?.message)}><Input type="number" min={1} max={9} {...register('number_width', { valueAsNumber: true })} /></Field>
             </div>
             <label className="flex items-center gap-2 text-[13.5px]">
               <Controller control={control} name="number_reset_yearly" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />

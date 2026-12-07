@@ -3,6 +3,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger, toast } from '@sp/ui';
 import type { ReactNode } from 'react';
+import { errorText } from '@/shared/error-text';
 
 /** Page chrome shared by the settings pages: a title and URL-driven tabs (`?tab=`). */
 export type TabDef = { key: string; label: MessageKey; content: ReactNode };
@@ -46,11 +47,11 @@ export const messageOf = (e: unknown): MessageKey => (e instanceof ApiError ? (e
 /** A mutation error handler: toast the translated error. */
 export function useErrorToast() {
   const t = useT();
-  return (e: unknown) => { toast.error(t(messageOf(e))); };
+  return (e: unknown) => { toast.error(errorText(t, e)); };
 }
 
 /** Form errors from zod carry message keys. */
-export const errorText = (t: (k: MessageKey) => string, message: string | undefined) => (message ? t(message as MessageKey) : undefined);
+export const fieldError = (t: (k: MessageKey) => string, message: string | undefined) => (message ? t(/\s/.test(message) ? 'common.required' : (message as MessageKey)) : undefined);
 
 export const trimOrNull = (v: string | undefined | null) => (v && v.trim() ? v.trim() : null);
 

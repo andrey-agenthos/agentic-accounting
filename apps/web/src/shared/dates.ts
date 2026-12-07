@@ -1,3 +1,5 @@
+import { formatMonth } from '@sp/domain';
+
 /** Today in the SP's calendar (Europe/Sarajevo), as `YYYY-MM-DD`. The server uses the same zone for "overdue". */
 export const todayIso = (): string => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Sarajevo' });
 
@@ -19,3 +21,16 @@ export const previousMonth = (): string => shiftMonth(currentMonth(), -1);
 /** Month picker options, newest first. */
 export const recentMonths = (count = 18): string[] => Array.from({ length: count }, (_, i) => shiftMonth(currentMonth(), -i));
 export const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+
+/** Message params from the API carry months as `YYYY-MM`; show them as a month name in the UI language. */
+export function localizeParams<T extends Record<string, unknown> | undefined>(params: T, locale: 'ba' | 'en'): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(params ?? {})) {
+    if (typeof v === 'number') out[k] = v;
+    else if (typeof v === 'string') {
+      const m = /^(\d{4})-(\d{2})$/.exec(v);
+      out[k] = m ? formatMonth(Number(m[1]), Number(m[2]), locale) : v;
+    }
+  }
+  return out;
+}

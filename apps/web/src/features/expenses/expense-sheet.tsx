@@ -10,6 +10,7 @@ import { DetailRow, DetailSection } from '../shared/detail';
 import { useCan } from '../statements/use-role';
 import { useCategoryView } from './categories';
 import { EXPENSE_SOURCE_STATUSES } from './definition';
+import { errorText } from '@/shared/error-text';
 
 /** Drawer of one expense (business 14.3): all fields, the links, and delete for a manual one (R-14.1). */
 export function ExpenseSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void }) {
@@ -23,7 +24,7 @@ export function ExpenseSheet({ spId, id, onClose, onEdit }: { spId: string; id: 
   const remove = useMutation({
     mutationFn: () => deleteExpense(spId, id!),
     onSuccess: () => { qc.removeQueries({ queryKey: ['sp', spId, 'expense', id] }); void qc.invalidateQueries({ queryKey: ['sp', spId] }); setConfirm(false); toast(t('expenses.deleted')); onClose(); },
-    onError: (err) => { setConfirm(false); toast.error(t(err instanceof ApiError ? (err.messageKey as MessageKey) : 'errors.INTERNAL')); },
+    onError: (err) => { setConfirm(false); toast.error(errorText(t, err)); },
   });
   const source = e ? EXPENSE_SOURCE_STATUSES[e.source] : undefined;
   const category = e ? viewOf(e.category_id) : undefined;

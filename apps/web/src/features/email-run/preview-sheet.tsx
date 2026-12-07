@@ -6,6 +6,7 @@ import { Button, Money, Sheet, SheetContent, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchEmailPreview, fetchOverviewRow, startEmailRun } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { errorText } from '@/shared/error-text';
 
 /** What the entrepreneur would receive, with a send / resend action for this one entrepreneur. */
 export function PreviewSheet({ id, month, onClose }: { id: string | undefined; month: string; onClose: () => void }) {
@@ -20,7 +21,7 @@ export function PreviewSheet({ id, month, onClose }: { id: string | undefined; m
       toast.success(t('email_run.queued_toast', { count: out.queued }));
       onClose();
     },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   const r = row.data;
   const p = preview.data;

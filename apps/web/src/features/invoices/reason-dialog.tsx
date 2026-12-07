@@ -6,6 +6,7 @@ import { Button, Dialog, DialogContent, Field, Textarea, toast } from '@sp/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { setInvoiceStatus } from '@/api';
+import { errorText } from '@/shared/error-text';
 
 function Body({ spId, invoice, target, onClose }: { spId: string; invoice: Pick<InvoiceRow, 'id' | 'version'>; target: 'CANCELLED' | 'DECLINED'; onClose: () => void }) {
   const t = useT();
@@ -19,7 +20,7 @@ function Body({ spId, invoice, target, onClose }: { spId: string; invoice: Pick<
       toast(t('invoices.status_changed'));
       onClose();
     },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   const submit = () => (reason.trim() ? change.mutate() : setMissing(true));
   return (

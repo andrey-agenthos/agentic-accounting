@@ -13,6 +13,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { confirmDocument, createCustomerFrom, discardDocument, fetchDocument, markManual, quoteScan, scanDocuments, useCustomerOptions } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { DOCUMENT_STATUS } from './definition';
+import { errorText } from '@/shared/error-text';
 
 const NEW_CUSTOMER = '__new__';
 /** Fields the scanner read with confidence below this get the amber outline (business 9.3.4). */
@@ -68,12 +69,12 @@ function ReviewForm({ spId, doc, onDone }: { spId: string; doc: DocumentDetail; 
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('documents.review.confirmed')); onDone(); },
     onError: (e) => {
       if (e instanceof ApiError && (e.code === 'DOCUMENT_DUPLICATE' || e.code === 'INVOICE_NUMBER_TAKEN')) return setError('number', { message: e.messageKey });
-      toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+      toast.error(errorText(t, e));
     },
   });
   const options = [...(invoice ? [{ value: NEW_CUSTOMER, label: t('documents.review.customer_new') }] : []), ...customers];
   return (
-    <form id="document-review" className="flex flex-col gap-3 px-5 py-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate id="document-review" className="flex flex-col gap-3 px-5 py-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       <p className="text-[12.5px] text-fg-muted">{t(doc.source === 'MANUAL' ? 'documents.review.manual_hint' : 'documents.review.hint')}</p>
       {doc.extraction?.warnings.map((w) => (
         <p key={w.code} className="rounded-md bg-st-warning-bg px-3 py-2 text-[12.5px] text-st-warning">{t(`documents.review.warning.${w.code}` as MessageKey, { detail: w.detail ?? '' })}</p>
@@ -126,7 +127,7 @@ export function DocumentSheet({ spId, id, onClose }: { spId: string; id: string 
   const [confirm, setConfirm] = useState(false);
   const { data: doc } = useQuery({ queryKey: ['sp', spId, 'document', id], queryFn: () => fetchDocument(spId, id!), enabled: !!id });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); void qc.invalidateQueries({ queryKey: ['firm', 'credits'] }); };
-  const fail = (e: unknown) => { toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); setConfirm(false); };
+  const fail = (e: unknown) => { toast.error(errorText(t, e)); setConfirm(false); };
   const discard = useMutation({ mutationFn: () => discardDocument(spId, id!), onSuccess: () => { refresh(); toast.success(t('documents.review.discarded')); setConfirm(false); onClose(); }, onError: fail });
   const manual = useMutation({ mutationFn: () => markManual(spId, [id!]), onSuccess: refresh, onError: fail });
   const again = useMutation({

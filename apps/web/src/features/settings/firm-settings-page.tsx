@@ -10,7 +10,7 @@ import { fetchFirmSettings, saveFirmSettings } from '@/api';
 import { useCan } from '../statements/use-role';
 import { BankAccounts } from './bank-accounts';
 import { BillingTab } from './billing-tab';
-import { Card, TabbedPage, errorText, useErrorToast } from './common';
+import { Card, TabbedPage, fieldError, useErrorToast } from './common';
 import { CloseFirmCard } from './close-firm-card';
 import { DataCard } from './data-card';
 
@@ -32,10 +32,10 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
     onError,
   });
   const text = (name: keyof Form, label: MessageKey) => (
-    <Field label={t(label)} error={errorText(t, errors[name]?.message as string | undefined)}><Input disabled={readOnly} {...register(name as 'name')} /></Field>
+    <Field label={t(label)} error={fieldError(t, errors[name]?.message as string | undefined)}><Input disabled={readOnly} {...register(name as 'name')} /></Field>
   );
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       <Card title={t('settings.firm_profile')}>
         <div className="grid gap-4 sm:grid-cols-2">
           {text('name', 'settings.firm_name')}
@@ -51,7 +51,7 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
       <Card title={t('settings.fee_defaults')} hint={t('settings.fee_defaults_hint')}>
         <div className="grid gap-4 sm:grid-cols-2">
           {text('default_fee', 'settings.default_fee')}
-          <Field label={t('settings.fee_due_day')} error={errorText(t, errors.fee_due_day?.message)}>
+          <Field label={t('settings.fee_due_day')} error={fieldError(t, errors.fee_due_day?.message)}>
             <Input type="number" min={1} max={28} disabled={readOnly} {...register('fee_due_day', { valueAsNumber: true })} />
           </Field>
           <Field label={t('settings.fee_charge_mode')}>

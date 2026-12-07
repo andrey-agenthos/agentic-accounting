@@ -13,6 +13,7 @@ import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { fetchCustomerOptions, fetchInvoice, fetchNextInvoiceNumber, fetchSpBankAccounts, openPdf, previewInvoicePdf, saveInvoice } from '@/api';
 import { addDaysIso, todayIso } from '@/shared/dates';
 import { detailToForm, emptyInvoiceForm, formToInput } from './form';
+import { errorText } from '@/shared/error-text';
 
 /** Radix Select has no empty item value; this stands for "follow the settings / default" and maps to `''` in the form. */
 const AUTO = 'auto';
@@ -53,7 +54,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
       return previewInvoicePdf(spId, { draft: input, ...(input.template ? { template: input.template } : {}), ...(input.language ? { language: input.language } : {}) });
     },
     onSuccess: openPdf,
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   const err = (m: string | undefined) => (m ? t(m as MessageKey) : undefined);
 
@@ -84,7 +85,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof InvoiceForm, { message: key });
         return;
       }
-      toast.error(t(e.messageKey as MessageKey));
+      toast.error(errorText(t, e));
     },
   });
   const submit = (issue: boolean) => handleSubmit((form) => save.mutate({ form, issue }));
@@ -112,7 +113,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
           </>
         }
       >
-        <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
+        <form noValidate className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('invoice_form.type')}>
               <Controller control={control} name="type" render={({ field }) => (

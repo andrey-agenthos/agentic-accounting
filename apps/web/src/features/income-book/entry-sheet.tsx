@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { fetchIncomeEntry, stornoIncomeEntry } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { INCOME_SOURCE_STATUSES } from './definition';
+import { errorText } from '@/shared/error-text';
 
 /** Drawer of one entry (business 13.5): amounts by column, where it came from, and the storno action. */
 export function EntrySheet({ spId, id, onClose, onEdit }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void }) {
@@ -19,7 +20,7 @@ export function EntrySheet({ spId, id, onClose, onEdit }: { spId: string; id: st
   const storno = useMutation({
     mutationFn: () => stornoIncomeEntry(spId, id!),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); setConfirm(false); toast(t('income_book.stornoed')); },
-    onError: (e) => { setConfirm(false); toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); },
+    onError: (e) => { setConfirm(false); toast.error(errorText(t, e)); },
   });
   const active = entry?.status === 'ACTIVE';
   // An entry made from a bank line is undone through the line's decision (business 13.4), never from the book.

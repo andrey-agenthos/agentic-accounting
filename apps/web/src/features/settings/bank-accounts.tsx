@@ -10,7 +10,7 @@ import type { z } from 'zod';
 import {
   createFirmBankAccount, createSpBankAccount, deleteFirmBankAccount, fetchFirmBankAccounts, fetchSpBankAccounts, updateFirmBankAccount, updateSpBankAccount,
 } from '@/api';
-import { Card, errorText, useErrorToast } from './common';
+import { Card, fieldError, useErrorToast } from './common';
 
 type Row = FirmBankAccount | SpBankAccount;
 type FirmForm = z.input<typeof FirmBankAccountInputSchema>;
@@ -103,10 +103,10 @@ function BankDialog({ scope, row, onClose, queryKey }: { scope: { kind: 'firm' }
         title={t(row ? 'settings.bank_edit' : 'settings.bank_new')}
         footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" form="bank-form" variant="primary" disabled={save.isPending}>{t('common.save')}</Button></>}
       >
-        <form id="bank-form" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+        <form noValidate id="bank-form" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
           <Field label={t('settings.bank_name')}><Input {...register('bank_name')} /></Field>
-          <Field label={t('settings.bank_account_number')} error={errorText(t, errors.account_number?.message)}><Input autoFocus {...register('account_number')} /></Field>
-          <Field label={t('settings.bank_iban')} error={errorText(t, errors.iban?.message)}><Input {...register('iban')} /></Field>
+          <Field label={t('settings.bank_account_number')} error={fieldError(t, errors.account_number?.message)}><Input autoFocus {...register('account_number')} /></Field>
+          <Field label={t('settings.bank_iban')} error={fieldError(t, errors.iban?.message)}><Input {...register('iban')} /></Field>
           {sp ? (
             <Field label={t('settings.bank_currency')}>
               <Controller control={control} name="currency" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />} />

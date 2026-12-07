@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { createIncomeEntry, fetchIncomeEntry, updateIncomeEntry } from '@/api';
 import { todayIso } from '@/shared/dates';
+import { errorText } from '@/shared/error-text';
 
 const FORM_ID = 'income-entry-form';
 
@@ -39,7 +40,7 @@ function Body({ spId, entry, year, onClose }: { spId: string; entry: IncomeEntry
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof Values, { message: key });
         return;
       }
-      toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+      toast.error(errorText(t, e));
     },
   });
   const err = (m: string | undefined) => (m ? t(m as MessageKey) : undefined);
@@ -56,7 +57,7 @@ function Body({ spId, entry, year, onClose }: { spId: string; entry: IncomeEntry
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
           <Field label={t('income_form.date')} error={err(errors.posted_at?.message)}>
             {hand ? (
               <Controller control={control} name="posted_at" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('filter.from')} />} />

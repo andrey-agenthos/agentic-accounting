@@ -41,3 +41,53 @@ Second pass fixes: `Field` now sets `aria-invalid` on its control and announces 
 - Saving in create dialogs (customer, expense, income entry, invoice) was not submitted in the browser; wizard steps 2-4, valid invite token, sending an email run, bulk accept, upload/OCR and the over-limit banner on an over-limit SP were not exercised.
 - Phone pass skipped for login, entrepreneurs wizard, team, invite, rules; dark theme not checked.
 - Router warns in dev about `/sp/$spId/$section` links matching specific routes (harmless), and links built with an empty spId on firm screens.
+
+## Second pass (2026-12-07)
+
+Local stack: Postgres `sp_b2`, API 3200, Vite 5190, `seed-dev`, rate limit off, fake parser, dev email log. Signed in as owner, accountant (racunovodja) and SP user (preduzetnik). Only what was opened *and submitted* is claimed. Desktop = 1280 px, phone = 375 px, locale `ba` unless noted (the `en` catalog was only covered by the key-parity test and the first-pass route sweep).
+
+| Screen / flow | Desktop | Phone | Result |
+|---|---|---|---|
+| Customer: create (validation, bad email), edit via `?edit=`, delete, drawer `?item=` | submitted | dialog opened only | ok |
+| Invoice: create + issue (016/2026), send dialog (email in log with PDF), pay dialog with "add to income book" ON | submitted | not re-opened | ok after two fixes; credit note, proforma conversion, pay toggle OFF, duplicate and cancel not exercised; PDF preview call returned 200, pane cannot display it |
+| Income entry (validation, save, totals strip) | submitted | not opened | ok |
+| Expense (validation, save, category select) and category sheet (create) | submitted | not opened | ok |
+| SP wizard steps 1-4, invite sent, finish | submitted (owner) | step 1 only (bottom sheet) | ok; trial SP limit toast was silent (fixed); `en` not walked |
+| Team: invite sent, accepted as new accountant | submitted | list cards and dialog | ok |
+| SP invite landing: password rules, accept | submitted | opened | ok |
+| Settings (SP user): fee and bank read-only with note, invoicing and notifications saved and persisted | submitted | submitted | ok after fix (raw schema text in field error); firm settings form, automation and data tabs not submitted |
+| Calculators: all four tabs submitted | submitted | not opened | ok; results consistent (40.000 - 800 - 6.116,88 - 5.000 = 28.083,12) |
+| Statements: reject .txt, upload PDF via fake parser | submitted | list only | ok; "book" action not exercised |
+| Review: bulk accept, sheet answer with remember | submitted | not opened | ok |
+| Rules: learned rule listed, sheet toggle | submitted | not opened | ok (no create dialog by design) |
+| Documents: upload with credit preview, scan, confirm | submitted | not opened | ok |
+| Taxes: sync for new SP, sheet, PDF/XML buttons visible | submitted | not opened | ok after fix (float noise in percentages, ISO due date); downloads not clicked (forms area) |
+| Over-limit: banner, badge, 105 %, overview badge, `/over-limit` | submitted (income entry 105.000) | not opened | ok |
+| Notifications: mark all as read | submitted | not opened | ok |
+| Login | submitted (empty, wrong password) | opened | ok after fix (required errors) |
+| Email run: send | opened for four months | opened first pass | NOT exercised: no SP in the seed is READY (button reads 0); needs complete SP data, synced obligations and no open review items |
+| Dashboard attention text | opened | not opened | fixed ("za 2026-11" now month name) |
+
+### Defects fixed in the second pass
+1. `Field` did not associate labels with controls (no `htmlFor`, no `aria-describedby`); now it does.
+2. Native HTML validation silently blocked submit and hid the Zod messages: all forms are `noValidate`.
+3. API: invoice send returned 502 because the email layout had no JSX runtime under `tsx`; fixed in `packages/email/src/layout.tsx`, and the failure cause is now logged. There is no automated regression test for this (vitest uses its own transform): gap.
+4. API errors with parameters (`TRIAL_SP_LIMIT {max}`) threw inside the message formatter and showed no toast; shared `errorText` passes the params (about 34 call sites).
+5. Cleared number fields showed raw Zod text ("expected number, received NaN"); mapped to the required message.
+6. Date picker showed English month and weekday names in `ba`; follows the page language now.
+7. Tax sheet showed "1,7000000000000002%" and an ISO due date; formatted with decimal.js and the date formatter.
+8. Dashboard attention line showed `2026-11`.
+
+### Defects found, not fixed
+- Default send-dialog text (API-generated) contains "301.00 BAM" and an ISO date; notification text for over-limit contains "100000 KM (2026-12-07)" (API-generated message).
+- Unformatted money: invoice drawer unit price ("2 x 150.50"), document sheet lines and total, billing subtitle "15.00 KM".
+- Missing accessible labels: invoice line-item inputs, compound money input (amount plus currency select), wizard invite email input.
+- Over-limit page shows a banner linking to itself; amount validation reads "Unesite ispravnu cijenu" for amount fields.
+- `tax-sheet.tsx` formats a difference with `Math.abs(diff).toFixed(2)` (JS number; display only).
+- Wizard dialog title becomes "Uredi preduzetnika" after the step-1 autosave; date picker placeholder wraps on phones.
+- Category sheet: Save is disabled until valid with no inline messages.
+- An accountant not assigned to a new SP gets "Nemate pravo na ovu radnju" on tax sync (permission by design, message could be clearer).
+- Forms area (not touched, other session): the tax sheet shows PDF/XML download buttons even when data is missing ("Nedostaju podaci: Sifra opstine"); the buttons were not clicked.
+
+### Still unverified
+Email run send; credit note, proforma, pay toggle OFF; statements "book"; firm settings submit; automation and data tabs; wizard and everything else in `en`; phone layouts for expense, income, review, documents, taxes, rules, calculators and dialogs other than those listed; empty/loading states beyond first pass; keyboard focus order in dialogs (only Escape-to-close checked); dark theme.

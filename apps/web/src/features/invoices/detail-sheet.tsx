@@ -17,6 +17,7 @@ import { OverdueBadge } from './overdue-badge';
 import { PayDialog } from './pay-dialog';
 import { ReasonDialog } from './reason-dialog';
 import { SendDialog } from './send-dialog';
+import { errorText } from '@/shared/error-text';
 
 type Dialogs = { kind: 'send'; mail: 'INVOICE' | 'REMINDER' } | { kind: 'credit' } | { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | null;
 
@@ -26,7 +27,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen }: { spId
   const [dialog, setDialog] = useState<Dialogs>(null);
   const { data: inv } = useQuery({ queryKey: ['sp', spId, 'invoice', id], queryFn: () => fetchInvoice(spId, id!), enabled: !!id });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['sp', spId] });
-  const fail = (e: unknown) => { toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); setDialog(null); };
+  const fail = (e: unknown) => { toast.error(errorText(t, e)); setDialog(null); };
   const change = useMutation({
     mutationFn: (status: ManualStatus) => setInvoiceStatus(spId, inv!, status),
     onSuccess: () => { refresh(); toast(t('invoices.status_changed')); },

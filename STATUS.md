@@ -12,7 +12,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | **In progress** | A session is working on it now. |
 | **Not started** | No code. |
 
-"Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Every screen was opened in a browser once (`docs/ui-verification.md`), but create/save flows and several phone layouts were not exercised, so every screen is still `/UI-partial` and nothing with a screen is Done yet.
+"Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Every screen was opened in a browser once (`docs/ui-verification.md`), but create/save flows and several phone layouts were not exercised, a second pass (see `docs/ui-verification.md`) submitted most create/save flows on desktop and several on phone, but none is fully exercised on both widths and in both languages, so every screen stays `/UI-partial`; what remains per screen is listed there under "Still unverified".
 
 - Last updated: 2026-12-07
 - Integration branch: `claude/parallel-session-workflow-a06a9c`, pushed to `origin/main` at `49aa89f` (`git@github.com:andrey-agenthos/agentic-accounting.git`, GitHub user `andrey-agenthos`). The local `main` branch is old and not in sync.

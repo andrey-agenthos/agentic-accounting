@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { inviteMember } from '@/api';
+import { errorText } from '@/shared/error-text';
 
 type Form = z.infer<typeof TeamInviteSchema>;
 const FORM_ID = 'invite-member-form';
@@ -24,7 +25,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['firm', 'team'] }); toast.success(t('team.invited')); onClose(); },
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'ALREADY_MEMBER') return setError('email', { message: e.messageKey });
-      toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+      toast.error(errorText(t, e));
     },
   });
   const options = MEMBER_ROLES.map((r) => ({ value: r, label: t(`role.${r}` as MessageKey) }));
@@ -39,7 +40,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => invite.mutate(f))(e)}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => invite.mutate(f))(e)}>
           <Field label={t('invite_form.email')} error={errors.email?.message ? t(errors.email.message as MessageKey) : undefined}>
             <Input type="email" autoFocus {...register('email')} />
           </Field>

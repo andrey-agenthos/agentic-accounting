@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppError, canSend, type InvoiceDetail, type InvoiceSendDefaults } from '@sp/contracts';
 import type { z } from 'zod';
 import type { InvoiceSendSchema } from '@sp/contracts';
@@ -25,6 +25,7 @@ const MAX_PDF_BYTES = 5 * 1024 * 1024;
  */
 @Injectable()
 export class InvoiceMailService {
+  private readonly log = new Logger(InvoiceMailService.name);
   constructor(
     @Inject(InvoicesRepository) private readonly repo: InvoicesRepository,
     @Inject(InvoicesService) private readonly invoices: InvoicesService,
@@ -76,7 +77,8 @@ export class InvoiceMailService {
         const result = this.mail.deliver ? await this.mail.deliver(message) : await this.mail.send(message);
         if (k === 0 && result && result.id) providerId = result.id;
       }
-    } catch {
+    } catch (e) {
+      this.log.error(`invoice send failed: ${e instanceof Error ? e.message : String(e)}`);
       throw new AppError('EMAIL_FAILED');
     }
     await this.repo.insertEmail(ctx.tx, scope, id, { kind: input.kind, to: input.to, cc: input.cc, subject: input.subject, status: 'SENT', providerId: providerId ?? null });

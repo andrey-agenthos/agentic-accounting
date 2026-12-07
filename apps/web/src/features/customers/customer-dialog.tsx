@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { fetchCustomer, saveCustomer } from '@/api';
 import { emptyCustomerForm, rowToForm } from './form';
+import { errorText } from '@/shared/error-text';
 
 const FORM_ID = 'customer-form';
 const CURRENCIES = [{ value: 'BAM', label: 'KM' }, { value: 'EUR', label: 'EUR' }, { value: 'USD', label: 'USD' }];
@@ -36,7 +37,7 @@ function Body({ spId, id, version, initial, onClose }: { spId: string; id: strin
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof CustomerForm, { message: key });
         return;
       }
-      toast.error(t(e.messageKey as MessageKey));
+      toast.error(errorText(t, e));
     },
   });
   const submit = (allowDuplicate: boolean) => handleSubmit((form) => save.mutate({ form, allowDuplicate }));
@@ -57,7 +58,7 @@ function Body({ spId, id, version, initial, onClose }: { spId: string; id: strin
           </>
         }
       >
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void submit(false)(e)}>
+        <form noValidate id={FORM_ID} className="flex flex-col gap-4" onSubmit={(e) => void submit(false)(e)}>
           {duplicate !== null ? (
             <div role="alert" className="rounded-md border border-st-warning/40 bg-st-warning-bg px-3 py-2.5 text-[13px]">
               <div className="font-medium">{t('customer_form.duplicate_title')}</div>

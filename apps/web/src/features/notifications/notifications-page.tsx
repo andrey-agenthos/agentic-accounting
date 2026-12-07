@@ -10,6 +10,7 @@ import { fetchPreferences, listNotifications, markNotifications, savePreferences
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useDocumentEvents } from '../documents/live-events';
 import { notificationsListDef } from './definition';
+import { errorText } from '@/shared/error-text';
 
 /** Preferences are `?edit=prefs` in the URL: the type × channel matrix of business 18.3. */
 function PreferencesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -19,7 +20,7 @@ function PreferencesDialog({ open, onClose }: { open: boolean; onClose: () => vo
   const save = useMutation({
     mutationFn: (item: { type: NotificationRow['type']; in_app?: boolean; email?: boolean }) => savePreferences([item]),
     onSuccess: (res) => { qc.setQueryData(['notifications', 'preferences'], res); toast.success(t('notifications.prefs.saved')); },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>

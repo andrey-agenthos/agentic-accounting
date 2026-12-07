@@ -11,6 +11,7 @@ import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-searc
 import { MonthSelect, useMonthLabel } from '@/shared/month-select';
 import { emailRunList } from './definition';
 import { PreviewSheet } from './preview-sheet';
+import { errorText } from '@/shared/error-text';
 
 export type EmailRunSearch = ListSearch & { month?: string | undefined };
 
@@ -39,7 +40,7 @@ export function EmailRunPage({ search, onSearch }: { search: EmailRunSearch; onS
     toast.success(t('email_run.queued_toast', { count: queued }));
     setConfirm(false);
   };
-  const onError = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+  const onError = (e: unknown) => toast.error(errorText(t, e));
   const sendAll = useMutation({ mutationFn: () => startEmailRun(month), onSuccess: (o) => onDone(o.queued), onError });
   const retry = useMutation({ mutationFn: () => retryFailedEmails(month), onSuccess: (o) => onDone(o.queued), onError });
   const total = s ? s.queued + s.sent + s.failed : 0;

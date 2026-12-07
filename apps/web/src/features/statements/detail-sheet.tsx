@@ -11,6 +11,7 @@ import { DetailRow, DetailSection } from '../shared/detail';
 import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from '../matching/credit-note-picker';
 import { RESOLUTIONS } from './definition';
 import { useCan } from './use-role';
+import { errorText } from '@/shared/error-text';
 
 const IN_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'] as const;
 const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'] as const;
@@ -57,7 +58,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
   const customers = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => listCustomers(spId, { first: 200 }), enabled: !!id && reviewer });
 
   const done = (message?: MessageKey) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); if (message) toast.success(t(message)); };
-  const fail = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+  const fail = (e: unknown) => toast.error(errorText(t, e));
   const decide = useMutation({
     mutationFn: (d: Parameters<typeof decideTransaction>[2]) => decideTransaction(spId, id!, d),
     onSuccess: (row: TransactionDetail, d) => { done(d.action === 'UNDO' ? 'statements.undone' : 'statements.confirmed'); if (d.action !== 'UNDO') onClose(); else qc.setQueryData(['sp', spId, 'line', id], row); },

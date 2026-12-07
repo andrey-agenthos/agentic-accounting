@@ -9,6 +9,7 @@ import {
   assignSps, changeRole, disableMember, enableMember, fetchTeamRow, listSps, removeMember, resendInvitation, revokeInvitation,
 } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { errorText } from '@/shared/error-text';
 
 type Confirm = 'disable' | 'remove' | 'revoke' | null;
 const TONE = { ACTIVE: 'success', INVITED: 'info', DISABLED: 'muted' } as const;
@@ -56,7 +57,7 @@ export function MemberSheet({ id, onClose }: { id: string | undefined; onClose: 
   const [confirm, setConfirm] = useState<Confirm>(null);
   const { data: row } = useQuery({ queryKey: ['firm', 'team', id], queryFn: () => fetchTeamRow(id!), enabled: !!id });
   const refresh = (message: MessageKey) => { void qc.invalidateQueries({ queryKey: ['firm'] }); toast.success(t(message)); setConfirm(null); };
-  const fail = (e: unknown) => { toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')); setConfirm(null); };
+  const fail = (e: unknown) => { toast.error(errorText(t, e)); setConfirm(null); };
   const role = useMutation({ mutationFn: (r: MemberRole) => changeRole(row!, r), onSuccess: () => refresh('team.updated'), onError: fail });
   const disable = useMutation({ mutationFn: () => disableMember(row!), onSuccess: () => refresh('team.updated'), onError: fail });
   const enable = useMutation({ mutationFn: () => enableMember(row!), onSuccess: () => refresh('team.updated'), onError: fail });

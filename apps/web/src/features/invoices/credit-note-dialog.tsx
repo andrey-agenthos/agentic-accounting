@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createCreditNote } from '@/api';
 import { todayIso } from '@/shared/dates';
+import { errorText } from '@/shared/error-text';
 
 const dot = (v: string) => v.trim().replace(',', '.');
 
@@ -28,7 +29,7 @@ function CreditForm({ spId, invoice, onClose, onCreated }: { spId: string; invoi
       ...(mode === 'partial' ? { lines: chosen.map((x) => ({ description: x.l.description, quantity: x.q, ...(x.l.unit ? { unit: x.l.unit } : {}), unit_price: parseMoneyInput(x.l.unit_price) ?? x.l.unit_price })) } : {}),
     }),
     onSuccess: (note) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('invoices.credit_created')); onCreated(note.id); onClose(); },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   const disabled = create.isPending || !issued || (mode === 'partial' && chosen.length === 0);
   return (

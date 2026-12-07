@@ -9,6 +9,7 @@ import { DetailRow, DetailSection } from '../shared/detail';
 import { useDocumentEvents } from '../documents/live-events';
 import { useCan } from '../statements/use-role';
 import { creditLedgerDef } from './definition';
+import { errorText } from '@/shared/error-text';
 
 /** Firm settings → "Krediti" (business 9.5): balance, this month's grant, usage by member and SP, the ledger and, for the OWNER, packs. */
 export function CreditsPage({ search, onSearch }: { search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void }) {
@@ -20,7 +21,7 @@ export function CreditsPage({ search, onSearch }: { search: ListSearch; onSearch
   const buy = useMutation({
     mutationFn: (pack: string) => buyCreditPack(pack),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['firm', 'credits'] }); toast.success(t('credits.bought')); },
-    onError: (e) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL')),
+    onError: (e) => toast.error(errorText(t, e)),
   });
   return (
     <div className="flex min-h-0 flex-1 flex-col">

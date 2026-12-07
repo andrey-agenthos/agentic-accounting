@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { markTaxPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
+import { errorText } from '@/shared/error-text';
 
 const FORM_ID = 'tax-pay-form';
 type Values = { paid_on: string; amount: string };
@@ -29,7 +30,7 @@ export function PayDialog({ spId, tax, onClose }: { spId: string; tax: TaxDetail
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof Values, { message: key });
         return;
       }
-      toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+      toast.error(errorText(t, e));
     },
   });
   const err = (m: string | undefined) => (m ? t(m as MessageKey) : undefined);
@@ -45,7 +46,7 @@ export function PayDialog({ spId, tax, onClose }: { spId: string; tax: TaxDetail
           </>
         }
       >
-        <form id={FORM_ID} className="grid grid-cols-2 gap-3" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
+        <form noValidate id={FORM_ID} className="grid grid-cols-2 gap-3" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
           <Field label={t('taxes.pay_date')} error={err(errors.paid_on?.message)}>
             <Controller control={control} name="paid_on" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('filter.from')} />} />
           </Field>

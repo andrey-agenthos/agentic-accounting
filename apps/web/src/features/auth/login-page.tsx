@@ -15,7 +15,7 @@ type Form = z.infer<typeof SignInSchema>;
 export function LoginPage() {
   const t = useT();
   const qc = useQueryClient();
-  const { register, handleSubmit } = useForm<Form>({ resolver: zodResolver(SignInSchema), defaultValues: { email: '', password: '' } });
+  const { register, handleSubmit, formState: { errors } } = useForm<Form>({ resolver: zodResolver(SignInSchema), defaultValues: { email: '', password: '' } });
   const login = useMutation({
     mutationFn: (f: Form) => signIn(f.email, f.password),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
@@ -24,13 +24,13 @@ export function LoginPage() {
   return (
     <main className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(420px,38%)_1fr]">
       <section className="flex items-center justify-center p-6 sm:p-10">
-        <form onSubmit={handleSubmit((f) => login.mutate(f))} className="flex w-full max-w-sm flex-col gap-5">
+        <form noValidate onSubmit={handleSubmit((f) => login.mutate(f))} className="flex w-full max-w-sm flex-col gap-5">
           <div>
             <h1 className="text-[26px] font-semibold tracking-tight">{t('login.title')}</h1>
             <p className="mt-1.5 text-[14px] text-fg-muted">{t('login.hint')}</p>
           </div>
-          <Field label={t('login.email')}><Input type="email" autoComplete="username" autoFocus {...register('email')} /></Field>
-          <Field label={t('login.password')} error={error ? t(error) : undefined}>
+          <Field label={t('login.email')} error={errors.email ? t('common.required') : undefined}><Input type="email" autoComplete="username" autoFocus {...register('email')} /></Field>
+          <Field label={t('login.password')} error={error ? t(error) : errors.password ? t('common.required') : undefined}>
             <Input type="password" autoComplete="current-password" {...register('password')} />
           </Field>
           <Button type="submit" variant="primary" disabled={login.isPending}>{t('login.submit')}</Button>

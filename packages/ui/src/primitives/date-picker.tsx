@@ -1,6 +1,7 @@
 import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { DayPicker } from 'react-day-picker';
+import { bs, enUS } from 'react-day-picker/locale';
 import 'react-day-picker/style.css';
 import { formatDate, isoDate } from '@sp/domain';
 import { cn } from '../cn';
@@ -48,6 +49,8 @@ export function DatePicker({
         <DayPicker
           mode="single"
           weekStartsOn={1}
+          // The app sets <html lang> from the UI locale (`bs` or `en`); month and weekday names follow it.
+          locale={typeof document !== 'undefined' && document.documentElement.lang === 'bs' ? bs : enUS}
           selected={selected}
           defaultMonth={selected}
           onSelect={(d) => {
