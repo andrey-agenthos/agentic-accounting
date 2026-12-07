@@ -68,7 +68,7 @@ function refineSp(v: SpFields, ctx: z.RefinementCtx): void {
 
 /** The wizard form: all fields optional but valid when present (a draft is saved as typed). */
 export const SpFormSchema = SpFieldsSchema.superRefine(refineSp);
-export const SpCreateSchema = SpFieldsSchema.extend({ name: SpFieldsSchema.shape.name.unwrap() }).superRefine(refineSp);
+export const SpCreateSchema = SpFieldsSchema.extend({ name: z.string(msg('sp_form.err_name')).trim().min(1, msg('sp_form.err_name')).max(200) }).superRefine(refineSp);
 export const SpUpdateSchema = SpFieldsSchema.extend({ expected_version: z.number().int().min(1) }).superRefine(refineSp);
 export const SpVersionSchema = z.object({ expected_version: z.number().int().min(1) });
 

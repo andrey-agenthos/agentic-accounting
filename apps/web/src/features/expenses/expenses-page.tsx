@@ -43,7 +43,7 @@ function Summary({ summary, viewOf, onReview }: { summary: ExpenseSummary; viewO
   const top = sorted.slice(0, TOP);
   const rest = sorted.slice(TOP);
   return (
-    <div className="grid flex-none gap-3 border-b border-line bg-surface px-4 pb-3 md:grid-cols-3 md:px-6">
+    <div className="grid flex-none gap-3 bg-surface px-4 pb-3 md:grid-cols-3 md:px-6">
       <div>
         <div className="text-[12px] text-fg-muted">{t('expenses.card_total')}</div>
         <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.total} /></div>
@@ -121,14 +121,14 @@ export function ExpensesPage({ spId, search, onSearch }: { spId: string; search:
   const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleString(BCP47[locale], { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (
     <>
-      {summary ? (
-        <Summary
-          summary={summary}
-          viewOf={viewOf}
-          onReview={() => onSearch(toSearchPatch({ chips: [{ field: 'uncategorized', op: 'eq', value: true }] }))}
-        />
-      ) : null}
       <ListView
+        summary={summary ? (
+          <Summary
+            summary={summary}
+            viewOf={viewOf}
+            onReview={() => onSearch(toSearchPatch({ chips: [{ field: 'uncategorized', op: 'eq', value: true }] }))}
+          />
+        ) : null}
         definition={definition}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}

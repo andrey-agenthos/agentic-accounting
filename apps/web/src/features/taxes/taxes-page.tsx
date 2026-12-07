@@ -25,7 +25,7 @@ function Summary({ summary }: { summary: TaxSummary }) {
   const { t } = useI18n();
   const b = summary.bracket;
   return (
-    <div className="flex-none border-b border-line bg-surface px-4 pb-3 md:px-6">
+    <div className="flex-none bg-surface px-4 pb-3 md:px-6">
       <div className="grid gap-3 md:grid-cols-4">
         <div>
           <div className="text-[12px] text-fg-muted">{t('taxes.card_owed')}</div>
@@ -58,7 +58,7 @@ function Summary({ summary }: { summary: TaxSummary }) {
         </p>
       ) : null}
       {summary.over_limit ? <p className="mt-1 text-[12.5px] text-st-danger">{t('taxes.over_limit')}</p> : null}
-      {summary.missing.length > 0 ? <p className="mt-1 text-[12.5px] text-st-warning">{t('taxes.missing_data', { fields: summary.missing.join(', ') })}</p> : null}
+      {summary.missing.length > 0 ? <p className="mt-1 text-[12.5px] text-st-warning">{t('taxes.missing_data', { fields: summary.missing.map((f) => t(`sp_form.${f}` as MessageKey)).join(', ') })}</p> : null}
     </div>
   );
 }
@@ -83,8 +83,8 @@ export function TaxesPage({ spId, search, onSearch }: { spId: string; search: Ta
   const empty = summary?.count === 0;
   return (
     <>
-      {summary ? <Summary summary={summary} /> : null}
       <ListView
+        summary={summary ? <Summary summary={summary} /> : null}
         definition={definition}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}

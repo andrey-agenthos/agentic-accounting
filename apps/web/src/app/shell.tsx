@@ -148,11 +148,12 @@ function NavBody({ sp, onNavigate }: { sp: SwitcherSp | undefined; onNavigate?: 
   const t = useT();
   const role = useMe()?.active?.role;
   const spId = sp?.id ?? '';
+  const visible = (i: NavItem) => !i.roles || (role && i.roles.includes(role));
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-2" aria-label={t('nav.menu')}>
       {role === 'SP_USER' ? null : <div className="flex flex-col gap-0.5">
         <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.firm')}</div>
-        {FIRM_NAV.filter((i) => !i.roles || (role && i.roles.includes(role))).map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
+        {FIRM_NAV.filter(visible).map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
       </div>}
       <div className="flex flex-col gap-0.5">
         <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.workspace')}</div>
@@ -160,7 +161,7 @@ function NavBody({ sp, onNavigate }: { sp: SwitcherSp | undefined; onNavigate?: 
           <SpSwitcher spId={spId} />
         </div>
         <div className="mb-1 px-2.5 text-[11.5px] text-fg-faint">{sp?.activity_code ?? ''}</div>
-        {SP_NAV.map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
+        {SP_NAV.filter(visible).map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
       </div>
     </nav>
   );
@@ -210,7 +211,9 @@ export function Shell() {
   }
 
   const allItems = [...FIRM_NAV, ...SP_NAV];
-  const tabs = TAB_KEYS.map((k) => allItems.find((i) => i.key === k)!);
+  // The firm overview is not for an entrepreneur's own sign-in: their first tab is their dashboard.
+  const tabKeys = useMe()?.active?.role === 'SP_USER' ? (['dashboard', ...TAB_KEYS.slice(1)] as const) : TAB_KEYS;
+  const tabs = tabKeys.map((k) => allItems.find((i) => i.key === k)!);
   const current = allItems.find((i) => i.segment === segment);
   return (
     <div className="flex h-dvh flex-col bg-bg text-fg">

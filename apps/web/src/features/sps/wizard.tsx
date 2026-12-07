@@ -29,7 +29,8 @@ function Body({ row, step, onStep, onClose }: { row: SpRow | undefined; step: nu
     resolver,
     defaultValues: row ? rowToSpForm(row) : emptySpForm(),
   });
-  const err = (m: string | undefined) => (m ? t(m as MessageKey) : undefined);
+  // A message key, or (for a type error the schema has no key for) the generic "required" text; never raw schema text.
+  const err = (m: string | undefined) => (m ? t(/\s/.test(m) ? 'common.required' : (m as MessageKey)) : undefined);
 
   const remember = (saved: SpRow) => { qc.setQueryData(['firm', 'sp', saved.id], saved); void qc.invalidateQueries({ queryKey: ['firm'], refetchType: 'inactive' }); void qc.invalidateQueries({ queryKey: ['firm', 'sps'] }); return saved; };
   const onFail = (e: unknown) => {

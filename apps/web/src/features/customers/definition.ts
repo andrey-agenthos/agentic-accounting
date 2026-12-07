@@ -32,7 +32,7 @@ export const customerList: ListDefinition<CustomerRow> = {
     { key: 'country', header: 'customers.col.country', type: 'text', width: { default: 100, min: 70 }, sortable: true },
     { key: 'email', header: 'customers.col.email', type: 'text', width: { default: 240, min: 140 }, hidden: true },
     { key: 'invoices_count', header: 'customers.col.invoices', type: 'number', width: { default: 110, min: 80 }, sortable: true, align: 'end', aggregate: 'sum' },
-    { key: 'open_amount', header: 'customers.col.open', type: 'money', currencyKey: 'default_currency', width: { default: 150, min: 110 }, sortable: true, align: 'end', aggregate: 'sum' },
+    { key: 'open_amount', header: 'customers.col.open', type: 'money', width: { default: 150, min: 110 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'last_invoice_at', header: 'customers.col.last', type: 'date', width: { default: 140, min: 100 }, sortable: true },
   ],
   filterFields: [

@@ -430,8 +430,11 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
                           data-cell={`${vi.index}-${ci}`}
                           role="gridcell"
                           aria-selected={isActive || undefined}
-                          onClick={() => setActive({ r: vi.index, c: ci })}
-                          onDoubleClick={() => props.onOpenRow(row)}
+                          onClick={(e) => {
+                            setActive({ r: vi.index, c: ci });
+                            // A click on the row opens the detail sheet, except on controls (editable status, checkbox).
+                            if (!(e.target as HTMLElement).closest('button,[role=menuitem],[role=combobox],input')) props.onOpenRow(row);
+                          }}
                           style={cellStyle(c)}
                           className={cn(
                             'flex items-center overflow-hidden px-3',

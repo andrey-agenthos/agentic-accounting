@@ -39,5 +39,5 @@ export const emailRunList: ListDefinition<OverviewRow> = {
     { key: 'total_due', label: 'email_run.col.total', editor: 'number_range' },
   ],
   statusTabs: { field: 'readiness', options: readinessOpts },
-  card: { title: 'name', subtitle: 'owner', amount: 'total_due', badge: 'readiness', meta: ['email_status', 'review_count'] },
+  card: { title: 'name', amount: 'total_due', badge: 'readiness', meta: ['email_status', 'statements_through', 'review_count'] },
 };

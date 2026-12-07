@@ -103,7 +103,7 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
             <h1 className="text-[20px] font-semibold tracking-tight md:text-[22px]">{t(greeting, { name: firstName })}</h1>
             <div className="mt-1.5"><StatusBadge tone={statusTone}>{status}</StatusBadge></div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <MonthSelect value={d.month} onChange={(month) => onSearch({ month })} />
             <Button variant="secondary" asChild><Link to="/sp/$spId/$section" params={{ spId, section: 'statements' }}>{t('dash.upload_statement')}</Link></Button>
             <Button asChild><Link to="/sp/$spId/$section" params={{ spId, section: 'invoices' }}>{t('dash.new_invoice')}</Link></Button>
@@ -123,7 +123,7 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
           <Card title={t('dash.difference')}><div className="text-[22px] font-semibold tracking-tight"><Money amount={d.hero.difference} tone="auto" /></div></Card>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           <Card title={t('dash.limit_title')}>
             <div className="mb-2 text-[24px] font-semibold"><Figure>{Math.round(d.limit.percent)}%</Figure></div>
             <LimitBar value={Math.round(d.limit.percent)} />
@@ -157,7 +157,7 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
           </Card>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           <Card title={t('dash.chart_monthly')} className="lg:col-span-2"><MonthlyChart monthly={d.monthly} /></Card>
           <Card title={t('dash.receivables')} action={<span className="text-[12px] text-fg-muted">{t('dash.receivables_count', { count: d.receivables.count })}</span>}>
             {d.receivables.count === 0 ? (
@@ -183,12 +183,12 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
           </Card>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <Card title={t('dash.chart_customers')}><BarRows rows={customerRows} /></Card>
           <Card title={t('dash.chart_categories')}><CategoryRows categories={d.by_category} /></Card>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <Card title={t('dash.year_title')}>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
               <Stat label={t('dash.year_income')}><Money amount={d.year.income} tone="in" /></Stat>

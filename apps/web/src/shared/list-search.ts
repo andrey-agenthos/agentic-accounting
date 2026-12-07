@@ -25,7 +25,8 @@ export function validateListSearch(raw: Record<string, unknown>): ListSearch {
     match: raw['match'] === 'any' ? 'any' : undefined,
     tab: str(raw['tab']),
     item: str(raw['item']),
-    new: raw['new'] === true || raw['new'] === 'true' ? true : undefined,
+    // The router parses `?new=1` to the number 1 and `?new=true` to a boolean; both open the dialog.
+    new: raw['new'] === true || raw['new'] === 'true' || raw['new'] === 1 || raw['new'] === '1' ? true : undefined,
     edit: str(raw['edit']),
     step: Number.isInteger(Number(raw['step'])) && Number(raw['step']) >= 1 && Number(raw['step']) <= 9 ? Number(raw['step']) : undefined,
   };
