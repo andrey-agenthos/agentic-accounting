@@ -9,20 +9,23 @@ import { ObligationsRepository } from './obligations.repository';
 import { ObligationsService } from './obligations.service';
 import { OverviewRepository } from './overview.repository';
 import { OverviewService } from './overview.service';
-import { DEFAULT_OBLIGATION_SETTINGS, JOBS, OBLIGATION_SETTINGS, StubTaxCalculator, TAX_CALCULATOR, type Jobs } from './ports';
+import { FirmObligationSettings, TaxesTaxCalculator } from './adapters';
+import { JOBS, OBLIGATION_SETTINGS, TAX_CALCULATOR, type Jobs } from './ports';
+import { TaxesModule } from '../taxes/taxes.module';
 
 const TZ = 'Europe/Sarajevo';
 
 /**
  * Obligations, the monthly email run, the overview and the dashboard (business 06, 07, 08). The tax calculator and the
- * firm settings are ports: the taxes and settings slices rebind `TAX_CALCULATOR` and `OBLIGATION_SETTINGS`. `JOBS` is
+ * firm settings are ports, bound here to the taxes slice and `firm_settings`. `JOBS` is
  * the in-process adapter until the BullMQ adapter exists (tech spec 05 §5.1).
  */
 @Module({
+  imports: [TaxesModule],
   providers: [
     ObligationsRepository, ObligationsService, OverviewRepository, OverviewService, EmailRunService, DashboardService, ObligationsOperations,
-    { provide: TAX_CALCULATOR, useClass: StubTaxCalculator },
-    { provide: OBLIGATION_SETTINGS, useValue: { forFirm: async () => DEFAULT_OBLIGATION_SETTINGS } },
+    { provide: TAX_CALCULATOR, useClass: TaxesTaxCalculator },
+    { provide: OBLIGATION_SETTINGS, useClass: FirmObligationSettings },
     { provide: JOBS, inject: [ENV], useFactory: (env: Env) => new InProcessJobs({ immediate: env.NODE_ENV === 'test', tick: env.NODE_ENV !== 'test' && env.STATEMENT_WORKER === 'on' && !!env.DATABASE_SYSTEM_URL }) },
   ],
   exports: [ObligationsService, EmailRunService, JOBS, TAX_CALCULATOR, OBLIGATION_SETTINGS],
