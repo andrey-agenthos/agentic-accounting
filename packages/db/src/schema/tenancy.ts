@@ -56,6 +56,10 @@ export const sp = pgTable(
     homeAddress: text('home_address'),
     // Step 4: Usluga biroa.
     monthlyFee: numeric('monthly_fee', { precision: 14, scale: 2 }),
+    /** How the SP is taxed (business 22.2). `STANDARD` is reserved: nothing sets it in the MVP. */
+    taxRegime: text('tax_regime').notNull().default('SMALL_LUMP_SUM'),
+    /** The day YTD collected income first passed the limit this year; null while SMALL (business 2.2, `OVER_LIMIT`). */
+    overLimitSince: date('over_limit_since', { mode: 'string' }),
   },
   // A constraint, not an index: the composite FKs below are created in the same migration step as the tables.
   (t) => [
@@ -64,7 +68,26 @@ export const sp = pgTable(
     // R-5.3: one JIB per firm.
     uniqueIndex('sp_firm_jib_uq').on(t.firmId, t.jib).where(sql`jib IS NOT NULL`),
     check('sp_status_chk', sql`status IN ('DRAFT','ACTIVE','PAUSED','CLOSED','ENDED')`),
+    check('sp_tax_regime_chk', sql`tax_regime IN ('SMALL_LUMP_SUM','STANDARD')`),
     check('sp_activity_type_chk', sql`activity_type IS NULL OR activity_type IN ('PRIMARY','SUPPLEMENTARY','ADDITIONAL')`),
+  ],
+);
+
+/** The tax regime an SP was in, with dates (business 22.2 item 5). The open row (`valid_to` null) is the current regime. */
+export const spRegimePeriod = pgTable(
+  'sp_regime_period',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    taxRegime: text('tax_regime').notNull(),
+    validFrom: date('valid_from', { mode: 'string' }).notNull(),
+    validTo: date('valid_to', { mode: 'string' }),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    uniqueIndex('sp_regime_period_from_uq').on(t.spId, t.validFrom),
+    check('sp_regime_period_regime_chk', sql`tax_regime IN ('SMALL_LUMP_SUM','STANDARD')`),
   ],
 );
 

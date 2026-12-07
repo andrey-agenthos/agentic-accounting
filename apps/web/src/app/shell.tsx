@@ -1,7 +1,8 @@
 import type { Me } from '@sp/contracts';
+import { formatDate } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
-import { Button, Combobox, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
+import { Banner, Button, Combobox, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import { LogOut, Menu, Moon, MoreHorizontal, Sun } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,6 +45,19 @@ function useCurrentSp(): SwitcherSp | undefined {
     }
   }
   return sps.find((s) => s.id === id) ?? sps[0];
+}
+
+/** The red banner of an SP over the limit, on every screen of that SP (business 22.2). Firm-wide screens have none. */
+function OverLimitBanner({ sp }: { sp: SwitcherSp | undefined }) {
+  const t = useT();
+  const spPath = useRouterState({ select: (s) => s.location.pathname.startsWith('/sp/') });
+  const spUser = useMe()?.active?.role === 'SP_USER';
+  if (!sp?.over_limit_since || !(spPath || spUser)) return null;
+  return (
+    <Banner tone="danger" action={<Link to="/sp/$spId/over-limit" params={{ spId: sp.id }}>{t('over_limit.banner_link')}</Link>}>
+      {t('over_limit.banner', { date: formatDate(sp.over_limit_since) })}
+    </Banner>
+  );
 }
 
 function useActiveSegment() {
@@ -188,6 +202,7 @@ export function Shell() {
           <UserRow />
         </aside>
         <main className="flex min-w-0 flex-1 flex-col">
+          <OverLimitBanner sp={sp} />
           <Outlet />
         </main>
       </div>
@@ -209,6 +224,7 @@ export function Shell() {
         <Prefs />
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
+        <OverLimitBanner sp={sp} />
         <Outlet />
       </main>
       <nav className="flex flex-none border-t border-line bg-surface pb-[var(--safe-bottom)]" aria-label={t('nav.menu')}>

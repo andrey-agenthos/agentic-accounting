@@ -3,7 +3,7 @@ import { READINESS, type OverviewRow } from '@sp/contracts';
 import type { ListDefinition } from '@sp/ui';
 
 const tones = {
-  READY: 'success', ALREADY_SENT: 'sent', NO_EMAIL: 'danger', MISSING_STATEMENT: 'danger', OPEN_QUESTIONS: 'warning', MISSING_DATA: 'warning', NOTHING_TO_PAY: 'neutral',
+  OVER_LIMIT: 'danger', READY: 'success', ALREADY_SENT: 'sent', NO_EMAIL: 'danger', MISSING_STATEMENT: 'danger', OPEN_QUESTIONS: 'warning', MISSING_DATA: 'warning', NOTHING_TO_PAY: 'neutral',
 } as const;
 const readinessOpts = READINESS.map((v) => ({ value: v, label: `readiness.${v}` as 'readiness.READY' }));
 

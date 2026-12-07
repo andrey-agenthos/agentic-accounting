@@ -192,7 +192,7 @@ export class EmailRunService {
     let n = 0;
     for (const f of firms) {
       const open = await this.db.runInScope({ firmId: f.id, actor: { type: 'system', id: null } }, async (tx) =>
-        (await this.overviewRepo.rows(tx, { month, allowOpenMonth: false })).filter((r) => r.readiness !== 'ALREADY_SENT' && r.readiness !== 'NOTHING_TO_PAY').length);
+        (await this.overviewRepo.rows(tx, { month, allowOpenMonth: false })).filter((r) => r.readiness !== 'ALREADY_SENT' && r.readiness !== 'NOTHING_TO_PAY' && r.readiness !== 'OVER_LIMIT').length);
       if (open > 0) {
         await this.notifications.emit({ firmId: f.id, type: 'obligations_email_not_sent', dedupeKey: `email_not_sent:${month}`, params: { month, count: open }, actionUrl: `/email-run?month=${month}` });
         n++;
