@@ -35,7 +35,7 @@ export const TeamInviteSchema = z.object({ email: z.email(msg('customer_form.err
 
 export const teamList = defineOperation({
   name: 'team.list', method: 'GET', path: '/firm/team', scope: 'firm', permission: 'team:manage',
-  output: z.object({ rows: z.array(TeamRowSchema) }), read: true, errors: ['FORBIDDEN'],
+  output: z.object({ rows: z.array(TeamRowSchema) }), read: true, errors: ['FORBIDDEN'], mcp: { expose: true },
 });
 export const teamInvite = defineOperation({
   name: 'team.invite', method: 'POST', path: '/firm/team/invitations', scope: 'firm', permission: 'team:manage',
