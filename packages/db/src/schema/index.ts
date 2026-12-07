@@ -5,3 +5,7 @@ export * from './customer';
 export * from './audit';
 export * from './invoice';
 export * from './statements';
+export * from './matching';
+export * from './ledger';
+export * from './documents';
+export * from './notifications';

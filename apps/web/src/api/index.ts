@@ -6,7 +6,7 @@ import {
 import type { z } from 'zod';
 import type { InvoiceCreateSchema } from '@sp/contracts';
 import {
-  invoicesOf, overviewRows, spById,
+  overviewRows,
   type OverviewRow,
 } from '@/mock/data';
 import { runList } from './local-list';
@@ -29,8 +29,6 @@ export async function listOverview(input: ListInput): Promise<ListOutput<Overvie
 }
 
 export const getOverviewRow = (id: string) => overviewRows().find((r) => r.id === id);
-/** Mock lookup kept for the statements screen, which still matches against mocked invoices (slice 12). */
-export const getInvoice = (spId: string, id: string) => invoicesOf(spId).find((r) => r.id === id);
 export * from './customers';
 /* ---------------- invoices: the API (business slice 17) ---------------- */
 type InvoiceInput = z.input<typeof InvoiceCreateSchema>;
@@ -42,8 +40,8 @@ export const saveInvoice = (spId: string, input: InvoiceInput, opts: { id?: stri
     : api.call(invoicesCreate, { params: { spId }, body: input });
 export const setInvoiceStatus = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, status: ManualStatus, reason?: string): Promise<InvoiceDetail> =>
   api.call(invoicesSetStatus, { params: { spId, id: inv.id }, body: { status, ...(reason ? { reason } : {}), expected_version: inv.version } });
-export const recordInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, paidOn: string, amount?: string): Promise<InvoiceDetail> =>
-  api.call(invoicesRecordPayment, { params: { spId, id: inv.id }, body: { paid_on: paidOn, ...(amount ? { amount } : {}), expected_version: inv.version } });
+export const recordInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, paidOn: string, amount?: string, addToBook = true): Promise<InvoiceDetail> =>
+  api.call(invoicesRecordPayment, { params: { spId, id: inv.id }, body: { paid_on: paidOn, ...(amount ? { amount } : {}), add_to_book: addToBook, expected_version: inv.version } });
 export const deleteInvoicePayment = (spId: string, id: string, paymentId: string): Promise<InvoiceDetail> =>
   api.call(invoicesDeletePayment, { params: { spId, id, paymentId } });
 export const deleteInvoice = (spId: string, id: string) => api.call(invoicesDelete, { params: { spId, id } });
@@ -55,3 +53,6 @@ export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]>
 export * from './team';
 export * from './sps';
 export * from './statements';
+export * from './matching';
+export * from './ledger';
+export * from './documents';

@@ -1,0 +1,139 @@
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import type { DocumentFailure, DocumentKind, DocumentMime, Extraction } from '@sp/contracts';
+import { schema, sql, eq, type Database } from '@sp/db';
+import { addMoney, compareMoney } from '@sp/domain';
+import type { Env } from '../env';
+import { DATABASE, ENV } from '../platform/tokens';
+import { EVENT_HUB, STORAGE, type EventHub, type Storage } from '../statements/ports';
+import { CreditsService } from './credits.service';
+import { OCR_PROVIDER, type OcrProvider, type OcrResult } from './ports';
+
+type Claimed = { id: string; firmId: string; spId: string; kind: DocumentKind; fileName: string; storageKey: string; mime: DocumentMime };
+const STUCK_AFTER_SECONDS = 300;
+/** `±0.01`: the sum of the lines must equal the total (business 9.4). */
+const SUM_TOLERANCE = '0.01';
+const LOW_CONFIDENCE = 0.8;
+
+/**
+ * The scan pipeline (tech spec 05 §5.1 `vorxos` queue): picks up SCANNING documents, calls the OCR provider, stores the
+ * normalized extraction or refunds the credits (business 9.3.3). The durable queue is the `document` table itself, so
+ * a restart loses nothing; the same class runs in `apps/worker` later. Works across firms as the system role and sets
+ * the RLS context per document.
+ */
+@Injectable()
+export class DocumentProcessor implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger('DocumentProcessor');
+  private timer: NodeJS.Timeout | undefined;
+  private running = false;
+  private again = false;
+
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(OCR_PROVIDER) private readonly provider: OcrProvider,
+    @Inject(EVENT_HUB) private readonly hub: EventHub,
+    @Inject(CreditsService) private readonly credits: CreditsService,
+  ) {}
+
+  /** In tests the queue is driven by calling `drain()`; elsewhere a timer runs it when this process is the worker. */
+  private get auto(): boolean {
+    return this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL;
+  }
+  onModuleInit(): void {
+    if (this.auto) this.timer = setInterval(() => void this.drain(), 3000).unref();
+  }
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+  kick(): void {
+    if (this.auto) setImmediate(() => void this.drain());
+  }
+
+  /** Processes everything waiting; never overlaps itself. Returns how many documents finished (either way). */
+  async drain(): Promise<number> {
+    if (this.running) { this.again = true; return 0; }
+    this.running = true;
+    let done = 0;
+    try {
+      do {
+        this.again = false;
+        for (const doc of await this.claim()) { await this.process(doc); done++; }
+      } while (this.again);
+    } catch (err) {
+      this.log.error(err instanceof Error ? err.stack : String(err));
+    } finally {
+      this.running = false;
+    }
+    return done;
+  }
+
+  private claim(): Promise<Claimed[]> {
+    return this.db.runCrossFirm('document queue: claim scans for the OCR provider', async (tx) => {
+      const r = await tx.execute(sql`
+        UPDATE document SET provider_job_id = 'claimed:' || gen_random_uuid()::text, updated_at = now()
+        WHERE id IN (
+          SELECT id FROM document WHERE status = 'SCANNING'
+            AND (provider_job_id IS NULL OR updated_at < now() - ${`${STUCK_AFTER_SECONDS} seconds`}::interval)
+          ORDER BY scanned_at, id LIMIT 20 FOR UPDATE SKIP LOCKED)
+        RETURNING id, firm_id AS "firmId", sp_id AS "spId", kind, file_name AS "fileName", storage_key AS "storageKey", mime`);
+      return r.rows as Claimed[];
+    });
+  }
+
+  private scoped<T>(firmId: string, fn: Parameters<Database['runInScope']>[1] extends (tx: infer Tx) => Promise<unknown> ? (tx: Tx) => Promise<T> : never): Promise<T> {
+    return this.db.runInScope({ firmId, actor: { type: 'system', id: null } }, fn as never) as Promise<T>;
+  }
+
+  private async process(doc: Claimed): Promise<void> {
+    try {
+      const bytes = await this.storage.read(doc.storageKey);
+      if (!bytes) return await this.fail(doc, 'FILE_CORRUPTED');
+      const job = await this.provider.extract({ kind: doc.kind, fileName: doc.fileName, mime: doc.mime, bytes, idempotencyKey: `${doc.spId}:${doc.id}` });
+      if (job.status === 'FAILED') return await this.fail(doc, job.reason);
+      if (job.result.detected_kind !== doc.kind) return await this.fail(doc, 'WRONG_DOCUMENT_TYPE');
+      // "No usable data (no amount or total)" refunds like a provider failure (business 9.3.3).
+      if (!job.result.fields.total) return await this.fail(doc, 'NO_CONTENT');
+      await this.succeed(doc, this.normalize(job.result));
+    } catch (err) {
+      this.log.warn(`scan of document ${doc.id} failed: ${err instanceof Error ? err.message : String(err)}`);
+      await this.fail(doc, 'INTERNAL');
+    }
+  }
+
+  private normalize(r: OcrResult): Extraction {
+    const warnings: Extraction['warnings'] = [];
+    const total = r.fields.total!;
+    if (r.lines.length > 0) {
+      const sum = r.lines.reduce((s, l) => addMoney(s, l.amount), '0.00');
+      const diff = addMoney(sum, `-${total}`.replace('--', ''));
+      const abs = diff.startsWith('-') ? diff.slice(1) : diff;
+      // The total wins; the review form shows the warning (business 9.4).
+      if (compareMoney(abs, SUM_TOLERANCE) > 0) warnings.push({ code: 'LINES_TOTAL_MISMATCH', detail: `${sum} / ${total}` });
+    }
+    if ((r.confidence['total'] ?? 1) < LOW_CONFIDENCE) warnings.push({ code: 'LOW_CONFIDENCE', detail: 'total' });
+    return { fields: r.fields, confidence: r.confidence, lines: r.lines, warnings };
+  }
+
+  private async succeed(doc: Claimed, extraction: Extraction): Promise<void> {
+    await this.scoped(doc.firmId, async (tx) => {
+      await tx.update(schema.document).set({ status: 'EXTRACTED', extraction, providerJobId: null, version: sql`${schema.document.version} + 1`, updatedAt: new Date() })
+        .where(eq(schema.document.id, doc.id));
+    });
+    this.publish(doc, 'EXTRACTED');
+  }
+
+  /** Refund and FAILED in one transaction: AC-9.2 (SCAN −2, REFUND +2). */
+  private async fail(doc: Pick<Claimed, 'id' | 'firmId' | 'spId'>, reason: DocumentFailure): Promise<void> {
+    await this.scoped(doc.firmId, async (tx) => {
+      await this.credits.refund(tx, doc.firmId, doc.id);
+      await tx.update(schema.document).set({ status: 'FAILED', failureReason: reason, providerJobId: null, version: sql`${schema.document.version} + 1`, updatedAt: new Date() })
+        .where(eq(schema.document.id, doc.id));
+    });
+    this.publish(doc, 'FAILED');
+  }
+
+  private publish(doc: { id: string; firmId: string; spId: string }, status: string): void {
+    this.hub.publish({ firmId: doc.firmId, spId: doc.spId }, { type: 'document', entity: 'document', id: doc.id, status });
+  }
+}

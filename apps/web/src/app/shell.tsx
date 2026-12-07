@@ -9,6 +9,7 @@ import { signOut } from '@/api/auth';
 import { useState } from 'react';
 import { listSwitcherSps, type SwitcherSp } from '@/api';
 import { useQuery } from '@tanstack/react-query';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, type NavItem } from './nav';
 import { useTheme } from './theme';
 
@@ -163,6 +164,7 @@ function UserRow() {
         <div className="truncate text-[13px] font-medium">{name}</div>
         <div className="truncate text-[11.5px] text-fg-faint">{me?.active ? t(`role.${me.active.role}` as MessageKey) : ''}</div>
       </div>
+      <NotificationBell />
       <Prefs />
     </div>
   );
@@ -201,6 +203,7 @@ export function Shell() {
           <div className="truncate text-[14px] font-semibold">{current ? t(current.label) : t('app.name')}</div>
           {current?.to === 'sp' ? <div className="truncate text-[11.5px] text-fg-faint">{sp?.name}</div> : <div className="truncate text-[11.5px] text-fg-faint">{t('app.firm')}</div>}
         </div>
+        <NotificationBell />
         <Prefs />
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
