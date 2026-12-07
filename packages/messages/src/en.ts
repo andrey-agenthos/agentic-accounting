@@ -487,6 +487,8 @@ export const en: Record<keyof typeof ba, string> = {
   "login.password": "Password",
   "login.submit": "Sign in",
   "login.sign_out": "Sign out",
+  "login.hero_title": "Bookkeeping without paper, in one place.",
+  "login.hero_text": "Your entrepreneurs' invoices, statements and customers, always up to date and ready for the monthly review.",
   "dashboard.title": "Dashboard",
   "dashboard.subtitle": "Overview for December 2026",
   "dashboard.income_ytd": "Income year to date",
