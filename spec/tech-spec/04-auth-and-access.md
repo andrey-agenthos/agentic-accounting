@@ -55,3 +55,19 @@ Every denial returns 403 `FORBIDDEN` (or 404 for cross-firm ids so existence is 
 ## 4.7 Service accounts and webhooks
 - Provider webhooks (Stripe, Resend, VorxOS) are verified by signature, run as a `system` actor, are idempotent on the provider event id, and write audit events.
 - Workers act as `system` with the firm and SP id of the job payload; they enter `runInScope` with those ids.
+
+## 4.8 Owner sign-up, email OTP and Google (decided 2026-12-07)
+Business 05 §5.1 is the product view; this is the design.
+- **Sign-up is our own operation** (`auth.sign_up`, public, Turnstile-protected, rate limited per IP and email). It calls Better Auth in-process; `emailAndPassword.disableSignUp` stays `true` for Better Auth's own routes, which are still not mounted. Only this operation, invitation acceptance and the Google callback create users.
+- **Username:** Better Auth `username` plugin (column `username` + `display_username`, unique, normalised to lower case, 3 to 30 characters of `a-z0-9._`). Sign-in takes `identifier` (email or username) and password. Invited users get a username generated from their email and may change it in settings.
+- **Email verification by OTP:** Better Auth `emailOTP` plugin with `otpLength: 6`, `expiresIn: 600`, `allowedAttempts: 5`, `storeOTP: 'hashed'`, `sendVerificationOnSignUp: true`. Operations `auth.verify_email` (email + code) and `auth.resend_code` (60 s cooldown, 5 per hour per email, Turnstile). The mail goes through the `EmailTransport` port after commit. `requireEmailVerification` is on: an unverified user cannot sign in, and a correct code creates the session. Codes are compared in constant time and a wrong attempt is audited with the IP.
+- **Unverified cleanup:** a repeatable BullMQ job deletes users with `email_verified = false` older than 24 h that own nothing. Signing up again with an address that has an unverified account replaces that account (new password, new code) instead of failing.
+- **Google:** Better Auth `socialProviders.google`, scopes `openid email profile`. Account linking is on with `trustedProviders: ['google']` and links only on a **verified** provider email. Behaviour by case:
+  - unknown email from the **sign-up** page: create user (email verified, no password, username generated), then wizard;
+  - unknown email from the **sign-in** page: no user is created, the page says there is no account and links to sign-up;
+  - existing user with the same email: link and sign in;
+  - invited but not yet accepted email: sign in goes to the invitation (Google does not bypass acceptance).
+  Terms acceptance is recorded on sign-up before the redirect to Google (the button is disabled until ticked). No other providers in the MVP.
+- **Firm creation moves out of sign-up:** `user` exists without any `firm_member`. `firm.create` (wizard step 1) inserts `firm` and `firm_member(role OWNER, status ACTIVE)` and the trial row in one transaction. `GET /me` returns `{ user, active: null, pending_invitations }` for a user with no context, and the web app routes that to the wizard (or the invitation) instead of the current "context required" message.
+- **Rate limits and audit:** sign-up, resend and verify share the rules in 4.4; every step writes an audit event (`auth.signed_up`, `auth.email_verified`, `auth.google_linked`, `firm.created`).
+

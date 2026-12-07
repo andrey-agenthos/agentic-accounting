@@ -2,14 +2,34 @@
 
 > Depends on: 01, 02, 03. Feeds: everything else.
 
-## 5.1 Firm registration (self-service, the only public sign-up)
-Form: first name, last name, email, password (min `auth.password_min` = 10, with a strength meter), firm name, firm JIB (13 digits), firm city, phone, terms acceptance (required), marketing consent (optional). Google sign-in is optional (terms are still required). A captcha protects sign-up, login, password reset and resend (decided Q-AU-01): **Google reCAPTCHA** (v3, score-based) while its free tier covers the volume, else **hCaptcha**. Both sit behind one `CaptchaProvider` interface selected by config `auth.captcha.provider` (`recaptcha` | `hcaptcha` | `none`), so switching is a config change.
-Email verification is required before first use. After verification: a short wizard:
-1. Firm data: name, JIB, address, municipality, email for SPs (the reply-to of obligation emails), phone, logo, **fee-receiving bank account(s)** (used for service-fee slips and fee detection, 12.3.5).
-2. Default service fee (optional): an amount per month (BAM). It prefills new SPs.
-3. Invite team members (optional; skippable).
-4. Add the first SP (→ 5.3) or import several (→ 5.4).
-The trial starts at registration (slice 19).
+## 5.1 Owner registration and firm onboarding (self-service, the only public sign-up)
+Registration is split in two so the first screen stays short: **create the account** (5.1.1), **verify the email** (5.1.2), and only then **set up the firm** in a wizard (5.1.3). Nothing about the firm is asked before the email is verified. Decided 2026-12-07.
+
+### 5.1.1 Sign-up (account only)
+- Fields: **first name, last name, email, username, password.** Nothing else. Password min `auth.password_min` = 10 with a strength meter. Username: 3 to 30 characters, lower-case letters, digits, `.` and `_`, unique across the platform; shown as a hint, checked as the user types.
+- One required checkbox under the button: acceptance of the terms and privacy notice. It is a legal consent, not a field; the date and version accepted are stored on the user.
+- **"Sign up with Google"** is the alternative to the form (it needs the terms checkbox ticked first). Google supplies first name, last name and a verified email; the username is generated from the email (editable later in settings) and no password is set (the user can add one in settings).
+- A captcha (Cloudflare Turnstile, decided Q-AU-01) protects sign-up and code resend. The previous reCAPTCHA/hCaptcha text is retired.
+- Marketing consent, phone, firm name, JIB, city and everything else move to the wizard (5.1.3) or to settings.
+- Sign-in accepts **email or username** plus the password (or Google).
+
+### 5.1.2 Email verification: a 6-digit code, not a link
+- After the form is submitted the account exists but is **unverified** and has no session. The email contains a **6-digit code** and the screen asks for it ("Unesite kod koji smo poslali na ...").
+- The code is valid 10 minutes, allows 5 wrong attempts (then a new code is needed), can be resent after 60 seconds (max 5 sends per hour), and only the newest code works. A correct code verifies the email, signs the user in and opens the wizard.
+- The user can change the email on that screen if they mistyped it.
+- Google sign-up skips this step: the provider has already verified the address.
+- An unverified account that is never completed is deleted after 24 hours, and the email and username become free again.
+- Invitation links (5.2, 5.2a) stay links; an invited user's email is verified by the act of opening the invitation sent to it.
+
+### 5.1.3 Firm wizard (shown right after the first verified sign-in, and again until finished)
+A verified user who has no firm and no pending invitation always lands on the wizard; closing the browser resumes at the last step (`?step=N`, progress autosaved).
+1. **Firm:** name, JIB (13 digits), address, municipality, phone, email for SPs (the reply-to of obligation emails, prefilled with the account email), logo (optional), marketing consent (optional). **Saving this step creates the firm and the OWNER membership, and starts the trial.**
+2. **Fees:** fee-receiving bank account(s) (used for service-fee slips and fee detection, 12.3.5) and an optional default monthly service fee in BAM, which prefills new SPs.
+3. **Team:** invite members (optional, skippable).
+4. **First SP:** add one (5.3) or import several (5.4), skippable. Finishing lands on the overview.
+- The trial starts when the firm is created in step 1, not when the account is created (slice 19).
+- If the email already has a pending invitation, the wizard first offers "Prihvati pozivnicu" for it; a person can accept an invitation to someone else's firm and later also create their own.
+- A JIB already used by another firm is warned about without revealing which firm (as in 5.3).
 
 ## 5.2 Team
 - Invite by email: role OWNER or ACCOUNTANT. The invite link is valid `auth.invite_days` = 14 days and can be resent or revoked.

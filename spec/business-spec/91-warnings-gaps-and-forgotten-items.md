@@ -53,5 +53,5 @@
 2. **Reference data:** the cleaned activity-code table (03) and the cleaned RS municipality list (02.7), both exported from the current app and reviewed by the accountant.
 3. **Official form layouts and XML specs** from Poreska uprava RS: 1007 XML, Obrazac 1011, the annual return (10, 15.5). Golden files that the portal accepted, for the 1002 and 1007 XML tests.
 4. **Payment-slip QR format:** tested in at least 3 RS banks' mobile apps before `slip.qr.enabled` is turned on (10.3).
-5. **Accounts and keys:** the new VorxOS account and API key, a Resend domain with SPF/DKIM/DMARC, Stripe, and reCAPTCHA (or hCaptcha).
+5. **Accounts and keys:** the new VorxOS account and API key, a Resend domain with SPF/DKIM/DMARC, Stripe, and a Cloudflare Turnstile site (Q-AU-01) and a Google OAuth client for sign-in.
 6. **Behaviour that changes from the current app on purpose** (do not "fix" it back): a mid-month activity change splits the month by days (the current app applies it to the whole month), due dates move to the next working day, there is a price per active SP, and the merchant dictionary can auto-apply.

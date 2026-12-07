@@ -48,6 +48,8 @@
 | Q-T-04 | Does billing count SP-user seats? | No: price is per active SP, unlimited seats (business Q-BI-01) |
 | Q-T-10 | PDF/XML official form layouts and slips QR format | Fetched at build time (business 91); golden-file tests added when obtained |
 | Q-T-11 | Passkeys | Later; model already supports them |
+| Q-T-12 | Do invited accountants and SP users also choose a username? | No: generated from the email, editable in settings; sign-in accepts email or username for everyone |
+| Q-T-13 | Should an existing-email sign-up reveal that the account exists? | Yes (clear message plus a sign-in link), protected by Turnstile and rate limits; the alternative is a neutral "check your email" message |
 
 ## 90.4 Defaults assumed (not interviewed; change before the first slice uses them)
 Node 24, pnpm 10, TypeScript 6, ESLint 10, Vitest 5, Prettier (single quotes, width 100) · UUIDv7 ids · Turnstile for captcha · Sentry for errors · pino logs · k6 for load tests · `file-type` for sniffing · dnd-kit for column reordering · sonner for toasts · react-day-picker for dates · Postgres hash-chained audit table · BullMQ repeatable jobs for schedules · SSE heartbeat 25 s · ZAP baseline on staging weekly · TanStack Router `autoCodeSplitting`.

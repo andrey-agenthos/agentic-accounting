@@ -21,7 +21,7 @@
 | DB | PostgreSQL 17 on Railway, extensions `pg_trgm`, `unaccent`, `citext`, `btree_gin`, `pgcrypto` | |
 | ORM | `drizzle-orm` + `drizzle-kit`, migrations reviewed and committed | |
 | Cache / queues | Redis + BullMQ (`ioredis`) | Redis never holds source-of-truth data |
-| Auth | Better Auth (Drizzle adapter, TOTP plugin) + own OAuth 2.1 layer for MCP | |
+| Auth | Better Auth (Drizzle adapter; TOTP, username, emailOTP plugins; Google provider) + own OAuth 2.1 layer for MCP | |
 | Email | Resend via `EmailTransport` port, React Email templates | |
 | PDF | `@react-pdf/renderer` (worker), `pdf-lib` only to merge or stamp | |
 | XML | `fast-xml-builder` + `fast-xml-validator` for forms XML | Layouts from the tax authority's specification |
