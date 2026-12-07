@@ -1,35 +1,57 @@
 # Build status
 
-Single tracking file for how complete the app is. Updated after every merge or change in state (by Claude, at the end of each step). Status words: **Done**, **In progress**, **Partial**, **Not started**.
+Single tracking file for how complete the app is. Updated after every merge or change in state (by Claude, at the end of each step).
+
+## Status rules
+
+**Done** means finished for real: built, tested, no mock, stub or fake anywhere in its path, and its screens checked in a browser. Nothing else may be called Done.
+
+Anything with a gap gets a status plus tags saying exactly what is missing:
+
+| Status | Meaning |
+|---|---|
+| **Built** | code and tests exist, but at least one tag below applies |
+| **In progress** | a session is working on it now |
+| **Not started** | no code |
+
+| Tag | Meaning |
+|---|---|
+| `/stub` | a stand-in replaces a real service or adapter (for example the fake statement parser) |
+| `/mock` | mock or sample data on a real path |
+| `/UI-unchecked` | screens never opened in a browser, or mobile layout not checked |
+| `/own-layout` | our own layout where an official one is required |
+| `/draft-config` | config values awaiting accountant sign-off |
+| `/untested-web` | web code without tests |
+
+Today every screen is `/UI-unchecked` and web has no tests, so nothing with a screen can be Done yet.
 
 - Last updated: 2026-12-07
 - Integration branch: `claude/parallel-session-workflow-a06a9c` (not yet merged to `main`)
 - Health of the integration branch: typecheck 8/8 packages green. Tests: domain 60, contracts 8, db 8, api 246 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
-- Not verified anywhere: no screen has been opened in a browser.
 
 ## 1. Business slices
 
 | # | Slice | Spec | Status | Notes |
 |---|---|---|---|---|
-| 1 | Auth, sign-in, firm + SP onboarding, team, invitations | business 01, 05; tech 04 | Done | |
-| 2 | Customers | 16 | Done | |
-| 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Done | |
+| 1 | Auth, sign-in, firm + SP onboarding, team, invitations | business 01, 05; tech 04 | Built | `/UI-unchecked` `/untested-web`; no captcha or rate limits yet (secops) |
+| 2 | Customers | 16 | Built | `/UI-unchecked` `/untested-web` |
+| 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Built | `/UI-unchecked` `/untested-web` |
 | 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | In progress | session `invoices2-slice`, migration 0011 |
-| 5 | Bank statements | 11 | Done | fake parser |
-| 6 | Matching and review queue | 12.1-12.5 | Done | AI adapter is a stub |
-| 7 | Income book | 13 | Done | |
-| 8 | Expenses and categories | 14 | Done | |
-| 9 | Taxes and contributions | 15 | Done | draft rates need accountant sign-off (Q-RS-05) |
-| 10 | Forms 1002 and 1007 (XML, PDF) | 10 | Partial | own layout; official layouts and QR slips missing (Q-T-10) |
+| 5 | Bank statements | 11 | Built | `/stub` fake VorxOS parser, local/memory storage instead of R2; `/UI-unchecked` |
+| 6 | Matching and review queue | 12.1-12.5 | Built | `/stub` AI adapter (no Anthropic call); `/UI-unchecked` |
+| 7 | Income book | 13 | Built | `/UI-unchecked` (pay-dialog toggle and mobile view never checked) |
+| 8 | Expenses and categories | 14 | Built | `/UI-unchecked` |
+| 9 | Taxes and contributions | 15 | Built | `/draft-config` rates and salaries (Q-RS-05); `/UI-unchecked` |
+| 10 | Forms 1002 and 1007 (XML, PDF) | 10 | Built | `/own-layout` official layouts and QR slips missing (Q-T-10); `/UI-unchecked` |
 | 11 | Annual return, form 1011 | 10, 15 | Not started | needs official layouts |
-| 12 | Document upload, OCR, credits | 09 | Done | stub storage and OCR |
-| 13 | Notifications | 18 | Done | |
-| 14 | Obligations, monthly email run, service fee | 08 | Done | bound to the real tax calculator |
-| 15 | Accountant overview and SP dashboard | 06, 07 | Done | on the real API |
-| 16 | Settings, billing, export, deletion | 19 | Done | stub payment provider |
-| 17 | Calculators | 20 | Done | |
-| 18 | Over-100k placeholder | 22 | In progress | tax stop done; rest in session `overlimit-slice`, migration 0012 |
-| 19 | Read-only MCP server | tech T-03/T-04 | Done | tools generated from `mcp: { expose: true }` reads |
+| 12 | Document upload, OCR, credits | 09 | Built | `/stub` storage (no R2) and OCR (no VorxOS); `/UI-unchecked` |
+| 13 | Notifications | 18 | Built | `/stub` email transport in dev (no Resend); `/UI-unchecked` |
+| 14 | Obligations, monthly email run, service fee | 08 | Built | `/stub` in-process jobs instead of BullMQ/Redis, dev email transport; `/draft-config`; `/UI-unchecked` |
+| 15 | Accountant overview and SP dashboard | 06, 07 | Built | on the real API; `/mock` may remain in `apps/web/src/mock` for other screens; `/UI-unchecked` |
+| 16 | Settings, billing, export, deletion | 19 | Built | `/stub` payment provider; `/UI-unchecked` |
+| 17 | Calculators | 20 | Built | `/draft-config`; `/UI-unchecked` |
+| 18 | Over-100k placeholder | 22 | In progress | tax stop built; the rest in session `overlimit-slice`, migration 0012 |
+| 19 | Read-only MCP server | tech T-03/T-04 | Built | tools generated from `mcp: { expose: true }` reads; per-tool output not tested |
 
 ## 2. Platform, quality and operations
 
@@ -42,7 +64,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | Browser check of all screens, mobile layouts | tech 11 | Not started | |
 | Web tests; vitest in `messages`, `ui`, `api-client` | tech 10 | Not started | |
 | Backups, PITR, restore drill | tech 90.5 | Not started | covered by runbook in `secops-slice` |
-| Accountant sign-off of config values | Q-RS-05 | Open | |
+| Accountant sign-off of config values | Q-RS-05 | Open | blocks removing `/draft-config` |
 | Open product questions Q-T-01 to Q-T-13 | tech 90.3 | Open | built on stated defaults |
 
 ## 3. Database migrations
@@ -78,3 +100,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Second wave merged: taxes, settings/calculators, obligations; obligations rewired to the real tax calculator |
 | 2026-12-07 | Gap review: invoices part 2 partly built, over-100k mostly missing, security/ops not started; third wave started |
 | 2026-12-07 | `STATUS.md` created |
+| 2026-12-07 | Status rules tightened: Done only when no stub/mock and verified; every slice re-graded to Built with tags |
