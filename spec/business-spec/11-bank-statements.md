@@ -10,6 +10,7 @@
 
 ## 11.2 Upload
 - Who: an accountant or the SP user in the SP's workspace, or (accountant only) in bulk from the firm level ("Učitaj izvode", where the system assigns each file to an SP by the account number in the header; unknown accounts go to an "Unassigned statements" tray where the accountant picks the SP once, and the account is remembered).
+- **By email (slice 25):** statements forwarded or sent by the bank to the firm address are parsed by VorxOS and attributed to the SP by account number, with the same Unassigned tray for unknown accounts.
 - Formats: PDF only (current). Max files per upload `stmt.max_files` = 10. Max size `stmt.max_file_mb` = 25.
 - **Upload path (changed 2026-12-07; the earlier draft uploaded straight to the provider):** the browser uploads the PDF to **our own private storage** (short-lived presigned URL). Our copy is the copy of record (kept `retention.years`), and it passes type sniffing, size limits and the `UploadScanner` hook (23.1) before anything else. A server-side worker then creates the provider job (`document_type = BANK_STATEMENT`) from a short-lived signed link to our file, with an idempotency key `{sp_id}:{upload ids}`. The user never sees the difference, except that the queue position (below) is ours.
 - Identical content (same file hash) for the same SP is detected before any credit is spent (see AC-9.5).

@@ -10,6 +10,8 @@
 | `SUPPLIER_BILL` (ulazna faktura / račun) | Troškovi → "Učitaj račun", or drag onto an expense | A `supplier_document`, matched to an outflow (12.3.3) or creating a manual (cash) expense |
 Accepted files: PDF, JPG, PNG, WebP, HEIC. Max `ocr.max_file_mb` = 10 MB. Max `ocr.max_files_per_batch` = 20.
 
+- **By email (slice 25):** invoices and bills sent to the firm address are scanned automatically (firm switch, Q-EM-01) and land as "Za potvrdu" with the same review form.
+
 ## 9.2 Credits
 - **Credit unit:** VorxOS credits are bought by the platform. The app keeps its own ledger of credits per **firm**: `credit_ledger(firm_id, at, delta, reason (PLAN_GRANT, PURCHASE, SCAN, REFUND, ADJUSTMENT), document_id, member_id)`.
 - Cost per scan: `ocr.cost.<kind>.<pages>` in credits, from config (seed: 1 credit for a 1-page document, +1 per additional page, max `ocr.max_pages` = 5 pages). Decided Q-OC-01: **1 credit = 1 page**. The real VorxOS cost per page is kept only in admin config to watch the margin.

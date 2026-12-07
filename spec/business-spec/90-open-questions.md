@@ -37,6 +37,7 @@
 | Q-RS-09 | No contributions during a pause; a partial month is prorated. | 2026-12-07 |
 | Q-TX-03 | Obrazac 1011 and the annual tax return are generated in the MVP (PDF + XML), with official layouts taken at build time (15.5). | 2026-12-07 |
 | Q-IN-02, Q-IN-03, Q-IN-05, Q-CU-01 | In the MVP: quantity/unit/unit price lines, DRAFT status, an optional fiscal receipt number, and a mandatory JIB for domestic companies. | 2026-12-07 |
+| Q-EM-00 | Documents may arrive by email: one private address per firm, verified senders, unverified mail held for approval, SP found from bank account / JIB, otherwise manual assignment. Email log kept 90 days (25). Receiving and parsing run in VorxOS. | 2026-12-07 |
 | Q-DS-02 | Each customer has its own document language and number/date format; default EN format for en, BA for ba. | 2026-12-07 |
 | Q-IN-06 | 2 PDF layouts + accent colour + logo. | 2026-12-07 |
 | Q-MA-05 | The bank date wins over a manual payment date, with a notification. | 2026-12-07 |
@@ -64,3 +65,11 @@
 | Q-T-06 | The matching engine is internal and in-house for the MVP, behind an interface so it can move into VorxOS later. | 2026-12-07 |
 | Q-T-07 | The UI key `ba` maps to BCP 47 `bs-Latn-BA`. | 2026-12-07 |
 | Q-T-08 | No platform-admin UI in the MVP: config, activity codes, holidays and packs change through versioned seed files and a CLI. | 2026-12-07 |
+
+## Open (email import, slice 25): build with the default
+| ID | Question | Default until answered |
+|---|---|---|
+| Q-EM-01 | Are emailed invoices and bills scanned automatically (credits spent without the 9.3 confirmation)? | Yes, with a firm switch to turn it off (25.7). Statements always parse. |
+| Q-EM-02 | Is email import in the MVP or the first release after it? | MVP. It is the preferred way in. It depends on VorxOS V-1 to V-9 (tech 12.6). |
+| Q-EM-03 | Does the address use VorxOS's domain (`in.vorxos.com`) or our own (`in.<app-domain>`)? | Our own domain (VorxOS V-10). Firms and their clients should not see a third-party name. |
+| Q-EM-04 | Per-SP addresses later (so banks can send straight to one SP)? | Not in the MVP; the model keeps it possible (R-25.2.4). |

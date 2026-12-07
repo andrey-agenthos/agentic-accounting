@@ -20,6 +20,7 @@
 | PDF | `@react-pdf/renderer` for every document, JetBrains Mono embedded |
 | Email | Resend behind an `EmailTransport` port, React Email templates, Postgres suppression list |
 | AI | Anthropic API direct behind a `MatchingAi` port (matching may move into VorxOS one day) |
+| Email import | VorxOS receives, checks, parses and routes (its R22 + R21); the app mirrors and owns the UI. One firm address. See 12 |
 | Billing | Stripe Billing (card) + bank-transfer invoices, per active SP |
 | Frontend | React 19 + React Compiler, Vite SPA, TanStack Router/Query/Table/Virtual, Zustand, RHF + Zod |
 | UI kit | shadcn/ui on Radix, Tailwind v4, lucide-react, cmdk |
@@ -44,6 +45,7 @@
 | 09 | [Design system foundations](09-design-system-foundations.md) | What is fixed now (type, figures, status tokens, primitives) and what the fresh design must deliver |
 | 10 | [Testing, CI, observability](10-testing-ci-observability.md) | Test pyramid, CI jobs, logging, definition of done |
 | 11 | [UI conventions (layout and design contract)](11-ui-conventions.md) | The approved prototype's layout, list page, table, filters, dialogs, phones; rules every screen must follow |
+| 12 | [Email import through VorxOS](12-email-import-via-vorxos.md) | Who owns what, firm/SP ↔ VorxOS mapping, flow, tables, operations, required VorxOS changes (V-1..V-10) |
 | 90 | [Open decisions and business-spec deltas](90-open-decisions-and-deltas.md) | Defaults assumed, changes to the business spec |
 
 ## Hard rules (summary; each is detailed in its file)
