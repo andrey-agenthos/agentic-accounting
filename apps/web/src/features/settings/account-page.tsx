@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { deleteAccount, exportAccount, fetchAccount, saveAccount, saveAccountPreferences } from '@/api';
 import { signOut } from '@/api/auth';
-import { Card, TabbedPage, downloadFile, errorText, trimOrNull, useErrorToast } from './common';
+import { Card, TabbedPage, downloadFile, fieldError, trimOrNull, useErrorToast } from './common';
 
 type Form = z.input<typeof AccountUpdateSchema>;
 
@@ -27,7 +27,7 @@ function ProfileCard({ account }: { account: Account }) {
     <form noValidate onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
       <Card title={t('account.profile')}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('account.name')} error={errorText(t, errors.name?.message)}><Input {...register('name')} /></Field>
+          <Field label={t('account.name')} error={fieldError(t, errors.name?.message)}><Input {...register('name')} /></Field>
           <Field label={t('account.email')} hint={t('account.email_hint')}><Input value={account.email} disabled readOnly /></Field>
           <Field label={t('account.phone')}><Input {...register('phone')} /></Field>
         </div>
