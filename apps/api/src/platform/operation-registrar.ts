@@ -8,6 +8,7 @@ import type { Env } from '../env';
 import { assertWritable } from '../billing/lockout';
 import { assertSpAccess, chooseContext, loadContexts } from './access';
 import type { AuthInstance } from './auth';
+import { registerHealth } from '../security/health';
 import { fieldErrorsOf, installErrorHandling } from './errors';
 import { OperationRegistry, type Binding, type PublicContext, type ScopedContext, type UserContext } from './operations';
 import { AUTH, DATABASE, ENV } from './tokens';
@@ -53,11 +54,7 @@ export class OperationRegistrar implements OnApplicationBootstrap {
       throw new Error(`Operation handlers out of sync with contracts. Missing: [${missing}] Unknown: [${extra}]`);
     }
     const app = this.host.httpAdapter.getInstance() as FastifyInstance;
-    app.get('/health', async () => ({ status: 'ok' }));
-    app.get('/ready', async () => {
-      await this.db.ping();
-      return { status: 'ready' };
-    });
+    registerHealth(app, this.db, this.env);
     const openapi = buildOpenApi(operations, { title: 'SP bookkeeping API', version: '0.1.0' });
     // Its own encapsulated scope: the envelope error and not-found handlers apply to /api only, next to Nest's defaults.
     void app.register(
@@ -84,7 +81,7 @@ export class OperationRegistrar implements OnApplicationBootstrap {
     this.checkOrigin(req);
     const headers = toHeaders(req);
     const cookies: string[] = [];
-    const base: PublicContext = { requestId: req.id, env: this.env, db: this.db, headers, setCookies: (c) => cookies.push(...c) };
+    const base: PublicContext = { requestId: req.id, env: this.env, db: this.db, headers, ip: req.ip, setCookies: (c) => cookies.push(...c) };
 
     const finish = (output: unknown) => {
       if (cookies.length > 0) void reply.header('set-cookie', cookies);
@@ -122,6 +119,8 @@ export class OperationRegistrar implements OnApplicationBootstrap {
     const parsedBody = body();
 
     const actor = { type: role === 'SP_USER' ? ('sp_user' as const) : ('member' as const), id: user.id };
+    req.firmId = active.firm_id;
+    req.log = req.log.child({ firm_id: active.firm_id, sp_id: spId ?? undefined, actor: actor.id });
     const after: Array<() => Promise<void>> = [];
     const output = await this.db.runInScope(
       { firmId: active.firm_id, spId: role === 'SP_USER' ? (active.sp_id ?? undefined) : undefined, actor },
@@ -133,6 +132,7 @@ export class OperationRegistrar implements OnApplicationBootstrap {
         return binding.handler(ctx as never, { params: parsedParams, body: parsedBody });
       },
     );
+    req.log.info({ operation: op.name }, 'operation handled');
     for (const fn of after) {
       await fn().catch((err: unknown) => req.log.error({ err }, 'after-commit task failed'));
     }

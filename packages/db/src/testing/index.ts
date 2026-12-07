@@ -10,6 +10,8 @@ export type TestDatabase = {
   adminUrl: string;
   ownerUrl: string;
   urls: { user: string; system: string; owner: string };
+  /** Runs a statement as the superuser: arranges what app roles may not do (for example tampering with the audit log). */
+  exec: (statement: string) => Promise<void>;
   stop: () => Promise<void>;
 };
 
@@ -28,6 +30,11 @@ export async function startTestDatabase(): Promise<TestDatabase> {
   const db = new Database({ url: urls.user, systemUrl: urls.system });
   return {
     db, adminUrl: container.getConnectionUri(), ownerUrl: urls.owner, urls,
+    exec: async (statement) => {
+      const c = new Client({ connectionString: container.getConnectionUri() });
+      await c.connect();
+      try { await c.query(statement); } finally { await c.end(); }
+    },
     stop: async () => { await db.close(); await container.stop(); },
   };
 }

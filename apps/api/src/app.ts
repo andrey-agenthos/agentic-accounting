@@ -5,16 +5,21 @@ import { randomUUID } from 'node:crypto';
 import { AppModule } from './app.module';
 import type { Env } from './env';
 import type { EmailTransport } from './platform/email';
+import { buildSecurity, installSecurityHooks, type SecurityServices } from './security/security';
+import { loggerOptions, requestLogController } from './security/logger';
 
 /** Builds the application (used by main.ts and by tests, which pass their own env). */
-export async function createApp(env: Env, overrides: { email?: EmailTransport } = {}): Promise<NestFastifyApplication> {
+export async function createApp(env: Env, overrides: { email?: EmailTransport; security?: Partial<Pick<SecurityServices, 'limiter' | 'captcha' | 'reporter'>>; logStream?: { write(msg: string): void } } = {}): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({
-    logger: env.LOG_LEVEL === 'silent' ? false : { level: env.LOG_LEVEL },
+    logger: loggerOptions(env, overrides.logStream),
+    logController: requestLogController(),
     genReqId: (req: { headers: Record<string, string | string[] | undefined> }) => (typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : randomUUID()),
     bodyLimit: 1_048_576,
     trustProxy: true,
   });
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, overrides), adapter, { logger: env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'] });
+  const security = buildSecurity(env, overrides.security);
+  installSecurityHooks(adapter.getInstance(), env, security);
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, { email: overrides.email, security }), adapter, { logger: env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'] });
   app.enableShutdownHooks();
   return app;
 }

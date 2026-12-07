@@ -16,6 +16,8 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { ObligationsModule } from './obligations/obligations.module';
 import { McpModule } from './mcp/mcp.module';
 import { PlatformModule } from './platform/platform.module';
+import { SecurityModule } from './security/security.module';
+import type { SecurityServices } from './security/security';
 import { ConfigModule } from './config/config.module';
 import { SettingsModule } from './settings/settings.module';
 import { BillingModule } from './billing/billing.module';
@@ -24,9 +26,9 @@ import { CalculatorsModule } from './calculators/calculators.module';
 
 @Module({})
 export class AppModule {
-  static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
+  static forRoot(env: Env, overrides: { email?: EmailTransport; security: SecurityServices }): DynamicModule {
     return { module: AppModule, imports: [
-        PlatformModule.forRoot(env, overrides), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule,
+        PlatformModule.forRoot(env, overrides), SecurityModule.forRoot(overrides.security), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule,
         DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
         SettingsModule, BillingModule, LifecycleModule, CalculatorsModule,
       ] };

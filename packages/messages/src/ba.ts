@@ -1,3 +1,4 @@
+import { baSecurity } from './ba.security';
 import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
 /* generated from the prototype key table; edit freely */
@@ -1123,4 +1124,5 @@ export const ba = {
   "rules.hits_detail": "{hits} pogodaka, {reversals} poništenih",
   ...baDocuments,
   ...baObligations,
+  ...baSecurity,
 } as const;

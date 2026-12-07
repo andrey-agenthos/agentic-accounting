@@ -1,3 +1,4 @@
+import { enSecurity } from './en.security';
 import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
 /* generated from the prototype key table; edit freely */
@@ -1125,4 +1126,5 @@ export const en: Record<keyof typeof ba, string> = {
   "rules.hits_detail": "{hits} hits, {reversals} reversed",
   ...enDocuments,
   ...enObligations,
+  ...enSecurity,
 };

@@ -29,3 +29,15 @@ claude mcp add --transport http sp http://localhost:3000/mcp --header "Authoriza
 
 Session tokens expire after 12 h idle; sign in again to get a new one. Inspect with
 `npx @modelcontextprotocol/inspector` (transport: Streamable HTTP, URL `http://localhost:3000/mcp`, add the header).
+
+## Security and observability baseline
+
+Code in `src/security`, audit writer in `src/platform/audit.ts`; deployment in `deploy/`, operations in `docs/runbook.md`.
+
+- **Rate limits:** request hook, per IP (`RATE_LIMIT_GENERAL_PER_MIN`, `RATE_LIMIT_AUTH_PER_MIN` for sign-in) plus per account on sign-in. Off under `NODE_ENV=test` unless `RATE_LIMIT=on`. The `RateLimiter` port is in-process; Redis comes later.
+- **Captcha:** `CaptchaVerifier` port (`off`, `stub` with token `pass`, `turnstile`). Sign-in demands `captcha_token` after `CAPTCHA_AFTER_FAILURES` failures per account or IP. `CaptchaGate.check('always', ...)` is the guard for sign-up, reset and resend when those operations exist.
+- **Headers:** helmet-equivalent set on every response (`headers.ts`); the SPA's CSP is in `deploy/web/nginx.conf.template`.
+- **Logs:** pino JSON, `request_id` everywhere, `firm_id`/`sp_id`/`actor`/`operation` on handled operations, PII and secrets redacted.
+- **Errors:** `ErrorReporter` port; `SENTRY_DSN` turns on a minimal Sentry envelope client, otherwise no-op.
+- **Audit chain:** `recordAudit` is the only writer. Per firm it serialises with an advisory lock, chains `seq`/`prev_hash`/`hash` and moves `audit_chain_head`. `verifyAuditChain` checks a firm; `AuditChainVerifier` checks all firms every 6 h. Any new audit insert must go through `recordAudit`.
+- **Probes:** `GET /health` (liveness), `GET /ready` (database, 503 on failure).

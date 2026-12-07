@@ -11,7 +11,7 @@ export const PASSWORD = 'correct horse battery staple';
 
 export type Harness = Awaited<ReturnType<typeof startHarness>>;
 
-export async function startHarness() {
+export async function startHarness(opts: { env?: Record<string, string>; security?: NonNullable<Parameters<typeof createApp>[1]>['security']; logStream?: { write(msg: string): void } } = {}) {
   const t: TestDatabase = await startTestDatabase();
   const env = loadEnv({
     NODE_ENV: 'test',
@@ -22,9 +22,10 @@ export async function startHarness() {
     WEB_ORIGINS: 'http://localhost:5173',
     LOG_LEVEL: 'silent',
     BILLING_WEBHOOK_SECRET: 'test-billing-webhook-secret',
+    ...opts.env,
   });
   const mail = new MemoryEmailTransport();
-  const app: NestFastifyApplication = await createApp(env, { email: mail });
+  const app: NestFastifyApplication = await createApp(env, { email: mail, security: opts.security, logStream: opts.logStream });
   await app.init();
   const fastify = app.getHttpAdapter().getInstance();
   await fastify.ready();
@@ -68,11 +69,11 @@ export async function startHarness() {
   };
 
   /** A browser-like client: keeps the session cookie between calls. */
-  const client = () => {
+  const client = (ip?: string) => {
     let cookie = '';
     const call = async (method: HTTPMethods, url: string, body?: unknown, headers: Record<string, string> = {}) => {
       const res = await fastify.inject({
-        method, url: `/api${url}`,
+        method, url: `/api${url}`, ...(ip ? { remoteAddress: ip } : {}),
         headers: { ...(cookie ? { cookie } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
         ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
       });

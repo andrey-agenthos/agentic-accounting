@@ -8,6 +8,8 @@ export type PublicContext = {
   env: Env;
   db: Database;
   headers: Headers;
+  /** Client address (the proxy chain is trusted), for rate limits and captcha. */
+  ip?: string;
   /** Cookies to send back (sign-in, sign-out). */
   setCookies: (cookies: string[]) => void;
 };
