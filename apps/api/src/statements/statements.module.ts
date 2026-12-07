@@ -4,6 +4,7 @@ import type { Env } from '../env';
 import { ENV } from '../platform/tokens';
 import { InProcessEventHub } from './adapters/event-hub';
 import { FakeDocumentParser } from './adapters/fake-parser';
+import { R2Storage } from './adapters/r2-storage';
 import { LocalStorage, MemoryStorage } from './adapters/storage';
 import { NoopUploadScanner } from './adapters/stubs';
 import { DOCUMENT_PARSER, EVENT_HUB, STORAGE, UPLOAD_SCANNER } from './ports';
@@ -15,7 +16,7 @@ import { StatementsService } from './statements.service';
 import { TransactionsService } from './transactions.service';
 
 /**
- * Bank statements, transactions and the review queue. Adapters bound here: local or in-memory storage (R2 later), the
+ * Bank statements, transactions and the review queue. Adapters bound here: R2, local or in-memory storage, the
  * fake VorxOS parser (no network), an in-process event hub and an in-process queue worker. The matching engine and
  * the statement hooks come from the matching module. Each is replaced by binding another class to its token.
  */
@@ -26,7 +27,12 @@ import { TransactionsService } from './transactions.service';
     {
       provide: STORAGE,
       inject: [ENV],
-      useFactory: (e: Env) => (e.STORAGE_DRIVER === 'memory' || e.NODE_ENV === 'test' ? new MemoryStorage(e.AUTH_SECRET, '') : new LocalStorage(e.AUTH_SECRET, '', e.STORAGE_DIR)),
+      useFactory: (e: Env) => {
+        if (e.NODE_ENV !== 'test' && e.STORAGE_DRIVER === 'r2') {
+          return new R2Storage({ accountId: e.R2_ACCOUNT_ID!, accessKeyId: e.R2_ACCESS_KEY_ID!, secretAccessKey: e.R2_SECRET_ACCESS_KEY!, bucket: e.R2_BUCKET!, endpoint: e.R2_ENDPOINT });
+        }
+        return e.STORAGE_DRIVER === 'memory' || e.NODE_ENV === 'test' ? new MemoryStorage(e.AUTH_SECRET, '') : new LocalStorage(e.AUTH_SECRET, '', e.STORAGE_DIR);
+      },
     },
     { provide: DOCUMENT_PARSER, useClass: FakeDocumentParser },
     { provide: UPLOAD_SCANNER, useClass: NoopUploadScanner },
