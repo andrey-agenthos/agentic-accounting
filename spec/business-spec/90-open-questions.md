@@ -1,0 +1,66 @@
+# 90 · Questions and decisions
+
+> All product questions were asked and answered on 2026-12-07. The technical interview the same day added the rows `Q-T-*` below (SP login in the MVP and its consequences); the four sub-questions Q-T-01 to Q-T-04 were answered with **defaults** and can be changed by the product owner. Otherwise there are **no open product questions**. IDs are referenced from the slices.
+>
+> What remains are **build-time dependencies**, not decisions. Each one is listed in 91 and in its slice:
+> - An accountant signs off the RS config values (02) and the activity-code and municipality data (03, 02.7).
+> - The builder fetches the official 1011, annual-return and 1007 XML layouts from Poreska uprava RS (10, 15.5).
+> - The builder confirms the payment-slip QR format with the RS banks (10.3).
+
+## Decided
+| ID | Answer | Date |
+|---|---|---|
+| Q-SC-01 | Freelancers (ugovor o djelu) and FBiH/BD are dropped. MVP = RS small SPs only, and the freelancer calculators are dropped too. | 2026-12-07 |
+| Q-ST-01 | VorxOS ("WorksOS" in the goal) is the single provider for statement **and** invoice/bill parsing. The new app gets **its own VorxOS account and API key**, separate from the current app. | 2026-12-07 |
+| Q-MA-01 | The income book is always automatic, with no per-SP switch. Everyone sees the automatic entries ("Automatski upisano" feed) and can react: "Nije u redu" undoes them. | 2026-12-07 |
+| Q-IN-01 | Invoices can be emailed to customers from the app, with a monthly quota (and payment reminders). | 2026-12-07 |
+| Q-FE-01 | The service fee is charged in arrears (the previous month). | 2026-12-07 |
+| Q-DS-01 | The figures typeface is the same as the current app: JetBrains Mono, used consistently everywhere. | 2026-12-07 |
+| Q-MA-03 | Cash sales exist: a daily fiscal cash report entry (and a month grid) in the income book. A later cash deposit links to those entries and is never income again (13.3a). | 2026-12-07 |
+| Q-MI-01 | No migration. The new app starts empty; the onboarding opening state covers mid-year starts (23.8). | 2026-12-07 |
+| Q-RS-06 | Due dates on weekends and RS holidays move to the next working day (`rs.contributions.due_shift = next_business_day`, holiday calendar in config). | 2026-12-07 |
+| Q-RS-05 | RS rule values (revenue codes 712199/712129, DL6 046/058, average salary, minimum tax off) stay as in the current app; an accountant signs off the config before go-live. | 2026-12-07 |
+| Q-BI-01 | Price per active SP per month, no plan tiers or SP cap, unlimited seats. The amount is a config value set before launch. Allowances (statements, scan credits, invoice emails) are per active SP and pooled per firm. Also settles Q-BI-02. | 2026-12-07 |
+| Q-BI-03 | Trial: 14 days, up to 3 SPs, no card. | 2026-12-07 |
+| Q-OC-01 | 1 credit = 1 page. A monthly allowance per active SP (seed 20) plus packs the firm can buy. The cost is shown before every scan. Also settles Q-OC-03. | 2026-12-07 |
+| Q-FO-01 | The firm e-files 1002/1007 with the per-SP XML. The SP email has the slips plus the forms for information. | 2026-12-07 |
+| Q-IN-04 | Credit notes (knjižno odobrenje) are in the MVP, with their own number series (17.2.5a). | 2026-12-07 |
+| Q-MA-04 | Customer refunds create a negative income book entry, via a credit note (17.2.5a). | 2026-12-07 |
+| Q-FE-02 | The service fee is charged for paused SPs too. | 2026-12-07 |
+| Q-AC-01 | Activity codes come from the current app's table, cleaned and reviewed by an accountant. | 2026-12-07 |
+| Q-PR-01 | Price: 15 BAM per active SP per month (`billing.price_per_active_sp`). | 2026-12-07 |
+| Q-RS-01 | No annual minimum tax true-up (current formula). | 2026-12-07 |
+| Q-RS-10 | The first month and every mid-month change of activity type (and pause, closing) are calculated by days for contributions, with a 1002 row per segment. Income tax counts only income collected from the registration day (2.3a). | 2026-12-07 |
+| Q-RS-03 | Supplementary and additional activity pay PIO 18.5% only, on a 30% base. | 2026-12-07 |
+| Q-RS-04 | Additional activity with the owner employed elsewhere pays no contributions (`ADDITIONAL_EMPLOYED`). | 2026-12-07 |
+| Q-RS-07 | The closing month is prorated by days. | 2026-12-07 |
+| Q-RS-09 | No contributions during a pause; a partial month is prorated. | 2026-12-07 |
+| Q-TX-03 | Obrazac 1011 and the annual tax return are generated in the MVP (PDF + XML), with official layouts taken at build time (15.5). | 2026-12-07 |
+| Q-IN-02, Q-IN-03, Q-IN-05, Q-CU-01 | In the MVP: quantity/unit/unit price lines, DRAFT status, an optional fiscal receipt number, and a mandatory JIB for domestic companies. | 2026-12-07 |
+| Q-DS-02 | Each customer has its own document language and number/date format; default EN format for en, BA for ba. | 2026-12-07 |
+| Q-IN-06 | 2 PDF layouts + accent colour + logo. | 2026-12-07 |
+| Q-MA-05 | The bank date wins over a manual payment date, with a notification. | 2026-12-07 |
+| Q-MA-06 | Merchant dictionary entries marked `auto_apply` can book automatically (OUT-C9), with an undo. | 2026-12-07 |
+| Q-TX-02 | Overpayments carry as a credit to the next obligation of the same kind. | 2026-12-07 |
+| Q-ST-02 | A booked statement can be corrected by re-import with a diff. | 2026-12-07 |
+| Q-FO-03, Q-FO-04, Q-ON-01 | In the MVP: 1007 XML, a QR code on slips (format confirmed with the banks at build time), and bulk CSV import of SPs. | 2026-12-07 |
+| Q-OC-02 | Monthly scan credits do not roll over (bought packs never expire). | 2026-12-07 |
+| Q-MA-07 | The platform pays for AI; it is included in the price. | 2026-12-07 |
+| Q-BI-04 | Firms pay by card (Stripe) or by bank transfer, monthly or yearly. | 2026-12-07 |
+| Q-LE-01 | 10-year retention; the firm is the controller, the platform the processor. | 2026-12-07 |
+| Q-SC-02, Q-SC-03, Q-AC-02 | The labels are "Preduzetnici" and "Kupci". No Cyrillic UI in the MVP. No restricted activity codes. | 2026-12-07 |
+| Q-NO-01 | Resend for all email, behind a swappable `EmailProvider` interface. | 2026-12-07 |
+| Q-AU-01 | A captcha behind a `CaptchaProvider` interface. Implementation chosen in the tech spec: Cloudflare Turnstile (replaces the reCAPTCHA/hCaptcha idea; free, privacy-friendlier). | 2026-12-07 |
+| Q-NF-01 | No virus scan now; an `UploadScanner` hook (no-op) makes it easy to add one. | 2026-12-07 |
+| Q-AW-01 | The overview opens on the previous month until its email run is sent. | 2026-12-07 |
+| Q-RS-08, Q-FO-02 | Clean the current municipality data (accountant reviews it); golden-file tests for the 1002 XML. | 2026-12-07 |
+| Q-LE-02, Q-LE-03, Q-LE-04 | PDV threshold seed is 100,000 KM (config). Books and the contribution base over the limit are specified with the accountant in phase 2 (over-100k). | 2026-12-07 |
+| Q-T-00 | **SP login is in the MVP**: an SP user gets a full workspace for their own SP, invited only by an accountant or owner, no self-registration. Reverses the earlier "reserved, not built". Read-only for SPs: SP data, bank accounts, activity type, service fee, firm items. | 2026-12-07 |
+| Q-T-01 (default) | The SP sees only review items addressed to them; accountant-only items and internal notes are hidden until forwarded with "Pitaj preduzetnika". | 2026-12-07 |
+| Q-T-02 (default) | Rules learned from an SP user's decision stay SP-scoped, never count toward FIRM promotion; the accountant can confirm or disable them. | 2026-12-07 |
+| Q-T-03 (default) | SP users receive all notifications addressed to their SP, in app and email, per their own preferences. | 2026-12-07 |
+| Q-T-04 (default) | SP users are not billing seats; the price stays per active SP (Q-BI-01). | 2026-12-07 |
+| Q-T-05 | Source files are uploaded to our own storage first and sent to VorxOS by our worker (changes 11.2). | 2026-12-07 |
+| Q-T-06 | The matching engine is internal and in-house for the MVP, behind an interface so it can move into VorxOS later. | 2026-12-07 |
+| Q-T-07 | The UI key `ba` maps to BCP 47 `bs-Latn-BA`. | 2026-12-07 |
+| Q-T-08 | No platform-admin UI in the MVP: config, activity codes, holidays and packs change through versioned seed files and a CLI. | 2026-12-07 |

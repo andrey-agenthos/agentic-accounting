@@ -1,0 +1,23 @@
+import type { MessageKey } from '@sp/messages';
+import {
+  BarChart3, CalendarCheck, FileText, Landmark, LayoutDashboard, Receipt, Settings, Users, type LucideIcon,
+} from 'lucide-react';
+
+export type NavItem = { key: string; label: MessageKey; short?: MessageKey; icon: LucideIcon; to: 'firm' | 'sp'; segment: string; ready: boolean };
+
+export const FIRM_NAV: NavItem[] = [
+  { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', ready: true },
+];
+
+export const SP_NAV: NavItem[] = [
+  { key: 'dashboard', label: 'nav.dashboard', icon: LayoutDashboard, to: 'sp', segment: 'dashboard', ready: true },
+  { key: 'invoices', label: 'nav.invoices', icon: FileText, to: 'sp', segment: 'invoices', ready: true },
+  { key: 'statements', label: 'nav.statements', icon: Landmark, to: 'sp', segment: 'statements', ready: true },
+  { key: 'customers', label: 'nav.customers', icon: Users, to: 'sp', segment: 'customers', ready: true },
+  { key: 'obligations', label: 'nav.obligations', icon: Receipt, to: 'sp', segment: 'obligations', ready: false },
+  { key: 'reports', label: 'nav.reports', icon: BarChart3, to: 'sp', segment: 'reports', ready: false },
+  { key: 'settings', label: 'nav.settings', icon: Settings, to: 'sp', segment: 'settings', ready: false },
+];
+
+/** Bottom tab bar on phones: the four daily screens; the rest lives behind "More". */
+export const TAB_KEYS = ['overview', 'invoices', 'statements', 'customers'] as const;

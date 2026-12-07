@@ -1,0 +1,59 @@
+import { decodeChips, encodeChips, type MatchMode, type SortKey } from '@sp/contracts';
+import type { ListState } from '@sp/ui';
+
+/** URL search params shared by every list route (tech spec 08 §8.5). All optional: the URL stays short. */
+export type ListSearch = {
+  q?: string | undefined;
+  sort?: string | undefined;
+  filter?: string | undefined;
+  match?: 'any' | undefined;
+  tab?: string | undefined;
+  item?: string | undefined;
+  new?: boolean | undefined;
+  edit?: string | undefined;
+};
+
+const str = (v: unknown) => (typeof v === 'string' && v.length > 0 ? v : undefined);
+
+export function validateListSearch(raw: Record<string, unknown>): ListSearch {
+  return {
+    q: str(raw['q']),
+    sort: str(raw['sort']),
+    filter: str(raw['filter']),
+    match: raw['match'] === 'any' ? 'any' : undefined,
+    tab: str(raw['tab']),
+    item: str(raw['item']),
+    new: raw['new'] === true || raw['new'] === 'true' ? true : undefined,
+    edit: str(raw['edit']),
+  };
+}
+
+const encodeSort = (s: readonly SortKey[]) => (s.length ? s.map((k) => `${k.field}:${k.direction}`).join(',') : undefined);
+const decodeSort = (v: string | undefined): SortKey[] =>
+  (v ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((p) => {
+      const [field = '', dir] = p.split(':');
+      return { field, direction: dir === 'desc' ? 'desc' : 'asc' } satisfies SortKey;
+    });
+
+export function toListState(s: ListSearch): ListState {
+  return {
+    q: s.q ?? '',
+    sort: decodeSort(s.sort),
+    chips: s.filter ? decodeChips(s.filter) : [],
+    match: (s.match === 'any' ? 'any' : 'all') satisfies MatchMode,
+    tab: s.tab,
+  };
+}
+
+export function toSearchPatch(patch: Partial<ListState>): Partial<ListSearch> {
+  const out: Partial<ListSearch> = {};
+  if ('q' in patch) out.q = patch.q || undefined;
+  if ('sort' in patch) out.sort = encodeSort(patch.sort ?? []);
+  if ('chips' in patch) out.filter = patch.chips && patch.chips.length ? encodeChips([...patch.chips]) : undefined;
+  if ('match' in patch) out.match = patch.match === 'any' ? 'any' : undefined;
+  if ('tab' in patch) out.tab = patch.tab;
+  return out;
+}

@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@sp/web",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@sp/api",
+        "start"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "web-alt",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@sp/web",
+        "exec",
+        "vite",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5174
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@sp/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "pnpm --filter @sp/db db:migrate",
+    "db:seed:dev": "tsx --env-file-if-exists=.env src/cli/seed-dev.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-fastify": "12.6.3",
+    "@node-rs/argon2": "2.2.2",
+    "@sp/contracts": "workspace:*",
+    "@sp/db": "workspace:*",
+    "@sp/domain": "workspace:*",
+    "better-auth": "1.7.30",
+    "fastify": "5.12.8",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "tsx": "4.23.15",
+    "vitest": "5.1.2"
+  }
+}

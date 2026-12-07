@@ -1,0 +1,147 @@
+import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
+import * as SelectPrimitive from '@radix-ui/react-select';
+import * as SwitchPrimitive from '@radix-ui/react-switch';
+import { Check, ChevronDown, Minus } from 'lucide-react';
+import type { ComponentProps, InputHTMLAttributes, LabelHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import { cn } from '../cn';
+
+const field =
+  'w-full rounded-md border border-line-strong bg-surface px-3 text-[14px] text-fg placeholder:text-fg-faint transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 disabled:opacity-50 aria-[invalid=true]:border-danger';
+
+export function Input({ className, ...props }: ComponentProps<'input'>) {
+  return <input className={cn(field, 'h-9', className)} {...props} />;
+}
+
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return <textarea className={cn(field, 'min-h-20 py-2', className)} {...props} />;
+}
+
+export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
+  return <label className={cn('text-[12px] font-medium text-fg-muted', className)} {...props} />;
+}
+
+export function Field({
+  label,
+  error,
+  hint,
+  children,
+  className,
+}: {
+  label: ReactNode;
+  error?: string | undefined;
+  hint?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <Label>{label}</Label>
+      {children}
+      {error ? <p className="text-[12px] text-danger">{error}</p> : hint ? <p className="text-[12px] text-fg-faint">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function Checkbox({ className, ...props }: ComponentProps<typeof CheckboxPrimitive.Root>) {
+  return (
+    <CheckboxPrimitive.Root
+      className={cn(
+        'flex size-4 shrink-0 items-center justify-center rounded-xs border border-line-strong bg-surface transition-colors data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent',
+        className,
+      )}
+      {...props}
+    >
+      <CheckboxPrimitive.Indicator className="text-accent-fg">
+        {props.checked === 'indeterminate' ? <Minus className="size-3" strokeWidth={3} /> : <Check className="size-3" strokeWidth={3} />}
+      </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Root>
+  );
+}
+
+export function Switch({ className, ...props }: ComponentProps<typeof SwitchPrimitive.Root>) {
+  return (
+    <SwitchPrimitive.Root
+      className={cn('h-5 w-9 rounded-full bg-line-strong transition-colors data-[state=checked]:bg-accent', className)}
+      {...props}
+    >
+      <SwitchPrimitive.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
+    </SwitchPrimitive.Root>
+  );
+}
+
+export const RadioGroup = RadioGroupPrimitive.Root;
+export function RadioItem({ className, ...props }: ComponentProps<typeof RadioGroupPrimitive.Item>) {
+  return (
+    <RadioGroupPrimitive.Item
+      className={cn('flex size-4 items-center justify-center rounded-full border border-line-strong bg-surface data-[state=checked]:border-accent', className)}
+      {...props}
+    >
+      <RadioGroupPrimitive.Indicator className="size-2 rounded-full bg-accent" />
+    </RadioGroupPrimitive.Item>
+  );
+}
+
+export type SelectOption = { value: string; label: ReactNode };
+
+export function Select({
+  value,
+  onValueChange,
+  options,
+  placeholder,
+  className,
+  size = 'md',
+  id,
+  'aria-invalid': invalid,
+}: {
+  value: string | undefined;
+  onValueChange: (value: string) => void;
+  options: readonly SelectOption[];
+  placeholder?: string;
+  className?: string;
+  size?: 'sm' | 'md';
+  id?: string;
+  'aria-invalid'?: boolean;
+}) {
+  return (
+    <SelectPrimitive.Root value={value ?? ''} onValueChange={onValueChange}>
+      <SelectPrimitive.Trigger
+        id={id}
+        aria-invalid={invalid}
+        className={cn(
+          field,
+          'inline-flex items-center justify-between gap-2 text-left',
+          size === 'sm' ? 'h-7 px-2 text-[13px]' : 'h-9',
+          className,
+        )}
+      >
+        <SelectPrimitive.Value placeholder={placeholder} />
+        <SelectPrimitive.Icon>
+          <ChevronDown className="size-4 text-fg-faint" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
+          sideOffset={4}
+          className="z-[70] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-line bg-surface p-1 shadow-pop"
+        >
+          <SelectPrimitive.Viewport>
+            {options.map((o) => (
+              <SelectPrimitive.Item
+                key={o.value}
+                value={o.value}
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-hover"
+              >
+                <SelectPrimitive.ItemText>{o.label}</SelectPrimitive.ItemText>
+                <SelectPrimitive.ItemIndicator>
+                  <Check className="size-3.5 text-accent" />
+                </SelectPrimitive.ItemIndicator>
+              </SelectPrimitive.Item>
+            ))}
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
+  );
+}

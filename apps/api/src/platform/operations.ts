@@ -1,0 +1,55 @@
+import { Injectable } from '@nestjs/common';
+import type { AnyOperation, InferBody, InferOutput, InferParams, Role } from '@sp/contracts';
+import type { Actor, Database, Tx } from '@sp/db';
+import type { Env } from '../env';
+
+export type PublicContext = {
+  requestId: string;
+  env: Env;
+  db: Database;
+  headers: Headers;
+  /** Cookies to send back (sign-in, sign-out). */
+  setCookies: (cookies: string[]) => void;
+};
+export type UserContext = PublicContext & { user: { id: string; email: string; name: string } };
+/** Inside the scoped transaction (tech spec 03 §3.2); every query of a handler goes through `tx`. */
+export type ScopedContext = UserContext & {
+  tx: Tx;
+  firmId: string;
+  role: Role;
+  actor: Actor;
+  /** The SP of the path for `sp`-scoped operations. */
+  spId: string | null;
+};
+
+type Input<Op> = { params: InferParams<Op>; body: InferBody<Op> };
+export type Handler<Ctx, Op> = (ctx: Ctx, input: Input<Op>) => Promise<InferOutput<Op>>;
+
+export type Binding = {
+  op: AnyOperation;
+  kind: 'public' | 'user' | 'scoped';
+  handler: (ctx: never, input: { params: unknown; body: unknown }) => Promise<unknown>;
+};
+
+/** Operation handlers register themselves here; the registrar checks the contract list is covered exactly. */
+@Injectable()
+export class OperationRegistry {
+  readonly bindings = new Map<string, Binding>();
+
+  private add(kind: Binding['kind'], op: AnyOperation, handler: Binding['handler']): void {
+    const expected = op.scope === 'public' ? 'public' : op.scope === 'user' ? 'user' : 'scoped';
+    if (expected !== kind) throw new Error(`Operation ${op.name} has scope ${op.scope} and cannot be bound as ${kind}`);
+    if (this.bindings.has(op.name)) throw new Error(`Operation ${op.name} is bound twice`);
+    this.bindings.set(op.name, { op, kind, handler });
+  }
+
+  public<Op extends AnyOperation>(op: Op, handler: Handler<PublicContext, Op>): void {
+    this.add('public', op, handler as Binding['handler']);
+  }
+  user<Op extends AnyOperation>(op: Op, handler: Handler<UserContext, Op>): void {
+    this.add('user', op, handler as Binding['handler']);
+  }
+  scoped<Op extends AnyOperation>(op: Op, handler: Handler<ScopedContext, Op>): void {
+    this.add('scoped', op, handler as Binding['handler']);
+  }
+}

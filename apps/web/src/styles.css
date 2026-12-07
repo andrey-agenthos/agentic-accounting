@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+@import '@sp/ui/tokens.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@source '../../../packages/ui/src';
+
+html, body, #root { height: 100%; }
+body { overflow: hidden; }

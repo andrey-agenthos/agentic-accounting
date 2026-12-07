@@ -1,0 +1,59 @@
+import { z } from 'zod';
+
+/** Stable error codes; every code has an `errors.<CODE>` message key in the catalogs (tech spec 02 §2.4). */
+export const ERROR_CODES = [
+  'UNAUTHENTICATED',
+  'INVALID_CREDENTIALS',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'CONTEXT_REQUIRED',
+  'ORIGIN_NOT_ALLOWED',
+  'VALIDATION_FAILED',
+  'VERSION_CONFLICT',
+  'RATE_LIMITED',
+  'INTERNAL',
+  'CUSTOMER_DUPLICATE',
+  'CUSTOMER_HAS_INVOICES',
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+export const ErrorEnvelopeSchema = z.object({
+  error: z.object({
+    code: z.enum(ERROR_CODES),
+    message_key: z.string(),
+    params: z.record(z.string(), z.unknown()).optional(),
+    /** Field path (`a.b.0.c`) to message key; the form layer maps these back to RHF fields. */
+    field_errors: z.record(z.string(), z.string()).optional(),
+    request_id: z.string(),
+  }),
+});
+export type ErrorEnvelope = z.infer<typeof ErrorEnvelopeSchema>;
+
+export const STATUS_OF: Record<ErrorCode, number> = {
+  UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONTEXT_REQUIRED: 409,
+  ORIGIN_NOT_ALLOWED: 403,
+  VALIDATION_FAILED: 400,
+  VERSION_CONFLICT: 409,
+  RATE_LIMITED: 429,
+  INTERNAL: 500,
+  CUSTOMER_DUPLICATE: 409,
+  CUSTOMER_HAS_INVOICES: 409,
+};
+
+/** Thrown by services and operation handlers; the error mapper turns it into the envelope. */
+export class AppError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    readonly params?: Record<string, unknown>,
+    readonly fieldErrors?: Record<string, string>,
+  ) {
+    super(code);
+  }
+  get status(): number {
+    return STATUS_OF[this.code];
+  }
+}

@@ -1,0 +1,114 @@
+# 11. UI conventions (the layout and design contract)
+
+**Status:** normative. This is what the approved prototype (`apps/web`, `packages/ui`) looks and behaves like. Anyone, human or AI, who adds or changes a screen follows this file. **Do not invent a new layout, a new table, a new filter, a new dialog or a new control.** If something is missing, extend `packages/ui` in the same style (FE-48b) and update this file in the same change.
+
+Where this file and 07 (data grid) or 08 (filters) disagree, **this file wins**; the changes are listed in 11.14.
+
+The reference implementation is the source of truth for pixels: `packages/ui/src/grid/list-view.tsx`, `data-grid.tsx`, `toolbar.tsx`, `card-list.tsx`, `packages/ui/src/filters/*`, `apps/web/src/app/shell.tsx`, and the four list screens in `apps/web/src/features/*`.
+
+## 11.1 Golden rules
+- **UI-01** Every list screen is a `ListView` driven by a `ListDefinition`. No hand-built tables, no per-screen toolbars, no per-screen filter UI.
+- **UI-02** Every control is a `packages/ui` primitive (shadcn/Radix). Native controls, direct Radix imports in features and one-off styled buttons are forbidden (FE-48a/b).
+- **UI-03** Colours, radii, sizes and fonts come from tokens in `packages/ui/src/tokens.css`. No raw hex, no arbitrary colours in feature code. Add a token if one is missing.
+- **UI-04** Every figure, amount, date, percentage and code is rendered by `<Money>`, `<DateText>`, `<Percent>`, `<NumberText>`, `<Code>`, `<Figure>` (JetBrains Mono). Text is Inter.
+- **UI-05** Every visible string is a message key (`ba` is the source, `en` is complete). Zod messages are keys.
+- **UI-06** Everything in code is English: routes, files, identifiers, search params, comments. Bosnian lives only in the `ba` catalog and sample data (FE-03b).
+- **UI-07** Navigation state lives in the URL: tab (`?tab=`), open detail (`?item=`), open create dialog (`?new=`), edit dialog (`?edit=`), search, sort, filters, match mode (FE-03a). Local state is only for transient UI (a popover, a draft inside a dialog).
+- **UI-08** Phones are first-class. Anything built for desktop must have its phone form (11.11) in the same change.
+
+## 11.2 App shell
+- **Desktop (≥ 768 px):** a fixed 248 px **dark sidebar** (always the dark palette, also in the light theme: the `dark` class on the `<aside>`), then `<main>` filling the rest. The page never scrolls; only the table body (or a page's own content area) scrolls.
+- **Sidebar content, top to bottom:** brand block; group "Biro" (firm screens); group "Preduzetnik" with the searchable SP switcher (Combobox), the SP's activity line, then the SP screens; user row at the bottom with language toggle (BA/EN) and theme toggle.
+- **Active nav item:** accent-soft background, accent text. Not-yet-built items show a small "Uskoro" badge and open a placeholder page.
+- **Phone (< 768 px):** 48 px top bar (menu button, page title with SP name beneath, language and theme toggles), content, bottom tab bar (four daily screens + "Više" opening the same navigation as a left drawer). The bottom bar respects the safe area.
+- **Routes:** `/overview` for firm level, `/sp/$spId/<screen>` for SP screens (`dashboard`, `invoices`, `statements`, `customers`, ...). The SP is part of the URL.
+
+## 11.3 List page anatomy (desktop)
+Top to bottom, edge to edge, no side margins around the table:
+
+1. **Toolbar 1** (white, `px-6 py-3`), one row: **module icon** (18 px, muted) + **title** (15 px semibold) + **vertical separator** + **status tabs** + primary actions at the far right.
+   - Tabs: a pill strip (`bg-subtle`, rounded) **as wide as its content, never stretched**; each tab has a **coloured dot** taken from the status tone; the selected tab is **solid chrome** (`bg-chrome`, `text-chrome-fg`, the same near-black as the sidebar).
+   - Tab counts are not shown (they need extra requests); do not add them without a backend count operation.
+   - Primary action(s): `Button variant="primary"` (accent). Exactly **one primary** per page; further actions are `secondary`. The record count is **not** shown here.
+2. **Toolbar 2** (white, separated from toolbar 1 by a 1 px line), one row: search box, filter chips and the "+ Filter" button on the left, **Views** button and the **settings gear** at the right edge. Details in 11.5 and 11.7.
+3. **Table** (11.4), full width and full height, separated from toolbar 2 by a line.
+4. **Footer** (fixed, 40 px): record count on the left, range and pagination on the right (11.4).
+
+Toolbar 1 wraps only when the window is too narrow; the tab strip then scrolls horizontally instead of stretching.
+
+## 11.4 The table (DataGrid)
+- **Structure:** one scroll container. Header sticky at the top, **pinned columns** sticky at the left, body scrolls both ways. The footer is a **separate bar below the scroll area**, always visible, not part of the scrolling content.
+- **Columns:** resizable (drag the header edge), sortable (click header; Shift+click adds a secondary sort, max 3), hideable, reorderable, pinnable (max 3 pinned on the left). Widths are CSS variables. The first column is always visible and pinned by default.
+- **Rows:** 36 px (the only density). Hover background `--grid-row-hover`; selected background `--grid-row-selected` (accent-soft). First column is a selection checkbox gutter. Cells never wrap: text truncates with an ellipsis; codes use `block truncate`.
+- **Cell types** (from `ColumnType`): text, code (mono), money (right-aligned, `<Money>`, currency suffix, `in`/`out`/`auto` tone), number, percent, date, status (`StatusBadge`; editable status shows a caret and opens a `StatusSelect` dropdown), custom (`render`, with `text` for copy).
+- **Keyboard:** arrows, Home/End, PgUp/PgDn, Enter opens the row, Space toggles selection, Ctrl+A, Ctrl+C copies TSV, `/` focuses search.
+- **Click** on a row (not on a checkbox or editable status) opens the detail sheet (11.8).
+- **Footer:** left: the list's count label (ICU plural, e.g. "76 faktura") plus "· N označen" when rows are selected. Right: `from–to od total` in mono, then **previous / next** icon buttons.
+- **Pagination:** cursor based, **50 rows per page**, previous/next only (no page-size picker, no infinite scroll on desktop). Changing search, sort, filter or tab returns to page 1.
+- **No footer totals.** Per-column aggregates are not shown on desktop. (`aggregate` stays in the definition for a later summary row; do not render it in the footer.)
+- **Empty and loading:** skeleton rows while loading; an empty state with an icon, a title, a hint and, when filtered, a "Očisti sve" button.
+
+## 11.5 Toolbar 2: search, filters, views, settings
+- **Search:** left, 256 px (`md:w-64`), `h-8`, magnifier prefix, **clear (X) button as suffix** whenever there is text (`Button ghost icon`, labelled), 300 ms debounce, Esc clears. State is `?q=`.
+- **Filters:** the "+ Filter" button opens a popover with a searchable list of fields; choosing a field shows its editor (multi-select, entity, text, number range, date range, boolean). Applying adds a **chip**. Chips are rounded pills with `accent-soft` background and accent-line border: `label value ×`. Clicking a chip reopens its editor.
+  - **Chip text:** label and value on **one line, never wrapping**; long values truncate with an ellipsis and a tooltip with the full text. **Date range:** `dd.MM. – dd.MM.yyyy` (year shown once when both dates share a year). **Number range:** `a – b` with `…` for an open end. **Multi-select / entity with more than two picks:** the label followed by a small **accent-filled badge with the count** (e.g. `Kupac 4`); one or two picks list their names. (`CHIP_LIST_MAX = 2`.)
+  - Chips sit **on the same row** as the search box and wrap inside their own area only when space runs out.
+  - The status-tab field is not offered as a chip (the tabs already do it).
+- **After the chips, in this order:** "+ Filter" button, then (only with 2+ chips) a vertical separator, the **AND/OR switch**, a vertical separator, then **"Očisti sve"** (ghost button).
+  - **AND/OR switch:** a two-button segmented group, icon only (`&` = all filters must match, merge icon = any filter matches), each with a **tooltip**, the active one in accent-soft. Default AND. State `?match=any`.
+- **Views** button (bookmark icon + "Prikazi"): dropdown with built-in views, the user's saved views, "save current view". **Settings gear:** icon-only secondary button opening table settings (11.6). Both stay at the right edge.
+- **Selection mode:** when rows are selected, toolbar 2 **is replaced** by the selection bar and takes the **selected-row background** (`--grid-row-selected`): "N označen", the list's bulk actions (secondary buttons), and a muted underlined link "Poništi odabir". Clearing the selection restores the filters. There is **no floating bar**. Lists without bulk actions still show the count and the link.
+
+## 11.6 Table settings dialog
+Opened from the gear. A centered dialog titled "Postavke tabele" with the description, two sections and a footer.
+- **Frozen columns · n/3** section, then **Other columns** section. Each column is a row: drag handle, name, up arrow, down arrow, pin/unpin icon, visibility switch.
+- Rows can be dragged **within their section** with a **placeholder**: the dragged row stays in place as an empty box with a dashed border and a light grey background of the same size; the others move aside live.
+- Pinning allows at most 3; pinned columns are the left-most. The first column's switch is disabled.
+- **Edits are a draft.** Nothing changes in the table until **Primijeni** (primary). **Otkaži**, the × and Esc discard the draft. **Vrati zadano** (ghost, left) resets to defaults immediately and closes.
+- There is no density control. Column widths are changed by dragging on the table and apply immediately.
+- Settings persist per user, firm and table through `TableSettingsProvider` (localStorage adapter behind the replaceable `TableSettingsStorage` port).
+
+## 11.7 Statuses and colours
+- Status tones: `neutral, info, sent, progress, warning, danger, success, muted`. A status is always **dot or icon + text** (danger has an alert icon, success a check), never colour alone. A screen maps its domain values to tones in its list definition; it never picks colours.
+- **Accent** (indigo) is for primary actions, active nav, selected rows, filter chips, focus. **Chrome** (near-black `#131417`) is for the sidebar and the selected tab. Money: green for inflow, red for outflow.
+- Light and dark themes both ship; the sidebar is dark in both.
+
+## 11.8 Detail sheet (row click)
+- A **right drawer**, 460 px (`md` width; `sm` 360, `lg` 600), opened by `?item=<id>`; **bottom sheet** on phones. Header: title (record number or name) + description line + optional icon actions + ×. Body scrolls, sections separated by lines (`DetailSection`, `DetailRow`). Optional fixed footer with the primary actions (`flex-1` buttons).
+- Content order: **hero** (the key amount at 26–28 px with the status badge), key facts, then sections (lines, payments, contact...). Mono for figures.
+- The sheet reads its record through Query; closing removes `?item`.
+
+## 11.9 Dialogs and forms
+- Dialog (`DialogContent`): centered, `md` width 512 (`lg` 672), title + optional description, scrolling body, footer with actions right-aligned (**Cancel secondary, primary action last**); on phones it becomes a near-full-screen bottom sheet. Opened by `?new` / `?edit`.
+- **Confirm dialog** (`ConfirmDialog`, `sm` width): for delete and archive. Title as a question, one sentence of consequence, **Cancel (secondary, focused) then the action**; the action is `danger` only when it destroys data. Never `window.confirm`.
+- **Duplicate and soft warnings** inside a form are an inline notice above the fields (status warning tokens) and turn the primary action into "save anyway"; they are not a second dialog.
+- **Sign-in** is a full-page centered card (`features/auth/login-page.tsx`) shown by `AuthGate` whenever there is no session; everything else renders behind the gate.
+- Forms: React Hook Form + `zodResolver` with the shared Zod schema from `packages/contracts/src/forms.ts`; errors are message keys shown under the field in `text-danger` after submit; labels above fields (`Field`); dates with `DatePicker`; entity pickers with `Combobox`; money inputs right-aligned mono with a decimal keyboard. Repeating rows use `useFieldArray` in a bordered `bg-subtle` card per row with a remove button and an "add" `soft` button below.
+- A footer total (`Money`) is shown for money forms; on phones it moves above the footer buttons.
+- Toasts (sonner) confirm saves; never `alert`.
+
+## 11.10 Page types other than lists
+- **Dashboard:** `max-w-[1200px]` centered, 16/24 px padding, scrolls as a page. KPI cards in a 2-column (phone) / 4-column grid, then chart and limit cards, then a latest-items card. Cards: `rounded-lg border bg-surface p-4`, 12 px uppercase muted title, large mono value. KPI numbers are 19 px on phones, 24 px on desktop.
+- **Placeholder:** a centered icon, "Uskoro" and a one-line explanation.
+- New page types need an addition to this file first.
+
+## 11.11 Phones (< 768 px)
+- The **same list definition** renders as a virtualised **card list** (`CardList`): title + amount on top, subtitle + status badge below, up to two labelled meta fields at the bottom. Cards tap to the bottom-sheet detail. Infinite scroll; a sticky summary bar shows loaded count and per-currency totals.
+- Toolbar 1: title row with the primary action; tabs scroll horizontally below. Toolbar 2: full-width search, then a row of equal-width **Filter**, **Sort** (bottom sheet with radio list) and **Views** buttons. Filters open a **bottom sheet** (field list → editor); chips live inside it; the AND/OR group is in the sheet.
+- No row selection, no table settings, no column pinning on phones.
+- Every list definition **must** provide a `card` layout (`title`, `subtitle`, `amount`, `badge`, `meta`).
+
+## 11.12 Adding a new list screen (checklist)
+1. `features/<name>/definition.ts`: a `ListDefinition` (table key, icon, title/count/search/empty message keys, columns with widths and types, filter fields, default sort, optional status tabs with their field, built-in views, `card`, bulk actions).
+2. `features/<name>/<name>-page.tsx`: `<ListView>` with `fetchPage` from `apps/web/src/api`, `queryScope`, `entities`, `onOpenRow` setting `?item`, primary action setting `?new`.
+3. `detail-sheet.tsx` (11.8) and, if creatable, a dialog (11.9).
+4. A thin route file `routes/sp.$spId.<name>.tsx` with `validateListSearch`.
+5. Nav entry in `app/nav.ts`; message keys in **both** catalogs.
+6. Check at 375 px and at 1280 px, light and dark. `pnpm typecheck` is green.
+
+## 11.13 Forbidden (reviewers reject these)
+Hand-built `<table>`; per-screen toolbars or filter UIs; native `<select>`, checkbox, radio, date input, `confirm/alert`; floating bulk-action bars; footer sums; infinite scroll on desktop tables; a row-density picker; stretching the tab strip; counts under the page title; coloured text or hex literals; raw numbers or dates in JSX; Bosnian identifiers or routes; selected-tab, drawer or dialog state in `useState`; saving table settings on every click inside the settings dialog; more than one primary button per toolbar.
+
+## 11.14 Changes against files 07 and 08
+- 07: footer aggregates are **not** rendered; the footer is a separate bar with count and pagination; desktop uses **cursor pages of 50 with previous/next** instead of infinite scroll; **no density setting** (36 px rows); table settings are a **gear + dialog with Apply**; the grid is **edge to edge**.
+- 08: "match any" is an **AND/OR icon group** after the chips, not a switch; chips collapse to a **count badge above two picks**; selection mode **replaces** the filter toolbar.

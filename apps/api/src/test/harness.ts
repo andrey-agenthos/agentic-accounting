@@ -1,0 +1,83 @@
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { HTTPMethods } from 'fastify';
+import { newId, schema } from '@sp/db';
+import { startTestDatabase, type TestDatabase } from '@sp/db/testing';
+import { createApp } from '../app';
+import { loadEnv } from '../env';
+import { hashPassword } from '../platform/auth';
+
+export const PASSWORD = 'correct horse battery staple';
+
+export type Harness = Awaited<ReturnType<typeof startHarness>>;
+
+export async function startHarness() {
+  const t: TestDatabase = await startTestDatabase();
+  const env = loadEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: t.urls.user,
+    DATABASE_SYSTEM_URL: t.urls.system,
+    AUTH_SECRET: 'test-secret-test-secret-test-secret-0123',
+    API_BASE_URL: 'http://localhost:3000',
+    WEB_ORIGINS: 'http://localhost:5173',
+    LOG_LEVEL: 'silent',
+  });
+  const app: NestFastifyApplication = await createApp(env);
+  await app.init();
+  const fastify = app.getHttpAdapter().getInstance();
+  await fastify.ready();
+
+  const passwordHash = await hashPassword(PASSWORD);
+  const makeUser = (email: string, name: string) =>
+    t.db.runCrossFirm('test fixture', async (tx) => {
+      const id = newId();
+      await tx.insert(schema.user).values({ id, email, name, emailVerified: true });
+      await tx.insert(schema.account).values({ id: newId(), accountId: id, providerId: 'credential', userId: id, password: passwordHash });
+      return id;
+    });
+
+  const fixtures = {
+    firm: (name: string) => t.db.runCrossFirm('test fixture', async (tx) => {
+      const id = newId();
+      await tx.insert(schema.firm).values({ id, name });
+      return id;
+    }),
+    sp: (firmId: string, name: string) => t.db.runCrossFirm('test fixture', async (tx) => {
+      const id = newId();
+      await tx.insert(schema.sp).values({ id, firmId, name, ownerName: 'Owner' });
+      return id;
+    }),
+    member: async (firmId: string, email: string, role: 'OWNER' | 'ACCOUNTANT') => {
+      const userId = await makeUser(email, email.split('@')[0]!);
+      await t.db.runCrossFirm('test fixture', (tx) => tx.insert(schema.firmMember).values({ firmId, userId, role }));
+      return userId;
+    },
+    assign: (firmId: string, spId: string, userId: string) =>
+      t.db.runCrossFirm('test fixture', (tx) => tx.insert(schema.spAssignment).values({ firmId, spId, userId })),
+    spUser: async (firmId: string, spId: string, email: string) => {
+      const userId = await makeUser(email, email.split('@')[0]!);
+      await t.db.runCrossFirm('test fixture', (tx) => tx.insert(schema.spUser).values({ firmId, spId, userId }));
+      return userId;
+    },
+  };
+
+  /** A browser-like client: keeps the session cookie between calls. */
+  const client = () => {
+    let cookie = '';
+    const call = async (method: HTTPMethods, url: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const res = await fastify.inject({
+        method, url: `/api${url}`,
+        headers: { ...(cookie ? { cookie } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
+        ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+      });
+      const set = res.headers['set-cookie'];
+      if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).filter((c) => c && !c.endsWith('=')).join('; ');
+      return { status: res.statusCode, body: res.body ? (JSON.parse(res.body) as any) : undefined, headers: res.headers };
+    };
+    return {
+      call,
+      signIn: (email: string) => call('POST', '/auth/sign-in', { email, password: PASSWORD }),
+    };
+  };
+
+  return { t, app, fastify, fixtures, client, stop: async () => { await app.close(); await t.stop(); } };
+}

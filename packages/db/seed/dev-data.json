@@ -1,0 +1,236 @@
+{
+ "sps": [
+  {
+   "name": "Stolarija Jovanović",
+   "owner": "Marko Jovanović",
+   "activity": "31.09 Proizvodnja ostalog namještaja"
+  },
+  {
+   "name": "Pixel Atelje",
+   "owner": "Jelena Radić",
+   "activity": "74.10 Specijalizirane dizajnerske djelatnosti"
+  },
+  {
+   "name": "Krajina Prevoz",
+   "owner": "Dragan Savić",
+   "activity": "49.41 Cestovni prijevoz robe"
+  },
+  {
+   "name": "Kafe Bastion",
+   "owner": "Milica Kovačević",
+   "activity": "56.30 Djelatnosti pripreme i usluživanja pića"
+  },
+  {
+   "name": "Una Soft",
+   "owner": "Nikola Petrović",
+   "activity": "62.01 Računarsko programiranje"
+  },
+  {
+   "name": "Frizerski salon Lana",
+   "owner": "Lana Babić",
+   "activity": "96.02 Frizerski saloni"
+  },
+  {
+   "name": "Vodoinstalater Pero",
+   "owner": "Petar Mitrović",
+   "activity": "43.22 Postavljanje vodovodnih instalacija"
+  },
+  {
+   "name": "Foto Studio Sunce",
+   "owner": "Ana Todorović",
+   "activity": "74.20 Fotografske djelatnosti"
+  },
+  {
+   "name": "AutoServis Mačak",
+   "owner": "Zoran Mačak",
+   "activity": "45.20 Održavanje i popravak motornih vozila"
+  },
+  {
+   "name": "Prevodilac Bojana",
+   "owner": "Bojana Simić",
+   "activity": "74.30 Prevođenje i usluge tumača"
+  },
+  {
+   "name": "Pekara Zlatni klas",
+   "owner": "Goran Ilić",
+   "activity": "10.71 Proizvodnja svježeg peciva"
+  },
+  {
+   "name": "Web razvoj Vuković",
+   "owner": "Stefan Vuković",
+   "activity": "62.02 Savjetovanje u vezi s računarima"
+  },
+  {
+   "name": "Cvjećara Ruža",
+   "owner": "Mirjana Đurić",
+   "activity": "47.76 Trgovina na malo cvijećem"
+  },
+  {
+   "name": "Fizioterapija Vita",
+   "owner": "Dejan Lukić",
+   "activity": "86.90 Ostale djelatnosti zdravstvene zaštite"
+  },
+  {
+   "name": "Bager usluge Tadić",
+   "owner": "Siniša Tadić",
+   "activity": "43.12 Priprema gradilišta"
+  },
+  {
+   "name": "Knjigovodstvo Plus",
+   "owner": "Sanja Aćimović",
+   "activity": "69.20 Računovodstvene djelatnosti"
+  },
+  {
+   "name": "Maslinova grana",
+   "owner": "Ivana Kos",
+   "activity": "47.11 Trgovina na malo u nespecijaliziranim prodavnicama"
+  },
+  {
+   "name": "Trener Fit",
+   "owner": "Darko Rakić",
+   "activity": "93.13 Djelatnosti fitnes klubova"
+  },
+  {
+   "name": "Zidar Milan",
+   "owner": "Milan Gajić",
+   "activity": "43.39 Ostali završni radovi"
+  },
+  {
+   "name": "Slikar Boško",
+   "owner": "Boško Ninković",
+   "activity": "90.03 Umjetničko stvaralaštvo"
+  },
+  {
+   "name": "Vrtlarstvo Zelenić",
+   "owner": "Tamara Zelenić",
+   "activity": "81.30 Uređenje i održavanje pejzaža"
+  },
+  {
+   "name": "Taxi Ćevap",
+   "owner": "Rade Ćosić",
+   "activity": "49.32 Taksi prijevoz"
+  },
+  {
+   "name": "Edukator Mina",
+   "owner": "Mina Perić",
+   "activity": "85.59 Ostalo obrazovanje"
+  },
+  {
+   "name": "Stakloresac Branko",
+   "owner": "Branko Vasić",
+   "activity": "23.12 Oblikovanje i obrada ravnog stakla"
+  }
+ ],
+ "domestic": [
+  {
+   "name": "Drina Trade d.o.o.",
+   "city": "Zvornik"
+  },
+  {
+   "name": "Vrbas Inženjering d.o.o.",
+   "city": "Banja Luka"
+  },
+  {
+   "name": "Krajina Grafika d.o.o.",
+   "city": "Banja Luka"
+  },
+  {
+   "name": "Sava Logistika d.o.o.",
+   "city": "Brčko"
+  },
+  {
+   "name": "Una Soft d.o.o.",
+   "city": "Prijedor"
+  },
+  {
+   "name": "Planinka Hotel d.o.o.",
+   "city": "Jahorina"
+  },
+  {
+   "name": "Zelenkapa d.o.o.",
+   "city": "Doboj"
+  },
+  {
+   "name": "Semberija Agro d.o.o.",
+   "city": "Bijeljina"
+  },
+  {
+   "name": "Bosna Print d.o.o.",
+   "city": "Doboj"
+  },
+  {
+   "name": "Mlinar Pekara d.o.o.",
+   "city": "Trebinje"
+  },
+  {
+   "name": "Elektro Vrelo d.o.o.",
+   "city": "Gradiška"
+  },
+  {
+   "name": "Romanija Les d.o.o.",
+   "city": "Pale"
+  },
+  {
+   "name": "Kozara Turs d.o.o.",
+   "city": "Prijedor"
+  },
+  {
+   "name": "Majevica Gradnja d.o.o.",
+   "city": "Lopare"
+  },
+  {
+   "name": "Tvrđava Medija d.o.o.",
+   "city": "Banja Luka"
+  },
+  {
+   "name": "Hercegovina Vino d.o.o.",
+   "city": "Trebinje"
+  },
+  {
+   "name": "Ambasador Konsalting d.o.o.",
+   "city": "Banja Luka"
+  },
+  {
+   "name": "Novi Dom d.o.o.",
+   "city": "Bijeljina"
+  }
+ ],
+ "foreign": [
+  {
+   "name": "Globus Export GmbH",
+   "country": "DE",
+   "city": "Frankfurt",
+   "currency": "EUR"
+  },
+  {
+   "name": "Nordic Pixel AB",
+   "country": "SE",
+   "city": "Malmö",
+   "currency": "EUR"
+  },
+  {
+   "name": "Alpine Parts GmbH",
+   "country": "AT",
+   "city": "Graz",
+   "currency": "EUR"
+  },
+  {
+   "name": "Adriatic Freight d.o.o.",
+   "country": "HR",
+   "city": "Zagreb",
+   "currency": "EUR"
+  },
+  {
+   "name": "Brightside Media Ltd",
+   "country": "GB",
+   "city": "Leeds",
+   "currency": "USD"
+  },
+  {
+   "name": "Lakeview Studio LLC",
+   "country": "US",
+   "city": "Denver",
+   "currency": "USD"
+  }
+ ]
+}

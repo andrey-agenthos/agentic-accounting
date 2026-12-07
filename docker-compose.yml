@@ -1,0 +1,15 @@
+# Local development services. Redis arrives with the worker.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sp
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./packages/db/bootstrap:/docker-entrypoint-initdb.d:ro
+volumes:
+  pgdata:

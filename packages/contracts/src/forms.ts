@@ -1,0 +1,24 @@
+import { z } from 'zod';
+import type { MessageKey } from '@sp/messages';
+
+/** Zod messages are message keys, never prose (FE rule: no string literals); the form layer translates them. */
+const msg = (k: MessageKey) => ({ message: k });
+
+const decimal = z.string().regex(/^\d+([.,]\d{1,2})?$/, msg('invoice_form.err_price'));
+
+export const InvoiceLineFormSchema = z.object({
+  description: z.string().trim().min(1, msg('invoice_form.err_description')),
+  qty: z.string().regex(/^\d+([.,]\d{1,3})?$/, msg('invoice_form.err_qty')).refine((v) => Number(v.replace(',', '.')) > 0, msg('invoice_form.err_qty')),
+  unit_price: decimal,
+});
+
+export const InvoiceFormSchema = z
+  .object({
+    customer_id: z.string().min(1, msg('invoice_form.err_customer')),
+    issued_at: z.string().min(1),
+    due_at: z.string().min(1),
+    note: z.string().optional(),
+    lines: z.array(InvoiceLineFormSchema).min(1, msg('invoice_form.err_lines')),
+  })
+  .refine((v) => v.due_at >= v.issued_at, { ...msg('invoice_form.err_due'), path: ['due_at'] });
+export type InvoiceForm = z.infer<typeof InvoiceFormSchema>;

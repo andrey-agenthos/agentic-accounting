@@ -1,0 +1,267 @@
+import { chipsToAst, type FilterChip, type ListInput, type ListOutput, type MatchMode, type SortKey } from '@sp/contracts';
+import { useT } from '@sp/messages/react';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, SearchX, X } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { cn } from '../cn';
+import { FilterBar } from '../filters/filter-bar';
+import type { EntityOptions } from '../filters/editors';
+import { useIsMobile } from '../use-media-query';
+import { Button } from '../primitives/button';
+import type { StatusTone } from '../primitives/status';
+import { Tabs, TabsList, TabsTrigger, toast } from '../primitives/misc';
+import { CardList } from './card-list';
+import { DataGrid } from './data-grid';
+import type { GridRow, ListDefinition, ListState } from './definition';
+import { LocalSavedViewsStore, type SavedView, type SavedViewsStore } from './saved-views';
+import { useTableSettings } from './settings';
+import { DisplayMenu, SearchBox, SortSheet, ViewsMenu } from './toolbar';
+
+const defaultStore = new LocalSavedViewsStore();
+const PAGE_SIZE = 50;
+const ACTIVE_TAB = 'data-[state=active]:bg-chrome data-[state=active]:text-chrome-fg data-[state=active]:shadow-none';
+const DOT: Record<StatusTone, string> = {
+  neutral: 'bg-st-neutral', info: 'bg-st-info', sent: 'bg-st-sent', progress: 'bg-st-progress',
+  warning: 'bg-st-warning', danger: 'bg-st-danger', success: 'bg-st-success', muted: 'bg-st-muted',
+};
+
+export type ListViewProps<Row extends GridRow> = {
+  definition: ListDefinition<Row>;
+  state: ListState;
+  onStateChange: (patch: Partial<ListState>) => void;
+  fetchPage: (input: ListInput) => Promise<ListOutput<Row>>;
+  /** Anything that scopes the data (SP id, firm id): part of the query key. */
+  queryScope: readonly unknown[];
+  entities?: EntityOptions;
+  onOpenRow: (row: Row) => void;
+  onStatusChange?: (row: Row, columnKey: string, value: string) => void;
+  /** Buttons of the page header (primary action). */
+  actions?: ReactNode;
+  viewsStore?: SavedViewsStore;
+};
+
+export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
+  const { definition, state } = props;
+  const t = useT();
+  const mobile = useIsMobile();
+  const store = props.viewsStore ?? defaultStore;
+  const settings = useTableSettings(definition.tableKey, definition.columns);
+  const [saved, setSaved] = useState<SavedView[]>(() => store.list(definition.tableKey));
+  const [selection, setSelection] = useState<{ sig: string; ids: ReadonlySet<string> }>({ sig: '', ids: new Set() });
+
+  const sort = state.sort.length > 0 ? state.sort : definition.defaultSort;
+  const tabChip: FilterChip | undefined =
+    definition.statusTabs && state.tab ? { field: definition.statusTabs.field, op: 'in', value: [state.tab] } : undefined;
+  const filter = useMemo(() => chipsToAst(state.chips, state.match, tabChip ? [tabChip] : []), [state.chips, state.match, tabChip]);
+  const aggregates = useMemo(() => {
+    const out: NonNullable<ListInput['aggregates']> = {};
+    for (const c of definition.columns) if (c.aggregate) out[c.key] = c.aggregate;
+    return out;
+  }, [definition.columns]);
+  const signature = JSON.stringify([state.q, sort, state.chips, state.match, state.tab]);
+
+  const query = useInfiniteQuery({
+    queryKey: [...props.queryScope, definition.tableKey, signature],
+    queryFn: ({ pageParam }) =>
+      props.fetchPage({
+        first: PAGE_SIZE,
+        ...(pageParam ? { after: pageParam } : {}),
+        sort: [...sort],
+        ...(filter ? { filter } : {}),
+        ...(state.q ? { search: state.q } : {}),
+        include_total: true,
+        aggregates,
+      }),
+    initialPageParam: '',
+    getNextPageParam: (last) => (last.page_info.has_next ? last.page_info.end_cursor ?? undefined : undefined),
+    placeholderData: keepPreviousData,
+  });
+
+  const rows = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
+  const [pageState, setPageState] = useState<{ sig: string; index: number }>({ sig: '', index: 0 });
+  const pageIndex = pageState.sig === signature ? pageState.index : 0;
+  const pages = query.data?.pages ?? [];
+  const pageRows = pages[pageIndex]?.items ?? [];
+  const goToPage = (index: number) => {
+    if (index < 0) return;
+    if (pages[index]) setPageState({ sig: signature, index });
+    else if (query.hasNextPage) void query.fetchNextPage().then(() => setPageState({ sig: signature, index }));
+  };
+  const first = query.data?.pages[0];
+  const selected = selection.sig === signature ? selection.ids : new Set<string>();
+  const filtered = state.chips.length > 0 || !!state.q;
+  const hiddenFields = definition.statusTabs ? [definition.statusTabs.field] : [];
+
+  const empty = (
+    <div className="flex max-w-xs flex-col items-center gap-2 px-6 text-center">
+      <div className="flex size-11 items-center justify-center rounded-full bg-hover text-fg-faint"><SearchX className="size-5" /></div>
+      <div className="text-[14px] font-semibold">{t(filtered ? 'list.no_results' : definition.emptyTitle)}</div>
+      <p className="text-[13px] text-fg-muted">{t(filtered ? 'list.no_results_hint' : definition.emptyBody)}</p>
+      {filtered ? (
+        <Button size="sm" variant="secondary" onClick={() => props.onStateChange({ q: '', chips: [], match: 'all' })}>{t('filter.clear_all')}</Button>
+      ) : null}
+    </div>
+  );
+
+  const applyView = (v: { q: string; chips: readonly FilterChip[]; match: MatchMode; sort: readonly SortKey[] }) =>
+    props.onStateChange({ q: v.q, chips: v.chips, match: v.match, sort: v.sort.length ? v.sort : [] });
+
+  const gridApi = {
+    setColumnWidth: settings.setColumnWidth,
+    toggleVisible: settings.toggleVisible,
+    setPinned: settings.setPinned,
+    moveColumn: settings.moveColumn,
+  };
+  const total = first?.total;
+  const from = pageRows.length ? pageIndex * PAGE_SIZE + 1 : 0;
+  const to = pageIndex * PAGE_SIZE + pageRows.length;
+  const lastPage = total !== undefined ? Math.ceil(total / PAGE_SIZE) - 1 : pageIndex;
+  const footer = (
+    <>
+      <span className="truncate">
+        {total !== undefined ? t(definition.countLabel, { count: total }) : ''}
+        {selected.size > 0 ? <span className="ml-2 font-medium text-accent">· {t('grid.selected_count', { count: selected.size })}</span> : null}
+      </span>
+      <div className="flex flex-none items-center gap-2">
+        <span className="font-figures">{total !== undefined ? t('grid.range', { from, to, total }) : ''}</span>
+        <Button variant="ghost" size="icon-sm" aria-label={t('grid.prev_page')} disabled={pageIndex === 0} onClick={() => goToPage(pageIndex - 1)}><ChevronLeft /></Button>
+        <Button variant="ghost" size="icon-sm" aria-label={t('grid.next_page')} disabled={pageIndex >= lastPage || query.isFetchingNextPage} onClick={() => goToPage(pageIndex + 1)}><ChevronRight /></Button>
+      </div>
+    </>
+  );
+
+  const tabs = definition.statusTabs ? (
+    <Tabs value={state.tab ?? 'all'} onValueChange={(v) => props.onStateChange({ tab: v === 'all' ? undefined : v })}>
+      <TabsList className="w-fit max-w-full rounded-lg bg-subtle p-1">
+        <TabsTrigger value="all" className={ACTIVE_TAB}>{t('common.all')}</TabsTrigger>
+        {definition.statusTabs.options.map((o) => {
+          const tone = definition.columns.find((c) => c.key === definition.statusTabs?.field)?.statuses?.[o.value]?.tone;
+          return (
+            <TabsTrigger key={o.value} value={o.value} className={ACTIVE_TAB}>
+              {tone ? <span className={cn('size-1.5 rounded-full', DOT[tone])} aria-hidden /> : null}
+              {t(o.label)}
+            </TabsTrigger>
+          );
+        })}
+      </TabsList>
+    </Tabs>
+  ) : null;
+
+  const filterBar = (
+    <FilterBar
+      fields={definition.filterFields}
+      chips={state.chips}
+      match={state.match}
+      entities={props.entities ?? {}}
+      hiddenFields={hiddenFields}
+      onChange={(chips, match) => props.onStateChange({ chips, match })}
+    />
+  );
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* toolbar 1: title, status tabs, primary actions */}
+      <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2.5 bg-surface px-4 py-3 md:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {definition.icon ? <definition.icon className="size-[18px] flex-none text-fg-muted" aria-hidden /> : null}
+          <h1 className="min-w-0 truncate text-[15px] font-semibold leading-tight tracking-tight">{t(definition.title)}</h1>
+        </div>
+        {tabs ? <div aria-hidden className="hidden h-6 w-px flex-none bg-line-strong md:block" /> : null}
+        {tabs ? <div className="order-last -mx-1 w-full overflow-x-auto no-scrollbar px-1 md:order-none md:w-auto md:min-w-0">{tabs}</div> : null}
+        <div className="ml-auto flex flex-none items-center gap-2">{props.actions}</div>
+      </div>
+      {/* toolbar 2: search, filters, views, table settings */}
+      <div className={cn('flex-none border-t border-line px-4 py-2.5 transition-colors md:px-6 md:pb-3', !mobile && selected.size > 0 ? 'bg-[var(--grid-row-selected)]' : 'bg-surface')}>
+        {!mobile && selected.size > 0 ? (
+          <div className="flex h-8 items-center gap-2">
+            <span className="mr-1 text-[13px] font-medium">{t('grid.selected_count', { count: selected.size })}</span>
+            {(definition.bulkActions ?? []).map((a) => (
+              <Button
+                key={a.key}
+                size="sm"
+                variant="secondary"
+                className={a.destructive ? 'text-danger' : undefined}
+                onClick={async () => { await a.run([...selected]); toast(t('bulk.done', { count: selected.size })); setSelection({ sig: signature, ids: new Set() }); }}
+              >
+                {t(a.label)}
+              </Button>
+            ))}
+            <button type="button" className="ml-1 text-[13px] text-fg-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => setSelection({ sig: signature, ids: new Set() })}>
+              {t('grid.clear_selection')}
+            </button>
+          </div>
+        ) : (
+        <div className={cn('flex flex-wrap items-center gap-2', mobile && 'flex-col items-stretch')}>
+          <SearchBox q={state.q} placeholder={t(definition.searchPlaceholder)} onCommit={(q) => props.onStateChange({ q })} className="min-w-0 md:w-64 md:flex-none" />
+          {!mobile ? <div className="min-w-0 flex-1">{filterBar}</div> : null}
+          <div className={cn('flex items-center gap-2 md:ml-auto', mobile && '[&>*]:flex-1')}>
+            {mobile ? filterBar : null}
+            {mobile ? <SortSheet definition={definition} sort={sort} onChange={(s) => props.onStateChange({ sort: s })} /> : null}
+            <ViewsMenu
+              definition={definition}
+              state={state}
+              saved={saved}
+              onApply={applyView}
+              onSave={(name) => {
+                store.save(definition.tableKey, { id: crypto.randomUUID(), name, q: state.q, chips: [...state.chips], match: state.match, sort: [...sort] });
+                setSaved(store.list(definition.tableKey));
+              }}
+              onDelete={(id) => { store.remove(definition.tableKey, id); setSaved(store.list(definition.tableKey)); }}
+            />
+            {!mobile ? (
+              <DisplayMenu
+                columns={settings.columns}
+                primaryKey={definition.card.title}
+                onApply={settings.applyLayout}
+                onReset={settings.reset}
+              />
+            ) : null}
+          </div>
+        </div>
+        )}
+      </div>
+
+      {/* data: table on desktop, cards on phones */}
+      <div className={cn('relative flex min-h-0 flex-1 flex-col', )}>
+        {mobile ? (
+          <CardList
+            definition={definition}
+            rows={rows}
+            total={total}
+            aggregates={first?.aggregates}
+            loading={query.isLoading}
+            fetchingNext={query.isFetchingNextPage}
+            hasNext={!!query.hasNextPage}
+            onLoadMore={() => void query.fetchNextPage()}
+            onOpenRow={props.onOpenRow}
+            onStatusChange={props.onStatusChange}
+            empty={empty}
+          />
+        ) : (
+          <DataGrid
+            definition={definition}
+            columns={settings.columns}
+            density={settings.settings.density}
+            rows={pageRows}
+            total={total}
+            aggregates={first?.aggregates}
+            footer={footer}
+            sort={sort}
+            onSortChange={(s) => props.onStateChange({ sort: s })}
+            loading={query.isLoading}
+            fetchingNext={false}
+            hasNext={false}
+            onLoadMore={() => undefined}
+            selected={selected}
+            onSelectedChange={(ids) => setSelection({ sig: signature, ids })}
+            onOpenRow={props.onOpenRow}
+            onStatusChange={props.onStatusChange}
+            api={gridApi}
+            empty={empty}
+            resourceLabel={t(definition.title)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
