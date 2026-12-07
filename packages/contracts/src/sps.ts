@@ -9,6 +9,9 @@ const msg = (k: MessageKey) => ({ message: k });
 
 export const SP_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED', 'ENDED'] as const;
 export type SpStatus = (typeof SP_STATUSES)[number];
+/** How an SP is taxed (business 22.2). `STANDARD` is reserved: nothing sets it in the MVP. */
+export const TAX_REGIMES = ['SMALL_LUMP_SUM', 'STANDARD'] as const;
+export type TaxRegime = (typeof TAX_REGIMES)[number];
 export const ACTIVITY_TYPES = ['PRIMARY', 'SUPPLEMENTARY', 'ADDITIONAL'] as const;
 /** "Pozvan" / "Aktivan" / "Nije pozvan" (+ disabled), business 5.2a. */
 export const SP_USER_STATES = ['NOT_INVITED', 'INVITED', 'ACTIVE', 'DISABLED'] as const;
@@ -115,6 +118,9 @@ export const SpRowSchema = z.object({
   phone: z.string().nullable(),
   home_address: z.string().nullable(),
   monthly_fee: z.string().nullable(),
+  tax_regime: z.enum(TAX_REGIMES),
+  /** The day this year's collected income passed the limit; null while the SP is SMALL (business 2.2, `OVER_LIMIT`). */
+  over_limit_since: z.string().nullable(),
   user: SpUserInfoSchema,
   /** Accountants this SP is assigned to; empty means "Nedodijeljeni" (R-1.4.3). */
   assignees: z.array(z.object({ user_id: IdSchema, name: z.string() })),

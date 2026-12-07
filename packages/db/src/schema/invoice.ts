@@ -68,6 +68,8 @@ export const invoiceLine = pgTable(
     unit: text('unit'),
     unitPrice: numeric('unit_price', { precision: 14, scale: 2 }).notNull(),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    /** PDV rate in percent; null for a small SP (business 22.2, kept for the over-100k book). */
+    vatRate: numeric('vat_rate', { precision: 5, scale: 2 }),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),

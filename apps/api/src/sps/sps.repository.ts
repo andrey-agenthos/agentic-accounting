@@ -22,7 +22,8 @@ const FROM = sql`FROM sp
 const COLUMNS = sql`sp.id, sp.name, sp.status, sp.jib, sp.activity_code, sp.activity_type, sp.registration_date::text AS registration_date,
   sp.municipality, sp.address, sp.city, sp.postal_code, sp.small_entrepreneur, sp.owner_name,
   (sp.jmbg IS NOT NULL) AS has_jmbg, right(sp.jmbg, 4) AS jmbg_tail,
-  sp.contact_email, sp.second_email, sp.phone, sp.home_address, sp.monthly_fee::text AS monthly_fee, sp.version,
+  sp.contact_email, sp.second_email, sp.phone, sp.home_address, sp.monthly_fee::text AS monthly_fee, sp.tax_regime,
+  CASE WHEN extract(year FROM sp.over_limit_since) = extract(year FROM (now() AT TIME ZONE 'Europe/Sarajevo')) THEN sp.over_limit_since::text END AS over_limit_since, sp.version,
   ${USER_STATE} AS user_state, coalesce(su_u.email, inv.email) AS user_email, inv.expires_at AS invitation_expires_at,
   coalesce((SELECT json_agg(json_build_object('user_id', a.user_id, 'name', au.name) ORDER BY au.name)
             FROM sp_assignment a JOIN "user" au ON au.id = a.user_id WHERE a.sp_id = sp.id), '[]'::json) AS assignees`;
@@ -81,6 +82,8 @@ export function toRow(r: Raw): SpRow {
     phone: str(r['phone']),
     home_address: str(r['home_address']),
     monthly_fee: str(r['monthly_fee']),
+    tax_regime: r['tax_regime'] as SpRow['tax_regime'],
+    over_limit_since: str(r['over_limit_since']),
     user: toUserInfo(r),
     assignees: r['assignees'] as SpRow['assignees'],
     missing: missingSpFields(base),
@@ -116,6 +119,11 @@ export class SpsRepository {
       .insert(sp)
       .values({ ownerName: '', ...values, firmId: scope.firmId, status: 'DRAFT', createdBy: scope.actorId, updatedBy: scope.actorId })
       .returning({ id: sp.id });
+    // The regime history starts with the SP (business 22.2): every SP is small lump-sum from the day it exists.
+    await tx.insert(schema.spRegimePeriod).values({
+      firmId: scope.firmId, spId: row!.id, taxRegime: 'SMALL_LUMP_SUM', validFrom: values.registrationDate ?? new Date().toISOString().slice(0, 10),
+      createdBy: scope.actorId, updatedBy: scope.actorId,
+    });
     return row!.id;
   }
 
@@ -145,6 +153,7 @@ export class SpsRepository {
   }
 
   async removeDraft(tx: Tx, id: string): Promise<void> {
+    await tx.delete(schema.spRegimePeriod).where(eq(schema.spRegimePeriod.spId, id));
     await tx.delete(schema.spAssignment).where(eq(schema.spAssignment.spId, id));
     await tx.delete(schema.invitation).where(eq(schema.invitation.spId, id));
     await tx.delete(sp).where(eq(sp.id, id));

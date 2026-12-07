@@ -42,6 +42,8 @@ export const incomeEntry = pgTable(
     customerId: uuid('customer_id').references(() => customer.id),
     /** Set when the user acknowledged an automatic entry ("U redu"); null for a hand entry or one still unseen. */
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+    /** Which book the row belongs to (business 22.2). Only the income book (KPR) exists in the MVP. */
+    bookType: text('book_type').notNull().default('KPR'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -53,6 +55,7 @@ export const incomeEntry = pgTable(
     index('income_entry_invoice_idx').on(t.invoiceId),
     index('income_entry_line_idx').on(t.statementLineId),
     check('income_entry_source_chk', sql`source IN ('STATEMENT','MANUAL','INVOICE_MANUAL','CASH_REPORT')`),
+    check('income_entry_book_type_chk', sql`book_type IN ('KPR','KIF','KUF')`),
     check('income_entry_status_chk', sql`status IN ('ACTIVE','STORNO')`),
     check('income_entry_total_chk', sql`total = products + goods + services + other + financial + pdv`),
     check('income_entry_amounts_chk', sql`products >= 0 AND goods >= 0 AND services >= 0 AND other >= 0 AND financial >= 0 AND pdv >= 0`),
@@ -114,9 +117,12 @@ export const expense = pgTable(
     /** Typed system links, never text markers in notes (business 14.1). */
     obligationIds: uuid('obligation_ids').array().notNull().default(sql`'{}'::uuid[]`),
     notes: text('notes'),
+    /** Share of the expense that is tax deductible, 0..1; null for a small SP (business 22.2). */
+    deductibleShare: numeric('deductible_share', { precision: 5, scale: 4 }),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    check('expense_deductible_share_chk', sql`deductible_share IS NULL OR (deductible_share >= 0 AND deductible_share <= 1)`),
     index('expense_sp_date_idx').on(t.spId, t.date, t.id),
     index('expense_category_idx').on(t.categoryId),
     uniqueIndex('expense_line_uq').on(t.statementLineId).where(sql`statement_line_id IS NOT NULL`),

@@ -15,7 +15,7 @@ export type ObligationStatus = (typeof OBLIGATION_STATUSES)[number];
 export const EMAIL_STATUSES = ['NOT_SENT', 'QUEUED', 'SENT', 'FAILED'] as const;
 export type EmailStatus = (typeof EMAIL_STATUSES)[number];
 /** Why an SP is or is not in the "Pošalji svima" run (business 8.2). */
-export const READINESS = ['READY', 'ALREADY_SENT', 'NO_EMAIL', 'MISSING_STATEMENT', 'OPEN_QUESTIONS', 'MISSING_DATA', 'NOTHING_TO_PAY'] as const;
+export const READINESS = ['OVER_LIMIT', 'READY', 'ALREADY_SENT', 'NO_EMAIL', 'MISSING_STATEMENT', 'OPEN_QUESTIONS', 'MISSING_DATA', 'NOTHING_TO_PAY'] as const;
 export type Readiness = (typeof READINESS)[number];
 export const OVERVIEW_STATES = ['ready', 'review', 'missing_statement', 'emailed'] as const;
 
@@ -109,6 +109,8 @@ export const OverviewRowSchema = z.object({
   changed_after_send: z.boolean(),
   state: z.enum(OVERVIEW_STATES),
   readiness: z.enum(READINESS),
+  /** The SP's YTD collected income passed the limit by the end of this month (business 22.2): shown as "Preko limita". */
+  over_limit: z.boolean(),
 });
 export type OverviewRow = z.infer<typeof OverviewRowSchema>;
 

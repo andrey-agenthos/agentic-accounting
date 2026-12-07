@@ -27,7 +27,7 @@ export const disableSpUser = (spId: string) => api.call(spUsersDisable, { params
 export const enableSpUser = (spId: string) => api.call(spUsersEnable, { params: { spId } });
 
 /** The SPs the signed-in user can switch between: the whole firm list for staff, only their own SP for an SP user. */
-export type SwitcherSp = Pick<SpRow, 'id' | 'name' | 'owner_name' | 'activity_code'>;
+export type SwitcherSp = Pick<SpRow, 'id' | 'name' | 'owner_name' | 'activity_code' | 'over_limit_since'>;
 export async function listSwitcherSps(spId: string | null): Promise<SwitcherSp[]> {
   if (spId) return [await fetchSp(spId)];
   const page = await api.call(spsList, { body: { first: 200, sort: [{ field: 'name', direction: 'asc' }] } });

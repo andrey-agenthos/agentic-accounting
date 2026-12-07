@@ -66,7 +66,7 @@ describe('engine', () => {
 
   it('reaches an SP with a login in the app and by email, and an SP without one by email only', async () => {
     h.mail.outbox.length = 0;
-    await service.emit({ firmId: firmA, spId: spA1, type: 'limit_exceeded', dedupeKey: 'limit:2026', params: {} });
+    await service.emit({ firmId: firmA, spId: spA1, type: 'limit_exceeded', dedupeKey: 'limit:2026', params: { limit: '100000', date: '2026-03-01' } });
     // A (accountant), O (owner) and S (the SP user with a login): CRITICAL is always in-app.
     expect((await inbox(accountant)).some((n) => n.type === 'limit_exceeded')).toBe(true);
     expect((await inbox(owner)).some((n) => n.type === 'limit_exceeded')).toBe(true);
@@ -76,7 +76,7 @@ describe('engine', () => {
     // spA2 has no login: its contact email gets the email, nothing in the app.
     await h.t.db.runCrossFirm('test fixture', (tx) => tx.update(schema.sp).set({ contactEmail: 'kontakt@sp2.test' }).where(sqlEq(schema.sp.id, spA2)));
     h.mail.outbox.length = 0;
-    await service.emit({ firmId: firmA, spId: spA2, type: 'limit_exceeded', dedupeKey: 'limit:2026:sp2', params: {} });
+    await service.emit({ firmId: firmA, spId: spA2, type: 'limit_exceeded', dedupeKey: 'limit:2026:sp2', params: { limit: '100000', date: '2026-03-01' } });
     expect(h.mail.outbox.map((m) => m.to)).toContain('kontakt@sp2.test');
     expect(h.mail.last('kontakt@sp2.test')?.subject).toBe('Limit je premašen');
   });

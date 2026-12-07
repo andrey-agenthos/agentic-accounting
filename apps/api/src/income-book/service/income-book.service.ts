@@ -6,6 +6,7 @@ import {
 import { mulMoney } from '@sp/domain';
 import type { z } from 'zod';
 import type { IncomeEntryCreateSchema, IncomeEntryUpdateSchema } from '@sp/contracts';
+import { OverLimitService } from '../../over-limit/over-limit.service';
 import { recordAudit } from '../../platform/audit';
 import type { ScopedContext } from '../../platform/operations';
 import { IncomeBookRepository, type Amounts } from '../repository/income-book.repository';
@@ -39,7 +40,10 @@ export function amountsOf(column: IncomeBookColumn, amount: string): Amounts {
 
 @Injectable()
 export class IncomeBookService {
-  constructor(@Inject(IncomeBookRepository) private readonly repo: IncomeBookRepository) {}
+  constructor(
+    @Inject(IncomeBookRepository) private readonly repo: IncomeBookRepository,
+    @Inject(OverLimitService) private readonly overLimit: OverLimitService,
+  ) {}
 
   list(ctx: ScopedContext, spId: string, input: ListInput): Promise<ListOutput<IncomeEntryRow>> {
     return this.repo.list(ctx.tx, spId, input);
@@ -84,6 +88,7 @@ export class IncomeBookService {
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.repo.find(ctx.tx, spId, id) });
     const after = await this.get(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'income_entry.updated', entity: 'income_entry', entityId: id, spId, before, after });
+    await this.recheckLimit(ctx, spId, before.year);
     return after;
   }
 
@@ -134,6 +139,7 @@ export class IncomeBookService {
         await this.repo.linkLine(ctx.tx, claimed.id, input.statementLineId);
         const after = (await this.repo.find(ctx.tx, spId, claimed.id))!;
         await recordAudit(ctx.tx, ctx, { action: 'income_entry.claimed', entity: 'income_entry', entityId: claimed.id, spId, before: claimed, after });
+        await this.recheckLimit(ctx, spId, claimed.year);
         return after;
       }
     }
@@ -158,7 +164,13 @@ export class IncomeBookService {
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.repo.find(ctx.tx, spId, before.id) });
     const after = (await this.repo.find(ctx.tx, spId, before.id))!;
     await recordAudit(ctx.tx, ctx, { action: 'income_entry.stornoed', entity: 'income_entry', entityId: before.id, spId, before, after });
+    await this.recheckLimit(ctx, spId, before.year);
     return after;
+  }
+
+  /** Collected income changed: the SP's OVER_LIMIT status and the 80/90/projection warnings follow (business R-2.2.1). */
+  private async recheckLimit(ctx: LedgerContext, spId: string, year: number): Promise<void> {
+    await this.overLimit.evaluate({ tx: ctx.tx, firmId: ctx.firmId }, spId, year);
   }
 
   private async insert(
@@ -171,6 +183,7 @@ export class IncomeBookService {
     const id = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, { year, entryNumber, ...v });
     const after = (await this.repo.find(ctx.tx, spId, id))!;
     await recordAudit(ctx.tx, ctx, { action: 'income_entry.created', entity: 'income_entry', entityId: id, spId, after });
+    await this.recheckLimit(ctx, spId, year);
     return after;
   }
 }

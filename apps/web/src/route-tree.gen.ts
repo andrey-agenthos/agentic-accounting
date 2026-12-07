@@ -29,6 +29,7 @@ import { Route as SpSpIdExpensesRouteImport } from './routes/sp.$spId.expenses'
 import { Route as SpSpIdFormsRouteImport } from './routes/sp.$spId.forms'
 import { Route as SpSpIdIncomeBookRouteImport } from './routes/sp.$spId.income-book'
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
+import { Route as SpSpIdOverLimitRouteImport } from './routes/sp.$spId.over-limit'
 import { Route as SpSpIdReviewRouteImport } from './routes/sp.$spId.review'
 import { Route as SpSpIdRulesRouteImport } from './routes/sp.$spId.rules'
 import { Route as SpSpIdSettingsRouteImport } from './routes/sp.$spId.settings'
@@ -136,6 +137,11 @@ const SpSpIdInvoicesRoute = SpSpIdInvoicesRouteImport.update({
   path: '/sp/$spId/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdOverLimitRoute = SpSpIdOverLimitRouteImport.update({
+  id: '/sp/$spId/over-limit',
+  path: '/sp/$spId/over-limit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdReviewRoute = SpSpIdReviewRouteImport.update({
   id: '/sp/$spId/review',
   path: '/sp/$spId/review',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/over-limit'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/over-limit'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/over-limit'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -360,6 +372,7 @@ export interface RootRouteChildren {
   SpSpIdFormsRoute: typeof SpSpIdFormsRoute
   SpSpIdIncomeBookRoute: typeof SpSpIdIncomeBookRoute
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
+  SpSpIdOverLimitRoute: typeof SpSpIdOverLimitRoute
   SpSpIdReviewRoute: typeof SpSpIdReviewRoute
   SpSpIdRulesRoute: typeof SpSpIdRulesRoute
   SpSpIdSettingsRoute: typeof SpSpIdSettingsRoute
@@ -510,6 +523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdInvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/over-limit': {
+      id: '/sp/$spId/over-limit'
+      path: '/sp/$spId/over-limit'
+      fullPath: '/sp/$spId/over-limit'
+      preLoaderRoute: typeof SpSpIdOverLimitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/review': {
       id: '/sp/$spId/review'
       path: '/sp/$spId/review'
@@ -576,6 +596,7 @@ const rootRouteChildren: RootRouteChildren = {
   SpSpIdFormsRoute: SpSpIdFormsRoute,
   SpSpIdIncomeBookRoute: SpSpIdIncomeBookRoute,
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
+  SpSpIdOverLimitRoute: SpSpIdOverLimitRoute,
   SpSpIdReviewRoute: SpSpIdReviewRoute,
   SpSpIdRulesRoute: SpSpIdRulesRoute,
   SpSpIdSettingsRoute: SpSpIdSettingsRoute,

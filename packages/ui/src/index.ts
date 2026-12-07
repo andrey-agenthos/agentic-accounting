@@ -5,6 +5,7 @@ export * from './primitives/form';
 export * from './primitives/overlay';
 export * from './primitives/command';
 export * from './primitives/status';
+export * from './primitives/banner';
 export * from './primitives/figures';
 export * from './primitives/date-picker';
 export * from './primitives/misc';

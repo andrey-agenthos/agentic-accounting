@@ -120,3 +120,8 @@ Hand-built `<table>`; per-screen toolbars or filter UIs; native `<select>`, chec
 ## 11.14 Changes against files 07 and 08
 - 07: footer aggregates are **not** rendered; the footer is a separate bar with count and pagination; desktop uses **cursor pages of 50 with previous/next** instead of infinite scroll; **no density setting** (36 px rows); table settings are a **gear + dialog with Apply**; the grid is **edge to edge**.
 - 08: "match any" is an **AND/OR icon group** after the chips, not a switch; chips collapse to a **count badge above two picks**; selection mode **replaces** the filter toolbar.
+
+## 11.11 Banner
+- `Banner` (`packages/ui`): a full-width strip directly under the shell header (above the page content), tone `danger` or `warning`, always icon + text, with an optional underlined link on the right (wraps below the text on phones). It is not dismissible while its cause holds.
+- Used for SP-wide states. **Over the limit** (business 22.2): a `danger` banner on every screen of that SP: "Preduzetnik je prešao limit od 100.000 KM ({date}). Obrada preduzetnika izvan statusa malog preduzetnika još nije podržana." linking to `/over-limit` (the explanation page: what keeps working, what stops, what to do).
+- In lists the same state is a `danger` `StatusBadge` "Preko limita" (accountant overview), and the email run readiness shows "Preko limita: ručna obrada".

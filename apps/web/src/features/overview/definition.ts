@@ -1,7 +1,9 @@
 import { CalendarCheck } from 'lucide-react';
+import { createElement } from 'react';
 import type { ListDefinition } from '@sp/ui';
 import type { OverviewRow } from '@sp/contracts';
 import { LimitBar } from './limit-bar';
+import { OverLimitBadge } from './over-limit-badge';
 
 const states = ['ready', 'review', 'missing_statement', 'emailed'] as const;
 const stateOpts = states.map((s) => ({ value: s, label: `overview_state.${s}` as 'overview_state.ready' }));
@@ -17,6 +19,7 @@ export const overviewList: ListDefinition<OverviewRow> = {
   defaultSort: [{ field: 'name', direction: 'asc' }],
   columns: [
     { key: 'name', header: 'overview.col.name', type: 'text', width: { default: 250, min: 160 }, sortable: true, pinned: 'left' },
+    { key: 'over_limit', header: 'over_limit.badge', type: 'custom', width: { default: 130, min: 110 }, render: (r) => createElement(OverLimitBadge, { over: r.over_limit }), text: (r) => String(r.over_limit) },
     { key: 'owner', header: 'overview.col.name', type: 'text', width: { default: 180, min: 120 }, hidden: true },
     {
       key: 'activity_type', header: 'overview.col.activity', type: 'status', width: { default: 130, min: 100 }, sortable: true,

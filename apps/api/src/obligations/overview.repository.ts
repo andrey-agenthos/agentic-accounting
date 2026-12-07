@@ -51,7 +51,8 @@ export function overviewFrom(p: OverviewParams): SQL {
       CASE WHEN b.email_status = 'SENT' AND NOT b.changed_after_send THEN 'emailed'
            WHEN NOT b.statements_ok THEN 'missing_statement'
            WHEN b.review_count > 0 THEN 'review' ELSE 'ready' END AS state,
-      CASE WHEN b.email_status IN ('SENT','QUEUED') AND NOT b.changed_after_send THEN 'ALREADY_SENT'
+      CASE WHEN b.over_limit THEN 'OVER_LIMIT'
+           WHEN b.email_status IN ('SENT','QUEUED') AND NOT b.changed_after_send THEN 'ALREADY_SENT'
            WHEN b.month_due + b.arrears = 0 THEN 'NOTHING_TO_PAY'
            WHEN b.contact_email IS NULL OR b.contact_email = '' THEN 'NO_EMAIL'
            WHEN (b.income_tax + b.contributions) > 0 AND NOT b.data_ok THEN 'MISSING_DATA'
@@ -60,6 +61,7 @@ export function overviewFrom(p: OverviewParams): SQL {
            ELSE 'READY' END AS readiness
     FROM (
       SELECT sp.id, sp.name, sp.jib, sp.owner_name AS owner, sp.activity_type, sp.status AS sp_status, sp.contact_email, sp.second_email,
+        (sp.over_limit_since IS NOT NULL AND extract(year FROM sp.over_limit_since) = extract(year FROM ${to}::date) AND sp.over_limit_since <= ${to}::date) AS over_limit,
         (sp.jmbg IS NOT NULL AND sp.municipality IS NOT NULL) AS data_ok,
         inc.income, exp.expenses, (inc.income - exp.expenses)::numeric(14,2) AS difference,
         iss.issued AS invoices_issued, iss.issued_amount AS invoices_issued_amount, pd.paid AS invoices_paid, pd.paid_amount AS invoices_paid_amount,
@@ -106,7 +108,7 @@ export function overviewFrom(p: OverviewParams): SQL {
 const SELECT = sql`o.id, o.name, o.jib, o.owner, o.activity_type, o.sp_status, o.income, o.expenses, o.difference,
   o.invoices_issued, o.invoices_issued_amount, o.invoices_paid, o.invoices_paid_amount, o.limit_ytd, o.limit_percent,
   o.income_tax, o.income_tax_status, o.contributions, o.contributions_status, o.service_fee, o.service_fee_status, o.arrears, o.total_due,
-  o.statements_through::text AS statements_through, o.statements_ok, o.review_count, o.email_status, o.email_sent_at, o.changed_after_send, o.state, o.readiness,
+  o.statements_through::text AS statements_through, o.statements_ok, o.review_count, o.email_status, o.email_sent_at, o.changed_after_send, o.state, o.readiness, o.over_limit,
   o.contact_email, o.second_email, o.month_amount`;
 
 export type OverviewRaw = OverviewRow & { contact_email: string | null; second_email: string | null; month_amount: string };
@@ -125,7 +127,7 @@ export function toOverviewRow(r: Raw): OverviewRaw {
     arrears: String(r['arrears']), total_due: String(r['total_due']),
     statements_through: str(r['statements_through']), statements_ok: Boolean(r['statements_ok']), review_count: Number(r['review_count']),
     email_status: String(r['email_status']) as EmailStatus, email_sent_at: sent ? (sent instanceof Date ? sent.toISOString() : String(sent)) : null,
-    changed_after_send: Boolean(r['changed_after_send']), state: r['state'] as OverviewRow['state'], readiness: r['readiness'] as Readiness,
+    changed_after_send: Boolean(r['changed_after_send']), state: r['state'] as OverviewRow['state'], readiness: r['readiness'] as Readiness, over_limit: Boolean(r['over_limit']),
     contact_email: str(r['contact_email']), second_email: str(r['second_email']), month_amount: String(r['month_amount']),
   };
 }
