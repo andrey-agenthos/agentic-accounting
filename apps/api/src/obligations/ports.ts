@@ -42,16 +42,3 @@ export interface Jobs {
   /** Registers a repeatable job idempotently; `cron` is `minute hour day-of-month month day-of-week`. */
   repeat(name: string, spec: { cron: string; tz: string }, handler: () => Promise<void>): void;
 }
-
-/** Stand-in until the taxes slice lands: 10 % of the positive result of the month, no contributions. */
-export class StubTaxCalculator implements TaxCalculator {
-  async calculate(tx: Tx, { spId, month }: { spId: string; month: string }): Promise<TaxFigures> {
-    const from = `${month}-01`;
-    const r = await tx.execute(sql`
-      SELECT round(greatest(0,
-        (SELECT coalesce(sum(total), 0) FROM income_entry WHERE sp_id = ${spId} AND status = 'ACTIVE' AND posted_at >= ${from}::date AND posted_at < (${from}::date + interval '1 month'))
-        - (SELECT coalesce(sum(amount_bam), 0) FROM expense WHERE sp_id = ${spId} AND date >= ${from}::date AND date < (${from}::date + interval '1 month'))
-      ) * 0.10, 2)::text AS tax`);
-    return { incomeTax: String((r.rows[0] as { tax: string }).tax), contributions: '0.00' };
-  }
-}

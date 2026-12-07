@@ -36,6 +36,9 @@ const statement = (spId: string, firmId: string, periodTo: string, lines: ('REVI
     }
   });
 
+/** What the taxes slice needs before it calculates anything for an SP (business 05 step 1). */
+const TAX_DATA = { registrationDate: '2020-01-01', activityType: 'PRIMARY', jib: '4400000000001', address: 'Ulica 1', city: 'Banja Luka', phone: '051123456' } as const;
+
 const rows = async (c: typeof owner, month = M, body: Record<string, unknown> = {}) => (await c.call('POST', '/firm/overview/query', { first: 100, month, ...body })).body;
 const rowOf = async (spId: string, month = M) => (await rows(owner, month)).items.find((r: { id: string }) => r.id === spId);
 const generate = (c: typeof owner = owner, month = M) => c.call('POST', '/firm/obligations/generate', { month });
@@ -61,7 +64,7 @@ beforeAll(async () => {
   await spUser.signIn('sp@a.test');
   await other.signIn('other@b.test');
   await h.t.db.runCrossFirm('test fixture', async (tx) => {
-    await tx.update(schema.sp).set({ contactEmail: 'sp1@x.test', jmbg: '0101990100001', municipality: 'Banja Luka', monthlyFee: '50.00', ownerName: 'Petar Petrović' }).where(eq(schema.sp.id, spA1));
+    await tx.update(schema.sp).set({ contactEmail: 'sp1@x.test', jmbg: '0101990100001', municipality: 'Banja Luka', monthlyFee: '50.00', ownerName: 'Petar Petrović', ...TAX_DATA }).where(eq(schema.sp.id, spA1));
     await tx.update(schema.sp).set({ monthlyFee: '30.00' }).where(eq(schema.sp.id, spA2));
   });
   await income(spA1, firmA, `${M}-10`, '1000.00');
@@ -89,20 +92,22 @@ describe('access', () => {
 });
 
 describe('obligations generation and the overview', () => {
-  it('creates tax and fee charges once per SP, month and kind (idempotent)', async () => {
+  it('creates tax, contribution and fee charges once per SP, month and kind (idempotent)', async () => {
     const first = await generate();
     expect(first.status).toBe(200);
-    expect(first.body).toMatchObject({ created: 3, updated: 0, sps: 3 });
+    expect(first.body).toMatchObject({ created: 4, updated: 0, sps: 3 }); // A1: tax, contributions, fee; A2: fee; A3 has no data and no fee
     expect((await generate()).body).toMatchObject({ created: 0, updated: 0 });
     const list = await oblOf(spA1);
-    expect(list.map((o) => [o.kind, o.amount]).sort()).toEqual([['INCOME_TAX', '80.00'], ['SERVICE_FEE', '50.00']]);
+    // Real figures of the taxes slice (business 02, 15): 1000.00 income falls in the first bracket, 600 * 1000 / 30000 = 20.00;
+    // PRIMARY contributions of 2026 are 304.20 + 167.72 + 9.87 + 27.95 = 509.74.
+    expect(list.map((o) => [o.kind, o.amount]).sort()).toEqual([['CONTRIBUTIONS', '509.74'], ['INCOME_TAX', '20.00'], ['SERVICE_FEE', '50.00']]);
   });
 
   it('answers every column from the same sources, and the footer equals the sum of the rows (AC-6.2)', async () => {
     const r = await rowOf(spA1);
     expect(r).toMatchObject({
-      income: '1000.00', expenses: '200.00', difference: '800.00', income_tax: '80.00', service_fee: '50.00', contributions: '0.00',
-      total_due: '130.00', arrears: '0.00', statements_ok: true, statements_through: monthEnd(M), review_count: 0, readiness: 'READY', state: 'ready', email_status: 'NOT_SENT',
+      income: '1000.00', expenses: '200.00', difference: '800.00', income_tax: '20.00', service_fee: '50.00', contributions: '509.74',
+      total_due: '579.74', arrears: '0.00', statements_ok: true, statements_through: monthEnd(M), review_count: 0, readiness: 'READY', state: 'ready', email_status: 'NOT_SENT',
       limit_ytd: expect.any(String), income_tax_status: 'OPEN',
     });
     const a2 = await rowOf(spA2);
@@ -110,10 +115,10 @@ describe('obligations generation and the overview', () => {
     expect(await rowOf(spA3)).toMatchObject({ total_due: '0.00', state: 'missing_statement', readiness: 'NOTHING_TO_PAY' });
     const all = await rows(owner, M, { aggregates: { total_due: 'sum', income: 'sum' }, include_total: true });
     expect(all.total).toBe(3);
-    expect(all.aggregates.total_due.BAM).toBe('160.00');
+    expect(all.aggregates.total_due.BAM).toBe('609.74');
     const filtered = await rows(owner, M, { filter: { and: [{ readiness: { in: ['READY'] } }] }, aggregates: { total_due: 'sum' } });
     expect(filtered.items).toHaveLength(1);
-    expect(filtered.aggregates.total_due.BAM).toBe('130.00');
+    expect(filtered.aggregates.total_due.BAM).toBe('579.74');
   });
 
   it('adds earlier unpaid charges to the total as arrears', async () => {
@@ -126,14 +131,17 @@ describe('obligations generation and the overview', () => {
   });
 
   it('recalculates open charges when the book changes, and never touches a paid one', async () => {
+    // Income tax follows the income, not the expenses: 2000.00 -> 40.00 (the unpaid contributions do not move).
     await expense(spA1, firmA, `${M}-13`, '100.00');
+    expect((await generate()).body).toMatchObject({ created: 0, updated: 0 });
+    await income(spA1, firmA, `${M}-13`, '1000.00');
     expect((await generate()).body).toMatchObject({ created: 0, updated: 1 });
-    expect((await oblOf(spA1)).find((o) => o.kind === 'INCOME_TAX')!.amount).toBe('70.00');
-    await expense(spA1, firmA, `${M}-14`, '100.00'); // result 600 -> 60.00; paid below, so it must stay
+    expect((await oblOf(spA1)).find((o) => o.kind === 'INCOME_TAX')!.amount).toBe('40.00');
+    await income(spA1, firmA, `${M}-14`, '1000.00'); // 3000.00 -> 60.00; paid below, so it must stay
     const tax = (await oblOf(spA1)).find((o) => o.kind === 'INCOME_TAX')!;
     expect((await owner.call('POST', `/sp/${spA1}/obligations/${tax.id}/pay`, { paid_on: today, expected_version: tax.version })).body.status).toBe('PAID');
     expect((await generate()).body.updated).toBe(0);
-    expect((await oblOf(spA1)).find((o) => o.kind === 'INCOME_TAX')!.amount).toBe('70.00');
+    expect((await oblOf(spA1)).find((o) => o.kind === 'INCOME_TAX')!.amount).toBe('40.00');
   });
 });
 
@@ -148,8 +156,8 @@ describe('payment and waiving', () => {
     expect(full.body).toMatchObject({ status: 'PAID', remaining: '0.00' });
     expect((await accountant.call('POST', `/sp/${spA1}/obligations/${fee.id}/pay`, { paid_on: today, expected_version: full.body.version })).status).toBe(409);
     const r = await rowOf(spA1);
-    // What remains is last month's fee, shown as arrears.
-    expect(r).toMatchObject({ service_fee_status: 'PAID', total_due: '50.00', arrears: '50.00', readiness: 'READY' });
+    // What remains: this month's contributions and last month's fee and contributions (arrears 50.00 + 509.74).
+    expect(r).toMatchObject({ service_fee_status: 'PAID', income_tax_status: 'PAID', total_due: '1069.48', arrears: '559.74', readiness: 'READY' });
   });
 
   it('only an owner waives, with a reason; an SP user cannot change anything', async () => {
@@ -188,7 +196,7 @@ describe('service fee schedule', () => {
 describe('the email run', () => {
   it('previews the exact email and lists readiness reasons', async () => {
     const fresh = await h.fixtures.sp(firmA, 'SP A4');
-    await h.t.db.runCrossFirm('test fixture', (tx) => tx.update(schema.sp).set({ contactEmail: 'sp4@x.test', jmbg: '1', municipality: 'Doboj', monthlyFee: '25.00', ownerName: 'Ana Anić' }).where(eq(schema.sp.id, fresh)));
+    await h.t.db.runCrossFirm('test fixture', (tx) => tx.update(schema.sp).set({ contactEmail: 'sp4@x.test', jmbg: '1', municipality: 'Doboj', monthlyFee: '25.00', ownerName: 'Ana Anić', ...TAX_DATA, jib: '4400000000004' }).where(eq(schema.sp.id, fresh)));
     await statement(fresh, firmA, monthEnd(M));
     await income(fresh, firmA, `${M}-05`, '500.00');
     await generate();
@@ -199,12 +207,13 @@ describe('the email run', () => {
     const p = await owner.call('POST', `/sp/${fresh}/email-run/preview`, { month: M });
     expect(p.status).toBe(200);
     expect(p.body.to).toEqual(['sp4@x.test']);
-    expect(p.body.total).toBe('75.00');
-    expect(p.body.subject).toContain('75,00 KM');
+    expect(p.body.total).toBe('544.74'); // tax 10.00 (500.00 income) + contributions 509.74 + fee 25.00
+    expect(p.body.subject).toContain('544,74 KM');
     expect(p.body.text).toContain('Ana');
     expect(p.body.text).toContain('Porez na dohodak');
     expect(p.body.text).toContain('Naknada biroa');
-    expect(p.body.lines).toHaveLength(2);
+    expect(p.body.text).toContain('Doprinosi');
+    expect(p.body.lines).toHaveLength(3);
     expect((await other.call('POST', `/sp/${fresh}/email-run/preview`, { month: M })).status).toBe(404);
     (globalThis as { __fresh?: string }).__fresh = fresh;
   });
@@ -220,7 +229,7 @@ describe('the email run', () => {
     expect(res.body.skipped).toBeGreaterThanOrEqual(2);
     await jobs.idle();
     expect(h.mail.outbox.map((m) => m.to).sort()).toEqual(['sp1@x.test', 'sp4@x.test']);
-    expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.text).toContain('Ukupno za uplatu: 75,00 KM');
+    expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.text).toContain('Ukupno za uplatu: 544,74 KM');
     const s = await status();
     expect(s).toMatchObject({ queued: 0, sent: 2, failed: 0 });
     expect(s.items.find((i: { sp_id: string }) => i.sp_id === fresh)).toMatchObject({ status: 'SENT', attempts: 1 });
@@ -232,7 +241,7 @@ describe('the email run', () => {
     expect(h.mail.outbox).toHaveLength(0);
     // AC-8.3: the amounts of the email, the overview and the preview are one source.
     const row = await rowOf(fresh);
-    expect(row.total_due).toBe('75.00');
+    expect(row.total_due).toBe('544.74');
   });
 
   it('resends on request, and a corrected email follows a change after sending (business 8.4)', async () => {
@@ -241,7 +250,7 @@ describe('the email run', () => {
     expect((await start({ sp_ids: [fresh], resend: true })).body.queued).toBe(1);
     await jobs.idle();
     expect(h.mail.outbox).toHaveLength(1);
-    await expense(fresh, firmA, `${M}-20`, '250.00'); // result 250 -> tax 25.00 instead of 50.00
+    await income(fresh, firmA, `${M}-20`, '500.00'); // 1000.00 income -> tax 20.00 instead of 10.00
     await generate();
     const changed = await rowOf(fresh);
     expect(changed).toMatchObject({ changed_after_send: true, readiness: 'READY', state: 'ready' });
