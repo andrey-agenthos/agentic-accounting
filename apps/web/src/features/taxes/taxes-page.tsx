@@ -7,6 +7,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { fetchTax, fetchTaxSummary, listTaxes, syncTaxes } from '@/api';
+import { formatDate } from '@sp/domain';
+import { pct } from './format';
 import { todayIso } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useCan } from '../statements/use-role';
@@ -37,7 +39,7 @@ function Summary({ summary }: { summary: TaxSummary }) {
           {summary.next_deadline ? (
             <>
               <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.next_deadline.amount} /></div>
-              <div className="text-[12.5px] text-fg-muted">{summary.next_deadline.due_date} · {t(`taxes.kind.${summary.next_deadline.kind}` as MessageKey)}</div>
+              <div className="text-[12.5px] text-fg-muted">{formatDate(summary.next_deadline.due_date)} · {t(`taxes.kind.${summary.next_deadline.kind}` as MessageKey)}</div>
             </>
           ) : (
             <div className="mt-1 text-[13px] text-fg-faint">{t('taxes.card_next_none')}</div>
@@ -55,7 +57,7 @@ function Summary({ summary }: { summary: TaxSummary }) {
       {b ? (
         <p className="mt-2 text-[12.5px] text-fg-muted">
           {t('taxes.bracket_text', { ytd: b.ytd.replace('.', ','), from: b.from, to: b.to })}{' '}
-          {b.rate ? t('taxes.bracket_rate', { rate: String(Number(b.rate) * 100).replace('.', ',') }) : b.fixed ? t('taxes.bracket_fixed', { fixed: b.fixed.replace('.', ',') }) : ''}
+          {b.rate ? t('taxes.bracket_rate', { rate: pct(b.rate) }) : b.fixed ? t('taxes.bracket_fixed', { fixed: b.fixed.replace('.', ',') }) : ''}
         </p>
       ) : null}
       {summary.over_limit ? <p className="mt-1 text-[12.5px] text-st-danger">{t('taxes.over_limit')}</p> : null}

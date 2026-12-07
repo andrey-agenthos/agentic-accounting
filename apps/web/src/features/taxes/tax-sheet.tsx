@@ -11,9 +11,10 @@ import { FormDownloads } from '../forms/downloads';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { useCan } from '../statements/use-role';
 import { TAX_STATE_STATUSES } from './definition';
+import { formatDate } from '@sp/domain';
 import { errorText } from '@/shared/error-text';
+import { pct } from './format';
 
-const pct = (rate: string) => String(Number(rate) * 100).replace('.', ',');
 
 function Calculation({ b, t }: { b: Breakdown; t: ReturnType<typeof useT> }) {
   if (b.kind === 'CONTRIBUTIONS') {
@@ -73,7 +74,7 @@ export function TaxSheet({ spId, id, onClose, onPay }: { spId: string; id: strin
         {tax ? (
           <SheetContent
             title={t('taxes.sheet_title', { kind: t(`taxes.kind.${tax.kind}` as MessageKey), month: String(tax.period_month).padStart(2, '0'), year: tax.period_year })}
-            description={t('taxes.sheet_due', { date: tax.due_date })}
+            description={t('taxes.sheet_due', { date: formatDate(tax.due_date) })}
             footer={can('taxes:write') && Number(tax.remaining) > 0 && Number(tax.amount) > 0 ? <Button className="flex-1" onClick={() => onPay(tax.id)}>{t('taxes.mark_paid')}</Button> : undefined}
           >
             <DetailSection>
