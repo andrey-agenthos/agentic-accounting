@@ -23,3 +23,23 @@ export const InvoiceFormSchema = z
   })
   .refine((v) => v.due_at >= v.issued_at, { ...msg('invoice_form.err_due'), path: ['due_at'] });
 export type InvoiceForm = z.infer<typeof InvoiceFormSchema>;
+
+/** The review form of an uploaded document (business 9.3.4): strings as typed (BiH decimal comma allowed). */
+export const DocumentReviewFormSchema = z
+  .object({
+    number: z.string().trim().min(1, msg('common.required')).max(60),
+    issued_at: z.string().min(1, msg('common.required')),
+    due_at: z.string().min(1, msg('common.required')),
+    currency: z.enum(['BAM', 'EUR', 'USD']),
+    total: z.string().regex(/^\d+([.,]\d{1,2})?$/, msg('invoice_form.err_price')),
+    counterparty_name: z.string().trim().min(1, msg('common.required')).max(200),
+    counterparty_tax_id: z.string().trim().max(40).optional(),
+    counterparty_account: z.string().trim().max(60).optional(),
+    payment_reference: z.string().trim().max(80).optional(),
+    category: z.string().trim().max(80).optional(),
+    notes: z.string().trim().max(2000).optional(),
+    /** A customer id, or empty to create one from the counterparty (issued invoices). */
+    customer_id: z.string().optional(),
+  })
+  .refine((v) => v.due_at >= v.issued_at, { ...msg('invoice_form.err_due'), path: ['due_at'] });
+export type DocumentReviewForm = z.infer<typeof DocumentReviewFormSchema>;

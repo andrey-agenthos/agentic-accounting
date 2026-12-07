@@ -25,6 +25,7 @@ beforeAll(async () => {
   h = await startHarness();
   firmA = await h.fixtures.firm('Biro A');
   firmB = await h.fixtures.firm('Biro B');
+  await h.fixtures.subscribe(firmA);
   spA1 = await h.fixtures.sp(firmA, 'SP A1');
   spA2 = await h.fixtures.sp(firmA, 'SP A2');
   await h.fixtures.member(firmA, 'owner@a.test', 'OWNER');

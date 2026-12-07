@@ -1,0 +1,66 @@
+{
+  "code": "1007",
+  "title": "Obrazac 1007 - Prijava poreza na dohodak",
+  "notice": "Interni raspored obrasca. Službeni raspored Poreske uprave RS nije bio dostupan pri izradi.",
+  "sections": [
+    {
+      "heading": "Podaci o obvezniku",
+      "fields": [
+        {
+          "label": "JIB / JMB",
+          "value": "4400000000001"
+        },
+        {
+          "label": "Naziv",
+          "value": "Test SP Marko Marković"
+        },
+        {
+          "label": "Adresa",
+          "value": "Ulica Cara Dušana 1, Banja Luka"
+        },
+        {
+          "label": "Vrsta prijave",
+          "value": "Osnovna"
+        },
+        {
+          "label": "Šifra opštine",
+          "value": "014"
+        },
+        {
+          "label": "Telefon",
+          "value": "051123456"
+        },
+        {
+          "label": "E-pošta",
+          "value": "marko@example.test"
+        },
+        {
+          "label": "Period",
+          "value": "01.10.2026 - 31.10.2026"
+        }
+      ]
+    },
+    {
+      "heading": "Obračun",
+      "fields": [
+        {
+          "label": "1. Prihod mjeseca",
+          "value": "3000.00"
+        },
+        {
+          "label": "2. Porez",
+          "value": "60.00"
+        },
+        {
+          "label": "3. Kontrolni porez",
+          "value": "0.00"
+        },
+        {
+          "label": "4. Porez za uplatu (2 - 3)",
+          "value": "60.00"
+        }
+      ]
+    }
+  ],
+  "tables": []
+}

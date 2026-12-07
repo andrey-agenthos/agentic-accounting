@@ -1,0 +1,279 @@
+import { z } from 'zod';
+import type { MessageKey } from '@sp/messages';
+import { IdSchema, MoneyStringSchema, SpParamsSchema } from './common';
+import { ListInputSchema, listOutputSchema, type ListFieldSpec } from './list';
+import { defineOperation } from './operation';
+
+const msg = (k: MessageKey) => ({ message: k });
+
+/** Obligations, service fee, monthly overview and email run (business 06, 08) and the SP dashboard (07). */
+
+export const OBLIGATION_KINDS = ['INCOME_TAX', 'CONTRIBUTIONS', 'SERVICE_FEE'] as const;
+export type ObligationKind = (typeof OBLIGATION_KINDS)[number];
+export const OBLIGATION_STATUSES = ['OPEN', 'PAID', 'PAID_PARTLY', 'WAIVED'] as const;
+export type ObligationStatus = (typeof OBLIGATION_STATUSES)[number];
+export const EMAIL_STATUSES = ['NOT_SENT', 'QUEUED', 'SENT', 'FAILED'] as const;
+export type EmailStatus = (typeof EMAIL_STATUSES)[number];
+/** Why an SP is or is not in the "Pošalji svima" run (business 8.2). */
+export const READINESS = ['READY', 'ALREADY_SENT', 'NO_EMAIL', 'MISSING_STATEMENT', 'OPEN_QUESTIONS', 'MISSING_DATA', 'NOTHING_TO_PAY'] as const;
+export type Readiness = (typeof READINESS)[number];
+export const OVERVIEW_STATES = ['ready', 'review', 'missing_statement', 'emailed'] as const;
+
+/** Small-entrepreneur income limit in KM (business 02; read from config once the settings slice exists). */
+export const SMALL_LIMIT = '100000.00';
+
+export const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, msg('common.required'));
+const DateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, msg('common.required'));
+const nullableMoney = MoneyStringSchema.nullable();
+const StatusSchema = z.enum(OBLIGATION_STATUSES).nullable();
+
+/* ---------------- obligations ---------------- */
+
+export const ObligationRowSchema = z.object({
+  id: IdSchema,
+  period: MonthSchema,
+  kind: z.enum(OBLIGATION_KINDS),
+  amount: MoneyStringSchema,
+  paid_amount: MoneyStringSchema,
+  remaining: MoneyStringSchema,
+  status: z.enum(OBLIGATION_STATUSES),
+  due_date: DateSchema,
+  paid_on: DateSchema.nullable(),
+  paid_via: z.enum(['MANUAL', 'STATEMENT']).nullable(),
+  waived_reason: z.string().nullable(),
+  /** Days past the due date while unpaid; 0 otherwise. */
+  days_late: z.number().int(),
+  version: z.number().int(),
+});
+export type ObligationRow = z.infer<typeof ObligationRowSchema>;
+
+export const ObligationsInputSchema = z.object({ month: MonthSchema.optional() });
+export const ObligationsOutputSchema = z.object({ items: z.array(ObligationRowSchema) });
+export const ObligationParamsSchema = SpParamsSchema.extend({ id: IdSchema });
+
+export const MarkPaidSchema = z.object({
+  paid_on: DateSchema,
+  /** Defaults to the whole remaining amount; a smaller one leaves the charge PAID_PARTLY. */
+  amount: MoneyStringSchema.optional(),
+  expected_version: z.number().int().min(1),
+});
+export const WaiveSchema = z.object({ reason: z.string().trim().min(1, msg('common.required')).max(300), expected_version: z.number().int().min(1) });
+
+export const GenerateSchema = z.object({ month: MonthSchema });
+export const GenerateOutputSchema = z.object({ month: MonthSchema, created: z.number().int(), updated: z.number().int(), sps: z.number().int() });
+
+/* ---------------- service fee ---------------- */
+
+export const FeeScheduleItemSchema = z.object({ id: IdSchema, amount: MoneyStringSchema, valid_from_month: MonthSchema, valid_to_month: MonthSchema.nullable() });
+export type FeeScheduleItem = z.infer<typeof FeeScheduleItemSchema>;
+export const FeeScheduleOutputSchema = z.object({ items: z.array(FeeScheduleItemSchema) });
+export const FeeScheduleSetSchema = z.object({ amount: z.string().regex(/^\d{1,12}\.\d{2}$/, msg('invoice_form.err_price')), valid_from_month: MonthSchema });
+
+export const FeeReportRowSchema = z.object({ sp_id: IdSchema, sp_name: z.string(), charged: MoneyStringSchema, paid: MoneyStringSchema, open: MoneyStringSchema, status: StatusSchema });
+export const FeeReportOutputSchema = z.object({ month: MonthSchema, items: z.array(FeeReportRowSchema), charged: MoneyStringSchema, paid: MoneyStringSchema, open: MoneyStringSchema });
+
+/* ---------------- monthly overview ---------------- */
+
+export const OverviewRowSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  jib: z.string().nullable(),
+  owner: z.string(),
+  activity_type: z.enum(['PRIMARY', 'SUPPLEMENTARY', 'ADDITIONAL']).nullable(),
+  sp_status: z.string(),
+  income: MoneyStringSchema,
+  expenses: MoneyStringSchema,
+  difference: MoneyStringSchema,
+  invoices_issued: z.number().int(),
+  invoices_issued_amount: MoneyStringSchema,
+  invoices_paid: z.number().int(),
+  invoices_paid_amount: MoneyStringSchema,
+  limit_ytd: MoneyStringSchema,
+  limit_percent: z.number().int(),
+  income_tax: MoneyStringSchema,
+  income_tax_status: StatusSchema,
+  contributions: MoneyStringSchema,
+  contributions_status: StatusSchema,
+  service_fee: MoneyStringSchema,
+  service_fee_status: StatusSchema,
+  /** Unpaid obligations of earlier months. */
+  arrears: MoneyStringSchema,
+  /** Unpaid tax + contributions + fee of the month plus arrears. */
+  total_due: MoneyStringSchema,
+  statements_through: DateSchema.nullable(),
+  statements_ok: z.boolean(),
+  review_count: z.number().int(),
+  email_status: z.enum(EMAIL_STATUSES),
+  email_sent_at: z.string().nullable(),
+  /** The month's obligations changed after the email went out (business 8.4). */
+  changed_after_send: z.boolean(),
+  state: z.enum(OVERVIEW_STATES),
+  readiness: z.enum(READINESS),
+});
+export type OverviewRow = z.infer<typeof OverviewRowSchema>;
+
+export const OverviewListInputSchema = ListInputSchema.extend({ month: MonthSchema });
+export type OverviewListInput = z.infer<typeof OverviewListInputSchema>;
+export const OverviewGetSchema = z.object({ month: MonthSchema });
+
+export const OVERVIEW_LIST_FIELDS = {
+  name: { type: 'text', sortable: true, filterable: true },
+  activity_type: { type: 'enum', sortable: true, filterable: true },
+  state: { type: 'enum', sortable: true, filterable: true },
+  readiness: { type: 'enum', sortable: true, filterable: true },
+  email_status: { type: 'enum', sortable: true, filterable: true },
+  income: { type: 'money', sortable: true, filterable: true },
+  expenses: { type: 'money', sortable: true, filterable: true },
+  difference: { type: 'money', sortable: true, filterable: true },
+  invoices_issued: { type: 'number', sortable: true, filterable: true },
+  invoices_paid: { type: 'number', sortable: true, filterable: true },
+  income_tax: { type: 'money', sortable: true, filterable: true },
+  contributions: { type: 'money', sortable: true, filterable: true },
+  service_fee: { type: 'money', sortable: true, filterable: true },
+  total_due: { type: 'money', sortable: true, filterable: true },
+  limit_percent: { type: 'number', sortable: true, filterable: true },
+  review_count: { type: 'number', sortable: true, filterable: true },
+} as const satisfies Record<string, ListFieldSpec>;
+
+/* ---------------- email run ---------------- */
+
+export const EmailPreviewLineSchema = z.object({ kind: z.enum(OBLIGATION_KINDS), period: MonthSchema, amount: MoneyStringSchema, due_date: DateSchema, arrears: z.boolean() });
+export const EmailPreviewSchema = z.object({
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
+  lines: z.array(EmailPreviewLineSchema),
+  month_amount: MoneyStringSchema,
+  total: MoneyStringSchema,
+});
+export type EmailPreview = z.infer<typeof EmailPreviewSchema>;
+
+export const EmailRunStartSchema = z.object({
+  month: MonthSchema,
+  /** Omit for "everyone ready". */
+  sp_ids: z.array(IdSchema).min(1).max(500).optional(),
+  /** "Pošalji ponovo": include SPs already sent for the month. */
+  resend: z.boolean().default(false),
+});
+export const EmailRunItemSchema = z.object({
+  sp_id: IdSchema, sp_name: z.string(), status: z.enum(['QUEUED', 'SENT', 'FAILED']), attempts: z.number().int(), last_error: z.string().nullable(),
+  sent_at: z.string().nullable(), total: MoneyStringSchema,
+});
+export const EmailRunStatusSchema = z.object({
+  month: MonthSchema, queued: z.number().int(), sent: z.number().int(), failed: z.number().int(), total_amount: MoneyStringSchema,
+  /** Present while a run is in flight or finished for the month. */
+  items: z.array(EmailRunItemSchema),
+});
+export type EmailRunStatus = z.infer<typeof EmailRunStatusSchema>;
+export const EmailRunMonthSchema = z.object({ month: MonthSchema });
+export const EmailRunStartOutputSchema = z.object({ queued: z.number().int(), skipped: z.number().int(), total_amount: MoneyStringSchema });
+
+/* ---------------- SP dashboard ---------------- */
+
+export const ATTENTION_KINDS = [
+  'OBLIGATION_LATE', 'OBLIGATION_DUE_SOON', 'REVIEW_OPEN', 'STATEMENT_MISSING', 'INVOICES_OVERDUE', 'INVOICES_NOT_SENT', 'EXPENSES_UNCATEGORIZED',
+  'LIMIT_THRESHOLD', 'SP_DATA_MISSING', 'RATE_MISSING',
+] as const;
+export type AttentionKind = (typeof ATTENTION_KINDS)[number];
+export const LIMIT_STATES = ['SAFE', 'NEAR', 'PROJECTED_OVER', 'OVER'] as const;
+
+export const DashboardInputSchema = z.object({ month: MonthSchema.optional() });
+export const DashboardSchema = z.object({
+  today: DateSchema,
+  month: MonthSchema,
+  sp: z.object({ name: z.string(), owner_name: z.string(), activity_code: z.string().nullable(), municipality: z.string().nullable(), small_entrepreneur: z.boolean() }),
+  hero: z.object({ income: MoneyStringSchema, expenses: MoneyStringSchema, difference: MoneyStringSchema }),
+  limit: z.object({
+    ytd: MoneyStringSchema, limit: MoneyStringSchema, percent: z.number(), remaining: MoneyStringSchema,
+    /** From day 31 of the year; null before. */
+    projected: nullableMoney, state: z.enum(LIMIT_STATES),
+  }),
+  attention: z.array(z.object({
+    kind: z.enum(ATTENTION_KINDS), count: z.number().int(), amount: nullableMoney,
+    /** Free parameters of the message (a period, days late, the oldest age). */
+    params: z.record(z.string(), z.union([z.string(), z.number()])),
+  })),
+  receivables: z.object({
+    total: MoneyStringSchema, count: z.number().int(), in_time: MoneyStringSchema, late_1_30: MoneyStringSchema, late_30_plus: MoneyStringSchema,
+    oldest_days: z.number().int(),
+    top: z.array(z.object({ id: IdSchema, number: z.string().nullable(), customer: z.string(), amount: MoneyStringSchema, currency: z.string(), days_late: z.number().int() })),
+  }),
+  monthly: z.array(z.object({ month: MonthSchema, income: MoneyStringSchema, expenses: MoneyStringSchema, ytd: MoneyStringSchema })),
+  /** Top 5 customers of the year (name null = income without a customer); everything else is `by_customer_others`. */
+  by_customer: z.array(z.object({ customer_id: IdSchema.nullable(), name: z.string().nullable(), total: MoneyStringSchema })),
+  by_customer_others: MoneyStringSchema,
+  by_category: z.array(z.object({ category: z.string().nullable(), name_ba: z.string().nullable(), name_en: z.string().nullable(), total: MoneyStringSchema })),
+  year: z.object({
+    income: MoneyStringSchema, expenses: MoneyStringSchema, difference: MoneyStringSchema, taxes_paid: MoneyStringSchema, contributions_paid: MoneyStringSchema,
+    invoices_issued: z.number().int(), paid_on_time_percent: z.number().nullable(), avg_days_to_collect: z.number().nullable(), avg_monthly_income: MoneyStringSchema,
+  }),
+  obligations: z.object({ month: MonthSchema, items: z.array(ObligationRowSchema) }),
+});
+export type Dashboard = z.infer<typeof DashboardSchema>;
+
+/* ---------------- operations ---------------- */
+
+const E = ['NOT_FOUND', 'FORBIDDEN'] as const;
+
+export const overviewList = defineOperation({
+  name: 'overview.list', method: 'POST', path: '/firm/overview/query', scope: 'firm', permission: 'overview:read',
+  body: OverviewListInputSchema, output: listOutputSchema(OverviewRowSchema), read: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], mcp: { expose: true },
+});
+export const overviewGet = defineOperation({
+  name: 'overview.get', method: 'POST', path: '/firm/overview/:spId', scope: 'firm', permission: 'overview:read',
+  params: SpParamsSchema, body: OverviewGetSchema, output: OverviewRowSchema, read: true, errors: [...E], mcp: { expose: true },
+});
+export const obligationsList = defineOperation({
+  name: 'obligations.list', method: 'POST', path: '/sp/:spId/obligations/query', scope: 'sp', permission: 'obligations:read',
+  params: SpParamsSchema, body: ObligationsInputSchema, output: ObligationsOutputSchema, read: true, errors: [...E], mcp: { expose: true },
+});
+export const obligationsMarkPaid = defineOperation({
+  name: 'obligations.mark_paid', method: 'POST', path: '/sp/:spId/obligations/:id/pay', scope: 'sp', permission: 'obligations:write',
+  params: ObligationParamsSchema, body: MarkPaidSchema, output: ObligationRowSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', ...E], events: ['obligation.paid'],
+});
+export const obligationsWaive = defineOperation({
+  name: 'obligations.waive', method: 'POST', path: '/sp/:spId/obligations/:id/waive', scope: 'sp', permission: 'obligations:manage',
+  params: ObligationParamsSchema, body: WaiveSchema, output: ObligationRowSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', ...E], events: ['obligation.waived'],
+});
+export const obligationsGenerate = defineOperation({
+  name: 'obligations.generate', method: 'POST', path: '/firm/obligations/generate', scope: 'firm', permission: 'obligations:manage',
+  body: GenerateSchema, output: GenerateOutputSchema, read: false, idempotent: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], events: ['obligations.generated'],
+});
+export const feeSchedule = defineOperation({
+  name: 'fees.schedule', method: 'GET', path: '/sp/:spId/fee-schedule', scope: 'sp', permission: 'obligations:read',
+  params: SpParamsSchema, output: FeeScheduleOutputSchema, read: true, errors: [...E], mcp: { expose: true },
+});
+export const feeSetSchedule = defineOperation({
+  name: 'fees.set_schedule', method: 'PUT', path: '/sp/:spId/fee-schedule', scope: 'sp', permission: 'obligations:manage',
+  params: SpParamsSchema, body: FeeScheduleSetSchema, output: FeeScheduleOutputSchema, read: false, errors: ['VALIDATION_FAILED', ...E], events: ['fee_schedule.changed'],
+});
+export const feeReport = defineOperation({
+  name: 'fees.report', method: 'POST', path: '/firm/fees/report', scope: 'firm', permission: 'email_run:read',
+  body: EmailRunMonthSchema, output: FeeReportOutputSchema, read: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], mcp: { expose: true },
+});
+export const emailRunReadiness = defineOperation({
+  name: 'email_run.readiness', method: 'POST', path: '/firm/email-run/readiness', scope: 'firm', permission: 'email_run:read',
+  body: OverviewListInputSchema, output: listOutputSchema(OverviewRowSchema), read: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
+});
+export const emailRunPreview = defineOperation({
+  name: 'email_run.preview', method: 'POST', path: '/sp/:spId/email-run/preview', scope: 'sp', permission: 'email_run:read',
+  params: SpParamsSchema, body: EmailRunMonthSchema, output: EmailPreviewSchema, read: true, errors: ['INVALID_STATE', ...E],
+});
+export const emailRunStart = defineOperation({
+  name: 'email_run.start', method: 'POST', path: '/firm/email-run', scope: 'firm', permission: 'email_run:send',
+  body: EmailRunStartSchema, output: EmailRunStartOutputSchema, read: false, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], events: ['obligation_email.queued'],
+});
+export const emailRunStatus = defineOperation({
+  name: 'email_run.status', method: 'POST', path: '/firm/email-run/status', scope: 'firm', permission: 'email_run:read',
+  body: EmailRunMonthSchema, output: EmailRunStatusSchema, read: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
+});
+export const emailRunRetry = defineOperation({
+  name: 'email_run.retry_failed', method: 'POST', path: '/firm/email-run/retry', scope: 'firm', permission: 'email_run:send',
+  body: EmailRunMonthSchema, output: EmailRunStartOutputSchema, read: false, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], events: ['obligation_email.queued'],
+});
+export const dashboardGet = defineOperation({
+  name: 'dashboard.get', method: 'POST', path: '/sp/:spId/dashboard', scope: 'sp', permission: 'dashboard:read',
+  params: SpParamsSchema, body: DashboardInputSchema, output: DashboardSchema, read: true, errors: ['VALIDATION_FAILED', ...E], mcp: { expose: true },
+});

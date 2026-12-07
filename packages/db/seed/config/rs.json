@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "changelog": [
+    "1: initial seed from business spec 02 (needs accountant sign-off, Q-RS-05)"
+  ],
+  "entries": [
+    {
+      "key": "rs.small_sp.annual_limit",
+      "value": "100000.00",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.rate.pio",
+      "value": "0.185",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.rate.zo",
+      "value": "0.102",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.rate.zz",
+      "value": "0.006",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.rate.dz",
+      "value": "0.017",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.base_share.PRIMARY",
+      "value": "0.70",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.base_share.SUPPLEMENTARY",
+      "value": "0.30",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.base_share.ADDITIONAL",
+      "value": "0.30",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.base_share.ADDITIONAL_EMPLOYED",
+      "value": "0.00",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.lines.PRIMARY",
+      "value": [
+        "PIO",
+        "ZO",
+        "ZZ",
+        "DZ"
+      ],
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.lines.SUPPLEMENTARY",
+      "value": [
+        "PIO"
+      ],
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.lines.ADDITIONAL",
+      "value": [
+        "PIO"
+      ],
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.lines.ADDITIONAL_EMPLOYED",
+      "value": [],
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.due_day",
+      "value": 20,
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.contributions.due_shift",
+      "value": "next_business_day",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.salary.avg_gross_monthly.2020",
+      "value": "1485.00",
+      "valid_from": "2000-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.salary.avg_gross_monthly.2021",
+      "value": "1546.00",
+      "valid_from": "2000-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.salary.avg_gross_monthly.2022",
+      "value": "1730.00",
+      "valid_from": "2000-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.salary.avg_gross_monthly.2023",
+      "value": "1937.00",
+      "valid_from": "2000-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.salary.avg_gross_monthly.2024",
+      "value": "2146.00",
+      "valid_from": "2000-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.salary.avg_gross_monthly.2025",
+      "value": "2349.00",
+      "valid_from": "2000-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.salary.reference_year_offset",
+      "value": -1,
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.income_tax.brackets",
+      "value": [
+        {
+          "from": 0,
+          "to": 30000,
+          "fixed": 600
+        },
+        {
+          "from": 30000,
+          "to": 50000,
+          "rate": 0.02
+        },
+        {
+          "from": 50000,
+          "to": 60000,
+          "fixed": 1200
+        },
+        {
+          "from": 60000,
+          "to": 100000,
+          "rate": 0.02
+        }
+      ],
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.income_tax.due_day",
+      "value": 10,
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.income_tax.apply_annual_minimum",
+      "value": false,
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.income_tax.monthly_minimum",
+      "value": "0.00",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.obligations.due_soon_days",
+      "value": 15,
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.revenue_code.contributions.PRIMARY",
+      "value": "712199",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.revenue_code.contributions.OTHER",
+      "value": "712129",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.revenue_code.income_tax",
+      "value": "713111",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.hours_full_month",
+      "value": 176,
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.dl6_type.PRIMARY",
+      "value": "046",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.dl6_type.SUPPLEMENTARY",
+      "value": "058",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.dl6_type.ADDITIONAL",
+      "value": "058",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.xml.vrsta_prijave",
+      "value": "MPO1",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.xml.namjena_prijave",
+      "value": "2",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.xml.isplata_primanja",
+      "value": "3",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1002.xml.nacin_obavljanja",
+      "value": {
+        "PRIMARY": "1",
+        "SUPPLEMENTARY": "2",
+        "ADDITIONAL": "3"
+      },
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.forms.1007.xml.vrsta_prijave",
+      "value": "PD1007",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    }
+  ]
+}

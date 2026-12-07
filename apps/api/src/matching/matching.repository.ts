@@ -1,0 +1,230 @@
+import { Injectable } from '@nestjs/common';
+import { and, asc, eq, inArray, queryList, schema, sql, type FieldDef, type ListSpec, type Tx } from '@sp/db';
+import type { ListInput, ListOutput, RuleRow } from '@sp/contracts';
+import { amountBand, subMoney, type MatchInvoice, type MatchRuleInput } from '@sp/domain';
+import type { MatchTarget } from '../statements/ports';
+import type { LineRow } from '../statements/statements.repository';
+
+const ln = schema.statementLine;
+const r = schema.matchRule;
+
+export type RuleWrite = {
+  direction: 'IN' | 'OUT'; keyType: 'ACCOUNT' | 'NAME_KEY'; key: string; outcomeClass: string; customerId: string | null; status: 'TRUSTED' | 'SUGGEST';
+  /** |amount| of the line that taught the rule. */
+  amount: string;
+};
+export type RuleScope = { firmId: string; spId: string; actorType: 'member' | 'sp_user'; actorId: string | null; lineId: string };
+export type LineWithStatement = { line: LineRow; statementStatus: string };
+
+const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
+const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v));
+const str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+
+export const RULE_LIST: ListSpec = {
+  idExpr: sql`${r.id}`,
+  searchExpr: sql`lower(${r.key})`,
+  defaultSort: [{ field: 'created_at', direction: 'desc' }],
+  fields: {
+    key: f({ type: 'text', pgType: 'text', expr: sql`${r.key}`, sortExpr: sql`${r.key} COLLATE sp_text`, sortable: true }),
+    direction: f({ type: 'enum', pgType: 'text', expr: sql`${r.direction}`, sortExpr: sql`${r.direction}`, sortable: true }),
+    outcome_class: f({ type: 'enum', pgType: 'text', expr: sql`${r.outcomeClass}`, sortExpr: sql`${r.outcomeClass}`, sortable: true }),
+    status: f({ type: 'enum', pgType: 'text', expr: sql`${r.status}`, sortExpr: sql`${r.status}`, sortable: true }),
+    hits: f({ type: 'number', pgType: 'integer', expr: sql`${r.hits}`, sortable: true }),
+    last_hit_at: f({ type: 'date', pgType: 'date', expr: sql`${r.lastHitAt}::date`, sortExpr: sql`${r.lastHitAt}`, sortable: true }),
+    created_at: f({ type: 'date', pgType: 'date', expr: sql`${r.createdAt}::date`, sortExpr: sql`${r.createdAt}`, sortable: true }),
+  },
+};
+const RULE_SELECT = sql.raw(`
+  match_rule.id, match_rule.direction, match_rule.key_type, match_rule.key, match_rule.outcome_class, match_rule.customer_id, customer.name AS customer_name,
+  match_rule.status, match_rule.shared, match_rule.hits, match_rule.confirmations, match_rule.reversals, match_rule.last_hit_at,
+  match_rule.created_by_actor_type, match_rule.confirmed_at, match_rule.amount_min, match_rule.amount_max, match_rule.created_at, match_rule.version`);
+const RULE_FROM = sql`FROM match_rule LEFT JOIN customer ON customer.id = match_rule.customer_id`;
+
+export function toRuleRow(x: Record<string, unknown>): RuleRow {
+  const actor = x['created_by_actor_type'] as 'member' | 'sp_user';
+  return {
+    id: String(x['id']), direction: x['direction'] as 'IN' | 'OUT', key_type: x['key_type'] as RuleRow['key_type'], key: String(x['key']),
+    outcome_class: x['outcome_class'] as RuleRow['outcome_class'], customer_id: str(x['customer_id']), customer_name: str(x['customer_name']),
+    status: x['status'] as RuleRow['status'], shared: Boolean(x['shared']), hits: Number(x['hits']), confirmations: Number(x['confirmations']),
+    reversals: Number(x['reversals']), last_hit_at: iso(x['last_hit_at']), created_by_actor_type: actor,
+    taught_by_sp_user: actor === 'sp_user' && x['confirmed_at'] === null, amount_min: str(x['amount_min']), amount_max: str(x['amount_max']),
+    created_at: iso(x['created_at'])!, version: Number(x['version']),
+  };
+}
+
+/** The only place the matching slice touches SQL (tech spec 02 §2.1). Line columns it writes are the matching state. */
+@Injectable()
+export class MatchingRepository {
+  /* lines */
+  async lineScope(tx: Tx, spId: string, target: MatchTarget): Promise<LineWithStatement[]> {
+    const base = and(eq(ln.spId, spId), inArray(ln.resolution, ['PENDING', 'REVIEW', 'REVIEW_NO_SUGGESTION']), sql`${schema.statement.status} <> 'DELETED'`);
+    const where = 'statementId' in target ? and(base, eq(ln.statementId, target.statementId))
+      : 'lineIds' in target ? and(base, inArray(ln.id, target.lineIds)) : base;
+    const rows = await tx.select({ line: ln, statementStatus: schema.statement.status }).from(ln)
+      .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId)).where(where).orderBy(asc(ln.postedAt), asc(ln.rowIndex));
+    return rows;
+  }
+  async findLine(tx: Tx, spId: string, id: string): Promise<LineWithStatement | undefined> {
+    const [row] = await tx.select({ line: ln, statementStatus: schema.statement.status }).from(ln)
+      .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId)).where(and(eq(ln.id, id), eq(ln.spId, spId)));
+    return row;
+  }
+  async linesByIds(tx: Tx, spId: string, ids: readonly string[]): Promise<LineWithStatement[]> {
+    return tx.select({ line: ln, statementStatus: schema.statement.status }).from(ln)
+      .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId)).where(and(eq(ln.spId, spId), inArray(ln.id, [...ids])));
+  }
+  async updateLine(tx: Tx, id: string, values: Partial<typeof ln.$inferInsert>): Promise<void> {
+    await tx.update(ln).set({ ...values, version: sql`${ln.version} + 1`, updatedAt: new Date() }).where(eq(ln.id, id));
+  }
+  /** Decided lines of a statement that have not produced their effects yet (the statement was not booked when they were decided). */
+  async decidedWithoutEffects(tx: Tx, statementId: string): Promise<LineRow[]> {
+    const r = await tx.execute(sql`
+      SELECT l.id FROM statement_line l
+      WHERE l.statement_id = ${statementId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class = 'CUSTOMER_PAYMENT'
+        AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)
+      ORDER BY l.posted_at, l.row_index`);
+    const ids = (r.rows as { id: string }[]).map((x) => x.id);
+    return ids.length === 0 ? [] : tx.select().from(ln).where(inArray(ln.id, ids)).orderBy(asc(ln.postedAt), asc(ln.rowIndex));
+  }
+  async lineIdsOfStatement(tx: Tx, statementId: string): Promise<string[]> {
+    return (await tx.select({ id: ln.id }).from(ln).where(eq(ln.statementId, statementId))).map((x) => x.id);
+  }
+  /** Allocations of decided lines whose payments do not exist yet: they already reserve their invoice's balance. */
+  async reservedAllocations(tx: Tx, spId: string): Promise<{ lineId: string; currency: string; allocations: { invoice_id: string; amount: string }[] }[]> {
+    const rows = await tx.execute(sql`
+      SELECT l.id AS line_id, l.currency, l.allocations FROM statement_line l
+      WHERE l.sp_id = ${spId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class = 'CUSTOMER_PAYMENT'
+        AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)`);
+    return (rows.rows as { line_id: string; currency: string; allocations: { invoice_id: string; amount: string }[] }[])
+      .map((x) => ({ lineId: x.line_id, currency: x.currency.trim(), allocations: x.allocations }));
+  }
+
+  /* candidates */
+  async activeCustomers(tx: Tx, spId: string): Promise<{ id: string; name: string }[]> {
+    return tx.select({ id: schema.customer.id, name: schema.customer.name }).from(schema.customer)
+      .where(and(eq(schema.customer.spId, spId), sql`${schema.customer.archivedAt} IS NULL`));
+  }
+  async customerExists(tx: Tx, spId: string, id: string): Promise<boolean> {
+    const [row] = await tx.select({ id: schema.customer.id }).from(schema.customer).where(and(eq(schema.customer.spId, spId), eq(schema.customer.id, id)));
+    return !!row;
+  }
+  async ownAccountNumbers(tx: Tx, spId: string): Promise<string[]> {
+    const rows = await tx.select({ n: schema.bankAccount.accountNumber, iban: schema.bankAccount.iban }).from(schema.bankAccount).where(eq(schema.bankAccount.spId, spId));
+    return rows.flatMap((x) => (x.iban ? [x.n, x.iban] : [x.n]));
+  }
+  async ownBankNames(tx: Tx, spId: string): Promise<string[]> {
+    const rows = await tx.select({ n: schema.bankAccount.bankName }).from(schema.bankAccount).where(eq(schema.bankAccount.spId, spId));
+    const fromStatements = await tx.selectDistinct({ n: schema.statement.bankName }).from(schema.statement).where(eq(schema.statement.spId, spId));
+    return [...rows, ...fromStatements].flatMap((x) => (x.n ? [x.n] : []));
+  }
+  /** Open invoices of an SP (business 12.2.1): INVOICE, ISSUED/SENT/PARTIALLY_PAID, not draft, with their open balance. */
+  async openInvoices(tx: Tx, spId: string): Promise<MatchInvoice[]> {
+    const i = schema.invoice;
+    const rows = await tx.select({
+      id: i.id, number: i.number, customerId: i.customerId, customerName: schema.customer.name, total: i.total, paid: i.paidAmount, off: i.writtenOffAmount,
+      currency: i.currency, issueDate: i.issueDate,
+    }).from(i).innerJoin(schema.customer, eq(schema.customer.id, i.customerId))
+      .where(and(eq(i.spId, spId), eq(i.type, 'INVOICE'), inArray(i.status, ['ISSUED', 'SENT', 'PARTIALLY_PAID']), sql`${i.number} IS NOT NULL`))
+      .orderBy(asc(i.issueDate), asc(i.number));
+    return rows.map((x) => ({
+      id: x.id, number: x.number!, customerId: x.customerId, customerName: x.customerName,
+      openAmount: subMoney(subMoney(x.total, x.paid), x.off),
+      currency: x.currency.trim(), issueDate: x.issueDate,
+    }));
+  }
+
+  /* rules */
+  async rules(tx: Tx, spId: string): Promise<MatchRuleInput[]> {
+    const rows = await tx.select({ rule: r, customerLive: sql<boolean>`(${schema.customer.id} IS NOT NULL AND ${schema.customer.archivedAt} IS NULL)` }).from(r)
+      .leftJoin(schema.customer, eq(schema.customer.id, r.customerId)).where(eq(r.spId, spId));
+    return rows.map(({ rule: x, customerLive }) => {
+      const band = amountBand(x.amountMin, x.amountMax, x.hits + x.confirmations);
+      return {
+        id: x.id, direction: x.direction as 'IN' | 'OUT', keyType: x.keyType as 'ACCOUNT' | 'NAME_KEY', key: x.key,
+        outcomeClass: x.outcomeClass as MatchRuleInput['outcomeClass'], customerId: x.customerId, status: x.status as MatchRuleInput['status'],
+        shared: x.shared, band: band ?? null, targetMissing: x.customerId !== null && !customerLive,
+      };
+    });
+  }
+  async findRule(tx: Tx, spId: string, id: string) {
+    const [row] = await tx.select().from(r).where(and(eq(r.id, id), eq(r.spId, spId)));
+    return row;
+  }
+  listRules(tx: Tx, spId: string, input: ListInput): Promise<ListOutput<RuleRow>> {
+    return queryList(tx, RULE_LIST, input, { select: RULE_SELECT, from: RULE_FROM, where: sql`match_rule.sp_id = ${spId}`, mapRow: toRuleRow });
+  }
+  async ruleRow(tx: Tx, spId: string, id: string): Promise<RuleRow | undefined> {
+    const res = await tx.execute(sql`SELECT ${RULE_SELECT} ${RULE_FROM} WHERE match_rule.id = ${id} AND match_rule.sp_id = ${spId}`);
+    const raw = res.rows[0] as Record<string, unknown> | undefined;
+    return raw ? toRuleRow(raw) : undefined;
+  }
+  async updateRule(tx: Tx, id: string, expectedVersion: number, actorId: string | null, values: Partial<typeof r.$inferInsert>): Promise<boolean> {
+    const rows = await tx.update(r).set({ ...values, version: sql`${r.version} + 1`, updatedAt: new Date(), updatedBy: actorId })
+      .where(and(eq(r.id, id), eq(r.version, expectedVersion))).returning({ id: r.id });
+    return rows.length === 1;
+  }
+  async deleteRule(tx: Tx, spId: string, id: string): Promise<void> {
+    await tx.update(ln).set({ appliedRuleId: null }).where(and(eq(ln.spId, spId), eq(ln.appliedRuleId, id)));
+    await tx.delete(r).where(and(eq(r.id, id), eq(r.spId, spId)));
+  }
+  /**
+   * Learn: one rule per key. A payer that is already known as another customer becomes `shared` and stops being
+   * evidence (business 12.4.3). The observed amount range feeds the contradiction check (12.4.5).
+   */
+  async upsertRule(tx: Tx, scope: RuleScope, w: RuleWrite): Promise<string> {
+    const [hit] = await tx.select().from(r).where(and(eq(r.spId, scope.spId), eq(r.direction, w.direction), eq(r.keyType, w.keyType), eq(r.key, w.key)));
+    if (hit) {
+      const sharedNow = hit.shared || (w.outcomeClass === 'CUSTOMER_PAYMENT' && hit.outcomeClass === 'CUSTOMER_PAYMENT' && hit.customerId !== null && w.customerId !== null && hit.customerId !== w.customerId);
+      // A member's decision outranks a rule an SP user taught; an SP user never downgrades a trusted rule of a member.
+      const status = scope.actorType === 'sp_user' && hit.status === 'TRUSTED' && hit.createdByActorType === 'member' ? hit.status : w.status;
+      await tx.update(r).set({
+        outcomeClass: w.outcomeClass, customerId: w.customerId, status: sharedNow ? 'SUGGEST' : status, shared: sharedNow,
+        confirmations: sql`${r.confirmations} + 1`,
+        amountMin: sql`LEAST(coalesce(${r.amountMin}, ${w.amount}::numeric), ${w.amount}::numeric)`,
+        amountMax: sql`GREATEST(coalesce(${r.amountMax}, ${w.amount}::numeric), ${w.amount}::numeric)`,
+        ...(scope.actorType === 'member' && hit.createdByActorType === 'sp_user' ? { confirmedBy: scope.actorId, confirmedAt: new Date() } : {}),
+        version: sql`${r.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId,
+      }).where(eq(r.id, hit.id));
+      return hit.id;
+    }
+    const [row] = await tx.insert(r).values({
+      firmId: scope.firmId, spId: scope.spId, direction: w.direction, keyType: w.keyType, key: w.key, outcomeClass: w.outcomeClass,
+      customerId: w.customerId, status: w.status, createdFromLineId: scope.lineId, createdByActorType: scope.actorType,
+      amountMin: w.amount, amountMax: w.amount, createdBy: scope.actorId, updatedBy: scope.actorId,
+    }).returning({ id: r.id });
+    return row!.id;
+  }
+  async recordRuleHit(tx: Tx, id: string, amount: string): Promise<void> {
+    await tx.update(r).set({
+      hits: sql`${r.hits} + 1`, lastHitAt: new Date(),
+      amountMin: sql`LEAST(coalesce(${r.amountMin}, ${amount}::numeric), ${amount}::numeric)`,
+      amountMax: sql`GREATEST(coalesce(${r.amountMax}, ${amount}::numeric), ${amount}::numeric)`,
+    }).where(eq(r.id, id));
+  }
+  /** Undoing a human decision also withdraws the trust of the rule it taught, or the engine would re-apply the line at once. */
+  async reverseRulesFromLine(tx: Tx, lineId: string): Promise<void> {
+    await tx.update(r).set({ reversals: sql`${r.reversals} + 1`, status: 'SUGGEST', version: sql`${r.version} + 1`, updatedAt: new Date() }).where(eq(r.createdFromLineId, lineId));
+  }
+  /** Undoing an automatic decision lowers the rule's trust: it only suggests until a human confirms it again (12.4.3). */
+  async reverseRule(tx: Tx, id: string): Promise<void> {
+    await tx.update(r).set({ reversals: sql`${r.reversals} + 1`, status: 'SUGGEST', version: sql`${r.version} + 1`, updatedAt: new Date() }).where(eq(r.id, id));
+  }
+  async countAiCall(tx: Tx, scope: { firmId: string; spId: string }, v: { model: string; lineCount: number; tokensIn: number; tokensOut: number; costMicros: number; outcome: string }): Promise<void> {
+    await tx.insert(schema.matchAiCall).values({ firmId: scope.firmId, spId: scope.spId, ...v });
+  }
+
+  /* review */
+  async reviewSummary(tx: Tx, spId: string, onlyAsked: boolean): Promise<{ total: number; acceptable: number; asked: number; byType: Record<string, number> }> {
+    const res = await tx.execute(sql`
+      SELECT coalesce(review_type, 'IN_UNKNOWN') AS review_type, count(*)::int AS n,
+        count(*) FILTER (WHERE confidence_band = 'HIGH' AND resolution = 'REVIEW')::int AS high, count(*) FILTER (WHERE ask_sp)::int AS asked
+      FROM statement_line l JOIN statement s ON s.id = l.statement_id
+      WHERE l.sp_id = ${spId} AND s.status <> 'DELETED' AND l.resolution IN ('REVIEW','REVIEW_NO_SUGGESTION') ${onlyAsked ? sql`AND l.ask_sp` : sql``}
+      GROUP BY 1`);
+    const rows = res.rows as { review_type: string; n: number; high: number; asked: number }[];
+    return {
+      total: rows.reduce((a, x) => a + x.n, 0), acceptable: rows.reduce((a, x) => a + x.high, 0), asked: rows.reduce((a, x) => a + x.asked, 0),
+      byType: Object.fromEntries(rows.map((x) => [x.review_type, x.n])),
+    };
+  }
+}
