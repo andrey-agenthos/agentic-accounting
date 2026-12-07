@@ -1,27 +1,17 @@
 import { translate, type MessageKey } from '@sp/messages';
+import type { Slip } from '@sp/domain';
 import { renderModelToPdf } from './pdf';
-import type { Form1002Data, Form1007Data, FormModel, OfficialFormsPort } from './ports';
-import { writeXml, xmlDate, type XmlNode } from './xml';
+import { renderSlipsPdf } from './official/slip';
+import { isOfficialModel, type Form1002Data, type Form1007Data, type FormDocument, type FormModel, type OfficialFormsPort } from './ports';
+import { xmlDate } from './xml';
+import { build1002Xml, build1007Xml } from './xml-forms';
 
 const t = (key: MessageKey, params?: Record<string, string | number>): string => translate('ba', key, params);
-const typeNumber = (code: string): string => String(Number(code));
 
-/** Our own layout of the forms (the official ones are unavailable, Q-T-10); both the XML and the PDF come from it. */
+/** Our own PDF layout of the forms, kept selectable next to the official one (`FORMS_LAYOUT=own`); the XML is the shared one. */
 export class OwnLayoutForms implements OfficialFormsPort {
   build1002(d: Form1002Data) {
-    const nacin = d.xml.nacin;
-    const xml = writeXml(['PRIJAVA_1002', [
-      ['ZAGLAVLJE', [
-        ['VRSTA_PRIJAVE', d.xml.vrstaPrijave], ['TIP_PRIJAVE', d.returnType], ['JIB', d.payerJib], ['SIFRA_OPSTINE', d.municipality],
-        ['PORESKI_PERIOD_OD', xmlDate(d.from)], ['PORESKI_PERIOD_DO', xmlDate(d.to)], ['ISPLATNI_PERIOD_OD', xmlDate(d.from)], ['ISPLATNI_PERIOD_DO', xmlDate(d.to)],
-        ['POSLODAVAC_KTI', undefined], ['NAMJENA_PRIJAVE', d.xml.namjena], ['ISPLATA_PRIMANJA', d.xml.isplata], ['NACIN_OBAVLJANJA_SDJELATNOSTI', nacin], ['PO_NALOGU_INSPEKTORA', undefined],
-      ]],
-      ['OBAVEZA', d.liabilities.map<XmlNode>((l) => ['STAVKA', [['VRSTA_PRIHODA', l.revenueCode], ['IZNOS_OBAVEZE', l.amount], ['SIFRA_OPSTINE', d.municipality]]])],
-      ['DL6', d.rows.map<XmlNode>((r) => ['STAVKA', [
-        ['IME_PREZIME', r.name], ['JMBG', r.jmbg], ['SIFRA_OPSTINE', r.municipality], ['RADNI_SATI', String(r.hours)], ['OSNOVICA_ZA_VI6', r.base],
-        ['DOPRINOS_PIO', r.pio], ['DOPRINOS_ZO', r.zo], ['DOPRINOS_DZ', r.dz], ['DOPRINOS_ZN', r.zn], ['UKUPNI_DOPRINOSI', r.total], ['TIP_POSEBNE_ISPLATE', typeNumber(r.typeCode)],
-      ]])],
-    ]]);
+    const xml = build1002Xml(d);
     const model: FormModel = {
       code: '1002', title: t('form1002.title'), notice: t('form.layout_notice'),
       sections: [
@@ -54,13 +44,7 @@ export class OwnLayoutForms implements OfficialFormsPort {
   }
 
   build1007(d: Form1007Data) {
-    const xml = writeXml(['PRIJAVA_1007', [
-      ['ZAGLAVLJE', [
-        ['VRSTA_PRIJAVE', d.xml.vrstaPrijave], ['TIP_PRIJAVE', d.returnType], ['JIB', d.jibOrJmb], ['NAZIV', d.name], ['ADRESA', d.address], ['SIFRA_OPSTINE', d.municipality],
-        ['TELEFON', d.phone], ['EMAIL', d.email], ['PORESKI_PERIOD_OD', xmlDate(d.from)], ['PORESKI_PERIOD_DO', xmlDate(d.to)],
-      ]],
-      ['PODACI', [['PRIHOD_MJESECA', d.income], ['POREZ', d.tax], ['KONTROLNI_POREZ', d.controlTax], ['POREZ_ZA_UPLATU', d.due]]],
-    ]]);
+    const xml = build1007Xml(d);
     const model: FormModel = {
       code: '1007', title: t('form1007.title'), notice: t('form.layout_notice'),
       sections: [
@@ -84,7 +68,13 @@ export class OwnLayoutForms implements OfficialFormsPort {
     return { xml, model };
   }
 
-  renderPdf(model: FormModel): Promise<Buffer> {
+  renderPdf(model: FormDocument): Promise<Buffer> {
+    if (isOfficialModel(model)) throw new Error('OwnLayoutForms cannot draw an official-layout model');
     return renderModelToPdf(model);
+  }
+
+  /** The slip is the standard payment order in either layout. */
+  renderSlips(slips: readonly Slip[]): Promise<Buffer> {
+    return renderSlipsPdf(slips);
   }
 }

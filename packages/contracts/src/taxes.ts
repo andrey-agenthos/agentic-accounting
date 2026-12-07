@@ -204,3 +204,11 @@ export const formsDownload = defineOperation({
   params: SpParamsSchema, body: FormDownloadInputSchema, output: FormFileSchema, read: false,
   errors: ['FORM_DATA_MISSING', 'CONFIG_MISSING', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['form.downloaded'],
 });
+
+/** The payment slips (uplatnice) of one obligation as a PDF (business 10.3): one slip per revenue code. */
+export const FormSlipsInputSchema = z.object({ obligation_id: IdSchema });
+export const formsSlips = defineOperation({
+  name: 'forms.slips', method: 'POST', path: '/sp/:spId/forms/slips', scope: 'sp', permission: 'forms:download',
+  params: SpParamsSchema, body: FormSlipsInputSchema, output: FormFileSchema, read: false,
+  errors: ['FORM_DATA_MISSING', 'CONFIG_MISSING', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['form.downloaded'],
+});

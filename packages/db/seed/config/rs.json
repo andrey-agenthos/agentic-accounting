@@ -1,7 +1,8 @@
 {
   "version": 1,
   "changelog": [
-    "1: initial seed from business spec 02 (needs accountant sign-off, Q-RS-05)"
+    "1: initial seed from business spec 02 (needs accountant sign-off, Q-RS-05)",
+    "2: payment slip values (business 02.6) for the official slips"
   ],
   "entries": [
     {
@@ -269,6 +270,36 @@
     {
       "key": "rs.forms.1007.xml.vrsta_prijave",
       "value": "PD1007",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.slip.budget_org",
+      "value": "9999999",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.slip.reference",
+      "value": "0000000000",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.slip.recipient_name",
+      "value": "Budžet Republike Srpske",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.slip.purpose.contributions",
+      "value": "Uplata doprinosa za {month} {year}",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "rs.slip.purpose.income_tax",
+      "value": "Porez za {month} {year}",
       "valid_from": "2020-01-01",
       "valid_to": null
     }

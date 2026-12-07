@@ -256,6 +256,22 @@ describe('forms', () => {
     await updateSp(sp1, { jmbg: complete.jmbg, municipality: complete.municipality });
   });
 
+  it('slips: blocked without a treasury account, then one PDF with a slip per revenue code (AC-10.4)', async () => {
+    const sep = await month(sp1, 'CONTRIBUTIONS', 9);
+    const slips = (id: string) => owner.call('POST', `/sp/${sp1}/forms/slips`, { obligation_id: id });
+    const blocked = await slips(sep.id);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error).toMatchObject({ code: 'FORM_DATA_MISSING', params: { fields: ['treasury_account'] } });
+    const settings = await owner.call('GET', `/sp/${sp1}/settings`);
+    expect((await owner.call('PUT', `/sp/${sp1}/settings`, { treasury_account: '567-000-00000000-00', expected_version: settings.body.version })).status).toBe(200);
+    const ok = await slips(sep.id);
+    expect(ok.status).toBe(200);
+    expect(ok.body.filename).toBe('uplatnice_4400000000001_2026-09.pdf');
+    expect(Buffer.from(ok.body.data_base64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+    const after = await owner.call('GET', `/sp/${sp1}/settings`);
+    await owner.call('PUT', `/sp/${sp1}/settings`, { treasury_account: '', expected_version: after.body.version });
+  });
+
   it('an SP user downloads their own forms; another SP stays hidden', async () => {
     const oct = await month(sp1, 'CONTRIBUTIONS', 9);
     expect((await spUser.call('POST', `/sp/${sp1}/forms/download`, { obligation_id: oct.id, format: 'XML' })).status).toBe(200);

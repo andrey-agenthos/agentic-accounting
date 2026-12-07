@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError, FORM_OF_KIND, type FormFile, type FormRow, type ListInput, type ListOutput, type TaxDetail } from '@sp/contracts';
 import { and, desc, eq, schema, type Tx } from '@sp/db';
-import { addMoney, monthEnd, monthStart, weekdaysBetween, daysInMonth, type ConfigReader } from '@sp/domain';
+import { addMoney, buildSlip, monthEnd, monthStart, weekdaysBetween, daysInMonth, SlipAccountMissingError, type ConfigReader, type Slip } from '@sp/domain';
 import type { z } from 'zod';
 import type { FormDownloadInputSchema } from '@sp/contracts';
 import { recordAudit } from '../../platform/audit';
@@ -17,6 +17,9 @@ const digits = (v: string | null | undefined): string => (v ?? '').replace(/\D/g
 
 /** The 3-digit municipality code, taken from the SP's municipality text ("014", "014 Banja Luka"). No code is guessed. */
 export const municipalityCode = (v: string | null): string | null => /(?:^|\D)(\d{3})(?:\D|$)/.exec(v ?? '')?.[1] ?? null;
+
+/** The municipality name for box 7 of the form: the text after the code ("014 Banja Luka"), else the city. */
+export const municipalityName = (v: string | null, city: string | null): string => (v ?? '').replace(/\d{3}/, '').replace(/^[\s,.-]+/, '').trim() || (city ?? '');
 
 /** Fields of the SP that the forms need; a download is blocked and lists them (business 10.4). */
 export function missingFormFields(sp: SpRow): string[] {
@@ -63,7 +66,7 @@ export class FormsService {
     }
     let built: { xml: string; model: ReturnType<OfficialFormsPort['build1002']>['model'] };
     try {
-      built = form === '1002' ? this.forms.build1002(this.data1002(sp, ob, input.return_type)) : this.forms.build1007(this.data1007(sp, ob, input.return_type));
+      built = form === '1002' ? this.forms.build1002(this.data1002(sp, ob, input.return_type, this.taxes.clockNow().today)) : this.forms.build1007(this.data1007(sp, ob, input.return_type));
     } catch (e) {
       throw asAppError(e);
     }
@@ -78,6 +81,48 @@ export class FormsService {
     return { filename, content_type: input.format === 'XML' ? 'application/xml' : 'application/pdf', data_base64: bytes.toString('base64'), return_type: input.return_type };
   }
 
+  /** The slips of one obligation as one PDF (business 10.3): per revenue code one slip. Never without a treasury account (AC-10.4). */
+  async slips(ctx: ScopedContext, spId: string, obligationId: string): Promise<FormFile> {
+    const sp = await this.repo.sp(ctx.tx, spId);
+    if (!sp) throw new AppError('NOT_FOUND');
+    const ob = await this.taxes.get(ctx, spId, obligationId);
+    const missing = missingFormFields(sp);
+    const account = await this.repo.treasuryAccount(ctx.tx, spId);
+    if ((account ?? '').replace(/\D/g, '').length !== 16) missing.push('treasury_account');
+    if (missing.length > 0) throw new AppError('FORM_DATA_MISSING', { fields: missing });
+    const cfg = this.cfg(monthStart(ob.period_year, ob.period_month));
+    let slips: Slip[];
+    try {
+      slips = this.buildSlips(sp, ob, account!, cfg);
+    } catch (e) {
+      throw e instanceof SlipAccountMissingError ? new AppError('FORM_DATA_MISSING', { fields: ['treasury_account'] }) : asAppError(e);
+    }
+    if (slips.length === 0) throw new AppError('INVALID_STATE');
+    const bytes = await this.forms.renderSlips(slips);
+    const id = digits(sp.jib) || digits(sp.jmbg);
+    await recordAudit(ctx.tx, ctx, { action: 'slips.downloaded', entity: 'tax_obligation', entityId: ob.id, spId, after: { slips: slips.length } });
+    return { filename: `uplatnice_${id}_${ob.period_year}-${String(ob.period_month).padStart(2, '0')}.pdf`, content_type: 'application/pdf', data_base64: bytes.toString('base64'), return_type: 'O' };
+  }
+
+  /** Business 02.6.2: one slip per revenue code for contributions (PRIMARY and other activity differ), one for income tax. */
+  buildSlips(sp: SpRow, ob: TaxDetail, treasuryAccount: string, cfg: ConfigReader): Slip[] {
+    const common = {
+      payerName: sp.name, payerStreet: sp.address ?? '', payerPhone: sp.phone ?? '', recipientAccount: treasuryAccount,
+      payerId: digits(sp.jib) || digits(sp.jmbg), municipality: municipalityCode(sp.municipality)!,
+      periodFrom: monthStart(ob.period_year, ob.period_month), periodTo: monthEnd(ob.period_year, ob.period_month),
+      periodYear: ob.period_year, periodMonth: ob.period_month, paymentDate: null,
+      config: {
+        recipientName: cfg.get<string>('rs.slip.recipient_name'), budgetOrg: cfg.get<string>('rs.slip.budget_org'), reference: cfg.get<string>('rs.slip.reference'),
+        purposeContributions: cfg.get<string>('rs.slip.purpose.contributions'), purposeIncomeTax: cfg.get<string>('rs.slip.purpose.income_tax'),
+      },
+    } as const;
+    if (ob.breakdown.kind === 'CONTRIBUTIONS') {
+      return this.dl6(sp, ob, cfg).liabilities.filter((l) => Number(l.amount) > 0).map((l) => buildSlip({ ...common, kind: 'CONTRIBUTIONS', amount: l.amount, revenueCode: l.revenueCode }));
+    }
+    if (Number(ob.amount) <= 0) return [];
+    return [buildSlip({ ...common, kind: 'INCOME_TAX', amount: ob.amount, revenueCode: cfg.get<string>('rs.revenue_code.income_tax') })];
+  }
+
   private async lastXmlHash(tx: Tx, obligationId: string): Promise<string | undefined> {
     const [row] = await tx.select({ h: schema.generatedDocument.sourceHash }).from(schema.generatedDocument)
       .where(and(eq(schema.generatedDocument.obligationId, obligationId), eq(schema.generatedDocument.format, 'XML'))).orderBy(desc(schema.generatedDocument.createdAt)).limit(1);
@@ -89,9 +134,8 @@ export class FormsService {
   }
 
   /** Business 10.1: one DL6 row per segment; hours = the config value for a full month, else weekdays x 8. */
-  data1002(sp: SpRow, ob: TaxDetail, returnType: 'O' | 'I'): Form1002Data {
+  private dl6(sp: SpRow, ob: TaxDetail, cfg: ConfigReader) {
     if (ob.breakdown.kind !== 'CONTRIBUTIONS') throw new AppError('INVALID_STATE');
-    const cfg = this.cfg(monthStart(ob.period_year, ob.period_month));
     const municipality = municipalityCode(sp.municipality)!;
     const jmbg = digits(sp.jmbg);
     const dim = daysInMonth(ob.period_year, ob.period_month);
@@ -111,10 +155,17 @@ export class FormsService {
     const byCode = new Map<string, string>();
     for (const r of rows) byCode.set(code(r), addMoney(byCode.get(code(r)) ?? '0.00', r.total));
     const main = [...rows].sort((a, b) => Number(b.base) - Number(a.base))[0]!;
+    return { municipality, jmbg, rows, main, liabilities: [...byCode].map(([revenueCode, amount]) => ({ revenueCode, amount })) };
+  }
+
+  /** `today` is box 10 of the form, the day it is filed. */
+  data1002(sp: SpRow, ob: TaxDetail, returnType: 'O' | 'I', today: string): Form1002Data {
+    const cfg = this.cfg(monthStart(ob.period_year, ob.period_month));
+    const { municipality, jmbg, rows, main, liabilities } = this.dl6(sp, ob, cfg);
     return {
       returnType, payerJib: digits(sp.jib) || jmbg, submitterJib: jmbg || digits(sp.jib), name: sp.name, address: `${sp.address}, ${sp.city}`,
-      phone: sp.phone ?? '', email: sp.contactEmail ?? '', municipality, from: rows[0]!.from, to: rows[rows.length - 1]!.to, rows,
-      liabilities: [...byCode].map(([revenueCode, amount]) => ({ revenueCode, amount })),
+      phone: sp.phone ?? '', email: sp.contactEmail ?? '', municipality, municipalityName: municipalityName(sp.municipality, sp.city), from: rows[0]!.from, to: rows[rows.length - 1]!.to,
+      submissionDate: today, activity: main.activity, rows, liabilities,
       xml: {
         vrstaPrijave: cfg.get<string>('rs.forms.1002.xml.vrsta_prijave'), namjena: cfg.get<string>('rs.forms.1002.xml.namjena_prijave'),
         isplata: cfg.get<string>('rs.forms.1002.xml.isplata_primanja'), nacin: cfg.get<Record<string, string>>('rs.forms.1002.xml.nacin_obavljanja')[main.activity]!,
@@ -131,7 +182,7 @@ export class FormsService {
     return {
       returnType, jibOrJmb: digits(sp.jib) || digits(sp.jmbg), name: sp.name, address: `${sp.address}, ${sp.city}`, municipality: municipalityCode(sp.municipality)!,
       phone: sp.phone ?? '', email: sp.contactEmail ?? '', from, to: monthEnd(ob.period_year, ob.period_month),
-      income: ob.breakdown.income, tax: ob.amount, controlTax: '0.00', due: ob.amount, xml: { vrstaPrijave: cfg.get<string>('rs.forms.1007.xml.vrsta_prijave') },
+      income: ob.breakdown.income, tax: ob.amount, controlTax: '0.00', due: ob.amount, baseReportBarcode: '', xml: { vrstaPrijave: cfg.get<string>('rs.forms.1007.xml.vrsta_prijave') },
     };
   }
 }

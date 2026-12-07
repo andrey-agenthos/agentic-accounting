@@ -1,0 +1,91 @@
+{
+  "xml1002": "<PRIJAVA_1002>\n<ZAGLAVLJE>\n<VRSTA_PRIJAVE>MPO1</VRSTA_PRIJAVE>\n<TIP_PRIJAVE>O</TIP_PRIJAVE>\n<JIB>4400000000001</JIB>\n<SIFRA_OPSTINE>014</SIFRA_OPSTINE>\n<PORESKI_PERIOD_OD>01.10.2026</PORESKI_PERIOD_OD>\n<PORESKI_PERIOD_DO>31.10.2026</PORESKI_PERIOD_DO>\n<ISPLATNI_PERIOD_OD>01.10.2026</ISPLATNI_PERIOD_OD>\n<ISPLATNI_PERIOD_DO>31.10.2026</ISPLATNI_PERIOD_DO>\n<POSLODAVAC_KTI/>\n<NAMJENA_PRIJAVE>2</NAMJENA_PRIJAVE>\n<ISPLATA_PRIMANJA>3</ISPLATA_PRIMANJA>\n<NACIN_OBAVLJANJA_SDJELATNOSTI>1</NACIN_OBAVLJANJA_SDJELATNOSTI>\n<PO_NALOGU_INSPEKTORA/>\n</ZAGLAVLJE>\n<OBAVEZA>\n<STAVKA>\n<VRSTA_PRIHODA>712199</VRSTA_PRIHODA>\n<IZNOS_OBAVEZE>509.74</IZNOS_OBAVEZE>\n<SIFRA_OPSTINE>014</SIFRA_OPSTINE>\n</STAVKA>\n</OBAVEZA>\n<DL6>\n<STAVKA>\n<IME_PREZIME>Marko Marković</IME_PREZIME>\n<JMBG>0101990710008</JMBG>\n<SIFRA_OPSTINE>014</SIFRA_OPSTINE>\n<RADNI_SATI>176</RADNI_SATI>\n<OSNOVICA_ZA_VI6>1644.30</OSNOVICA_ZA_VI6>\n<DOPRINOS_PIO>304.20</DOPRINOS_PIO>\n<DOPRINOS_ZO>167.72</DOPRINOS_ZO>\n<DOPRINOS_DZ>27.95</DOPRINOS_DZ>\n<DOPRINOS_ZN>9.87</DOPRINOS_ZN>\n<UKUPNI_DOPRINOSI>509.74</UKUPNI_DOPRINOSI>\n<TIP_POSEBNE_ISPLATE>46</TIP_POSEBNE_ISPLATE>\n</STAVKA>\n</DL6>\n</PRIJAVA_1002>",
+  "xml1002Sup": "<PRIJAVA_1002>\n<ZAGLAVLJE>\n<VRSTA_PRIJAVE>MPO1</VRSTA_PRIJAVE>\n<TIP_PRIJAVE>O</TIP_PRIJAVE>\n<JIB>4400000000001</JIB>\n<SIFRA_OPSTINE>014</SIFRA_OPSTINE>\n<PORESKI_PERIOD_OD>01.10.2026</PORESKI_PERIOD_OD>\n<PORESKI_PERIOD_DO>31.10.2026</PORESKI_PERIOD_DO>\n<ISPLATNI_PERIOD_OD>01.10.2026</ISPLATNI_PERIOD_OD>\n<ISPLATNI_PERIOD_DO>31.10.2026</ISPLATNI_PERIOD_DO>\n<POSLODAVAC_KTI/>\n<NAMJENA_PRIJAVE>2</NAMJENA_PRIJAVE>\n<ISPLATA_PRIMANJA>3</ISPLATA_PRIMANJA>\n<NACIN_OBAVLJANJA_SDJELATNOSTI>2</NACIN_OBAVLJANJA_SDJELATNOSTI>\n<PO_NALOGU_INSPEKTORA/>\n</ZAGLAVLJE>\n<OBAVEZA>\n<STAVKA>\n<VRSTA_PRIHODA>712129</VRSTA_PRIHODA>\n<IZNOS_OBAVEZE>165.00</IZNOS_OBAVEZE>\n<SIFRA_OPSTINE>014</SIFRA_OPSTINE>\n</STAVKA>\n</OBAVEZA>\n<DL6>\n<STAVKA>\n<IME_PREZIME>Marko Marković</IME_PREZIME>\n<JMBG>0101990710008</JMBG>\n<SIFRA_OPSTINE>014</SIFRA_OPSTINE>\n<RADNI_SATI>176</RADNI_SATI>\n<OSNOVICA_ZA_VI6>822.15</OSNOVICA_ZA_VI6>\n<DOPRINOS_PIO>100.00</DOPRINOS_PIO>\n<DOPRINOS_ZO>50.00</DOPRINOS_ZO>\n<DOPRINOS_DZ>10.00</DOPRINOS_DZ>\n<DOPRINOS_ZN>5.00</DOPRINOS_ZN>\n<UKUPNI_DOPRINOSI>165.00</UKUPNI_DOPRINOSI>\n<TIP_POSEBNE_ISPLATE>58</TIP_POSEBNE_ISPLATE>\n</STAVKA>\n</DL6>\n</PRIJAVA_1002>",
+  "slips": [
+    {
+      "title": "Uplata doprinosa",
+      "uplatilacName": "Test SP Marko Marković, Ulica Cara Dušana 1, 051123456",
+      "svrhaDoznake": "Uplata doprinosa",
+      "primalacName": "Budžet RS",
+      "racunPrimaoca": "5670000000000000",
+      "iznos": "509,74",
+      "identifikacioniBroj": "4400000000001",
+      "vrstaPrihoda": "712199",
+      "opcina": "014",
+      "budzetskaOrganizacija": "9999999",
+      "pozivNaBroj": "0000000000",
+      "porezniPeriodOd": "01/10/26",
+      "porezniPeriodDo": "31/10/26",
+      "datumUplate": "<today>"
+    }
+  ],
+  "taxSlip": {
+    "title": "Uplata poreza",
+    "uplatilacName": "Test SP Marko Marković, Ulica Cara Dušana 1, 051123456",
+    "svrhaDoznake": "Porez za oktobar 2026",
+    "primalacName": "Budžet RS",
+    "racunPrimaoca": "5670000000000000",
+    "iznos": "60,00",
+    "identifikacioniBroj": "4400000000001",
+    "vrstaPrihoda": "713111",
+    "opcina": "014",
+    "budzetskaOrganizacija": "9999999",
+    "pozivNaBroj": "0000000000",
+    "porezniPeriodOd": "01/10/26",
+    "porezniPeriodDo": "31/10/26",
+    "datumUplate": "<today>"
+  },
+  "data1007": {
+    "periodYear": 2026,
+    "periodMonth": 10,
+    "jib": "4400000000001",
+    "fullName": "Test SP Marko Marković",
+    "address": "Ulica Cara Dušana 1, Banja Luka",
+    "phone": "051123456",
+    "email": "marko@example.test",
+    "municipalityCode": "014",
+    "baseReportBarcode": "",
+    "periodFrom": {
+      "dd": "01",
+      "mm": "10",
+      "yy": "26"
+    },
+    "periodTo": {
+      "dd": "31",
+      "mm": "10",
+      "yy": "26"
+    },
+    "section2": {
+      "row1TotalCollectedIncome": 3000,
+      "row2CalculatedTax": 60,
+      "row3ControlTax": 0,
+      "row4TaxDifference": 60
+    }
+  },
+  "data1002": {
+    "tableTotals": {
+      "grossIncome": 1644.3,
+      "pio": 304.2,
+      "zo": 167.72,
+      "dz": 27.95,
+      "zn": 9.87,
+      "totalContributions": 509.74,
+      "incomeTaxBase": 1134.56,
+      "incomeTax": 0,
+      "netIncome": 1134.56
+    },
+    "dl6Totals": {
+      "contributionBase": 1644.3,
+      "pio": 304.2,
+      "zo": 167.72,
+      "dz": 27.95,
+      "zn": 9.87,
+      "totalContributions": 509.74,
+      "engagementHours": "176"
+    },
+    "employerLiabilityVpCode": "0000712199",
+    "employerLiabilityAmount": 509.74,
+    "municipalityCode": "014"
+  },
+  "_about": "Captured by running the previous app's builders (freelancing-app-web src/lib/registeredBusiness build*) on a fixed SP profile: PRIMARY 2026-10 base 1644.30, SUPPLEMENTARY base 822.15 (PIO 100, ZO 50, DZ 10, ZZ 5). Dates of payment replaced by <today>."
+}
