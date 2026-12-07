@@ -81,6 +81,8 @@ export const InvoicePaymentInputSchema = z.object({
   paid_on: date,
   /** Omit to pay the whole open amount. */
   amount: price.optional(),
+  /** "Dodati u knjigu prihoda?" (business 13.3.2). On by default; a foreign currency without a rate is skipped. */
+  add_to_book: z.boolean().default(true),
   expected_version: z.number().int().min(1),
 });
 

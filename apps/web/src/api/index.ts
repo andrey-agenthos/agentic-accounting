@@ -40,8 +40,8 @@ export const saveInvoice = (spId: string, input: InvoiceInput, opts: { id?: stri
     : api.call(invoicesCreate, { params: { spId }, body: input });
 export const setInvoiceStatus = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, status: ManualStatus, reason?: string): Promise<InvoiceDetail> =>
   api.call(invoicesSetStatus, { params: { spId, id: inv.id }, body: { status, ...(reason ? { reason } : {}), expected_version: inv.version } });
-export const recordInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, paidOn: string, amount?: string): Promise<InvoiceDetail> =>
-  api.call(invoicesRecordPayment, { params: { spId, id: inv.id }, body: { paid_on: paidOn, ...(amount ? { amount } : {}), expected_version: inv.version } });
+export const recordInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, paidOn: string, amount?: string, addToBook = true): Promise<InvoiceDetail> =>
+  api.call(invoicesRecordPayment, { params: { spId, id: inv.id }, body: { paid_on: paidOn, ...(amount ? { amount } : {}), add_to_book: addToBook, expected_version: inv.version } });
 export const deleteInvoicePayment = (spId: string, id: string, paymentId: string): Promise<InvoiceDetail> =>
   api.call(invoicesDeletePayment, { params: { spId, id, paymentId } });
 export const deleteInvoice = (spId: string, id: string) => api.call(invoicesDelete, { params: { spId, id } });
@@ -54,3 +54,4 @@ export * from './team';
 export * from './sps';
 export * from './statements';
 export * from './matching';
+export * from './ledger';
