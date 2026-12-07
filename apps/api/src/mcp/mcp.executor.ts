@@ -1,7 +1,8 @@
 import { AppError, can, type Role } from '@sp/contracts';
-import { schema, sql, type Database } from '@sp/db';
+import { sql, type Database } from '@sp/db';
 import type { z } from 'zod';
 import { assertSpAccess, chooseContext, loadContexts } from '../platform/access';
+import { recordAudit } from '../platform/audit';
 import { fieldErrorsOf } from '../platform/errors';
 import type { ScopedContext, UserContext } from '../platform/operations';
 import type { Env } from '../env';
@@ -31,18 +32,8 @@ export async function callTool(db: Database, env: Env, tool: McpTool, caller: Mc
 
   const audit = (outcome: string) =>
     db.runInScope(scope, (tx) =>
-      tx.insert(schema.auditEvent).values({
-        firmId: active.firm_id,
-        spId,
-        actorType: actor.type,
-        actorId: actor.id,
-        action: `mcp.${op.name}`,
-        entity: 'operation',
-        entityId: null,
-        before: null,
-        after: { outcome, params },
-        source: 'mcp',
-        requestId: caller.requestId,
+      recordAudit(tx, { firmId: active.firm_id, actor, requestId: caller.requestId }, {
+        spId, action: `mcp.${op.name}`, entity: 'operation', entityId: null, after: { outcome, params }, source: 'mcp',
       }),
     );
 

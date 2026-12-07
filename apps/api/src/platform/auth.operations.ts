@@ -4,6 +4,11 @@ import { loadContexts, chooseContext } from './access';
 import type { AuthInstance } from './auth';
 import { OperationRegistry } from './operations';
 import { AUTH } from './tokens';
+import type { SecurityServices } from '../security/security';
+import { SECURITY } from '../security/tokens';
+
+const ACCOUNT_ATTEMPTS = 10;
+const ACCOUNT_WINDOW_MS = 15 * 60_000;
 
 /** `auth.*` operations over the in-process auth library (its own HTTP routes are never mounted). */
 @Injectable()
@@ -11,12 +16,23 @@ export class AuthOperations implements OnModuleInit {
   constructor(
     @Inject(OperationRegistry) private readonly registry: OperationRegistry,
     @Inject(AUTH) private readonly auth: AuthInstance,
+    @Inject(SECURITY) private readonly security: SecurityServices,
   ) {}
 
   onModuleInit(): void {
     this.registry.public(authSignIn, async (ctx, { body }) => {
-      const res = await this.auth.api.signInEmail({ body, headers: ctx.headers, asResponse: true });
-      if (!res.ok) throw new AppError(res.status === 429 ? 'RATE_LIMITED' : 'INVALID_CREDENTIALS');
+      const { captcha_token: captchaToken, ...credentials } = body;
+      const { limiter, gate } = this.security;
+      // Per account limit next to the per IP one of the request hook (tech spec 02 §2.10).
+      if (!limiter.hit(`auth:id:${credentials.email.toLowerCase()}`, ACCOUNT_ATTEMPTS, ACCOUNT_WINDOW_MS).allowed) throw new AppError('RATE_LIMITED');
+      // After repeated failures the next attempt needs a captcha (tech spec 04 §4.4).
+      await gate.check({ afterFailures: { identifier: credentials.email } }, captchaToken, ctx.ip);
+      const res = await this.auth.api.signInEmail({ body: credentials, headers: ctx.headers, asResponse: true });
+      if (!res.ok) {
+        gate.recordFailure(credentials.email, ctx.ip);
+        throw new AppError(res.status === 429 ? 'RATE_LIMITED' : 'INVALID_CREDENTIALS');
+      }
+      gate.recordSuccess(credentials.email, ctx.ip);
       ctx.setCookies(res.headers.getSetCookie());
       return { ok: true as const };
     });

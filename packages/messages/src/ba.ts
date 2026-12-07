@@ -1,4 +1,5 @@
 import { baOverLimit } from './ba.overlimit';
+import { baSecurity } from './ba.security';
 import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
 /* generated from the prototype key table; edit freely */
@@ -1125,4 +1126,5 @@ export const ba = {
   ...baDocuments,
   ...baObligations,
   ...baOverLimit,
+  ...baSecurity,
 } as const;

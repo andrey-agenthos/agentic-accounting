@@ -1,4 +1,5 @@
 import { enOverLimit } from './en.overlimit';
+import { enSecurity } from './en.security';
 import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
 /* generated from the prototype key table; edit freely */
@@ -1127,4 +1128,5 @@ export const en: Record<keyof typeof ba, string> = {
   ...enDocuments,
   ...enObligations,
   ...enOverLimit,
+  ...enSecurity,
 };

@@ -16,7 +16,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 - Last updated: 2026-12-07
 - Integration branch: `claude/parallel-session-workflow-a06a9c` (not yet merged to `main`)
-- Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 256 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
+- Health of the integration branch: typecheck 8/8 packages green. Tests: domain 63, contracts 8, db 8, api 278 pass. The `messages`, `ui` and `api-client` suites do not run (vitest missing there). Web has no tests.
 
 ## 1. Business slices
 
@@ -46,8 +46,8 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 | Area | Spec | Status | Notes |
 |---|---|---|---|
-| Security: Turnstile, rate limits, headers, pino, Sentry, hash-chained audit | business 23; tech 10 | In progress | session `secops-slice`, migration 0013 |
-| CI workflow, Dockerfiles, Railway config, health endpoint, runbook | tech 10, T-02 | In progress | session `secops-slice` |
+| Security: Turnstile, rate limits, headers, pino, Sentry, hash-chained audit | business 23; tech 10 | Stub | merged; `/stub` Turnstile, Sentry and email run on ports/no-op until real keys are set; ZAP baseline and k6 not run |
+| CI workflow, Dockerfiles, Railway config, health endpoint, runbook | tech 10, T-02 | Needs check | merged; api and web Docker images built and run locally; GitHub Actions and Railway never run |
 | Real adapters: Cloudflare R2, VorxOS, Anthropic, Resend, BullMQ/Redis, payment provider | tech 05 | Not started | every external service is a fake or stub today |
 | Fresh visual design, dark theme decision (Q-T-09) | tech 09; business 21 | Not started | |
 | Browser check of all screens, mobile layouts | tech 11 | Not started | |
@@ -69,7 +69,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 0010 | obligations | merged |
 | 0011 | invoices part 2 | reserved, in progress |
 | 0012 | over-limit | merged |
-| 0013 | secops (audit hash chain) | reserved, in progress |
+| 0013 | audit_chain (hash-chained audit) | merged |
 
 ## 4. Work in flight
 
@@ -77,7 +77,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 |---|---|---|---|
 | `invoices2-slice` | to be reported | Invoices part 2 | running |
 | `overlimit-slice` | `claude/overlimit-slice-e23bdd` | Over-limit handling | merged |
-| `secops-slice` | to be reported | Security, observability, deploy baseline | running |
+| `secops-slice` | `claude/secops-slice-2b0d21` | Security, observability, deploy baseline | merged |
 
 Finished branches are merged into the integration branch only after the user agrees. Merge order and conflict notes go in the log below.
 
@@ -92,3 +92,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Status rules tightened: Done only when no stub/mock and verified; every slice re-graded to Built with tags |
 | 2026-12-07 | Over-limit slice merged (`52b9a96`); typecheck green, api 256 pass |
 | 2026-12-07 | Status scheme changed: Done = shippable now; Stub and Needs check are separate statuses |
+| 2026-12-07 | Security/ops baseline merged (`e1fb27f`); migration renumbered to 0013 against the over-limit snapshot; api 278 tests pass |
