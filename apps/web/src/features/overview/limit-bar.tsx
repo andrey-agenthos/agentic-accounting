@@ -1,6 +1,6 @@
 import { Figure, cn } from '@sp/ui';
 
-/** Progress toward the 300.000 KM income limit; goes amber above 75 %, red above 90 %. */
+/** 100.000 KM income limit; goes amber above 75 %, red above 90 %. */
 export function LimitBar({ value }: { value: number }) {
   const tone = value >= 90 ? 'bg-st-danger' : value >= 75 ? 'bg-st-warning' : 'bg-accent';
   return (

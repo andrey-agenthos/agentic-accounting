@@ -1,3 +1,4 @@
+import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
 /* generated from the prototype key table; edit freely */
 import { baSettings } from './ba.settings';
@@ -144,7 +145,7 @@ export const ba = {
   "direction.IN": "Priliv",
   "direction.OUT": "Odliv",
   "overview.title": "Mjesečni pregled",
-  "overview.count": "{count, plural, one{# preduzetnik} few{# preduzetnika} other{# preduzetnika}} · novembar 2026",
+  "overview.count": "{count, plural, one{# preduzetnik} few{# preduzetnika} other{# preduzetnika}}",
   "overview.search": "Pretraži preduzetnike…",
   "overview.empty_title": "Nema preduzetnika",
   "overview.empty_body": "Dodajte prvog preduzetnika da počnete.",
@@ -1121,4 +1122,5 @@ export const ba = {
   "rules.amount_range": "Zabilježeni iznosi",
   "rules.hits_detail": "{hits} pogodaka, {reversals} poništenih",
   ...baDocuments,
+  ...baObligations,
 } as const;

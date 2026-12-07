@@ -13,6 +13,7 @@ import { ExpensesModule } from './expenses/expenses.module';
 import { TaxesModule } from './taxes/taxes.module';
 import { DocumentsModule } from './documents/documents.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { ObligationsModule } from './obligations/obligations.module';
 import { McpModule } from './mcp/mcp.module';
 import { PlatformModule } from './platform/platform.module';
 import { ConfigModule } from './config/config.module';
@@ -26,7 +27,7 @@ export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
     return { module: AppModule, imports: [
         PlatformModule.forRoot(env, overrides), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule,
-        DocumentsModule, NotificationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
+        DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
         SettingsModule, BillingModule, LifecycleModule, CalculatorsModule,
       ] };
   }

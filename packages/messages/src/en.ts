@@ -1,3 +1,4 @@
+import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
 /* generated from the prototype key table; edit freely */
 import type { ba } from './ba';
@@ -146,7 +147,7 @@ export const en: Record<keyof typeof ba, string> = {
   "direction.IN": "Inflow",
   "direction.OUT": "Outflow",
   "overview.title": "Monthly overview",
-  "overview.count": "{count, plural, one{# entrepreneur} other{# entrepreneurs}} · November 2026",
+  "overview.count": "{count, plural, one{# entrepreneur} other{# entrepreneurs}}",
   "overview.search": "Search entrepreneurs…",
   "overview.empty_title": "No entrepreneurs",
   "overview.empty_body": "Add the first entrepreneur to get started.",
@@ -1123,4 +1124,5 @@ export const en: Record<keyof typeof ba, string> = {
   "rules.amount_range": "Observed amounts",
   "rules.hits_detail": "{hits} hits, {reversals} reversed",
   ...enDocuments,
+  ...enObligations,
 };
