@@ -1,0 +1,25 @@
+{
+  "name": "@sp/email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@react-email/components": "1.0.12",
+    "@react-email/render": "2.3.1",
+    "@sp/contracts": "workspace:*",
+    "@sp/domain": "workspace:*",
+    "@sp/messages": "workspace:*",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "vitest": "5.1.2"
+  }
+}

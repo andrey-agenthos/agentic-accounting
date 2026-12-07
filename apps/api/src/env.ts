@@ -13,8 +13,14 @@ const EnvSchema = z.object({
   /** Public base URL of the API, as the browser sees it (cookie scope and Better Auth's origin checks). */
   API_BASE_URL: z.string().url(),
   /** Origins allowed to send mutating requests with the session cookie (CSRF defence), comma separated. */
-  /** Resend API key. Without it mail is written to the log instead of sent (development). */
-  RESEND_API_KEY: z.string().optional(),
+  /** `log`: mail is written to the log (development). `resend`: sent through Resend; needs RESEND_API_KEY and RESEND_WEBHOOK_SECRET. */
+  EMAIL_DRIVER: z.enum(['log', 'resend']).default('log'),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** Signing secret of the Resend webhook (`whsec_…`, Svix): bounces and complaints reach POST /api/webhooks/resend. */
+  RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /** Override of the Resend API origin (a local fake in tests and staging checks). */
+  RESEND_API_URL: z.string().url().optional(),
+  /** Sender of platform mail, on the domain verified in Resend. */
   EMAIL_FROM: z.string().default('Knjigovodstvo SP <no-reply@example.com>'),
   /** Invitation validity (business `auth.invite_days`). */
   INVITE_DAYS: z.coerce.number().int().min(1).max(60).default(14),
@@ -73,6 +79,8 @@ const EnvSchema = z.object({
   .refine((e) => e.AI_DRIVER !== 'anthropic' || !!e.ANTHROPIC_API_KEY, { message: 'ANTHROPIC_API_KEY is required when AI_DRIVER=anthropic', path: ['ANTHROPIC_API_KEY'] })
   .refine((e) => e.PARSER_DRIVER !== 'vorxos' || (!!e.VORXOS_BASE_URL && !!e.VORXOS_API_KEY && !!e.VORXOS_WEBHOOK_SECRET), { message: 'VORXOS_BASE_URL, VORXOS_API_KEY and VORXOS_WEBHOOK_SECRET are required when PARSER_DRIVER=vorxos', path: ['PARSER_DRIVER'] })
   .refine((e) => e.PROCESS_ROLE !== 'worker' || !!e.REDIS_URL, { message: 'REDIS_URL is required when PROCESS_ROLE=worker', path: ['REDIS_URL'] })
+  .refine((e) => e.EMAIL_DRIVER !== 'resend' || !!e.RESEND_API_KEY, { message: 'RESEND_API_KEY is required when EMAIL_DRIVER=resend', path: ['RESEND_API_KEY'] })
+  .refine((e) => e.EMAIL_DRIVER !== 'resend' || !!e.RESEND_WEBHOOK_SECRET, { message: 'RESEND_WEBHOOK_SECRET is required when EMAIL_DRIVER=resend', path: ['RESEND_WEBHOOK_SECRET'] })
   .refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
 export type Env = z.infer<typeof EnvSchema>;
 

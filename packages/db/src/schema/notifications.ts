@@ -31,12 +31,16 @@ export const notification = pgTable(
     status: text('status').notNull().default('UNREAD'),
     channel: text('channel').notNull(),
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    /** The email provider's message id and, when a bounce or complaint arrived, when (Resend webhook). */
+    providerMessageId: text('provider_message_id'),
+    bouncedAt: timestamp('bounced_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     readAt: timestamp('read_at', { withTimezone: true }),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     index('notification_inbox_idx').on(t.firmId, t.recipientUserId, t.channel, t.createdAt),
+    index('notification_provider_message_idx').on(t.providerMessageId),
     index('notification_dedupe_idx').on(t.firmId, t.dedupeKey),
     uniqueIndex('notification_user_dedupe_uq').on(t.recipientUserId, t.channel, t.dedupeKey).where(sql`recipient_user_id IS NOT NULL`),
     uniqueIndex('notification_email_dedupe_uq').on(t.recipientEmail, t.channel, t.dedupeKey).where(sql`recipient_user_id IS NULL`),

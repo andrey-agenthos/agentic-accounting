@@ -137,6 +137,7 @@ export const invoiceEmail = pgTable(
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    index('invoice_email_provider_idx').on(t.providerId),
     index('invoice_email_invoice_idx').on(t.invoiceId, t.sentAt),
     index('invoice_email_sp_month_idx').on(t.firmId, t.sentAt),
     check('invoice_email_kind_chk', sql`kind IN ('INVOICE','REMINDER')`),

@@ -39,6 +39,11 @@ version starts, and every migration must work with the previous release (expand,
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` (default) writes under `STORAGE_DIR` (needs a Railway volume); `r2` uses Cloudflare R2; `memory` is for tests |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | when `STORAGE_DRIVER=r2` | The API refuses to start with `r2` and any of these missing. Create the bucket with the **EU jurisdiction** and an API token scoped to that bucket (Object Read & Write) |
 | `R2_ENDPOINT` | no | Overrides `https://<account>.eu.r2.cloudflarestorage.com` |
+| `EMAIL_DRIVER` | for real mail | `log` (default: mail goes to the log) or `resend` |
+| `RESEND_API_KEY` | with `resend` | Resend API key with sending access; the process refuses to start without it |
+| `EMAIL_FROM` | with `resend` | `Name <address>` on a domain verified in Resend (SPF, DKIM, DMARC records) |
+| `RESEND_WEBHOOK_SECRET` | with `resend` | Signing secret (`whsec_…`) of the Resend webhook pointed at `https://<api>/api/webhooks/resend`, events `email.bounced`, `email.complained`, `email.failed`, `email.delivered`, `email.opened`. Needs `DATABASE_SYSTEM_URL` (the handler and the send-time suppression check use the system role) |
+| `RESEND_API_URL` | no | Only to aim at a local fake of the Resend API |
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
 | `PARSER_DRIVER` | no | `fake` (default, no network) or `vorxos` for real statement parsing and OCR |
 | `VORXOS_BASE_URL`, `VORXOS_API_KEY`, `VORXOS_WEBHOOK_SECRET` | with `vorxos` | Platform VorxOS account. Register `https://<web domain>/api/webhooks/vorxos` as the webhook URL (signature `X-Vorxos-Signature`, HMAC-SHA256 with the secret). Without the webhook, polling still works |

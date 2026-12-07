@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppError, type EmailPreview, type EmailRunStatus, type ListOutput, type OverviewListInput, type OverviewRow } from '@sp/contracts';
 import { schema, sql, type Database, type Tx } from '@sp/db';
+import { renderHtml } from '@sp/email';
 import { recordAudit } from '../platform/audit';
-import type { EmailTransport } from '../platform/email';
+import { deliverMail, type EmailTransport } from '../platform/email';
 import type { ScopedContext } from '../platform/operations';
 import { DATABASE, EMAIL, ENV } from '../platform/tokens';
 import type { Env } from '../env';
@@ -159,8 +160,14 @@ export class EmailRunService {
     });
     if (!claimed) return;
     try {
-      for (const to of claimed.recipients) await this.mail.send({ to, subject: claimed.content.subject, text: claimed.content.text });
-      await this.db.runInScope(scope, (tx) => tx.execute(sql`UPDATE obligation_email SET status = 'SENT', attempts = ${claimed.attempts + 1}, sent_at = now(), last_error = NULL, next_attempt_at = NULL,
+      const html = await renderHtml(claimed.content, 'ba');
+      let providerId: string | null = null;
+      // The key is per queued email and address: a retry after a failure on a later address does not mail the earlier ones twice.
+      for (const to of claimed.recipients) {
+        const r = await deliverMail(this.mail, { to, subject: claimed.content.subject, text: claimed.content.text, html, category: 'obligations', idempotencyKey: `obligation_email:${emailId}:${to}` });
+        providerId ??= r.id ?? null;
+      }
+      await this.db.runInScope(scope, (tx) => tx.execute(sql`UPDATE obligation_email SET status = 'SENT', provider_message_id = ${providerId}, bounced_at = NULL, attempts = ${claimed.attempts + 1}, sent_at = now(), last_error = NULL, next_attempt_at = NULL,
         total = ${claimed.content.total}, month_amount = ${claimed.content.monthAmount}, content_hash = ${createHash('sha256').update(claimed.content.subject + claimed.content.text).digest('hex')},
         version = version + 1, updated_at = now() WHERE id = ${emailId}`));
     } catch (err) {

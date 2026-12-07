@@ -11,7 +11,8 @@ import { createAuth } from './auth';
 import { AuthOperations } from './auth.operations';
 import { OperationRegistrar } from './operation-registrar';
 import { OperationRegistry } from './operations';
-import { LogEmailTransport, ResendEmailTransport, type EmailTransport } from './email';
+import { isAddressSuppressed } from '../email/suppression';
+import { LogEmailTransport, ResendEmailTransport, SuppressionAwareTransport, type EmailTransport } from './email';
 import { AUTH, DATABASE, EMAIL, ENV } from './tokens';
 
 /** Closes the connection pools when the application shuts down. */
@@ -35,7 +36,13 @@ export class PlatformModule {
         { provide: AUTH, inject: [DATABASE, ENV], useFactory: (db: Database, e: Env) => createAuth(db, e) },
         {
           provide: EMAIL,
-          useValue: overrides.email ?? (env.RESEND_API_KEY ? new ResendEmailTransport(env.RESEND_API_KEY, env.EMAIL_FROM) : new LogEmailTransport()),
+          inject: [DATABASE],
+          useFactory: (db: Database): EmailTransport => {
+            if (overrides.email) return overrides.email;
+            if (env.EMAIL_DRIVER !== 'resend' || !env.RESEND_API_KEY) return new LogEmailTransport();
+            const resend = new ResendEmailTransport(env.RESEND_API_KEY, env.EMAIL_FROM, env.RESEND_API_URL ? { baseUrl: env.RESEND_API_URL } : {});
+            return new SuppressionAwareTransport(resend, (address) => isAddressSuppressed(db, address));
+          },
         },
         { provide: JOBS, inject: [ENV], useFactory: (e: Env): Jobs => createJobs(e, overrides.security) },
         OperationRegistry,

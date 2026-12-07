@@ -1,0 +1,72 @@
+import { formatDate, formatMoney, formatMonth, formatPercent } from '@sp/domain';
+import { translate, type Locale, type MessageKey } from '@sp/messages';
+import type { ObligationKind } from '@sp/contracts';
+import { blocksToText, para, userBlocks, type Block, type Composed } from './blocks';
+
+const make = (subject: string, blocks: Block[]): Composed => ({ subject, blocks, text: blocksToText(blocks) });
+const tr = (locale: Locale, key: string, params?: Record<string, string | number>) => translate(locale, key as MessageKey, params);
+
+/** Invitation of a team member or of an SP (business 03). */
+export function invitationEmail(i: { kind: 'member' | 'sp'; firm: string; inviter: string; role: string; sp: string; link: string; expires: string }, locale: Locale = 'ba'): Composed {
+  const params = { firm: i.firm, inviter: i.inviter, role: i.role, sp: i.sp, link: i.link };
+  return make(tr(locale, `email.invite_${i.kind}_subject`, params), [
+    ...userBlocks(tr(locale, `email.invite_${i.kind}_body`, params)),
+    para(tr(locale, 'email.invite_footer', { date: i.expires })),
+  ]);
+}
+
+/** The data export is ready (business 03 retention). */
+export function exportReadyEmail(i: { file: string; hours: number }, locale: Locale = 'ba'): Composed {
+  return make(tr(locale, 'email.export_ready_subject', i), userBlocks(tr(locale, 'email.export_ready_body', i)));
+}
+
+/** A notification (business 18): the title is the subject, the body, the action link and the settings footer. */
+export function notificationEmail(i: { title: string; body: string; actionUrl?: string | null; settingsUrl?: string | null }, locale: Locale = 'ba'): Composed {
+  const blocks = [...userBlocks(i.body)];
+  if (i.actionUrl) blocks.push(para(i.actionUrl));
+  if (i.settingsUrl) blocks.push(para(tr(locale, 'notifications.email.footer', { url: i.settingsUrl })));
+  return make(i.title, blocks);
+}
+
+/** A message the user wrote (invoice, credit note, proforma, reminder: business 17.2.5). Subject and text go out as written. */
+export function userMessageEmail(i: { subject: string; message: string }): Composed {
+  return make(i.subject, userBlocks(i.message));
+}
+
+export type EmailLine = { kind: ObligationKind; period: string; amount: string; due: string; arrears: boolean };
+export type ObligationsEmailInput = {
+  firm: string;
+  ownerFirstName: string;
+  month: string;
+  lines: EmailLine[];
+  /** Month figures for the optional summary (business 8.3). */
+  summary?: { income: string; expenses: string; ytd: string; percent: number } | undefined;
+  correction: boolean;
+};
+export type ObligationsEmail = Composed & { total: string; monthAmount: string };
+
+const sum = (xs: string[]): string => (Math.round(xs.reduce((a, x) => a + Number(x), 0) * 100) / 100).toFixed(2);
+
+/** The monthly obligations email of business 8.3. Bosnian, firm template defaults. */
+export function obligationsEmail(i: ObligationsEmailInput, locale: Locale = 'ba'): ObligationsEmail {
+  const [y, m] = i.month.split('-').map(Number) as [number, number];
+  const monthLabel = formatMonth(y, m, locale);
+  const own = i.lines.filter((l) => !l.arrears);
+  const arrears = i.lines.filter((l) => l.arrears);
+  const total = sum(i.lines.map((l) => l.amount));
+  const fmt = (l: EmailLine) =>
+    tr(locale, 'email.obligations.line', { label: tr(locale, `obligation.kind.${l.kind}`), period: l.period, amount: formatMoney(l.amount), due: formatDate(l.due) });
+  const blocks: Block[] = [
+    para(tr(locale, 'email.obligations.greeting', { name: i.ownerFirstName })),
+    para(tr(locale, i.correction ? 'email.obligations.intro_correction' : 'email.obligations.intro', { month: monthLabel })),
+    para(...own.map(fmt)),
+  ];
+  if (arrears.length > 0) blocks.push(para(tr(locale, 'email.obligations.arrears'), ...arrears.map(fmt)));
+  blocks.push(para(tr(locale, 'email.obligations.total', { amount: formatMoney(total) })));
+  if (i.summary) {
+    blocks.push(para(tr(locale, 'email.obligations.summary', { income: formatMoney(i.summary.income), expenses: formatMoney(i.summary.expenses), ytd: formatMoney(i.summary.ytd), percent: formatPercent(i.summary.percent) })));
+  }
+  blocks.push(para(i.firm, tr(locale, 'email.obligations.footer')));
+  const subject = tr(locale, i.correction ? 'email.obligations.subject_correction' : 'email.obligations.subject', { month: monthLabel, amount: formatMoney(total), firm: i.firm });
+  return { ...make(subject, blocks), total, monthAmount: sum(own.map((l) => l.amount)) };
+}
