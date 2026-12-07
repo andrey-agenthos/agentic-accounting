@@ -18,6 +18,7 @@ import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
 import { Route as SpSpIdCustomersRouteImport } from './routes/sp.$spId.customers'
 import { Route as SpSpIdDashboardRouteImport } from './routes/sp.$spId.dashboard'
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
+import { Route as SpSpIdStatementFilesRouteImport } from './routes/sp.$spId.statement-files'
 import { Route as SpSpIdStatementsRouteImport } from './routes/sp.$spId.statements'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +66,11 @@ const SpSpIdInvoicesRoute = SpSpIdInvoicesRouteImport.update({
   path: '/sp/$spId/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdStatementFilesRoute = SpSpIdStatementFilesRouteImport.update({
+  id: '/sp/$spId/statement-files',
+  path: '/sp/$spId/statement-files',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdStatementsRoute = SpSpIdStatementsRouteImport.update({
   id: '/sp/$spId/statements',
   path: '/sp/$spId/statements',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
 export interface FileRoutesByTo {
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
 export interface FileRoutesById {
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
+  '/sp/$spId/statement-files': typeof SpSpIdStatementFilesRoute
   '/sp/$spId/statements': typeof SpSpIdStatementsRoute
 }
 export interface FileRouteTypes {
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   id:
     | '__root__'
@@ -144,6 +155,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/invoices'
+    | '/sp/$spId/statement-files'
     | '/sp/$spId/statements'
   fileRoutesById: FileRoutesById
 }
@@ -157,6 +169,7 @@ export interface RootRouteChildren {
   SpSpIdCustomersRoute: typeof SpSpIdCustomersRoute
   SpSpIdDashboardRoute: typeof SpSpIdDashboardRoute
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
+  SpSpIdStatementFilesRoute: typeof SpSpIdStatementFilesRoute
   SpSpIdStatementsRoute: typeof SpSpIdStatementsRoute
 }
 
@@ -225,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdInvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/statement-files': {
+      id: '/sp/$spId/statement-files'
+      path: '/sp/$spId/statement-files'
+      fullPath: '/sp/$spId/statement-files'
+      preLoaderRoute: typeof SpSpIdStatementFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/statements': {
       id: '/sp/$spId/statements'
       path: '/sp/$spId/statements'
@@ -245,6 +265,7 @@ const rootRouteChildren: RootRouteChildren = {
   SpSpIdCustomersRoute: SpSpIdCustomersRoute,
   SpSpIdDashboardRoute: SpSpIdDashboardRoute,
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
+  SpSpIdStatementFilesRoute: SpSpIdStatementFilesRoute,
   SpSpIdStatementsRoute: SpSpIdStatementsRoute,
 }
 export const routeTree = rootRouteImport

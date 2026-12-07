@@ -18,6 +18,13 @@ const EnvSchema = z.object({
   EMAIL_FROM: z.string().default('Knjigovodstvo SP <no-reply@example.com>'),
   /** Invitation validity (business `auth.invite_days`). */
   INVITE_DAYS: z.coerce.number().int().min(1).max(60).default(14),
+  /** Statements slice (tech spec 05 §5.8): `memory` for tests, `local` writes under STORAGE_DIR; the R2 adapter is not built yet. */
+  STORAGE_DRIVER: z.enum(['memory', 'local']).default('local'),
+  STORAGE_DIR: z.string().default('.data/storage'),
+  /** Drains the statement queue inside the API process (the worker app takes this over, tech spec 05 §5.1). */
+  STATEMENT_WORKER: z.enum(['on', 'off']).default('on'),
+  /** `stmt.provider_jobs_per_min` (business 11.2): provider job creations per minute, platform-wide. */
+  STMT_PROVIDER_JOBS_PER_MIN: z.coerce.number().int().min(1).max(600).default(10),
   WEB_ORIGINS: z.string().min(1).transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
 });
 export type Env = z.infer<typeof EnvSchema>;

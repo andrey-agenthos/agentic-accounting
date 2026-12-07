@@ -4,8 +4,8 @@ import {
 } from '@sp/contracts';
 import { addMoney, mulMoney } from '@sp/domain';
 import {
-  customersOf, invoicesOf, linesOf, overviewRows, spById,
-  type Invoice, type InvoiceStatus, type OverviewRow, type StatementLine,
+  customersOf, invoicesOf, overviewRows, spById,
+  type Invoice, type InvoiceStatus, type OverviewRow,
 } from '@/mock/data';
 import { runList } from '@/mock/list-engine';
 import { TODAY, sleep } from '@/mock/rng';
@@ -36,15 +36,6 @@ export async function listInvoices(spId: string, input: ListInput): Promise<List
   });
 }
 
-export async function listStatementLines(spId: string, input: ListInput): Promise<ListOutput<StatementLine>> {
-  await sleep(LATENCY);
-  return runList(linesOf(spId), input, {
-    search: (r) => `${r.counterparty} ${r.description} ${r.reference}`,
-    numeric: ['amount', 'confidence'],
-    moneyKeys: ['amount'],
-  });
-}
-
 /* ---------------- customers: the API (business slice 16) ---------------- */
 export const listCustomers = (spId: string, input: ListInput): Promise<ListOutput<CustomerRow>> =>
   api.call(customersList, { params: { spId }, body: input });
@@ -60,7 +51,6 @@ export const deleteCustomer = (spId: string, id: string) => api.call(customersDe
 export const customerOptions = (spId: string) => customersOf(spId).map((c) => ({ value: c.id, label: c.name, hint: c.city }));
 export const getOverviewRow = (id: string) => overviewRows().find((r) => r.id === id);
 export const getInvoice = (spId: string, id: string) => invoicesOf(spId).find((r) => r.id === id);
-export const getLine = (spId: string, id: string) => linesOf(spId).find((r) => r.id === id);
 export const getSp = spById;
 
 export async function setInvoiceStatus(spId: string, id: string, status: InvoiceStatus): Promise<void> {
@@ -96,16 +86,6 @@ export async function createInvoice(spId: string, form: InvoiceForm, issue: bool
   return inv;
 }
 
-export async function confirmLine(spId: string, id: string): Promise<void> {
-  await sleep(150);
-  const l = getLine(spId, id);
-  if (l) l.resolution = 'CONFIRMED';
-}
-export async function setLineResolution(spId: string, id: string, resolution: StatementLine['resolution']): Promise<void> {
-  await sleep(150);
-  const l = getLine(spId, id);
-  if (l) l.resolution = resolution;
-}
-
 export * from './team';
 export * from './sps';
+export * from './statements';

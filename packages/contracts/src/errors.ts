@@ -22,6 +22,8 @@ export const ERROR_CODES = [
   'SP_USER_EXISTS',
   'INVITATION_INVALID',
   'INVITATION_EMAIL_MISMATCH',
+  'UPLOAD_INVALID',
+  'STATEMENT_NOT_BOOKABLE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -58,6 +60,8 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   SP_USER_EXISTS: 409,
   INVITATION_INVALID: 410,
   INVITATION_EMAIL_MISMATCH: 403,
+  UPLOAD_INVALID: 422,
+  STATEMENT_NOT_BOOKABLE: 409,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */
