@@ -35,6 +35,8 @@ version starts, and every migration must work with the previous release (expand,
 | `RESEND_API_KEY`, `EMAIL_FROM` | for real mail | Without a key mail is logged |
 | `STORAGE_DRIVER`, `STORAGE_DIR` | no | `local` writes under `STORAGE_DIR`; mount a Railway volume there until the R2 adapter exists |
 | `BILLING_WEBHOOK_SECRET` | for billing | |
+| `AI_DRIVER`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | for matching AI | `AI_DRIVER=anthropic` needs the key; `off` (default) leaves matching deterministic. Model defaults to `claude-haiku-5-5` |
+| `AI_MAX_CALLS_PER_FIRM_DAY`, `AI_MAX_COST_USD_PER_FIRM_DAY` | no | Rolling 24 h caps per firm (defaults 200 calls, 2 USD); over the cap lines are treated as AI unavailable |
 
 ## Variables, `web`
 

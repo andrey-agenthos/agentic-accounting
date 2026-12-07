@@ -226,6 +226,13 @@ export class MatchingRepository {
     await tx.insert(schema.matchAiCall).values({ firmId: scope.firmId, spId: scope.spId, ...v });
   }
 
+  /** Calls and spend of one firm over the last 24 hours, for the per-firm AI limits. */
+  async aiUsageLastDay(tx: Tx, firmId: string): Promise<{ calls: number; costMicros: number }> {
+    const res = await tx.execute(sql`SELECT count(*)::int AS calls, coalesce(sum(cost_micros), 0)::bigint AS cost FROM match_ai_call WHERE firm_id = ${firmId} AND created_at > now() - interval '24 hours'`);
+    const r = res.rows[0] as { calls: number; cost: string | number };
+    return { calls: Number(r.calls), costMicros: Number(r.cost) };
+  }
+
   /* review */
   async reviewSummary(tx: Tx, spId: string, onlyAsked: boolean): Promise<{ total: number; acceptable: number; asked: number; byType: Record<string, number> }> {
     const res = await tx.execute(sql`

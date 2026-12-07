@@ -308,6 +308,17 @@ describe('the AI layer (AC-12.4.4, AC-12.4.5)', () => {
     expect((await accountant.call('GET', `/sp/${spA1}/transactions/${line.id}`)).body.suggestions.some((s: any) => s.source === 'AI')).toBe(false);
   });
 
+  it('over the firm daily AI allowance no call is made and the line reads as AI unavailable', async () => {
+    ai.reset();
+    ai.limits = { maxCallsPerFirmDay: 1, maxCostMicrosPerFirmDay: 1_000_000_000 };
+    await importStatement(statement([{ posted_at: '2027-02-06', amount: '92.00', counterparty_name: 'AMAZON EU S.A R.L.', description: 'payout' }], '02/2027b', '2027-02'), 's6b');
+    expect(ai.requests).toHaveLength(0);
+    const line = await lineOf('02/2027b', 'AMAZON');
+    const raw = await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT ai_unavailable FROM statement_line WHERE id = ${line.id}`));
+    expect(raw.rows[0]).toMatchObject({ ai_unavailable: true });
+    ai.reset();
+  });
+
   it('invalid or invented answers are ignored, never applied', async () => {
     ai.reset();
     ai.answers((req) => req.lines.map((l) => ({ line_id: l.id, class: 'INCOME_NO_INVOICE', class_confidence: 1, customer_id: '00000000-0000-7000-8000-0000000000ff', invoice_ids: [] })));

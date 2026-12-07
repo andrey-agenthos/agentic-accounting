@@ -2,7 +2,10 @@ import { Module, forwardRef } from '@nestjs/common';
 import { MATCHING_ENGINE, STATEMENT_HOOKS } from '../statements/ports';
 import { IncomeBookModule } from '../income-book/income-book.module';
 import { StatementsModule } from '../statements/statements.module';
+import type { Env } from '../env';
+import { ENV } from '../platform/tokens';
 import { DisabledAiAssist, FakeAiAssist } from './adapters/ai-assist';
+import { createAnthropicAiAssist } from './adapters/anthropic-ai-assist';
 import { EffectsService } from './effects.service';
 import { InHouseMatchingEngine } from './engine';
 import { MatchingOperations } from './matching.operations';
@@ -26,9 +29,13 @@ import { MatchingStatementHooks } from './statement-hooks';
     { provide: MATCHING_ENGINE, useExisting: InHouseMatchingEngine },
     MatchingStatementHooks,
     { provide: STATEMENT_HOOKS, useExisting: MatchingStatementHooks },
-    { provide: AI_ASSIST, useClass: process.env['NODE_ENV'] === 'test' ? FakeAiAssist : DisabledAiAssist },
-    // The concrete fake is also provided by class so tests can program it.
-    ...(process.env['NODE_ENV'] === 'test' ? [{ provide: FakeAiAssist, useExisting: AI_ASSIST }] : []),
+    FakeAiAssist, DisabledAiAssist,
+    {
+      provide: AI_ASSIST,
+      inject: [ENV, FakeAiAssist, DisabledAiAssist],
+      useFactory: (env: Env, fake: FakeAiAssist, off: DisabledAiAssist) =>
+        env.NODE_ENV === 'test' ? fake : env.AI_DRIVER === 'anthropic' ? createAnthropicAiAssist(env) : off,
+    },
   ],
 })
 export class MatchingModule {}

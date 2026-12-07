@@ -15,6 +15,9 @@ export type AiRequest = {
 };
 export type AiResponse = { answers: unknown; tokensIn: number; tokensOut: number; costMicros: number };
 
+/** Platform-paid AI is capped per firm over a rolling 24 hours (business 12.4.6, Q-MA-07); the engine enforces it from `match_ai_call`. */
+export type AiLimits = { maxCallsPerFirmDay: number; maxCostMicrosPerFirmDay: number };
+
 /**
  * Assistive layer (business 12.4.6): one batch per statement of the lines the deterministic pipeline could not
  * settle. It points at existing customers and invoices only. A throw or a timeout means "no AI for these lines"; the
@@ -24,6 +27,7 @@ export interface AiAssist {
   /** False for the adapter that does nothing; the engine then neither calls it nor marks lines `ai_unavailable`. */
   readonly enabled: boolean;
   readonly model: string;
+  readonly limits?: AiLimits;
   suggest(request: AiRequest, options: { timeoutMs: number }): Promise<AiResponse>;
 }
 

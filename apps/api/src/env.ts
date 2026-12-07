@@ -21,6 +21,14 @@ const EnvSchema = z.object({
   /** Statements slice (tech spec 05 §5.8): `memory` for tests, `local` writes under STORAGE_DIR; the R2 adapter is not built yet. */
   STORAGE_DRIVER: z.enum(['memory', 'local']).default('local'),
   STORAGE_DIR: z.string().default('.data/storage'),
+  /** Matching AI (business 12.4.6). `off`: deterministic pipeline only. `anthropic` needs ANTHROPIC_API_KEY. Tests bind a fake regardless. */
+  AI_DRIVER: z.enum(['off', 'anthropic']).default('off'),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  /** Model id for line classification; unset uses the adapter default (a small, cheap model). */
+  ANTHROPIC_MODEL: z.string().min(1).optional(),
+  /** Platform-paid AI is capped per firm over a rolling 24 hours: number of calls and USD spend. */
+  AI_MAX_CALLS_PER_FIRM_DAY: z.coerce.number().int().min(1).default(200),
+  AI_MAX_COST_USD_PER_FIRM_DAY: z.coerce.number().min(0.01).default(2),
   /** Drains the statement queue inside the API process (the worker app takes this over, tech spec 05 §5.1). */
   STATEMENT_WORKER: z.enum(['on', 'off']).default('on'),
   /** `stmt.provider_jobs_per_min` (business 11.2): provider job creations per minute, platform-wide. */
@@ -43,7 +51,8 @@ const EnvSchema = z.object({
   SENTRY_DSN: z.string().url().optional(),
   APP_RELEASE: z.string().optional(),
   WEB_ORIGINS: z.string().min(1).transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
-}).refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
+}).refine((e) => e.AI_DRIVER !== 'anthropic' || !!e.ANTHROPIC_API_KEY, { message: 'ANTHROPIC_API_KEY is required when AI_DRIVER=anthropic', path: ['ANTHROPIC_API_KEY'] })
+  .refine((e) => e.CAPTCHA_DRIVER !== 'turnstile' || !!e.TURNSTILE_SECRET_KEY, { message: 'TURNSTILE_SECRET_KEY is required when CAPTCHA_DRIVER=turnstile', path: ['TURNSTILE_SECRET_KEY'] });
 export type Env = z.infer<typeof EnvSchema>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
