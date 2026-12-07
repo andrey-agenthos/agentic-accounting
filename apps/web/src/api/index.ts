@@ -55,4 +55,5 @@ export * from './sps';
 export * from './statements';
 export * from './matching';
 export * from './ledger';
+export * from './taxes';
 export * from './documents';

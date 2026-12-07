@@ -1,7 +1,7 @@
 import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BarChart3, BookOpen, Briefcase, Coins, FileScan, CalendarCheck, FileText, Files, Landmark, ListChecks, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, UsersRound, type LucideIcon,
+  BarChart3, BookOpen, Briefcase, Coins, FileScan, FileSpreadsheet, CalendarCheck, FileText, Files, Landmark, ListChecks, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 
 export type NavItem = { key: string; label: MessageKey; short?: MessageKey; icon: LucideIcon; to: 'firm' | 'sp'; segment: string; ready: boolean; /** Roles that see the item; all firm roles when omitted. */ roles?: readonly Role[] };
@@ -22,6 +22,8 @@ export const SP_NAV: NavItem[] = [
   { key: 'rules', label: 'nav.rules', icon: Scale, to: 'sp', segment: 'rules', ready: true, roles: ['OWNER', 'ACCOUNTANT'] },
   { key: 'income-book', label: 'nav.income_book', icon: BookOpen, to: 'sp', segment: 'income-book', ready: true },
   { key: 'expenses', label: 'nav.expenses', icon: Wallet, to: 'sp', segment: 'expenses', ready: true },
+  { key: 'taxes', label: 'nav.taxes', icon: Receipt, to: 'sp', segment: 'taxes', ready: true },
+  { key: 'forms', label: 'nav.forms', icon: FileSpreadsheet, to: 'sp', segment: 'forms', ready: true },
   { key: 'documents', label: 'nav.documents', icon: FileScan, to: 'sp', segment: 'documents', ready: true },
   { key: 'customers', label: 'nav.customers', icon: Users, to: 'sp', segment: 'customers', ready: true },
   { key: 'obligations', label: 'nav.obligations', icon: Receipt, to: 'sp', segment: 'obligations', ready: false },
