@@ -234,6 +234,17 @@ describe('credit notes (AC-17.2.6, AC-17.2.7)', () => {
   });
 });
 
+describe('customer list figures', () => {
+  it('counts issued invoices, sums what is open and shows the last issue date', async () => {
+    await issue({ lines: [line('Mjesecna usluga', '1', '321.00')] });
+    const items = (await owner.call('POST', `/sp/${spA1}/customers/query`, { first: 50 })).body.items as any[];
+    const row = items.find((c) => c.id === cust);
+    expect(row.invoices_count).toBeGreaterThanOrEqual(1);
+    expect(Number(row.open_amount)).toBeGreaterThanOrEqual(321);
+    expect(row.last_invoice_at).toBe('2026-12-07');
+  });
+});
+
 describe('sending (Q-IN-01)', () => {
   it('suggests recipient, subject and text from the customer and the SP', async () => {
     const inv = await issue();
@@ -241,6 +252,8 @@ describe('sending (Q-IN-01)', () => {
     expect(def.to).toEqual(['racuni@acme.test']);
     expect(def.subject).toContain(inv.number);
     expect(def.message.length).toBeGreaterThan(10);
+    // The text names the invoice total, not what is still open (an already paid invoice would read 0.00).
+    expect(def.message).toContain(String(inv.amount));
   });
 
   it('mails the PDF attached, logs it, and moves an issued invoice to sent', async () => {

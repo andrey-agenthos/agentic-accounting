@@ -30,6 +30,7 @@ Top to bottom, edge to edge, no side margins around the table:
    - Tabs: a pill strip (`bg-subtle`, rounded) **as wide as its content, never stretched**; each tab has a **coloured dot** taken from the status tone; the selected tab is **solid chrome** (`bg-chrome`, `text-chrome-fg`, the same near-black as the sidebar).
    - Tab counts are not shown (they need extra requests); do not add them without a backend count operation.
    - Primary action(s): `Button variant="primary"` (accent). Exactly **one primary** per page; further actions are `secondary`. The record count is **not** shown here.
+   An optional **figures strip** (`ListView` `summary` slot: expenses, income book, taxes) sits directly under toolbar 1, same background, `px-6 pb-3`.
 2. **Toolbar 2** (white, separated from toolbar 1 by a 1 px line), one row: search box, filter chips and the "+ Filter" button on the left, **Views** button and the **settings gear** at the right edge. Details in 11.5 and 11.7.
 3. **Table** (11.4), full width and full height, separated from toolbar 2 by a line.
 4. **Footer** (fixed, 40 px): record count on the left, range and pagination on the right (11.4).

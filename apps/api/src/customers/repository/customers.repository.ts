@@ -9,10 +9,14 @@ const searchExpr = sql`f_unaccent(lower(${c.name} || ' ' || coalesce(${c.taxId},
 
 const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
 
-/**
- * List allowlist (tech spec 02 §2.6). `invoices_count`, `open_amount` and `last_invoice_at` are derived from
- * invoices, which do not exist yet: constants now, to be replaced by an aggregate over the invoices table.
- */
+/** Derived from the customer's invoices (drafts, proformas and credit notes do not count as invoices issued to them). */
+const ISSUED = sql`x.customer_id = customer.id AND x.type = 'INVOICE' AND x.status <> 'DRAFT'`;
+const INVOICES_COUNT = sql`(SELECT count(*)::integer FROM invoice x WHERE ${ISSUED})`;
+/** What the customer still owes, in BAM (an invoice in another currency counts at its issue-date rate when one is known). */
+const OPEN_AMOUNT = sql`(SELECT coalesce(sum(greatest(x.total - x.credited_amount - x.paid_amount, 0) * coalesce(x.total_bam / nullif(x.total, 0), 1)), 0)::numeric(14,2) FROM invoice x WHERE x.customer_id = customer.id AND x.type = 'INVOICE' AND x.status IN ('ISSUED','SENT','PARTIALLY_PAID'))`;
+const LAST_INVOICE_AT = sql`(SELECT max(x.issue_date) FROM invoice x WHERE ${ISSUED})`;
+
+/** List allowlist (tech spec 02 §2.6). `invoices_count`, `open_amount` and `last_invoice_at` are aggregates over the invoices. */
 export const CUSTOMER_LIST: ListSpec = {
   idExpr: sql`${c.id}`,
   searchExpr,
@@ -25,21 +29,21 @@ export const CUSTOMER_LIST: ListSpec = {
     country: f({ type: 'text', pgType: 'text', expr: sql`${c.country}`, sortExpr: sql`${c.country}`, sortable: true }),
     email: f({ type: 'text', pgType: 'text', expr: sql`${c.email}` }),
     archived: f({ type: 'boolean', pgType: 'boolean', expr: sql`(${c.archivedAt} IS NOT NULL)` }),
-    invoices_count: f({ type: 'number', pgType: 'integer', expr: sql`0::integer`, sortable: true }),
-    open_amount: f({ type: 'money', pgType: 'numeric', expr: sql`0::numeric(14,2)`, currency: sql`coalesce(${c.defaultCurrency}, 'BAM')`, sortable: true }),
-    last_invoice_at: f({ type: 'date', pgType: 'date', expr: sql`NULL::date`, sortExpr: sql`'0001-01-01'::date`, sortable: true }),
+    invoices_count: f({ type: 'number', pgType: 'integer', expr: INVOICES_COUNT, sortable: true }),
+    open_amount: f({ type: 'money', pgType: 'numeric', expr: OPEN_AMOUNT, currency: sql`'BAM'`, sortable: true }),
+    last_invoice_at: f({ type: 'date', pgType: 'date', expr: LAST_INVOICE_AT, sortExpr: sql`coalesce(${LAST_INVOICE_AT}, '0001-01-01'::date)`, sortable: true }),
   },
 };
 
-const COLUMNS = sql.raw(
+const BASE_COLUMNS = sql.raw(
   [
     'customer.id', 'customer.name', 'customer.type', 'customer.country', 'customer.tax_id', 'customer.pdv_number', 'customer.email',
     'customer.phone', 'customer.address', 'customer.city', 'customer.postal_code', 'customer.default_currency',
     'customer.document_language', 'customer.number_format', 'customer.payment_terms_days', 'customer.default_income_column',
     'customer.notes', 'customer.archived_at IS NOT NULL AS archived', 'customer.version',
-    '0::integer AS invoices_count', '0::numeric(14,2) AS open_amount', 'NULL::text AS last_invoice_at',
   ].join(', '),
 );
+const COLUMNS = sql`${BASE_COLUMNS}, ${INVOICES_COUNT} AS invoices_count, ${OPEN_AMOUNT} AS open_amount, (${LAST_INVOICE_AT})::text AS last_invoice_at`;
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));

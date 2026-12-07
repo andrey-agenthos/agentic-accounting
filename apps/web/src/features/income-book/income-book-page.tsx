@@ -24,7 +24,7 @@ function SummaryStrip({ summary }: { summary: IncomeSummary }) {
   const { t, locale } = useI18n();
   const months = new Map(summary.months.map((m) => [m.month, m]));
   return (
-    <div className="flex-none border-b border-line bg-surface px-4 pb-3 md:px-6">
+    <div className="flex-none bg-surface px-4 pb-3 md:px-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <div className="text-[12px] text-fg-muted">{t('income_book.year_total', { year: summary.year })}</div>
@@ -65,8 +65,8 @@ export function IncomeBookPage({ spId, search, onSearch }: { spId: string; searc
   const years = (summary?.years ?? [year]).map((y) => ({ value: String(y), label: String(y) }));
   return (
     <>
-      {summary ? <SummaryStrip summary={summary} /> : null}
       <ListView
+        summary={summary ? <SummaryStrip summary={summary} /> : null}
         // The visible columns change with the data of the year, so the table remounts to apply the new defaults.
         key={`${year}:${[...visible].join(',')}`}
         definition={definition}

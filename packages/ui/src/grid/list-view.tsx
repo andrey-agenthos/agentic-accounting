@@ -37,6 +37,8 @@ export type ListViewProps<Row extends GridRow> = {
   onStatusChange?: (row: Row, columnKey: string, value: string) => void;
   /** Buttons of the page header (primary action). */
   actions?: ReactNode;
+  /** Optional figures strip between toolbar 1 and toolbar 2 (expenses, income book, taxes). */
+  summary?: ReactNode;
   viewsStore?: SavedViewsStore;
 };
 
@@ -92,7 +94,14 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   const filtered = state.chips.length > 0 || !!state.q;
   const hiddenFields = definition.statusTabs ? [definition.statusTabs.field] : [];
 
-  const empty = (
+  const empty = query.isError ? (
+    <div className="flex max-w-xs flex-col items-center gap-2 px-6 text-center" role="alert">
+      <div className="flex size-11 items-center justify-center rounded-full bg-hover text-fg-faint"><SearchX className="size-5" /></div>
+      <div className="text-[14px] font-semibold">{t('list.error')}</div>
+      <p className="text-[13px] text-fg-muted">{t('list.error_hint')}</p>
+      <Button size="sm" variant="secondary" onClick={() => void query.refetch()}>{t('list.retry')}</Button>
+    </div>
+  ) : (
     <div className="flex max-w-xs flex-col items-center gap-2 px-6 text-center">
       <div className="flex size-11 items-center justify-center rounded-full bg-hover text-fg-faint"><SearchX className="size-5" /></div>
       <div className="text-[14px] font-semibold">{t(filtered ? 'list.no_results' : definition.emptyTitle)}</div>
@@ -168,8 +177,9 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
         </div>
         {tabs ? <div aria-hidden className="hidden h-6 w-px flex-none bg-line-strong md:block" /> : null}
         {tabs ? <div className="order-last -mx-1 w-full overflow-x-auto no-scrollbar px-1 md:order-none md:w-auto md:min-w-0">{tabs}</div> : null}
-        <div className="ml-auto flex flex-none items-center gap-2">{props.actions}</div>
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{props.actions}</div>
       </div>
+      {props.summary}
       {/* toolbar 2: search, filters, views, table settings */}
       <div className={cn('flex-none border-t border-line px-4 py-2.5 transition-colors md:px-6 md:pb-3', !mobile && selected.size > 0 ? 'bg-[var(--grid-row-selected)]' : 'bg-surface')}>
         {!mobile && selected.size > 0 ? (

@@ -39,7 +39,7 @@ export class InvoiceMailService {
     const customer = await this.repo.customer(ctx.tx, spId, stored.customerId);
     const { issuer } = await this.repo.documentSettings(ctx.tx, spId);
     const business = issuer?.name ?? '';
-    const params = { number: inv.number ?? '', business, customer: inv.customer, due: inv.due_at, amount: inv.open_amount, currency: inv.currency };
+    const params = { number: inv.number ?? '', business, customer: inv.customer, due: inv.due_at, amount: kind === 'REMINDER' ? inv.open_amount : inv.amount, currency: inv.currency };
     const type = inv.type === 'CREDIT_NOTE' ? 'credit_note' : inv.type === 'PROFORMA' ? 'proforma' : 'invoice';
     const prefix = kind === 'REMINDER' ? 'invoice_email.reminder' : `invoice_email.${type}`;
     const lang = inv.language;

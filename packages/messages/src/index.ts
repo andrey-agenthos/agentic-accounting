@@ -7,7 +7,22 @@ export type MessageKey = keyof typeof ba;
 export type MessageParams = Record<string, string | number | Date>;
 
 /** UI key `ba` is Bosnian Latin; its BCP 47 tag is `bs-Latn-BA` (`ba` would be Bashkir). */
-export const BCP47: Record<Locale, string> = { ba: 'bs-Latn-BA', en: 'en' };
+const BOSNIAN = 'bs-Latn-BA';
+
+/**
+ * Some runtimes (small-icu builds, Electron) ship no Bosnian date data and print months as "M01". Serbian Latin has the
+ * same month names, number format and plural rules, so it stands in where Bosnian is not available.
+ */
+function resolveBosnian(): string {
+  try {
+    const probe = new Date(Date.UTC(2000, 0, 1)).toLocaleString(BOSNIAN, { month: 'long', timeZone: 'UTC' });
+    return /^M\d+$/.test(probe) ? 'sr-Latn-BA' : BOSNIAN;
+  } catch {
+    return 'sr-Latn-BA';
+  }
+}
+
+export const BCP47: Record<Locale, string> = { ba: resolveBosnian(), en: 'en' };
 
 const catalogs: Record<Locale, Record<MessageKey, string>> = { ba, en };
 const cache = new Map<string, IntlMessageFormat>();
