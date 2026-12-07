@@ -1,0 +1,69 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { Banner, Button, Checkbox, cn, Dialog, DialogContent, Money, StatusBadge, Switch } from './index';
+
+describe('cn', () => {
+  it('merges and de-duplicates tailwind classes', () => {
+    expect(cn('p-2', false && 'hidden', 'p-4')).toBe('p-4');
+  });
+});
+
+describe('Money', () => {
+  it('formats a decimal string with two decimals and the currency label', () => {
+    render(<Money amount="1234.5" currency="BAM" />);
+    expect(screen.getByText(/1\.234,50/)).toBeInTheDocument();
+  });
+
+  it('shows a typographic minus and colours negatives in auto tone', () => {
+    const { container } = render(<Money amount="-10.00" tone="auto" />);
+    expect(container.firstElementChild?.className).toContain('text-money-out');
+    expect(container.textContent).toContain('\u221210,00');
+  });
+
+  it('prefixes + for positive amounts when sign is set', () => {
+    const { container } = render(<Money amount="5.00" sign />);
+    expect(container.textContent?.startsWith('+')).toBe(true);
+  });
+});
+
+describe('Button', () => {
+  it('fires onClick and respects disabled', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<Button onClick={onClick}>Go</Button>);
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    rerender(<Button disabled onClick={onClick}>Go</Button>);
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Checkbox and Switch', () => {
+  it('toggle through role=checkbox and role=switch', () => {
+    const onCheck = vi.fn();
+    const onSwitch = vi.fn();
+    render(<><Checkbox aria-label="c" onCheckedChange={onCheck} /><Switch aria-label="s" onCheckedChange={onSwitch} /></>);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'c' }));
+    fireEvent.click(screen.getByRole('switch', { name: 's' }));
+    expect(onCheck).toHaveBeenCalledWith(true);
+    expect(onSwitch).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('Dialog', () => {
+  it('renders content only while open', () => {
+    const { rerender } = render(<Dialog open={false}><DialogContent title="T">body</DialogContent></Dialog>);
+    expect(screen.queryByText('body')).toBeNull();
+    rerender(<Dialog open><DialogContent title="T">body</DialogContent></Dialog>);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('body')).toBeInTheDocument();
+  });
+});
+
+describe('Banner and StatusBadge', () => {
+  it('render their children', () => {
+    render(<><Banner tone="warning">careful</Banner><StatusBadge tone="success">paid</StatusBadge></>);
+    expect(screen.getByText('careful')).toBeInTheDocument();
+    expect(screen.getByText('paid')).toBeInTheDocument();
+  });
+});
