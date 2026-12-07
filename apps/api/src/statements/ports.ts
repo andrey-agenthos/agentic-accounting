@@ -1,0 +1,101 @@
+import type { FailureReason } from '@sp/contracts';
+import type { Tx } from '@sp/db';
+import type { MatchInvoice } from '@sp/domain';
+
+/**
+ * Ports of the statements slice (tech spec 05 §5.11). Services depend on these only; each has a real adapter and an
+ * in-memory or fake one. Vendors change by writing an adapter, not by editing services.
+ */
+
+export const STORAGE = Symbol('STORAGE');
+export const DOCUMENT_PARSER = Symbol('DOCUMENT_PARSER');
+export const MATCHING_ENGINE = Symbol('MATCHING_ENGINE');
+export const INVOICE_READ = Symbol('INVOICE_READ');
+export const UPLOAD_SCANNER = Symbol('UPLOAD_SCANNER');
+export const EVENT_HUB = Symbol('EVENT_HUB');
+
+/** Our private copy of record of every uploaded file (tech spec 05 §5.8). Keys: `{firm}/{sp}/statements/{yyyy-mm}/{uuid}.pdf`. */
+export interface Storage {
+  put(key: string, bytes: Uint8Array): Promise<void>;
+  read(key: string): Promise<Uint8Array | undefined>;
+  head(key: string): Promise<{ size: number } | undefined>;
+  delete(key: string): Promise<void>;
+  /** A short-lived URL the browser PUTs the file to (≤ 15 min). */
+  signPut(key: string, ttlSeconds: number): Promise<{ url: string; expiresAt: Date }>;
+  /** A short-lived URL for reading (≤ 1 h): the provider fetches from it, or the browser shows the PDF. */
+  signGet(key: string, ttlSeconds: number): Promise<string>;
+}
+
+export type ParsedLine = {
+  posted_at: string;
+  value_date?: string | null;
+  /** Signed decimal string: out is negative. */
+  amount: string;
+  description: string;
+  counterparty_name: string;
+  counterparty_account?: string | null;
+  reference?: string | null;
+  bank_reference?: string | null;
+  fee?: string | null;
+  balance_after?: string | null;
+};
+export type ParsedStatement = {
+  bank_name: string | null;
+  account_number: string;
+  iban: string | null;
+  statement_number: string | null;
+  period_from: string;
+  period_to: string;
+  currency: 'BAM' | 'EUR' | 'USD';
+  opening_balance: string;
+  closing_balance: string;
+  total_in: string;
+  total_out: string;
+  warnings: { code: string; row?: number | null; detail?: string | null }[];
+  lines: ParsedLine[];
+};
+export type ParserJob =
+  | { status: 'QUEUED' | 'PROCESSING' }
+  | { status: 'COMPLETED'; statements: ParsedStatement[] }
+  | { status: 'FAILED' | 'CANCELLED'; reason: FailureReason };
+
+/**
+ * VorxOS (business 11.1, tech spec 05 §5.4). It only parses: it never decides matches. A job is created from the
+ * stored file and polled; the response is normalized to our model and never stored raw as the model.
+ */
+export interface DocumentParser {
+  createJob(input: { fileName: string; bytes: Uint8Array; idempotencyKey: string }): Promise<{ jobId: string }>;
+  getJob(jobId: string): Promise<ParserJob>;
+}
+
+/** Virus-scan hook (business 23.1); the default adapter returns CLEAN. */
+export interface UploadScanner {
+  scan(bytes: Uint8Array): Promise<'CLEAN' | 'INFECTED'>;
+}
+
+export type OpenInvoice = MatchInvoice;
+/**
+ * Minimal read port over the invoices slice (owned by another session). The statements slice only needs the open
+ * invoices of an SP; the adapter on this branch is a stub that returns what a test or a demo puts in it.
+ */
+export interface InvoiceReadPort {
+  openInvoices(tx: Tx, spId: string): Promise<OpenInvoice[]>;
+}
+
+export type MatchTarget = { statementId: string } | { spPending: true } | { lineIds: string[] };
+export type MatchSummary = { processed: number; auto: number; review: number; noSuggestion: number };
+/**
+ * The whole engine behind one port (tech spec 05 §5.5): the in-house implementation is the default adapter and a
+ * `VorxosMatchingEngine` could replace it without touching resolutions, the review queue or learning.
+ */
+export interface MatchingEngine {
+  match(ctx: { tx: Tx; firmId: string; spId: string }, target: MatchTarget): Promise<MatchSummary>;
+}
+
+/** A message on the live stream: ids and status only, never business data (tech spec 05 §5.3). */
+export type LiveMessage = { type: string; entity: string; id: string; status?: string; progress?: number };
+export interface EventHub {
+  publish(scope: { firmId: string; spId: string }, message: LiveMessage): void;
+  /** `spId` narrows the audience to one SP (SP users); `spIds` to a set (an accountant's assigned SPs). */
+  subscribe(scope: { firmId: string; spId?: string | undefined; spIds?: ReadonlySet<string> | undefined }, listener: (message: LiveMessage, seq: number) => void): () => void;
+}

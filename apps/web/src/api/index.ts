@@ -6,8 +6,8 @@ import {
 import type { z } from 'zod';
 import type { InvoiceCreateSchema } from '@sp/contracts';
 import {
-  invoicesOf, linesOf, overviewRows, spById,
-  type OverviewRow, type StatementLine,
+  invoicesOf, overviewRows, spById,
+  type OverviewRow,
 } from '@/mock/data';
 import { runList } from './local-list';
 import { sleep } from '@/mock/rng';
@@ -28,31 +28,9 @@ export async function listOverview(input: ListInput): Promise<ListOutput<Overvie
   });
 }
 
-export async function listStatementLines(spId: string, input: ListInput): Promise<ListOutput<StatementLine>> {
-  await sleep(LATENCY);
-  return runList(linesOf(spId), input, {
-    search: (r) => `${r.counterparty} ${r.description} ${r.reference}`,
-    numeric: ['amount', 'confidence'],
-    moneyKeys: ['amount'],
-  });
-}
-
 export const getOverviewRow = (id: string) => overviewRows().find((r) => r.id === id);
 /** Mock lookup kept for the statements screen, which still matches against mocked invoices (slice 12). */
 export const getInvoice = (spId: string, id: string) => invoicesOf(spId).find((r) => r.id === id);
-export const getLine = (spId: string, id: string) => linesOf(spId).find((r) => r.id === id);
-
-export async function confirmLine(spId: string, id: string): Promise<void> {
-  await sleep(150);
-  const l = getLine(spId, id);
-  if (l) l.resolution = 'CONFIRMED';
-}
-export async function setLineResolution(spId: string, id: string, resolution: StatementLine['resolution']): Promise<void> {
-  await sleep(150);
-  const l = getLine(spId, id);
-  if (l) l.resolution = resolution;
-}
-
 export * from './customers';
 /* ---------------- invoices: the API (business slice 17) ---------------- */
 type InvoiceInput = z.input<typeof InvoiceCreateSchema>;
@@ -76,3 +54,4 @@ export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]>
 
 export * from './team';
 export * from './sps';
+export * from './statements';

@@ -1,74 +1,148 @@
+import { ApiError } from '@sp/api-client';
+import { LINE_CLASS_VALUES, type Suggestion, type TransactionDetail } from '@sp/contracts';
+import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Code, DateText, Figure, Money, Percent, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
+import { Button, Code, Combobox, DateText, Field, Money, Percent, Select, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, X } from 'lucide-react';
-import { confirmLine, getInvoice, getLine, setLineResolution } from '@/api';
+import { Check, EyeOff, Undo2 } from 'lucide-react';
+import { useState } from 'react';
+import { decideTransaction, fetchTransaction, listCustomers } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { RESOLUTIONS } from './definition';
+import { useCan } from './use-role';
+
+const IN_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'] as const;
+const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE'] as const;
+const NEEDS_CUSTOMER = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE'];
+const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
+const DONE = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
+
+const classLabel = (c: string) => `line_class.${c}` as MessageKey;
+
+function SuggestionCard({ s, currency }: { s: Suggestion; currency: string }) {
+  const t = useT();
+  return (
+    <div className="rounded-md border border-line bg-subtle p-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[14px] font-semibold">{t(classLabel(s.class))}</span>
+        <Percent value={s.score} />
+      </div>
+      {s.customer_name || s.invoice_number ? (
+        <div className="mt-0.5 flex items-center justify-between text-[13px] text-fg-muted">
+          <span>{s.customer_name}</span>
+          {s.invoice_number ? <Code>{s.invoice_number}</Code> : null}
+        </div>
+      ) : null}
+      <ul className="mt-2 space-y-0.5 text-[12.5px] text-fg-muted">
+        {s.evidence.map((e, i) => (
+          <li key={i}>• {t(`matching.evidence.${e.code}` as MessageKey, e.params ?? {})}</li>
+        ))}
+      </ul>
+      <span className="sr-only"><Money amount="0.00" currency={currency} /></span>
+    </div>
+  );
+}
 
 export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: string | undefined; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const { data: line } = useQuery({
-    queryKey: ['sp', spId, 'line', id],
-    queryFn: () => Promise.resolve(id ? { ...getLine(spId, id)! } : undefined),
-    enabled: !!id,
+  const can = useCan();
+  const reviewer = can('review:decide');
+  const { data: line } = useQuery({ queryKey: ['sp', spId, 'line', id], queryFn: () => fetchTransaction(spId, id!), enabled: !!id });
+  const [pickClass, setPickClass] = useState<string | undefined>();
+  const [pickCustomer, setPickCustomer] = useState<string | undefined>();
+  const customers = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => listCustomers(spId, { first: 200 }), enabled: !!id && reviewer });
+
+  const done = (message?: MessageKey) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); if (message) toast.success(t(message)); };
+  const fail = (e: unknown) => toast.error(t(e instanceof ApiError ? (e.messageKey as MessageKey) : 'errors.INTERNAL'));
+  const decide = useMutation({
+    mutationFn: (d: Parameters<typeof decideTransaction>[2]) => decideTransaction(spId, id!, d),
+    onSuccess: (row: TransactionDetail, d) => { done(d.action === 'UNDO' ? 'statements.undone' : 'statements.confirmed'); if (d.action !== 'UNDO') onClose(); else qc.setQueryData(['sp', spId, 'line', id], row); },
+    onError: fail,
   });
-  const done = () => void qc.invalidateQueries({ queryKey: ['sp', spId] });
-  const confirm = useMutation({ mutationFn: () => confirmLine(spId, id!), onSuccess: () => { done(); toast.success(t('statements.confirmed')); onClose(); } });
-  const reject = useMutation({ mutationFn: () => setLineResolution(spId, id!, 'NO_SUGGESTION'), onSuccess: () => { done(); onClose(); } });
-  const res = line ? RESOLUTIONS[line.resolution] : undefined;
-  const reviewable = line?.resolution === 'REVIEW';
-  const matchedInvoice = line?.matched ? getInvoice(spId, line.matched) : undefined;
+
+  if (!line) return <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} />;
+  const res = RESOLUTIONS[line.resolution];
+  const open = OPEN.includes(line.resolution);
+  const decided = DONE.includes(line.resolution);
+  const top = line.suggestions[0];
+  const classes = line.direction === 'IN' ? IN_CLASSES : OUT_CLASSES;
+  void LINE_CLASS_VALUES;
+  const base = { expected_version: line.version };
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      {line ? (
-        <SheetContent
-          title={line.counterparty}
-          description={<DateText value={line.posted_at} />}
-          footer={
-            reviewable ? (
-              <>
-                <Button variant="secondary" className="flex-1" disabled={reject.isPending} onClick={() => reject.mutate()}><X />{t('statements.detail_reject')}</Button>
-                <Button className="flex-1" disabled={confirm.isPending} onClick={() => confirm.mutate()}><Check />{t('statements.detail_confirm')}</Button>
-              </>
-            ) : undefined
-          }
-        >
-          <DetailSection>
-            <div className="flex items-end justify-between gap-3">
-              <div className="text-[28px] font-semibold leading-none tracking-tight">
-                <Money amount={line.amount} currency={line.currency} tone="auto" />
-              </div>
-              {res ? <StatusBadge tone={res.tone}>{t(res.label)}</StatusBadge> : null}
+      <SheetContent
+        title={line.counterparty}
+        description={<DateText value={line.posted_at} />}
+        footer={
+          reviewer && open ? (
+            <>
+              <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => decide.mutate({ ...base, action: 'IGNORE', remember: true })}><EyeOff />{t('statements.detail_ignore')}</Button>
+              <Button className="flex-1" disabled={decide.isPending || !top} onClick={() => decide.mutate({ ...base, action: 'ACCEPT', remember: true })}><Check />{t('statements.detail_confirm')}</Button>
+            </>
+          ) : reviewer && decided ? (
+            <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => decide.mutate({ ...base, action: 'UNDO' })}><Undo2 />{t('statements.detail_undo')}</Button>
+          ) : undefined
+        }
+      >
+        <DetailSection>
+          <div className="flex items-end justify-between gap-3">
+            <div className="text-[28px] font-semibold leading-none tracking-tight">
+              <Money amount={line.amount} currency={line.currency} tone="auto" />
             </div>
-          </DetailSection>
-          <DetailSection title={t('statements.detail_raw')}>
+            {res ? <StatusBadge tone={res.tone}>{t(res.label)}</StatusBadge> : null}
+          </div>
+        </DetailSection>
+        <DetailSection title={t('statements.detail_raw')}>
+          <dl>
+            <DetailRow label={t('statements.col.description')}><span className="text-left">{line.description || '—'}</span></DetailRow>
+            <DetailRow label={t('statements.col.reference')}><Code>{line.reference || '—'}</Code></DetailRow>
+            <DetailRow label={t('statements.detail_account')}><Code>{line.counterparty_account || '—'}</Code></DetailRow>
+            <DetailRow label={t('statements.col.statement')}><Code>{line.statement}</Code></DetailRow>
+            {line.fee ? <DetailRow label={t('statements.detail_fee')}><Money amount={line.fee} currency={line.currency} /></DetailRow> : null}
+          </dl>
+        </DetailSection>
+        {decided || line.matched ? (
+          <DetailSection title={t('statements.detail_decision')}>
             <dl>
-              <DetailRow label={t('statements.col.description')}><span className="text-left">{line.description}</span></DetailRow>
-              <DetailRow label={t('statements.col.reference')}><Code>{line.reference}</Code></DetailRow>
-              <DetailRow label={t('statements.col.statement')}><Code>{line.statement}</Code></DetailRow>
+              <DetailRow label={t('statements.detail_class')}>{line.class ? t(classLabel(line.class)) : '—'}</DetailRow>
+              {line.matched ? <DetailRow label={t('statements.col.matched')}>{line.matched}</DetailRow> : null}
             </dl>
           </DetailSection>
+        ) : null}
+        {reviewer ? (
           <DetailSection title={t('statements.detail_suggestion')}>
-            {matchedInvoice ? (
-              <div className="rounded-md border border-line bg-subtle p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <Figure className="text-[14px] font-semibold">{matchedInvoice.number}</Figure>
-                  <Money amount={matchedInvoice.amount} currency={matchedInvoice.currency} />
-                </div>
-                <div className="mt-0.5 text-[13px] text-fg-muted">{matchedInvoice.customer}</div>
-                <div className="mt-2 flex items-center justify-between text-[12.5px] text-fg-muted">
-                  <span>{t('statements.col.confidence')}</span>
-                  <Percent value={line.confidence} />
-                </div>
-              </div>
+            {line.suggestions.length > 0 ? (
+              <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} s={s} currency={line.currency} />)}</div>
             ) : (
               <p className="text-[13px] text-fg-muted">{t('statements.not_matched')}</p>
             )}
           </DetailSection>
-        </SheetContent>
-      ) : null}
+        ) : null}
+        {reviewer && open ? (
+          <DetailSection title={t('statements.detail_other')}>
+            <div className="space-y-3">
+              <Field label={t('statements.detail_class')}>
+                <Select value={pickClass} onValueChange={setPickClass} placeholder={t('statements.detail_pick_class')} options={classes.map((c) => ({ value: c, label: t(classLabel(c)) }))} />
+              </Field>
+              {pickClass && NEEDS_CUSTOMER.includes(pickClass) ? (
+                <Field label={t('statements.detail_customer')}>
+                  <Combobox
+                    value={pickCustomer} onChange={setPickCustomer} placeholder={t('statements.detail_pick_customer')} searchPlaceholder={t('common.search')} emptyText={t('filter.no_values')}
+                    options={(customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.name, ...(c.city ? { hint: c.city } : {}) }))}
+                  />
+                </Field>
+              ) : null}
+              <Button
+                variant="soft" disabled={decide.isPending || !pickClass || (NEEDS_CUSTOMER.includes(pickClass) && pickClass === 'CUSTOMER_PAYMENT' && !pickCustomer)}
+                onClick={() => decide.mutate({ ...base, action: 'CHOOSE', class: pickClass as (typeof classes)[number], ...(pickCustomer && pickClass && NEEDS_CUSTOMER.includes(pickClass) ? { customer_id: pickCustomer } : {}), remember: true })}
+              >
+                {t('statements.detail_apply')}
+              </Button>
+            </div>
+          </DetailSection>
+        ) : null}
+      </SheetContent>
     </Sheet>
   );
 }

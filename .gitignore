@@ -6,3 +6,4 @@ dist
 .env
 .env.local
 src/route-tree.gen.ts
+.data

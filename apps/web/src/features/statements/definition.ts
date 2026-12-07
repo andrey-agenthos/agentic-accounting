@@ -1,18 +1,21 @@
+import type { TransactionRow } from '@sp/contracts';
 import { Landmark } from 'lucide-react';
 import type { ListDefinition, StatusMap } from '@sp/ui';
-import type { StatementLine } from '@/mock/data';
 
+/** Resolution to tone (business 12.1.3). */
 export const RESOLUTIONS: StatusMap = {
+  PENDING: { label: 'resolution.PENDING', tone: 'neutral' },
   AUTO: { label: 'resolution.AUTO', tone: 'success' },
   CONFIRMED: { label: 'resolution.CONFIRMED', tone: 'success' },
+  MANUAL: { label: 'resolution.MANUAL', tone: 'success' },
   REVIEW: { label: 'resolution.REVIEW', tone: 'warning' },
-  NO_SUGGESTION: { label: 'resolution.NO_SUGGESTION', tone: 'neutral' },
-  MANUAL: { label: 'resolution.MANUAL', tone: 'info' },
+  REVIEW_NO_SUGGESTION: { label: 'resolution.REVIEW_NO_SUGGESTION', tone: 'danger' },
+  SKIPPED_OVERLAP: { label: 'resolution.SKIPPED_OVERLAP', tone: 'muted' },
   IGNORED: { label: 'resolution.IGNORED', tone: 'muted' },
 };
 const opts = (keys: string[]) => keys.map((k) => ({ value: k, label: `resolution.${k}` as `resolution.AUTO` }));
 
-export const statementList: ListDefinition<StatementLine> = {
+export const statementList: ListDefinition<TransactionRow> = {
   tableKey: 'statement-lines',
   title: 'statements.title',
   icon: Landmark,
@@ -28,18 +31,18 @@ export const statementList: ListDefinition<StatementLine> = {
     { key: 'reference', header: 'statements.col.reference', type: 'code', width: { default: 170, min: 110 } },
     { key: 'amount', header: 'statements.col.amount', type: 'money', width: { default: 150, min: 110 }, sortable: true, align: 'end', aggregate: 'sum', moneyTone: 'auto' },
     { key: 'resolution', header: 'statements.col.resolution', type: 'status', width: { default: 170, min: 130 }, sortable: true, statuses: RESOLUTIONS },
-    { key: 'matched', header: 'statements.col.matched', type: 'code', width: { default: 150, min: 100 } },
+    { key: 'matched', header: 'statements.col.matched', type: 'text', width: { default: 190, min: 100 } },
     { key: 'confidence', header: 'statements.col.confidence', type: 'percent', width: { default: 120, min: 90 }, sortable: true, align: 'end' },
-    { key: 'statement', header: 'statements.col.statement', type: 'code', width: { default: 150, min: 100 }, hidden: true },
+    { key: 'statement', header: 'statements.col.statement', type: 'code', width: { default: 120, min: 90 }, hidden: true },
   ],
   filterFields: [
-    { key: 'resolution', label: 'statements.col.resolution', editor: 'multi_select', options: opts(['AUTO', 'CONFIRMED', 'REVIEW', 'NO_SUGGESTION', 'MANUAL', 'IGNORED']) },
+    { key: 'resolution', label: 'statements.col.resolution', editor: 'multi_select', options: opts(['PENDING', 'AUTO', 'CONFIRMED', 'MANUAL', 'REVIEW', 'REVIEW_NO_SUGGESTION', 'SKIPPED_OVERLAP', 'IGNORED']) },
     { key: 'direction', label: 'statements.col.direction', editor: 'multi_select', options: [{ value: 'IN', label: 'direction.IN' }, { value: 'OUT', label: 'direction.OUT' }] },
     { key: 'posted_at', label: 'statements.col.date', editor: 'date_range' },
     { key: 'counterparty', label: 'statements.col.counterparty', editor: 'text' },
     { key: 'amount', label: 'statements.col.amount', editor: 'number_range' },
   ],
-  statusTabs: { field: 'resolution', options: opts(['REVIEW', 'NO_SUGGESTION', 'AUTO', 'CONFIRMED']) },
+  statusTabs: { field: 'resolution', options: opts(['REVIEW', 'REVIEW_NO_SUGGESTION', 'AUTO', 'CONFIRMED']) },
   builtinViews: [
     { id: 'inflow', label: 'statements.view_inflow', chips: [{ field: 'direction', op: 'in', value: ['IN'] }] },
   ],

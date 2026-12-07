@@ -6,11 +6,13 @@ import { SpsModule } from './sps/sps.module';
 import { TeamModule } from './team/team.module';
 import { CustomersModule } from './customers/customers.module';
 import { InvoicesModule } from './invoices/invoices.module';
+import { StatementsModule } from './statements/statements.module';
 import { PlatformModule } from './platform/platform.module';
 
 @Module({})
 export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport } = {}): DynamicModule {
     return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, InvoicesModule, InvitationsModule, SpsModule, TeamModule] };
+    return { module: AppModule, imports: [PlatformModule.forRoot(env, overrides), CustomersModule, StatementsModule, InvitationsModule, SpsModule, TeamModule] };
   }
 }

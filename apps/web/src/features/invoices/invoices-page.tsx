@@ -18,7 +18,6 @@ import { ReasonDialog } from './reason-dialog';
 type Pending = { row: InvoiceRow; target: 'PAID' | 'CANCELLED' | 'DECLINED' };
 
 export function InvoicesPage({ spId, search, onSearch }: { spId: string; search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void }) {
-  const customerOptions = useCustomerOptions(spId);
   const t = useT();
   const qc = useQueryClient();
   const [pending, setPending] = useState<Pending | null>(null);
