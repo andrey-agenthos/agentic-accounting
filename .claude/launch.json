@@ -35,6 +35,21 @@
         "--bypass-lock"
       ],
       "port": 5174
+    },
+    {
+      "name": "web-5175",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@sp/web",
+        "exec",
+        "vite",
+        "--port",
+        "5175",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5175
     }
   ]
 }

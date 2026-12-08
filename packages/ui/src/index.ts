@@ -9,6 +9,7 @@ export * from './primitives/banner';
 export * from './primitives/figures';
 export * from './primitives/date-picker';
 export * from './primitives/misc';
+export * from './primitives/calculator';
 export * from './grid/definition';
 export * from './grid/settings';
 export * from './grid/saved-views';
