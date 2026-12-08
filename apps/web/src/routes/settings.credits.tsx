@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { CreditsPage } from '@/features/credits/credits-page';
 import { validateListSearch } from '@/shared/list-search';
 
-export const Route = createFileRoute('/credits')({
+export const Route = createFileRoute('/settings/credits')({
   validateSearch: validateListSearch,
   component: function Page() {
     const search = Route.useSearch();

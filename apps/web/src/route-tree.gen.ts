@@ -12,14 +12,19 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CalculatorsRouteImport } from './routes/calculators'
-import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as EmailRunRouteImport } from './routes/email-run'
 import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OverviewRouteImport } from './routes/overview'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as TeamRouteImport } from './routes/team'
+import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SettingsAdvancedRouteImport } from './routes/settings.advanced'
+import { Route as SettingsBankRouteImport } from './routes/settings.bank'
+import { Route as SettingsCreditsRouteImport } from './routes/settings.credits'
+import { Route as SettingsFirmRouteImport } from './routes/settings.firm'
+import { Route as SettingsSubscriptionRouteImport } from './routes/settings.subscription'
+import { Route as SettingsTeamRouteImport } from './routes/settings.team'
 import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
 import { Route as SpSpIdCalculatorsRouteImport } from './routes/sp.$spId.calculators'
 import { Route as SpSpIdContributionsRouteImport } from './routes/sp.$spId.contributions'
@@ -54,11 +59,6 @@ const CalculatorsRoute = CalculatorsRouteImport.update({
   path: '/calculators',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CreditsRoute = CreditsRouteImport.update({
-  id: '/credits',
-  path: '/credits',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EmailRunRoute = EmailRunRouteImport.update({
   id: '/email-run',
   path: '/email-run',
@@ -89,10 +89,40 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TeamRoute = TeamRouteImport.update({
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAdvancedRoute = SettingsAdvancedRouteImport.update({
+  id: '/advanced',
+  path: '/advanced',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsBankRoute = SettingsBankRouteImport.update({
+  id: '/bank',
+  path: '/bank',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsCreditsRoute = SettingsCreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsFirmRoute = SettingsFirmRouteImport.update({
+  id: '/firm',
+  path: '/firm',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSubscriptionRoute = SettingsSubscriptionRouteImport.update({
+  id: '/subscription',
+  path: '/subscription',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsTeamRoute = SettingsTeamRouteImport.update({
   id: '/team',
   path: '/team',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => SettingsRoute,
 } as any)
 const SpSpIdSectionRoute = SpSpIdSectionRouteImport.update({
   id: '/sp/$spId/$section',
@@ -189,14 +219,19 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/calculators': typeof CalculatorsRoute
-  '/credits': typeof CreditsRoute
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
   '/overview': typeof OverviewRoute
-  '/settings': typeof SettingsRoute
-  '/team': typeof TeamRoute
+  '/settings': typeof SettingsRouteWithChildren
+  '/settings/advanced': typeof SettingsAdvancedRoute
+  '/settings/bank': typeof SettingsBankRoute
+  '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/firm': typeof SettingsFirmRoute
+  '/settings/subscription': typeof SettingsSubscriptionRoute
+  '/settings/team': typeof SettingsTeamRoute
+  '/settings/': typeof SettingsIndexRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
@@ -220,14 +255,18 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/calculators': typeof CalculatorsRoute
-  '/credits': typeof CreditsRoute
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
   '/overview': typeof OverviewRoute
-  '/settings': typeof SettingsRoute
-  '/team': typeof TeamRoute
+  '/settings/advanced': typeof SettingsAdvancedRoute
+  '/settings/bank': typeof SettingsBankRoute
+  '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/firm': typeof SettingsFirmRoute
+  '/settings/subscription': typeof SettingsSubscriptionRoute
+  '/settings/team': typeof SettingsTeamRoute
+  '/settings': typeof SettingsIndexRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
@@ -252,14 +291,19 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/calculators': typeof CalculatorsRoute
-  '/credits': typeof CreditsRoute
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
   '/overview': typeof OverviewRoute
-  '/settings': typeof SettingsRoute
-  '/team': typeof TeamRoute
+  '/settings': typeof SettingsRouteWithChildren
+  '/settings/advanced': typeof SettingsAdvancedRoute
+  '/settings/bank': typeof SettingsBankRoute
+  '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/firm': typeof SettingsFirmRoute
+  '/settings/subscription': typeof SettingsSubscriptionRoute
+  '/settings/team': typeof SettingsTeamRoute
+  '/settings/': typeof SettingsIndexRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
@@ -285,14 +329,19 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/calculators'
-    | '/credits'
     | '/email-run'
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
     | '/overview'
     | '/settings'
-    | '/team'
+    | '/settings/advanced'
+    | '/settings/bank'
+    | '/settings/credits'
+    | '/settings/firm'
+    | '/settings/subscription'
+    | '/settings/team'
+    | '/settings/'
     | '/sp/$spId/$section'
     | '/sp/$spId/calculators'
     | '/sp/$spId/contributions'
@@ -316,14 +365,18 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/calculators'
-    | '/credits'
     | '/email-run'
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
     | '/overview'
+    | '/settings/advanced'
+    | '/settings/bank'
+    | '/settings/credits'
+    | '/settings/firm'
+    | '/settings/subscription'
+    | '/settings/team'
     | '/settings'
-    | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/calculators'
     | '/sp/$spId/contributions'
@@ -347,14 +400,19 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/calculators'
-    | '/credits'
     | '/email-run'
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
     | '/overview'
     | '/settings'
-    | '/team'
+    | '/settings/advanced'
+    | '/settings/bank'
+    | '/settings/credits'
+    | '/settings/firm'
+    | '/settings/subscription'
+    | '/settings/team'
+    | '/settings/'
     | '/sp/$spId/$section'
     | '/sp/$spId/calculators'
     | '/sp/$spId/contributions'
@@ -379,14 +437,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   CalculatorsRoute: typeof CalculatorsRoute
-  CreditsRoute: typeof CreditsRoute
   EmailRunRoute: typeof EmailRunRoute
   EntrepreneursRoute: typeof EntrepreneursRoute
   InviteRoute: typeof InviteRoute
   NotificationsRoute: typeof NotificationsRoute
   OverviewRoute: typeof OverviewRoute
-  SettingsRoute: typeof SettingsRoute
-  TeamRoute: typeof TeamRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
   SpSpIdCalculatorsRoute: typeof SpSpIdCalculatorsRoute
   SpSpIdContributionsRoute: typeof SpSpIdContributionsRoute
@@ -428,13 +484,6 @@ declare module '@tanstack/react-router' {
       path: '/calculators'
       fullPath: '/calculators'
       preLoaderRoute: typeof CalculatorsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/credits': {
-      id: '/credits'
-      path: '/credits'
-      fullPath: '/credits'
-      preLoaderRoute: typeof CreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/email-run': {
@@ -479,12 +528,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/team': {
-      id: '/team'
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/advanced': {
+      id: '/settings/advanced'
+      path: '/advanced'
+      fullPath: '/settings/advanced'
+      preLoaderRoute: typeof SettingsAdvancedRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/bank': {
+      id: '/settings/bank'
+      path: '/bank'
+      fullPath: '/settings/bank'
+      preLoaderRoute: typeof SettingsBankRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/credits': {
+      id: '/settings/credits'
+      path: '/credits'
+      fullPath: '/settings/credits'
+      preLoaderRoute: typeof SettingsCreditsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/firm': {
+      id: '/settings/firm'
+      path: '/firm'
+      fullPath: '/settings/firm'
+      preLoaderRoute: typeof SettingsFirmRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/subscription': {
+      id: '/settings/subscription'
+      path: '/subscription'
+      fullPath: '/settings/subscription'
+      preLoaderRoute: typeof SettingsSubscriptionRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/team': {
+      id: '/settings/team'
       path: '/team'
-      fullPath: '/team'
-      preLoaderRoute: typeof TeamRouteImport
-      parentRoute: typeof rootRouteImport
+      fullPath: '/settings/team'
+      preLoaderRoute: typeof SettingsTeamRouteImport
+      parentRoute: typeof SettingsRoute
     }
     '/sp/$spId/$section': {
       id: '/sp/$spId/$section'
@@ -615,18 +706,40 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SettingsRouteChildren {
+  SettingsAdvancedRoute: typeof SettingsAdvancedRoute
+  SettingsBankRoute: typeof SettingsBankRoute
+  SettingsCreditsRoute: typeof SettingsCreditsRoute
+  SettingsFirmRoute: typeof SettingsFirmRoute
+  SettingsSubscriptionRoute: typeof SettingsSubscriptionRoute
+  SettingsTeamRoute: typeof SettingsTeamRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsAdvancedRoute: SettingsAdvancedRoute,
+  SettingsBankRoute: SettingsBankRoute,
+  SettingsCreditsRoute: SettingsCreditsRoute,
+  SettingsFirmRoute: SettingsFirmRoute,
+  SettingsSubscriptionRoute: SettingsSubscriptionRoute,
+  SettingsTeamRoute: SettingsTeamRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   CalculatorsRoute: CalculatorsRoute,
-  CreditsRoute: CreditsRoute,
   EmailRunRoute: EmailRunRoute,
   EntrepreneursRoute: EntrepreneursRoute,
   InviteRoute: InviteRoute,
   NotificationsRoute: NotificationsRoute,
   OverviewRoute: OverviewRoute,
-  SettingsRoute: SettingsRoute,
-  TeamRoute: TeamRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
   SpSpIdCalculatorsRoute: SpSpIdCalculatorsRoute,
   SpSpIdContributionsRoute: SpSpIdContributionsRoute,

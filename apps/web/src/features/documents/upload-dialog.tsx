@@ -121,7 +121,7 @@ export function UploadDialog({ spId, open, onClose, onOpenDocument, initialKind 
                     <div className="space-y-2">
                       <p className="text-danger">{t('documents.scan.insufficient', { needed: q.total_cost, balance: q.balance })}</p>
                       {can('credits:manage')
-                        ? <Button variant="secondary" size="sm" onClick={() => { reset(); void navigate({ to: '/credits' }); }}>{t('documents.scan.buy')}</Button>
+                        ? <Button variant="secondary" size="sm" onClick={() => { reset(); void navigate({ to: '/settings/credits' }); }}>{t('documents.scan.buy')}</Button>
                         : <p className="text-[12.5px] text-fg-muted">{t('documents.scan.owner_only')}</p>}
                     </div>
                   ) : null}

@@ -17,7 +17,7 @@ type NavBase = {
 export type NavChild = NavBase & { segment: string; icon?: undefined };
 
 /**
- * A top-level row. Without `segment` it is a pure group (Settings) that opens its first visible child.
+ * A top-level row. Without `segment` it is a pure group that opens its first visible child.
  * `also` lists screens that belong to the row without a row of their own (the send run is a step of the overview).
  */
 export type NavItem = NavBase & { icon: LucideIcon; segment?: string; also?: readonly string[]; children?: readonly NavChild[] };
@@ -26,14 +26,8 @@ export const FIRM_NAV: NavItem[] = [
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['email-run'] },
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs' },
   { key: 'firm-calculators', label: 'nav.calculators', icon: Calculator, to: 'firm', segment: 'calculators' },
-  {
-    key: 'firm-settings-group', label: 'nav.settings', icon: Settings, to: 'firm',
-    children: [
-      { key: 'firm-settings', label: 'nav.firm', to: 'firm', segment: 'settings' },
-      { key: 'team', label: 'nav.team', to: 'firm', segment: 'team', roles: ['OWNER'] },
-      { key: 'credits', label: 'nav.credits', to: 'firm', segment: 'credits', roles: ['OWNER', 'ACCOUNTANT'] },
-    ],
-  },
+  // One row: the firm settings (firm, bank accounts, subscription, team, credits, advanced) have their own menu at /settings.
+  { key: 'firm-settings', label: 'nav.settings', icon: Settings, to: 'firm', segment: 'settings' },
 ];
 
 export const SP_NAV: NavItem[] = [
