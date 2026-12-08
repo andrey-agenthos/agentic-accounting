@@ -42,6 +42,7 @@ export const baObligations = {
   "overview.detail_open_email_run": "Slanje obaveza",
   "overview.filter_issues": "Traže pažnju",
   "email_run.title": "Slanje obaveza",
+  "email_run.all_sps": "Svi preduzetnici",
   "email_run.count": "{count, plural, one{# preduzetnik} few{# preduzetnika} other{# preduzetnika}}",
   "email_run.search": "Pretraži preduzetnike…",
   "email_run.empty_title": "Nema preduzetnika",

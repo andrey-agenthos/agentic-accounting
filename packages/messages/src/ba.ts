@@ -118,6 +118,7 @@ export const ba = {
   "list.error": "Lista se nije učitala",
   "list.error_hint": "Provjerite vezu ili imate li pristup ovom pregledu.",
   "list.retry": "Pokušaj ponovo",
+  "list.breadcrumb": "Putanja",
   "bulk.done": "{count, plural, one{Završeno za # stavku} few{Završeno za # stavke} other{Završeno za # stavki}}",
   "bulk.mark_sent": "Označi kao poslano",
   "bulk.mark_paid": "Označi kao plaćeno",

@@ -120,6 +120,7 @@ export const en: Record<keyof typeof ba, string> = {
   "list.error": "The list could not be loaded",
   "list.error_hint": "Check your connection, or whether you have access to this view.",
   "list.retry": "Try again",
+  "list.breadcrumb": "Breadcrumb",
   "bulk.done": "Done for {count, plural, one{# item} other{# items}}",
   "bulk.mark_sent": "Mark as sent",
   "bulk.mark_paid": "Mark as paid",

@@ -38,6 +38,6 @@ export const emailRunList: ListDefinition<OverviewRow> = {
     { key: 'email_status', label: 'email_run.col.email', editor: 'multi_select', options: ['NOT_SENT', 'QUEUED', 'SENT', 'FAILED'].map((v) => ({ value: v, label: `email_status.${v}` as 'email_status.SENT' })) },
     { key: 'total_due', label: 'email_run.col.total', editor: 'number_range' },
   ],
-  statusTabs: { field: 'readiness', options: readinessOpts },
+  statusTabs: { field: 'readiness', options: readinessOpts, display: 'select', allLabel: 'email_run.all_sps' },
   card: { title: 'name', amount: 'total_due', badge: 'readiness', meta: ['email_status', 'statements_through', 'review_count'] },
 };

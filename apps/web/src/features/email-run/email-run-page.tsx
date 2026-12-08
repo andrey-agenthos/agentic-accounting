@@ -3,6 +3,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, Money, ListView, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
 import { fetchEmailRunStatus, listReadiness, retryFailedEmails, startEmailRun } from '@/api';
@@ -65,6 +66,7 @@ export function EmailRunPage({ search, onSearch }: { search: EmailRunSearch; onS
         fetchPage={(input) => listReadiness(month, input)}
         queryScope={['firm', 'email-run', month, 'list']}
         onOpenRow={(r) => onSearch({ item: r.id })}
+        breadcrumb={<Link to="/overview" search={{ month }}>{t('overview.title')}</Link>}
         actions={
           <>
             <MonthSelect value={month} onChange={(m) => onSearch({ month: m, item: undefined })} />
