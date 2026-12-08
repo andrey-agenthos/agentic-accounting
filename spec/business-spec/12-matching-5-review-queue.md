@@ -53,9 +53,9 @@ The builder must create a fixture set of at least 60 lines covering every CERTAI
 - a payment to the firm for 2 months of fee at once.
 Each fixture states the expected class, resolution, effects and evidence.
 
-## 12.5.5 Firm-wide bank transactions ("Bankovne transakcije")
+## 12.5.5 Firm-wide statements ("Izvodi" in the firm menu)
 The per-SP queue (12.5.1) answers "what is open for this entrepreneur". The firm also needs the opposite view: every bank line of every SP it works, in one list, so it can see and clear what stops months from being sent without opening each SP.
-- **Where:** a firm row of the side menu, `/bank-transactions`, for OWNER and ACCOUNTANT. An ACCOUNTANT sees the SPs assigned to them, the same rule as the monthly overview (6.2). Active and paused SPs only.
+- **Where:** a firm row of the side menu, `/all-statements` (labelled "Izvodi" like the SP row; the URL differs so the two rows never light up together), for OWNER and ACCOUNTANT. An ACCOUNTANT sees the SPs assigned to them, the same rule as the monthly overview (6.2). Active and paused SPs only.
 - **Columns:** date, entrepreneur, counterparty, description, amount, state, what is needed (the review type of 12.5.2), matched with; reference, resolution and confidence are optional columns. Phones get the card list.
 - **State** of a line, derived from its resolution: *Za pregled* (REVIEW or REVIEW_NO_SUGGESTION, not forwarded), *Čeka preduzetnika* (open and forwarded with "Pitaj preduzetnika"), *Nije upareno* (PENDING), *Upareno* (AUTO, CONFIRMED, MANUAL), *Zanemareno* (IGNORED, SKIPPED_OVERLAP). The two open states are exactly the lines counted as "review" by the overview and as OPEN_QUESTIONS by the send run (8), so the three screens never disagree.
 - **Status tabs** on the state; built-in views: *Blokira slanje* (both open states), *Uplate bez fakture* (IN_UNKNOWN), *Isplate bez kategorije* (OUT_CATEGORY), *Nedostaje račun dobavljača* (OUT_DOCUMENT). Filters: entrepreneur, state, what is needed, direction, date, counterparty, amount. Search covers the entrepreneur's name too.

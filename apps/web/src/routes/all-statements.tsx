@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { FirmTransactionsPage, type FirmTransactionsSearch } from '@/features/firm-transactions/firm-transactions-page';
 import { validateListSearch } from '@/shared/list-search';
 
-export const Route = createFileRoute('/bank-transactions')({
+export const Route = createFileRoute('/all-statements')({
   validateSearch: (raw: Record<string, unknown>): FirmTransactionsSearch => ({
     ...validateListSearch(raw), sp: typeof raw['sp'] === 'string' && raw['sp'] ? raw['sp'] : undefined,
   }),

@@ -11,7 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
-import { Route as BankTransactionsRouteImport } from './routes/bank-transactions'
+import { Route as AllStatementsRouteImport } from './routes/all-statements'
 import { Route as CalculatorsRouteImport } from './routes/calculators'
 import { Route as EmailRunRouteImport } from './routes/email-run'
 import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
@@ -55,9 +55,9 @@ const AccountRoute = AccountRouteImport.update({
   path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BankTransactionsRoute = BankTransactionsRouteImport.update({
-  id: '/bank-transactions',
-  path: '/bank-transactions',
+const AllStatementsRoute = AllStatementsRouteImport.update({
+  id: '/all-statements',
+  path: '/all-statements',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalculatorsRoute = CalculatorsRouteImport.update({
@@ -224,7 +224,7 @@ const SpSpIdTaxesRoute = SpSpIdTaxesRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/bank-transactions': typeof BankTransactionsRoute
+  '/all-statements': typeof AllStatementsRoute
   '/calculators': typeof CalculatorsRoute
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
@@ -261,7 +261,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/bank-transactions': typeof BankTransactionsRoute
+  '/all-statements': typeof AllStatementsRoute
   '/calculators': typeof CalculatorsRoute
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
@@ -298,7 +298,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
-  '/bank-transactions': typeof BankTransactionsRoute
+  '/all-statements': typeof AllStatementsRoute
   '/calculators': typeof CalculatorsRoute
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
@@ -337,7 +337,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
-    | '/bank-transactions'
+    | '/all-statements'
     | '/calculators'
     | '/email-run'
     | '/entrepreneurs'
@@ -374,7 +374,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
-    | '/bank-transactions'
+    | '/all-statements'
     | '/calculators'
     | '/email-run'
     | '/entrepreneurs'
@@ -410,7 +410,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/account'
-    | '/bank-transactions'
+    | '/all-statements'
     | '/calculators'
     | '/email-run'
     | '/entrepreneurs'
@@ -448,7 +448,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
-  BankTransactionsRoute: typeof BankTransactionsRoute
+  AllStatementsRoute: typeof AllStatementsRoute
   CalculatorsRoute: typeof CalculatorsRoute
   EmailRunRoute: typeof EmailRunRoute
   EntrepreneursRoute: typeof EntrepreneursRoute
@@ -492,11 +492,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/bank-transactions': {
-      id: '/bank-transactions'
-      path: '/bank-transactions'
-      fullPath: '/bank-transactions'
-      preLoaderRoute: typeof BankTransactionsRouteImport
+    '/all-statements': {
+      id: '/all-statements'
+      path: '/all-statements'
+      fullPath: '/all-statements'
+      preLoaderRoute: typeof AllStatementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calculators': {
@@ -753,7 +753,7 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
-  BankTransactionsRoute: BankTransactionsRoute,
+  AllStatementsRoute: AllStatementsRoute,
   CalculatorsRoute: CalculatorsRoute,
   EmailRunRoute: EmailRunRoute,
   EntrepreneursRoute: EntrepreneursRoute,

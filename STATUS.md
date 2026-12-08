@@ -27,7 +27,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Needs check | `/UI-partial` |
 | 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | Stub | merged; `/stub` invoice emails go through the dev transport (no Resend); `/UI-partial`; PDF layout not compared to a real invoice sample |
 | 5 | Bank statements | 11 | Stub | `/stub` fake VorxOS parser, local/memory storage instead of R2; `/UI-partial` |
-| 6 | Matching and review queue | 12.1-12.5 | Stub | `AnthropicAiAssist` built (`AI_DRIVER=anthropic`, tested against a fake client only, never against the real API: needs `ANTHROPIC_API_KEY`); firm-wide "Bankovne transakcije" (12.5.5: every SP's lines, blocking filter, summary by type, fix sheet, links from overview and send run) merged to `main` (not pushed); `/UI-partial` (desktop and phone opened in `ba`; `en` and the accountant role not opened) |
+| 6 | Matching and review queue | 12.1-12.5 | Stub | `AnthropicAiAssist` built (`AI_DRIVER=anthropic`, tested against a fake client only, never against the real API: needs `ANTHROPIC_API_KEY`); firm-wide "Izvodi" at `/all-statements` (12.5.5: every SP's lines, blocking filter, summary by type, fix sheet, links from overview and send run) merged to `main` (not pushed); `/UI-partial` (desktop and phone opened in `ba`; `en` and the accountant role not opened) |
 | 7 | Income book | 13 | Needs check | `/UI-partial` (pay-dialog toggle and mobile view never checked) |
 | 8 | Expenses and categories | 14 | Needs check | `/UI-partial` |
 | 9 | Taxes and contributions | 15 | Needs check | `/draft-config` rates and salaries (Q-RS-05); `/UI-partial` |

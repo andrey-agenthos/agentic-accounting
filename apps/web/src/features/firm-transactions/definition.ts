@@ -19,7 +19,7 @@ export const BLOCKING_CHIP: FilterChip = { field: 'blocks_send', op: 'eq', value
 const queueOpts = LINE_QUEUES.map((q) => ({ value: q, label: `line_queue.${q}` as const }));
 const typeOpts = REVIEW_TYPES.map((v) => ({ value: v, label: `review.type.${v}` as const }));
 
-/** "Bankovne transakcije": every line of every SP the member works, one list (desktop table, phone cards). */
+/** "Izvodi" (firm): every line of every SP the member works, one list (desktop table, phone cards). */
 export const firmTransactionList: ListDefinition<FirmTransactionRow> = {
   tableKey: 'firm-transactions',
   title: 'firm_tx.title',
@@ -62,7 +62,7 @@ export const firmTransactionList: ListDefinition<FirmTransactionRow> = {
   card: { title: 'counterparty', subtitle: 'sp_name', amount: 'amount', badge: 'queue', meta: ['posted_at', 'review_type'] },
 };
 
-/** Search of `/bank-transactions` showing one SP's open lines: the link from the overview and the send run. */
+/** Search of `/all-statements` showing one SP's open lines: the link from the overview and the send run. */
 export const openLinesSearch = (spId: string) => ({
   filter: encodeChips([{ field: 'sp_id', op: 'in', value: [spId] }, BLOCKING_CHIP]),
 });

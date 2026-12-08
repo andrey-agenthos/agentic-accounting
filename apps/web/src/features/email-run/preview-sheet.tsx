@@ -44,7 +44,7 @@ export function PreviewSheet({ id, month, onClose }: { id: string | undefined; m
                 <p className="flex-1 text-[13px] text-fg-muted">{t('email_run.not_ready_hint', { reason: t(`readiness.${r.readiness}`) })}</p>
                 {r.readiness === 'OPEN_QUESTIONS' ? (
                   <Button asChild variant="secondary" className="flex-none">
-                    <Link to="/bank-transactions" search={openLinesSearch(r.id)}>{t('email_run.resolve_open')}</Link>
+                    <Link to="/all-statements" search={openLinesSearch(r.id)}>{t('email_run.resolve_open')}</Link>
                   </Button>
                 ) : null}
               </>

@@ -1,8 +1,8 @@
-/** Firm-wide bank transactions: every line of every SP and what blocks the monthly send (business 12.5.5). Spread into `ba.ts`. */
+/** Firm-wide statements ("Izvodi" of the firm): every line of every SP and what blocks the monthly send (business 12.5.5). Spread into `ba.ts`. */
 export const baTransactions = {
-  "nav.bank_transactions": "Bankovne transakcije",
-  "nav.bank_transactions_short": "Transakcije",
-  "firm_tx.title": "Bankovne transakcije",
+  "nav.firm_statements": "Izvodi",
+  "nav.firm_statements_short": "Izvodi",
+  "firm_tx.title": "Izvodi",
   "firm_tx.count": "{count, plural, one{# transakcija} few{# transakcije} other{# transakcija}}",
   "firm_tx.search": "Pretraži preduzetnika, nalogodavca, opis…",
   "firm_tx.empty_title": "Nema transakcija",

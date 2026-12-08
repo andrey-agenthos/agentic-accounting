@@ -1,10 +1,10 @@
 import type { baTransactions } from './ba.transactions';
 
-/** Firm-wide bank transactions (business 12.5.5). Spread into `en.ts`. */
+/** Firm-wide bank statements (business 12.5.5). Spread into `en.ts`. */
 export const enTransactions: Record<keyof typeof baTransactions, string> = {
-  "nav.bank_transactions": "Bank transactions",
-  "nav.bank_transactions_short": "Transactions",
-  "firm_tx.title": "Bank transactions",
+  "nav.firm_statements": "Bank statements",
+  "nav.firm_statements_short": "Statements",
+  "firm_tx.title": "Bank statements",
   "firm_tx.count": "{count, plural, one{# transaction} other{# transactions}}",
   "firm_tx.search": "Search entrepreneur, counterparty, description…",
   "firm_tx.empty_title": "No transactions",

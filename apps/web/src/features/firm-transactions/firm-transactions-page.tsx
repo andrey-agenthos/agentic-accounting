@@ -18,7 +18,7 @@ import { BLOCKING_CHIP, firmTransactionList } from './definition';
 export type FirmTransactionsSearch = ListSearch & { sp?: string | undefined };
 
 /**
- * "Bankovne transakcije" (business 12.5.5): every SP's bank lines in one list, so the firm sees at a glance what keeps
+ * "Izvodi" of the firm (business 12.5.5): every SP's bank lines in one list, so the firm sees at a glance what keeps
  * months from being sent (lines nobody matched, outflows without a category, payments without an invoice) and fixes
  * them in place with the same review sheet as the SP's own queue.
  */

@@ -84,7 +84,7 @@ export function OverviewDetailSheet({ id, month, onClose }: { id: string | undef
             {r.review_count > 0 ? (
               <div className="mt-2 flex items-center justify-between gap-3 text-[13px]">
                 <span className="text-st-warning">{t('overview.detail_review', { count: r.review_count })}</span>
-                <Link to="/bank-transactions" search={openLinesSearch(r.id)} className="flex flex-none items-center gap-1 font-medium text-fg-muted hover:text-fg">
+                <Link to="/all-statements" search={openLinesSearch(r.id)} className="flex flex-none items-center gap-1 font-medium text-fg-muted hover:text-fg">
                   {t('overview.detail_resolve')}<ArrowRight className="size-3.5" />
                 </Link>
               </div>
