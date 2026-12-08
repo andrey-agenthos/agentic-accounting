@@ -21,9 +21,23 @@ const ATTENTION_TONE: Record<AttentionKind, StatusTone> = {
 const ATTENTION_DOT: Partial<Record<StatusTone, string>> = { danger: 'bg-st-danger', warning: 'bg-st-warning', info: 'bg-accent' };
 const OBLIGATION_TONE = { OPEN: 'warning', PAID: 'success', PAID_PARTLY: 'progress', WAIVED: 'neutral' } as const;
 
-function Card({ title, children, className, action }: { title: string; children: React.ReactNode; className?: string; action?: React.ReactNode }) {
+type CardTone = 'neutral' | 'success' | 'danger' | 'warning';
+const CARD_TONE: Record<CardTone, string> = {
+  neutral: 'border-line bg-surface',
+  success: 'border-st-success/25 bg-st-success-bg/60',
+  danger: 'border-st-danger/25 bg-st-danger-bg/60',
+  warning: 'border-st-warning/25 bg-st-warning-bg/60',
+};
+
+/** Sign of a decimal string, for colouring only (never for arithmetic). */
+function signTone(amount: string): CardTone {
+  const n = Number(amount);
+  return n > 0 ? 'success' : n < 0 ? 'danger' : 'neutral';
+}
+
+function Card({ title, children, className, action, tone = 'neutral' }: { title: string; children: React.ReactNode; className?: string; action?: React.ReactNode; tone?: CardTone }) {
   return (
-    <section className={`rounded-lg border border-line bg-surface p-4 ${className ?? ''}`}>
+    <section className={`rounded-lg border p-4 ${CARD_TONE[tone]} ${className ?? ''}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-[12px] font-semibold uppercase tracking-wide text-fg-faint">{title}</h2>
         {action}
@@ -64,8 +78,8 @@ function MonthlyChart({ monthly }: { monthly: Dashboard['monthly'] }) {
         return (
           <div key={m.month} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
             <div className="flex w-full flex-1 items-end gap-0.5">
-              <div className="w-full rounded-t bg-accent/80" style={{ height: `${(Number(m.income) / max) * 100}%` }} title={m.income} />
-              <div className="w-full rounded-t bg-fg-faint/60" style={{ height: `${(Number(m.expenses) / max) * 100}%` }} title={m.expenses} />
+              <div className="w-full rounded-t bg-money-in/70" style={{ height: `${(Number(m.income) / max) * 100}%` }} title={m.income} />
+              <div className="w-full rounded-t bg-money-out/60" style={{ height: `${(Number(m.expenses) / max) * 100}%` }} title={m.expenses} />
             </div>
             <span className="text-[11px] text-fg-faint">{label}</span>
           </div>
@@ -98,7 +112,7 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-4 p-4 md:p-6">
+      <div className="flex flex-col gap-4 p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-[20px] font-semibold tracking-tight md:text-[22px]">{t(greeting, { name: firstName })}</h1>
@@ -119,13 +133,13 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
         ) : null}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Card title={`${t('dash.income')} · ${monthLabel(d.month)}`}><div className="text-[22px] font-semibold tracking-tight"><Money amount={d.hero.income} tone="in" /></div></Card>
-          <Card title={t('dash.expenses')}><div className="text-[22px] font-semibold tracking-tight"><Money amount={d.hero.expenses} /></div></Card>
-          <Card title={t('dash.difference')}><div className="text-[22px] font-semibold tracking-tight"><Money amount={d.hero.difference} tone="auto" /></div></Card>
+          <Card tone="success" title={`${t('dash.income')} · ${monthLabel(d.month)}`}><div className="text-[22px] font-semibold tracking-tight"><Money amount={d.hero.income} tone="in" /></div></Card>
+          <Card tone="danger" title={t('dash.expenses')}><div className="text-[22px] font-semibold tracking-tight"><Money amount={d.hero.expenses} tone="out" /></div></Card>
+          <Card tone={signTone(d.hero.difference)} title={t('dash.difference')}><div className="text-[22px] font-semibold tracking-tight"><Money amount={d.hero.difference} tone={Number(d.hero.difference) > 0 ? 'in' : 'auto'} /></div></Card>
         </div>
 
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <Card title={t('dash.limit_title')}>
+          <Card tone={d.limit.state === 'OVER' ? 'danger' : d.limit.state === 'PROJECTED_OVER' ? 'warning' : 'neutral'} title={t('dash.limit_title')}>
             <div className="mb-2 text-[24px] font-semibold"><Figure>{Math.round(d.limit.percent)}%</Figure></div>
             <LimitBar value={Math.round(d.limit.percent)} />
             <dl className="mt-3 flex flex-col gap-1 text-[12.5px]">
