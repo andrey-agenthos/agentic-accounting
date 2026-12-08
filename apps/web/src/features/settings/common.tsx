@@ -11,16 +11,19 @@ export type TabDef = { key: string; label: MessageKey; content: ReactNode };
 export function TabbedPage({ title, description, tabs, tab, onTab }: { title: MessageKey; description?: MessageKey; tabs: TabDef[]; tab: string | undefined; onTab: (tab: string) => void }) {
   const t = useT();
   const current = tabs.some((x) => x.key === tab) ? tab! : tabs[0]!.key;
+  // The shell's `main` does not scroll, so the page is its own scroll container.
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-5 md:px-6">
-      <header>
-        <h1 className="text-[18px] font-semibold">{t(title)}</h1>
-        {description ? <p className="text-[13px] text-fg-muted">{t(description)}</p> : null}
-      </header>
-      <Tabs value={current} onValueChange={onTab} className="flex flex-col gap-4">
-        <TabsList>{tabs.map((x) => <TabsTrigger key={x.key} value={x.key}>{t(x.label)}</TabsTrigger>)}</TabsList>
-        {tabs.map((x) => <TabsContent key={x.key} value={x.key} className="flex flex-col gap-4">{x.content}</TabsContent>)}
-      </Tabs>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-5 md:px-6">
+        <header>
+          <h1 className="text-[18px] font-semibold">{t(title)}</h1>
+          {description ? <p className="text-[13px] text-fg-muted">{t(description)}</p> : null}
+        </header>
+        <Tabs value={current} onValueChange={onTab} className="flex flex-col gap-4">
+          <TabsList>{tabs.map((x) => <TabsTrigger key={x.key} value={x.key}>{t(x.label)}</TabsTrigger>)}</TabsList>
+          {tabs.map((x) => <TabsContent key={x.key} value={x.key} className="flex flex-col gap-4">{x.content}</TabsContent>)}
+        </Tabs>
+      </div>
     </div>
   );
 }
@@ -77,4 +80,10 @@ export function downloadFile(name: string, content: string, type: string) {
   a.download = name;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** What a number pattern produces for the first document of the year, e.g. `{N}/{YYYY}` with width 3 → `001/2026`. */
+export function numberExample(pattern: string, width: number, year = new Date().getFullYear()): string {
+  const w = Number.isFinite(width) ? Math.min(Math.max(Math.trunc(width), 1), 9) : 1;
+  return pattern.replace(/\{N\}/g, '1'.padStart(w, '0')).replace(/\{YYYY\}/g, String(year)).replace(/\{YY\}/g, String(year).slice(-2));
 }
