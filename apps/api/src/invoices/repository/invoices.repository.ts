@@ -192,13 +192,13 @@ export class InvoicesRepository {
     return row;
   }
 
-  /** Domestic customers pay to the default BAM account; foreign ones to the default account in the invoice currency, else the IBAN account. */
+  /** Domestic customers pay to the default domestic (BAM) account; foreign ones to the default foreign account in the invoice currency, else any foreign account (business 17.2). */
   async defaultAccount(tx: Tx, spId: string, customerType: string, currency: string): Promise<string | null> {
     const accounts = await tx.select().from(schema.bankAccount).where(and(eq(schema.bankAccount.spId, spId), eq(schema.bankAccount.isActive, true)))
       .orderBy(desc(schema.bankAccount.isDefault), schema.bankAccount.createdAt);
-    const inCurrency = accounts.filter((a) => a.currency.trim() === currency);
-    if (customerType !== 'FOREIGN') return (accounts.find((a) => a.currency.trim() === 'BAM') ?? accounts[0])?.id ?? null;
-    return (inCurrency[0] ?? accounts.find((a) => a.iban) ?? accounts[0])?.id ?? null;
+    if (customerType !== 'FOREIGN') return (accounts.find((a) => a.kind === 'DOMESTIC') ?? accounts[0])?.id ?? null;
+    const foreign = accounts.filter((a) => a.kind === 'FOREIGN');
+    return (foreign.find((a) => a.currency.trim() === currency) ?? foreign[0] ?? accounts[0])?.id ?? null;
   }
 
   /** Serialises numbering for one series (SP + type + year): two writers can never take the same counter (AC-17.2.2). */

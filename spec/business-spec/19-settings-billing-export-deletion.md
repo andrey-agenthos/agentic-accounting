@@ -16,7 +16,7 @@
 | Section | Content |
 |---|---|
 | Podaci biroa | Name, JIB, address, municipality, email, phone, logo, license number (optional). |
-| Bankovni računi biroa | Fee-receiving accounts (used for fee slips and fee detection). |
+| Bankovni računi biroa | Fee-receiving accounts (used for fee slips and fee detection). Same two kinds and fields as the SP accounts (11.7): domestic (account number, BAM) or foreign (IBAN, SWIFT/BIC, foreign currency, optional intermediary bank). A firm account has no `origin`; it is always manual and can be deleted. |
 | Tim | 05.2. |
 | Naknade | Default fee, due day, the "charge in advance/arrears" choice, fee slip purpose template. |
 | Slanje obaveza | Email templates (subject, body), include arrears, allow sending with open questions, attach XML, SP reminder days, second-recipient policy. |
@@ -32,7 +32,7 @@
 |---|---|
 | Poslovni podaci | Name, JIB, activity code (+ secondary), activity type (dated changes with history), registration date, municipality, address, PDV status (read-only "Nije u PDV"), small-SP status (derived), expected income band, lifecycle (pause/close). |
 | Vlasnik | Name, JMBG (masked; reveal is logged), contact email(s), phone, home address. |
-| Bankovni računi | Business accounts (add, default, deactivate), the treasury bank choice for slips. |
+| Bankovni računi | Business accounts (add, default, deactivate), each domestic or foreign with its own fields (11.7), the treasury bank choice for slips. |
 | Fakturisanje | Numbering patterns, default payment terms, default income column, template, colour, logo, language, notes, footer, place of issue, "valid without stamp" line, the non-VAT note text. |
 | Naknada biroa | Fee schedule (dated), assigned accountant. |
 | Automatizacija | Opt-in auto-apply of HIGH per class (12.1.5), SP-specific category extras. The income book is always automatic (no switch). |

@@ -110,7 +110,7 @@ export class MatchingRepository {
   }
   async ownAccountNumbers(tx: Tx, spId: string): Promise<string[]> {
     const rows = await tx.select({ n: schema.bankAccount.accountNumber, iban: schema.bankAccount.iban }).from(schema.bankAccount).where(eq(schema.bankAccount.spId, spId));
-    return rows.flatMap((x) => (x.iban ? [x.n, x.iban] : [x.n]));
+    return rows.flatMap((x) => [x.n, x.iban].filter((v): v is string => !!v));
   }
   async ownBankNames(tx: Tx, spId: string): Promise<string[]> {
     const rows = await tx.select({ n: schema.bankAccount.bankName }).from(schema.bankAccount).where(eq(schema.bankAccount.spId, spId));

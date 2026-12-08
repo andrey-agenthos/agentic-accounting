@@ -9,7 +9,7 @@ Order of fields:
 5. Valuta (default from the customer or the SP's default BAM). For a foreign currency, show the CBBH rate of the issue date and ≈ BAM (display only).
 6. Stavke: description (required), quantity (default 1), unit, unit price, amount (computed). Add, remove, reorder (drag). Number inputs use the BiH format (`1.234,56`) with a localized parser that accepts a comma decimal.
 7. Vrsta prihoda (income column) default from the customer or SP: usluge / roba / proizvodi / ostalo.
-8. Račun za uplatu (payment account): default by customer type (domestic → the default BAM account; foreign → the default account in the invoice currency, else the IBAN account). Stored on the invoice.
+8. Račun za uplatu (payment account): default by customer type (domestic → the default domestic BAM account; foreign → the default foreign account in the invoice currency, else any foreign account). Stored on the invoice.
 9. Fiskalni račun broj (only for DOMESTIC_PERSON customers; optional; decided Q-IN-05).
 10. Napomena (printed).
 11. Jezik dokumenta (ba/en) and Template (default from the SP settings).
@@ -27,7 +27,7 @@ Order of fields:
 
 ## 17.2.3 PDF
 - **Real text PDF** generated server-side (selectable text, embedded fonts, A4, < 300 KB per page). Today it is a raster screenshot. The same renderer is used for preview, download, email attachment and archive.
-- Layout (top to bottom): logo (optional) and issuer block (business name, address, JIB, activity code (optional), email, phone) | document title and number, dates (izdavanja, dospijeća, mjesto izdavanja (optional setting)) | customer block (name, address, city, country, JIB/VAT ID, PDV no) | lines table (Rb., Opis, Kol., Jed., Cijena, Iznos) | totals (Ukupno, ≈ BAM for foreign currency at the issue-date rate if the setting is on) | payment block (account, bank, IBAN/SWIFT for foreign; "Poziv na broj: {invoice number}" optional) | notes | non-VAT note | "Faktura je važeća bez pečata i potpisa" (setting) | footer with page "Strana x od y".
+- Layout (top to bottom): logo (optional) and issuer block (business name, address, JIB, activity code (optional), email, phone) | document title and number, dates (izdavanja, dospijeća, mjesto izdavanja (optional setting)) | customer block (name, address, city, country, JIB/VAT ID, PDV no) | lines table (Rb., Opis, Kol., Jed., Cijena, Iznos) | totals (Ukupno, ≈ BAM for foreign currency at the issue-date rate if the setting is on) | payment block by the account kind (11.7): domestic → account number and bank; foreign → IBAN, SWIFT/BIC, bank name and address, and the intermediary bank (name, SWIFT/BIC) when set; "Poziv na broj: {invoice number}" optional) | notes | non-VAT note | "Faktura je važeća bez pečata i potpisa" (setting) | footer with page "Strana x od y".
 - Multi-page: the table header repeats, and totals and the payment block stay together on the last page.
 - Language: labels in the invoice language (ba/en). Number and date format come from the customer's `number_format` (16): default `BA` for ba documents and `EN` for en documents, and each customer can override it (decided Q-DS-02). The figures typeface (21) is the same in both. The app UI itself always uses the user's locale; only the document follows the customer.
 - File name: `Faktura-{number}-{customer}.pdf` (sanitized). Proforma: `Predracun-…`.

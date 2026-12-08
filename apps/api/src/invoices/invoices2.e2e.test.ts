@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from '@sp/db';
+import { sarajevoToday } from '../config/today';
 import { startHarness, type Harness } from '../test/harness';
 import { StatementProcessor } from '../statements/processing/statement-processor';
 import type { ParsedLine, ParsedStatement } from '../statements/ports';
@@ -241,7 +242,9 @@ describe('customer list figures', () => {
     const row = items.find((c) => c.id === cust);
     expect(row.invoices_count).toBeGreaterThanOrEqual(1);
     expect(Number(row.open_amount)).toBeGreaterThanOrEqual(321);
-    expect(row.last_invoice_at).toBe('2026-12-07');
+    // A proforma converted earlier in this file without an issue date is dated today (invoices.service), so the latest is the later of the two.
+    const today = sarajevoToday();
+    expect(row.last_invoice_at).toBe(today > '2026-12-07' ? today : '2026-12-07');
   });
 });
 

@@ -113,6 +113,13 @@
       "when": 1796677878342,
       "tag": "0016_stripe_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796709943848,
+      "tag": "0017_bank_account_kinds",
+      "breakpoints": true
     }
   ]
 }

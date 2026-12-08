@@ -41,8 +41,17 @@ Line: `statement_id, row_index, posted_at, value_date, direction (IN/OUT), amoun
 Matching state lives on the line (slice 12): `resolution`, `confidence`, `decided_by`, `decided_at`, `links[]`.
 
 ## 11.7 SP bank accounts
-- Each SP has one or more business accounts: `bank_name, account_number, iban, swift, currency, is_default, is_active, origin (MANUAL, STATEMENT)`.
-- A statement is attributed to an account by normalized account number or IBAN plus currency. The bank name is never used for this. An unknown account in an SP's statement is auto-added with `origin = STATEMENT` and shown for confirmation.
+- Each SP has one or more business accounts. Every account has a **kind**, chosen first because it decides which fields the account has (same split as the current app's payment instructions):
+
+| Kind | Bosnian label | Currency | Required | Optional |
+|---|---|---|---|---|
+| `DOMESTIC` | Domaći račun (KM) | BAM only | account number (digits and dashes, stored as digits) | bank name |
+| `FOREIGN` | Devizni račun (IBAN/SWIFT) | a foreign currency (EUR, USD); never BAM | IBAN, SWIFT/BIC of the bank | bank name, bank address, the local account number (helps statement attribution), an **intermediary bank** (name, address, SWIFT/BIC; once "Posrednička banka" is ticked, the name and SWIFT/BIC are required) |
+
+- Fields: `kind, bank_name, bank_address, account_number, iban, swift, intermediary_bank_name, intermediary_bank_address, intermediary_swift, currency, is_default, is_active, origin (MANUAL, STATEMENT)`. Fields that do not belong to the kind are cleared on save (a domestic account has no IBAN, SWIFT or intermediary bank).
+- Validation: IBAN is 2 letters, 2 digits and 10–30 letters/digits; SWIFT/BIC is 8 or 11 characters (6 letters, then letters/digits). Both are stored upper-case without spaces. Duplicates: the same account number, or the same IBAN, in the same currency is refused (`BANK_ACCOUNT_DUPLICATE`).
+- A statement is attributed to an account by normalized account number or IBAN plus currency. The bank name is never used for this. An unknown account in an SP's statement is auto-added with `origin = STATEMENT` and shown for confirmation; its kind follows the statement currency (BAM → domestic, else foreign), and a foreign one may lack the SWIFT/BIC until the accountant completes it.
+- The list shows per account: the number (domestic) or the IBAN (foreign), currency, a kind chip, default/inactive chips, and the bank name; foreign rows also show SWIFT and the intermediary bank if any.
 - The same accounts are offered as payment instructions on invoices (slice 17). The current app's separate `payment_instructions` and `bank_accounts` tables are merged into one.
 
 ## 11.8 Screens

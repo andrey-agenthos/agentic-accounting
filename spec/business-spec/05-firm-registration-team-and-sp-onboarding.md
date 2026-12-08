@@ -24,7 +24,7 @@ Registration is split in two so the first screen stays short: **create the accou
 ### 5.1.3 Firm wizard (shown right after the first verified sign-in, and again until finished)
 A verified user who has no firm and no pending invitation always lands on the wizard; closing the browser resumes at the last step (`?step=N`, progress autosaved).
 1. **Firm:** name, JIB (13 digits), address, municipality, phone, email for SPs (the reply-to of obligation emails, prefilled with the account email), logo (optional), marketing consent (optional). **Saving this step creates the firm and the OWNER membership, and starts the trial.**
-2. **Fees:** fee-receiving bank account(s) (used for service-fee slips and fee detection, 12.3.5) and an optional default monthly service fee in BAM, which prefills new SPs.
+2. **Fees:** fee-receiving bank account(s), domestic or foreign (11.7) (used for service-fee slips and fee detection, 12.3.5) and an optional default monthly service fee in BAM, which prefills new SPs.
 3. **Team:** invite members (optional, skippable).
 4. **First SP:** add one (5.3) or import several (5.4), skippable. Finishing lands on the overview.
 - The trial starts when the firm is created in step 1, not when the account is created (slice 19).
@@ -60,7 +60,7 @@ A wizard with autosave (draft SPs are listed as "U pripremi"):
 - An optional second recipient email (e.g. a spouse or assistant).
 
 **Step 3: Bankovni računi**
-- At least one business account: bank (from a list of RS/BiH banks), account number (16 digits, checksum validated), currency (default BAM), default yes/no. Optional foreign-currency (IBAN/SWIFT) accounts.
+- At least one domestic business account: bank (from a list of RS/BiH banks), account number (16 digits, checksum validated), currency BAM, default yes/no. Optional foreign-currency accounts with IBAN, SWIFT/BIC and an optional intermediary bank (11.7).
 - The treasury bank for slips is preselected by bank match (02.6.1) and changeable.
 
 **Step 4: Usluga biroa (service fee)**

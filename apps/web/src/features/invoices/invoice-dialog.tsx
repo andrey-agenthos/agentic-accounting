@@ -158,7 +158,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
             <Field label={t('invoice_form.payment_account')}>
               <Controller control={control} name="payment_account_id" render={({ field }) => (
                 <Select value={field.value || AUTO} onValueChange={(v) => field.onChange(v === AUTO ? '' : v)}
-                  options={[{ value: AUTO, label: t('invoice_form.payment_account_default') }, ...accounts.map((b) => ({ value: b.id, label: `${b.bank_name ?? ''} ${b.account_number}`.trim() }))]} />
+                  options={[{ value: AUTO, label: t('invoice_form.payment_account_default') }, ...accounts.map((b) => ({ value: b.id, label: [b.bank_name, b.kind === 'FOREIGN' ? (b.iban ?? b.account_number) : b.account_number, b.currency].filter(Boolean).join(' · ') }))]} />
               )} />
             </Field>
             <Field label={t('invoice_form.language')}>
