@@ -205,6 +205,14 @@ describe('summary and lists', () => {
     expect(s.next_deadline).not.toBeNull();
     expect(s.missing).toEqual([]);
   });
+  it('summarises one kind at a time', async () => {
+    const all = (await owner.call('POST', `/sp/${sp1}/taxes/summary`, { year: 2026 })).body;
+    const c = (await owner.call('POST', `/sp/${sp1}/taxes/summary`, { year: 2026, kind: 'CONTRIBUTIONS' })).body;
+    const i = (await owner.call('POST', `/sp/${sp1}/taxes/summary`, { year: 2026, kind: 'INCOME_TAX' })).body;
+    expect(c.count + i.count).toBe(all.count);
+    expect((Number(c.total_this_year) + Number(i.total_this_year)).toFixed(2)).toBe(Number(all.total_this_year).toFixed(2));
+    if (c.next_deadline) expect(c.next_deadline.kind).toBe('CONTRIBUTIONS');
+  });
   it('filters by state with the same expression as the rows', async () => {
     const late = (await list(owner, sp1, { filter: { and: [{ state: { eq: 'LATE' } }] } })).body.items;
     expect(late.length).toBeGreaterThan(0);

@@ -1,8 +1,8 @@
-import type { TaxRow } from '@sp/contracts';
-import { TAX_KINDS, TAX_STATES } from '@sp/contracts';
+import type { TaxKind, TaxRow } from '@sp/contracts';
+import { TAX_STATES } from '@sp/contracts';
 import type { MessageKey, TFunction } from '@sp/messages';
 import { StatusBadge, type ListDefinition, type StatusMap } from '@sp/ui';
-import { Receipt } from 'lucide-react';
+import { HandCoins, Receipt } from 'lucide-react';
 
 export const TAX_STATE_STATUSES: StatusMap = {
   UPCOMING: { label: 'taxes.state.UPCOMING', tone: 'muted' },
@@ -12,12 +12,7 @@ export const TAX_STATE_STATUSES: StatusMap = {
   PAID_PARTLY: { label: 'taxes.state.PAID_PARTLY', tone: 'progress' },
   PAID: { label: 'taxes.state.PAID', tone: 'success' },
 };
-const KIND_STATUSES: StatusMap = {
-  CONTRIBUTIONS: { label: 'taxes.kind.CONTRIBUTIONS', tone: 'info' },
-  INCOME_TAX: { label: 'taxes.kind.INCOME_TAX', tone: 'sent' },
-};
 const stateOptions = TAX_STATES.map((s) => ({ value: s, label: TAX_STATE_STATUSES[s]!.label }));
-const kindOptions = TAX_KINDS.map((k) => ({ value: k, label: KIND_STATUSES[k]!.label }));
 
 export const periodLabel = (r: Pick<TaxRow, 'period_month' | 'period_year'>) => `${String(r.period_month).padStart(2, '0')}/${r.period_year}`;
 
@@ -31,10 +26,11 @@ function PeriodCell({ row, t }: { row: TaxRow; t: TFunction }) {
   );
 }
 
-export const taxList = (t: TFunction): ListDefinition<TaxRow> => ({
-  tableKey: 'taxes',
-  title: 'taxes.title',
-  icon: Receipt,
+/** One list per kind: contributions and income tax are separate menu rows (each row's drawer holds its form 1002 / 1007). */
+export const taxList = (t: TFunction, kind: TaxKind): ListDefinition<TaxRow> => ({
+  tableKey: kind === 'CONTRIBUTIONS' ? 'contributions' : 'income-tax',
+  title: kind === 'CONTRIBUTIONS' ? 'taxes.tab_contributions' : 'taxes.tab_income_tax',
+  icon: kind === 'CONTRIBUTIONS' ? HandCoins : Receipt,
   countLabel: 'taxes.count',
   searchPlaceholder: 'taxes.search',
   emptyTitle: 'taxes.empty_title',
@@ -46,7 +42,6 @@ export const taxList = (t: TFunction): ListDefinition<TaxRow> => ({
       render: (r) => <PeriodCell row={r} t={t} />,
       text: (r) => periodLabel(r),
     },
-    { key: 'kind', header: 'taxes.col.kind', type: 'status', width: { default: 170, min: 120 }, statuses: KIND_STATUSES },
     { key: 'base', header: 'taxes.col.base', type: 'money', width: { default: 140, min: 100 }, sortable: true, align: 'end', hidden: true },
     { key: 'income', header: 'taxes.col.income', type: 'money', width: { default: 150, min: 110 }, sortable: true, align: 'end', hidden: true },
     { key: 'ytd', header: 'taxes.col.ytd', type: 'money', width: { default: 150, min: 110 }, sortable: true, align: 'end', hidden: true },
@@ -62,12 +57,10 @@ export const taxList = (t: TFunction): ListDefinition<TaxRow> => ({
     },
   ],
   filterFields: [
-    { key: 'kind', label: 'taxes.col.kind', editor: 'multi_select', options: kindOptions },
     { key: 'state', label: 'taxes.col.state', editor: 'multi_select', options: stateOptions },
     { key: 'due_date', label: 'taxes.col.due', editor: 'date_range' },
     { key: 'amount', label: 'taxes.col.amount', editor: 'number_range' },
   ],
-  statusTabs: { field: 'kind', options: [{ value: 'CONTRIBUTIONS', label: 'taxes.tab_contributions' }, { value: 'INCOME_TAX', label: 'taxes.tab_income_tax' }] },
   builtinViews: [{ id: 'unpaid', label: 'taxes.view_unpaid', chips: [{ field: 'state', op: 'in', value: ['OPEN', 'DUE_SOON', 'LATE', 'PAID_PARTLY'] }] }],
-  card: { title: 'period_month', renderTitle: (r) => <PeriodCell row={r} t={t} />, subtitle: 'due_date', amount: 'amount', badge: 'state', meta: ['kind'] },
+  card: { title: 'period_month', renderTitle: (r) => <PeriodCell row={r} t={t} />, subtitle: 'due_date', amount: 'amount', badge: 'state', meta: [] },
 });

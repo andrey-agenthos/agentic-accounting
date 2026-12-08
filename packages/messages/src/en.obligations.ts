@@ -1,6 +1,5 @@
 /** Obligations, email run, overview and dashboard (business 06, 07, 08). Spread into the catalog by `ba.ts` / `en.ts`. */
 export const enObligations = {
-  "nav.email_run": "Send obligations",
   "obligation.kind.INCOME_TAX": "Income tax",
   "obligation.kind.CONTRIBUTIONS": "Contributions",
   "obligation.kind.SERVICE_FEE": "Office fee",

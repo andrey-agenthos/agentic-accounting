@@ -133,7 +133,7 @@ export const taxesList = defineOperation({
 });
 export const taxesSummary = defineOperation({
   name: 'taxes.summary', method: 'POST', path: '/sp/:spId/taxes/summary', scope: 'sp', permission: 'taxes:read',
-  params: SpParamsSchema, body: z.object({ year: YearSchema }), output: TaxSummarySchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
+  params: SpParamsSchema, body: z.object({ year: YearSchema, kind: z.enum(TAX_KINDS).optional() }), output: TaxSummarySchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
 });
 export const taxesGet = defineOperation({
   name: 'taxes.get', method: 'GET', path: '/sp/:spId/taxes/:id', scope: 'sp', permission: 'taxes:read',

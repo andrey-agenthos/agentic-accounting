@@ -22,12 +22,14 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
 import { Route as SpSpIdCalculatorsRouteImport } from './routes/sp.$spId.calculators'
+import { Route as SpSpIdContributionsRouteImport } from './routes/sp.$spId.contributions'
 import { Route as SpSpIdCustomersRouteImport } from './routes/sp.$spId.customers'
 import { Route as SpSpIdDashboardRouteImport } from './routes/sp.$spId.dashboard'
 import { Route as SpSpIdDocumentsRouteImport } from './routes/sp.$spId.documents'
 import { Route as SpSpIdExpensesRouteImport } from './routes/sp.$spId.expenses'
 import { Route as SpSpIdFormsRouteImport } from './routes/sp.$spId.forms'
 import { Route as SpSpIdIncomeBookRouteImport } from './routes/sp.$spId.income-book'
+import { Route as SpSpIdIncomeTaxRouteImport } from './routes/sp.$spId.income-tax'
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
 import { Route as SpSpIdOverLimitRouteImport } from './routes/sp.$spId.over-limit'
 import { Route as SpSpIdReviewRouteImport } from './routes/sp.$spId.review'
@@ -102,6 +104,11 @@ const SpSpIdCalculatorsRoute = SpSpIdCalculatorsRouteImport.update({
   path: '/sp/$spId/calculators',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdContributionsRoute = SpSpIdContributionsRouteImport.update({
+  id: '/sp/$spId/contributions',
+  path: '/sp/$spId/contributions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdCustomersRoute = SpSpIdCustomersRouteImport.update({
   id: '/sp/$spId/customers',
   path: '/sp/$spId/customers',
@@ -130,6 +137,11 @@ const SpSpIdFormsRoute = SpSpIdFormsRouteImport.update({
 const SpSpIdIncomeBookRoute = SpSpIdIncomeBookRouteImport.update({
   id: '/sp/$spId/income-book',
   path: '/sp/$spId/income-book',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpSpIdIncomeTaxRoute = SpSpIdIncomeTaxRouteImport.update({
+  id: '/sp/$spId/income-tax',
+  path: '/sp/$spId/income-tax',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpSpIdInvoicesRoute = SpSpIdInvoicesRouteImport.update({
@@ -187,12 +199,14 @@ export interface FileRoutesByFullPath {
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
+  '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
   '/sp/$spId/expenses': typeof SpSpIdExpensesRoute
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
+  '/sp/$spId/income-tax': typeof SpSpIdIncomeTaxRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
@@ -216,12 +230,14 @@ export interface FileRoutesByTo {
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
+  '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
   '/sp/$spId/expenses': typeof SpSpIdExpensesRoute
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
+  '/sp/$spId/income-tax': typeof SpSpIdIncomeTaxRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
@@ -246,12 +262,14 @@ export interface FileRoutesById {
   '/team': typeof TeamRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
+  '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
   '/sp/$spId/expenses': typeof SpSpIdExpensesRoute
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
+  '/sp/$spId/income-tax': typeof SpSpIdIncomeTaxRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
@@ -277,12 +295,14 @@ export interface FileRouteTypes {
     | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/calculators'
+    | '/sp/$spId/contributions'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/documents'
     | '/sp/$spId/expenses'
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
+    | '/sp/$spId/income-tax'
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
     | '/sp/$spId/review'
@@ -306,12 +326,14 @@ export interface FileRouteTypes {
     | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/calculators'
+    | '/sp/$spId/contributions'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/documents'
     | '/sp/$spId/expenses'
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
+    | '/sp/$spId/income-tax'
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
     | '/sp/$spId/review'
@@ -335,12 +357,14 @@ export interface FileRouteTypes {
     | '/team'
     | '/sp/$spId/$section'
     | '/sp/$spId/calculators'
+    | '/sp/$spId/contributions'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/documents'
     | '/sp/$spId/expenses'
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
+    | '/sp/$spId/income-tax'
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
     | '/sp/$spId/review'
@@ -365,12 +389,14 @@ export interface RootRouteChildren {
   TeamRoute: typeof TeamRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
   SpSpIdCalculatorsRoute: typeof SpSpIdCalculatorsRoute
+  SpSpIdContributionsRoute: typeof SpSpIdContributionsRoute
   SpSpIdCustomersRoute: typeof SpSpIdCustomersRoute
   SpSpIdDashboardRoute: typeof SpSpIdDashboardRoute
   SpSpIdDocumentsRoute: typeof SpSpIdDocumentsRoute
   SpSpIdExpensesRoute: typeof SpSpIdExpensesRoute
   SpSpIdFormsRoute: typeof SpSpIdFormsRoute
   SpSpIdIncomeBookRoute: typeof SpSpIdIncomeBookRoute
+  SpSpIdIncomeTaxRoute: typeof SpSpIdIncomeTaxRoute
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
   SpSpIdOverLimitRoute: typeof SpSpIdOverLimitRoute
   SpSpIdReviewRoute: typeof SpSpIdReviewRoute
@@ -474,6 +500,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdCalculatorsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/contributions': {
+      id: '/sp/$spId/contributions'
+      path: '/sp/$spId/contributions'
+      fullPath: '/sp/$spId/contributions'
+      preLoaderRoute: typeof SpSpIdContributionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/customers': {
       id: '/sp/$spId/customers'
       path: '/sp/$spId/customers'
@@ -514,6 +547,13 @@ declare module '@tanstack/react-router' {
       path: '/sp/$spId/income-book'
       fullPath: '/sp/$spId/income-book'
       preLoaderRoute: typeof SpSpIdIncomeBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sp/$spId/income-tax': {
+      id: '/sp/$spId/income-tax'
+      path: '/sp/$spId/income-tax'
+      fullPath: '/sp/$spId/income-tax'
+      preLoaderRoute: typeof SpSpIdIncomeTaxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sp/$spId/invoices': {
@@ -589,12 +629,14 @@ const rootRouteChildren: RootRouteChildren = {
   TeamRoute: TeamRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
   SpSpIdCalculatorsRoute: SpSpIdCalculatorsRoute,
+  SpSpIdContributionsRoute: SpSpIdContributionsRoute,
   SpSpIdCustomersRoute: SpSpIdCustomersRoute,
   SpSpIdDashboardRoute: SpSpIdDashboardRoute,
   SpSpIdDocumentsRoute: SpSpIdDocumentsRoute,
   SpSpIdExpensesRoute: SpSpIdExpensesRoute,
   SpSpIdFormsRoute: SpSpIdFormsRoute,
   SpSpIdIncomeBookRoute: SpSpIdIncomeBookRoute,
+  SpSpIdIncomeTaxRoute: SpSpIdIncomeTaxRoute,
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
   SpSpIdOverLimitRoute: SpSpIdOverLimitRoute,
   SpSpIdReviewRoute: SpSpIdReviewRoute,

@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import type { FilterAst, ListInput, TaxSummary } from '@sp/contracts';
+import type { FilterAst, ListInput, TaxKind, TaxSummary } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import { Button, ListView, Money, Select, toast } from '@sp/ui';
@@ -19,14 +19,15 @@ import { errorText } from '@/shared/error-text';
 
 export type TaxesSearch = ListSearch & { year?: number | undefined };
 
-const inYear = (input: ListInput, year: number): ListInput => {
-  const filter: FilterAst = { and: [{ period_year: { eq: year } }, ...(input.filter?.and ?? [])] };
+const scoped = (input: ListInput, year: number, kind: TaxKind): ListInput => {
+  const filter: FilterAst = { and: [{ period_year: { eq: year } }, { kind: { eq: kind } }, ...(input.filter?.and ?? [])] };
   return { ...input, filter };
 };
 
-function Summary({ summary }: { summary: TaxSummary }) {
+function Summary({ summary, kind }: { summary: TaxSummary; kind: TaxKind }) {
   const { t } = useI18n();
-  const b = summary.bracket;
+  // The bracket card is about income tax only.
+  const b = kind === 'INCOME_TAX' ? summary.bracket : null;
   return (
     <div className="flex-none bg-surface px-4 pb-3 md:px-6">
       <div className="grid gap-3 md:grid-cols-4">
@@ -39,7 +40,7 @@ function Summary({ summary }: { summary: TaxSummary }) {
           {summary.next_deadline ? (
             <>
               <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.next_deadline.amount} /></div>
-              <div className="text-[12.5px] text-fg-muted">{formatDate(summary.next_deadline.due_date)} · {t(`taxes.kind.${summary.next_deadline.kind}` as MessageKey)}</div>
+              <div className="text-[12.5px] text-fg-muted">{formatDate(summary.next_deadline.due_date)}</div>
             </>
           ) : (
             <div className="mt-1 text-[13px] text-fg-faint">{t('taxes.card_next_none')}</div>
@@ -66,19 +67,20 @@ function Summary({ summary }: { summary: TaxSummary }) {
   );
 }
 
-export function TaxesPage({ spId, search, onSearch }: { spId: string; search: TaxesSearch; onSearch: (patch: Partial<TaxesSearch>) => void }) {
+/** Contributions or income tax of one year; the two are separate menu rows (business 15). */
+export function TaxesPage({ spId, kind, search, onSearch }: { spId: string; kind: TaxKind; search: TaxesSearch; onSearch: (patch: Partial<TaxesSearch>) => void }) {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const can = useCan();
   const year = search.year ?? Number(todayIso().slice(0, 4));
-  const { data: summary } = useQuery({ queryKey: ['sp', spId, 'tax-summary', year], queryFn: () => fetchTaxSummary(spId, year) });
+  const { data: summary } = useQuery({ queryKey: ['sp', spId, 'tax-summary', year, kind], queryFn: () => fetchTaxSummary(spId, year, kind) });
   const { data: editing } = useQuery({ queryKey: ['sp', spId, 'tax', search.edit], queryFn: () => fetchTax(spId, search.edit!), enabled: !!search.edit });
   const sync = useMutation({
     mutationFn: () => syncTaxes(spId, year),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast(t('taxes.synced')); },
     onError: (e) => toast.error(errorText(t, e)),
   });
-  const definition = useMemo(() => taxList(t), [t, locale]);
+  const definition = useMemo(() => taxList(t, kind), [t, locale, kind]);
   const years = useMemo(() => {
     const set = new Set([...(summary?.years ?? []), year]);
     return [...set].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) }));
@@ -87,12 +89,12 @@ export function TaxesPage({ spId, search, onSearch }: { spId: string; search: Ta
   return (
     <>
       <ListView
-        summary={summary ? <Summary summary={summary} /> : null}
+        summary={summary ? <Summary summary={summary} kind={kind} /> : null}
         definition={definition}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
-        fetchPage={(input) => listTaxes(spId, inYear(input, year))}
-        queryScope={['sp', spId, 'taxes', year]}
+        fetchPage={(input) => listTaxes(spId, scoped(input, year, kind))}
+        queryScope={['sp', spId, 'taxes', kind, year]}
         onOpenRow={(r) => onSearch({ item: r.id })}
         actions={
           <>

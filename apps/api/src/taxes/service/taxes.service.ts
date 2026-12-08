@@ -53,11 +53,11 @@ export class TaxesService {
     return { ...row, payments };
   }
 
-  async summary(ctx: ScopedContext, spId: string, year: number): Promise<TaxSummary> {
+  async summary(ctx: ScopedContext, spId: string, year: number, kind?: TaxKind): Promise<TaxSummary> {
     const clock = this.clockFor();
     const sp = await this.repo.sp(ctx.tx, spId);
     if (!sp) throw new AppError('NOT_FOUND');
-    const { totals, next } = await this.repo.summary(ctx.tx, spId, year, clock);
+    const { totals, next } = await this.repo.summary(ctx.tx, spId, year, clock, kind);
     const found = await this.repo.years(ctx.tx, spId);
     const currentYear = Number(clock.today.slice(0, 4));
     // The bracket card: collected income since 1 January against the brackets valid then.
