@@ -25,6 +25,20 @@ export function TabbedPage({ title, description, tabs, tab, onTab }: { title: Me
   );
 }
 
+/** One page of the firm settings: the same column as `TabbedPage`, without tabs (the second-level menu picks the page). */
+export function SettingsSection({ title, description, children }: { title: MessageKey; description?: MessageKey; children: ReactNode }) {
+  const t = useT();
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-5 md:px-6">
+      <header>
+        <h1 className="text-[18px] font-semibold">{t(title)}</h1>
+        {description ? <p className="text-[13px] text-fg-muted">{t(description)}</p> : null}
+      </header>
+      {children}
+    </div>
+  );
+}
+
 export function Card({ title, hint, children, actions }: { title?: ReactNode; hint?: ReactNode; children: ReactNode; actions?: ReactNode }) {
   return (
     <section className="rounded-lg border border-line bg-surface">

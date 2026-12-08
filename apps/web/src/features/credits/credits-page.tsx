@@ -11,7 +11,7 @@ import { useCan } from '../statements/use-role';
 import { creditLedgerDef } from './definition';
 import { errorText } from '@/shared/error-text';
 
-/** Firm settings → "Krediti" (business 9.5): balance, this month's grant, usage by member and SP, the ledger and, for the OWNER, packs. */
+/** Settings → Credits ("Krediti") (business 9.5): balance, this month's grant, usage by member and SP, the ledger and, for the OWNER, packs. */
 export function CreditsPage({ search, onSearch }: { search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void }) {
   const t = useT();
   const qc = useQueryClient();

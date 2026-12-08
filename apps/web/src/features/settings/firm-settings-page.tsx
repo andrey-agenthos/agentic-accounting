@@ -10,7 +10,7 @@ import { fetchFirmSettings, saveFirmSettings } from '@/api';
 import { useCan } from '../statements/use-role';
 import { BankAccounts } from './bank-accounts';
 import { BillingTab } from './billing-tab';
-import { Card, TabbedPage, fieldError, useErrorToast } from './common';
+import { Card, SettingsSection, fieldError, useErrorToast } from './common';
 import { CloseFirmCard } from './close-firm-card';
 import { DataCard } from './data-card';
 
@@ -67,15 +67,45 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
   );
 }
 
-export function FirmSettingsPage({ tab, onTab }: { tab: string | undefined; onTab: (tab: string) => void }) {
+function useFirmSettings() {
+  return useQuery({ queryKey: ['firm', 'settings'], queryFn: fetchFirmSettings }).data;
+}
+
+/** Settings → Firm: the firm profile and the default fee data. */
+export function FirmProfileSection() {
   const can = useCan();
-  const { data } = useQuery({ queryKey: ['firm', 'settings'], queryFn: fetchFirmSettings });
-  const owner = can('firm_settings:write');
-  const tabs = [
-    { key: 'profile', label: 'settings.tab_firm' as const, content: data ? <ProfileForm key={data.version} settings={data} readOnly={!owner} /> : null },
-    { key: 'bank', label: 'settings.tab_bank' as const, content: <BankAccounts scope={{ kind: 'firm' }} readOnly={!owner} /> },
-    ...(can('billing:manage') ? [{ key: 'billing', label: 'settings.tab_billing' as const, content: <BillingTab canManage /> }] : []),
-    ...(can('export:firm') ? [{ key: 'data', label: 'settings.tab_data' as const, content: <><DataCard scope={{ kind: 'firm' }} canExport /><CloseFirmCard firmName={data?.name ?? ''} closedAt={data?.closed_at ?? null} /></> }] : []),
-  ];
-  return <TabbedPage title="settings.firm_title" description="settings.firm_description" tabs={tabs} tab={tab} onTab={onTab} />;
+  const data = useFirmSettings();
+  return (
+    <SettingsSection title="settings.tab_firm" description="settings.section_firm_hint">
+      {data ? <ProfileForm key={data.version} settings={data} readOnly={!can('firm_settings:write')} /> : null}
+    </SettingsSection>
+  );
+}
+
+export function FirmBankSection() {
+  const can = useCan();
+  return (
+    <SettingsSection title="settings.tab_bank">
+      <BankAccounts scope={{ kind: 'firm' }} readOnly={!can('firm_settings:write')} />
+    </SettingsSection>
+  );
+}
+
+export function FirmSubscriptionSection() {
+  return (
+    <SettingsSection title="settings.tab_billing" description="settings.section_billing_hint">
+      <BillingTab canManage />
+    </SettingsSection>
+  );
+}
+
+/** Settings → Advanced: "download my data" and closing the firm. */
+export function FirmAdvancedSection() {
+  const data = useFirmSettings();
+  return (
+    <SettingsSection title="settings.tab_advanced" description="settings.section_advanced_hint">
+      <DataCard scope={{ kind: 'firm' }} canExport />
+      <CloseFirmCard firmName={data?.name ?? ''} closedAt={data?.closed_at ?? null} />
+    </SettingsSection>
+  );
 }

@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { TeamPage } from '@/features/team/team-page';
 import { validateListSearch } from '@/shared/list-search';
 
-export const Route = createFileRoute('/team')({
+export const Route = createFileRoute('/settings/team')({
   validateSearch: validateListSearch,
   component: function Page() {
     const search = Route.useSearch();
