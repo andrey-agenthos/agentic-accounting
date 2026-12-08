@@ -156,7 +156,7 @@ export const ba = {
   "overview.search": "Pretraži preduzetnike…",
   "overview.empty_title": "Nema preduzetnika",
   "overview.empty_body": "Dodajte prvog preduzetnika da počnete.",
-  "overview.send_all": "Pošalji obračune",
+  "overview.send_all": "Pošalji obaveze",
   "overview.view_ready": "Spremni za slanje",
   "overview.view_attention": "Traže pažnju",
   "overview.col.name": "Preduzetnik",

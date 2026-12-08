@@ -158,7 +158,7 @@ export const en: Record<keyof typeof ba, string> = {
   "overview.search": "Search entrepreneurs…",
   "overview.empty_title": "No entrepreneurs",
   "overview.empty_body": "Add the first entrepreneur to get started.",
-  "overview.send_all": "Send statements",
+  "overview.send_all": "Send obligations",
   "overview.view_ready": "Ready to send",
   "overview.view_attention": "Need attention",
   "overview.col.name": "Entrepreneur",
