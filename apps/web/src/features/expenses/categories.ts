@@ -14,10 +14,6 @@ export const SYSTEM_CATEGORY_KEYS: Record<SystemCategory, MessageKey> = {
 export const COLOR_TONE: Record<CategoryColor, StatusTone> = {
   slate: 'muted', red: 'danger', orange: 'warning', amber: 'warning', green: 'success', teal: 'progress', blue: 'info', violet: 'sent', pink: 'danger',
 };
-export const TONE_BAR: Record<StatusTone, string> = {
-  neutral: 'bg-st-neutral', info: 'bg-st-info', sent: 'bg-st-sent', progress: 'bg-st-progress', warning: 'bg-st-warning', danger: 'bg-st-danger', success: 'bg-st-success', muted: 'bg-st-muted',
-};
-
 export type CategoryView = { id: string | null; name: string; tone: StatusTone };
 
 /** Resolves a category id (uuid, system code or null) to its display name and tone in the current language. */

@@ -1,9 +1,9 @@
 import { INCOME_BOOK_COLUMNS, type FilterAst, type IncomeBookColumn, type IncomeSummary, type ListInput } from '@sp/contracts';
 import { BCP47 } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
-import { Button, Money, Select, ListView } from '@sp/ui';
+import { Button, ListView, Money, Select, StatNote, StatPanel, StatStrip, StatTile } from '@sp/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { AlertTriangle, Plus, TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
 import { fetchIncomeSummary, listIncome } from '@/api';
 import { todayIso } from '@/shared/dates';
@@ -23,33 +23,31 @@ const forYear = (input: ListInput, year: number): ListInput => {
 function SummaryStrip({ summary }: { summary: IncomeSummary }) {
   const { t, locale } = useI18n();
   const months = new Map(summary.months.map((m) => [m.month, m]));
+  const open = summary.payments_without_entry;
   return (
-    <div className="flex-none bg-surface px-4 pb-3 md:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div>
-          <div className="text-[12px] text-fg-muted">{t('income_book.year_total', { year: summary.year })}</div>
-          <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.totals.total} tone="in" /></div>
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
-          {summary.payments_without_entry > 0 ? (
-            <span className="text-st-warning">{t('income_book.payments_without_entry', { count: summary.payments_without_entry })}</span>
-          ) : (
-            <span className="text-fg-muted">{t('income_book.reconciled')}</span>
-          )}
-        </div>
-      </div>
-      <ol className="mt-2.5 grid grid-cols-6 gap-x-3 gap-y-1.5 text-[12px] md:grid-cols-12" aria-label={t('income_book.months')}>
-        {Array.from({ length: 12 }, (_, k) => {
-          const m = months.get(k + 1);
-          return (
-            <li key={k} className="min-w-0">
-              <div className="text-fg-faint">{new Date(2000, k, 1).toLocaleString(BCP47[locale], { month: 'short' })}</div>
-              <div className={m ? 'truncate font-figures' : 'truncate font-figures text-fg-faint'}>{m ? <Money amount={m.total} /> : '—'}</div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <StatStrip
+      footer={(
+        <>
+          <StatPanel label={t('income_book.months')} className="flex-none">
+            <ol className="grid grid-cols-6 gap-x-3 gap-y-1.5 text-[12px] md:grid-cols-12" aria-label={t('income_book.months')}>
+              {Array.from({ length: 12 }, (_, k) => {
+                const m = months.get(k + 1);
+                return (
+                  <li key={k} className="min-w-0">
+                    <div className="text-fg-muted">{new Date(2000, k, 1).toLocaleString(BCP47[locale], { month: 'short' })}</div>
+                    <div className={m ? 'truncate font-figures' : 'truncate font-figures text-fg-faint'}>{m ? <Money amount={m.total} /> : '—'}</div>
+                  </li>
+                );
+              })}
+            </ol>
+          </StatPanel>
+          {open === 0 ? <StatNote tone="success">{t('income_book.reconciled')}</StatNote> : null}
+        </>
+      )}
+    >
+      <StatTile icon={TrendingUp} tone="success" label={t('income_book.year_total', { year: summary.year })} value={<Money amount={summary.totals.total} tone="in" />} />
+      {open > 0 ? <StatTile icon={AlertTriangle} tone="warning" label={t('income_book.payments_without_entry', { count: open })} value={open} /> : null}
+    </StatStrip>
   );
 }
 

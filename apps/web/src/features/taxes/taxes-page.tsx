@@ -2,9 +2,9 @@ import { ApiError } from '@sp/api-client';
 import type { FilterAst, ListInput, TaxKind, TaxSummary } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
-import { Button, ListView, Money, Select, toast } from '@sp/ui';
+import { Button, ListView, Money, Select, StatNote, StatStrip, StatTile, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Receipt, RefreshCw, Sigma } from 'lucide-react';
 import { useMemo } from 'react';
 import { fetchTax, fetchTaxSummary, listTaxes, syncTaxes } from '@/api';
 import { formatDate } from '@sp/domain';
@@ -28,42 +28,32 @@ function Summary({ summary, kind }: { summary: TaxSummary; kind: TaxKind }) {
   const { t } = useI18n();
   // The bracket card is about income tax only.
   const b = kind === 'INCOME_TAX' ? summary.bracket : null;
+  const owed = Number(summary.owed_now) > 0;
+  const next = summary.next_deadline;
   return (
-    <div className="flex-none bg-surface px-4 pb-3 md:px-6">
-      <div className="grid gap-3 md:grid-cols-4">
-        <div>
-          <div className="text-[12px] text-fg-muted">{t('taxes.card_owed')}</div>
-          <div className={Number(summary.owed_now) > 0 ? 'text-[22px] font-semibold leading-tight tracking-tight text-st-danger' : 'text-[22px] font-semibold leading-tight tracking-tight'}><Money amount={summary.owed_now} /></div>
-        </div>
-        <div>
-          <div className="text-[12px] text-fg-muted">{t('taxes.card_next')}</div>
-          {summary.next_deadline ? (
-            <>
-              <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.next_deadline.amount} /></div>
-              <div className="text-[12.5px] text-fg-muted">{formatDate(summary.next_deadline.due_date)}</div>
-            </>
-          ) : (
-            <div className="mt-1 text-[13px] text-fg-faint">{t('taxes.card_next_none')}</div>
-          )}
-        </div>
-        <div>
-          <div className="text-[12px] text-fg-muted">{t('taxes.card_paid')}</div>
-          <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.paid_this_year} /></div>
-        </div>
-        <div>
-          <div className="text-[12px] text-fg-muted">{t('taxes.card_total')}</div>
-          <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.total_this_year} /></div>
-        </div>
-      </div>
-      {b ? (
-        <p className="mt-2 text-[12.5px] text-fg-muted">
-          {t('taxes.bracket_text', { ytd: b.ytd.replace('.', ','), from: b.from, to: b.to })}{' '}
-          {b.rate ? t('taxes.bracket_rate', { rate: pct(b.rate) }) : b.fixed ? t('taxes.bracket_fixed', { fixed: b.fixed.replace('.', ',') }) : ''}
-        </p>
-      ) : null}
-      {summary.over_limit ? <p className="mt-1 text-[12.5px] text-st-danger">{t('taxes.over_limit')}</p> : null}
-      {summary.missing.length > 0 ? <p className="mt-1 text-[12.5px] text-st-warning">{t('taxes.missing_data', { fields: summary.missing.map((f) => t(`sp_form.${f}` as MessageKey)).join(', ') })}</p> : null}
-    </div>
+    <StatStrip
+      footer={(
+        <>
+          {b ? (
+            <StatNote>
+              {t('taxes.bracket_text', { ytd: b.ytd.replace('.', ','), from: b.from, to: b.to })}{' '}
+              {b.rate ? t('taxes.bracket_rate', { rate: pct(b.rate) }) : b.fixed ? t('taxes.bracket_fixed', { fixed: b.fixed.replace('.', ',') }) : ''}
+            </StatNote>
+          ) : null}
+          {summary.over_limit ? <StatNote tone="danger">{t('taxes.over_limit')}</StatNote> : null}
+          {summary.missing.length > 0 ? <StatNote tone="warning">{t('taxes.missing_data', { fields: summary.missing.map((f) => t(`sp_form.${f}` as MessageKey)).join(', ') })}</StatNote> : null}
+        </>
+      )}
+    >
+      <StatTile icon={Receipt} tone={owed ? 'danger' : 'neutral'} label={t('taxes.card_owed')} value={<Money amount={summary.owed_now} />} />
+      {next ? (
+        <StatTile icon={CalendarClock} tone="info" label={t('taxes.card_next')} value={<Money amount={next.amount} />} hint={formatDate(next.due_date)} />
+      ) : (
+        <StatTile icon={CalendarClock} tone="muted" label={t('taxes.card_next')} value="—" hint={t('taxes.card_next_none')} />
+      )}
+      <StatTile icon={CheckCircle2} tone="success" label={t('taxes.card_paid')} value={<Money amount={summary.paid_this_year} />} />
+      <StatTile icon={Sigma} label={t('taxes.card_total')} value={<Money amount={summary.total_this_year} />} />
+    </StatStrip>
   );
 }
 

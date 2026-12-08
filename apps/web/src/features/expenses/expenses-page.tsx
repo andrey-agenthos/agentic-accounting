@@ -3,16 +3,16 @@ import type { ExpenseRow, ExpenseSummary, FilterAst, ListInput } from '@sp/contr
 import type { MessageKey } from '@sp/messages';
 import { BCP47 } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
-import { Button, ConfirmDialog, ListView, Money, toast } from '@sp/ui';
+import { Button, ConfirmDialog, ListView, Money, StatBreakdown, StatNote, StatStrip, StatTile, toast, type StatSegment } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Tags } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Tags, Wallet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { categorizeExpenses, fetchExpenseSummary, fetchSimilarCount, listExpenses, useCategories } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useCan } from '../statements/use-role';
 import { CategoriesSheet } from './categories-sheet';
-import { TONE_BAR, useCategoryView } from './categories';
+import { useCategoryView } from './categories';
 import { expenseList } from './definition';
 import { ExpenseDialog } from './expense-dialog';
 import { ExpenseSheet } from './expense-sheet';
@@ -39,44 +39,28 @@ const TOP = 4;
 
 function Summary({ summary, viewOf, onReview }: { summary: ExpenseSummary; viewOf: ReturnType<typeof useCategoryView>; onReview: () => void }) {
   const { t } = useI18n();
-  const total = Number(summary.total);
   const sorted = summary.by_category.filter((c) => Number(c.total) > 0);
   const top = sorted.slice(0, TOP);
   const rest = sorted.slice(TOP);
+  const segments: StatSegment[] = top.map((c) => ({ key: c.category_id ?? 'none', label: viewOf(c.category_id).name, value: Number(c.total), display: <Money amount={c.total} />, tone: viewOf(c.category_id).tone }));
+  if (rest.length > 0) {
+    segments.push({ key: 'rest', label: t('expenses.more_categories', { count: rest.length }), value: rest.reduce((n, c) => n + Number(c.total), 0), display: '', tone: 'muted' });
+  }
+  const uncategorized = summary.uncategorized_count;
   return (
-    <div className="grid flex-none gap-3 bg-surface px-4 pb-3 md:grid-cols-3 md:px-6">
-      <div>
-        <div className="text-[12px] text-fg-muted">{t('expenses.card_total')}</div>
-        <div className="text-[22px] font-semibold leading-tight tracking-tight"><Money amount={summary.total} /></div>
-        {summary.missing_rate_count > 0 ? <div className="text-[12.5px] text-st-warning">{t('expenses.missing_rate', { count: summary.missing_rate_count })}</div> : null}
-      </div>
-      <div>
-        <div className="text-[12px] text-fg-muted">{t('expenses.card_uncategorized')}</div>
-        <div className={summary.uncategorized_count > 0 ? 'text-[22px] font-semibold leading-tight tracking-tight text-st-warning' : 'text-[22px] font-semibold leading-tight tracking-tight'}>
-          {summary.uncategorized_count}
-        </div>
-        {summary.uncategorized_count > 0 ? (
-          <button type="button" className="text-[12.5px] text-accent underline-offset-2 hover:underline" onClick={onReview}>{t('expenses.review')}</button>
-        ) : null}
-      </div>
-      <div className="min-w-0">
-        <div className="text-[12px] text-fg-muted">{t('expenses.card_by_category')}</div>
-        {total > 0 ? (
-          <>
-            <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-subtle" role="img" aria-label={t('expenses.card_by_category')}>
-              {top.map((c) => <div key={c.category_id ?? 'none'} className={TONE_BAR[viewOf(c.category_id).tone]} style={{ width: `${(Number(c.total) / total) * 100}%` }} />)}
-              {rest.length > 0 ? <div className="bg-line-strong" style={{ width: `${(rest.reduce((n, c) => n + Number(c.total), 0) / total) * 100}%` }} /> : null}
-            </div>
-            <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-fg-muted">
-              {top.map((c) => <li key={c.category_id ?? 'none'} className="truncate">{viewOf(c.category_id).name}</li>)}
-              {rest.length > 0 ? <li>{t('expenses.more_categories', { count: rest.length })}</li> : null}
-            </ul>
-          </>
-        ) : (
-          <div className="mt-2 text-[13px] text-fg-faint">—</div>
-        )}
-      </div>
-    </div>
+    <StatStrip footer={summary.missing_rate_count > 0 ? <StatNote tone="warning">{t('expenses.missing_rate', { count: summary.missing_rate_count })}</StatNote> : null}>
+      <StatTile icon={Wallet} label={t('expenses.card_total')} value={<Money amount={summary.total} />} />
+      <StatTile
+        icon={Tags}
+        tone={uncategorized > 0 ? 'warning' : 'success'}
+        label={t('expenses.card_uncategorized')}
+        value={uncategorized}
+        hint={uncategorized > 0 ? t('expenses.review') : undefined}
+        hintTone="info"
+        onClick={uncategorized > 0 ? onReview : undefined}
+      />
+      <StatBreakdown label={t('expenses.card_by_category')} segments={segments} />
+    </StatStrip>
   );
 }
 

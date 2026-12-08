@@ -1,9 +1,9 @@
 import type { FilterChip, FirmTransactionsSummary, TransactionDetail } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
-import { Button, ListView, StatusBadge, toast } from '@sp/ui';
+import { Button, ListView, StatBreakdown, StatNote, StatStrip, StatTile, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, FilePlus2, HelpCircle, Plus, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Clock, FilePlus2, HelpCircle, Plus, Undo2 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { askSp, decideTransaction, fetchFirmTransactionsSummary, fetchTransaction, listFirmTransactions, listSps } from '@/api';
 import { errorText } from '@/shared/error-text';
@@ -98,37 +98,25 @@ export function FirmTransactionsPage({ search, onSearch }: { search: FirmTransac
   );
 }
 
-/** What blocks the send, in one strip: each figure narrows the list to exactly those lines. */
+/** What blocks the send, in one strip: each tile and legend entry narrows the list to exactly those lines. */
 function SummaryStrip({ summary, onQueue, onType }: { summary: FirmTransactionsSummary; onQueue: (q: string) => void; onType: (type: string | null) => void }) {
   const t = useT();
   const open = summary.needs_review + summary.waiting_sp;
   if (open === 0) {
-    return <div className="flex-none bg-surface px-4 pb-3 text-[13px] text-st-success md:px-6">{t('firm_tx.summary_clear')}</div>;
+    return <StatStrip><StatNote tone="success">{t('firm_tx.summary_clear')}</StatNote></StatStrip>;
   }
-  const figure = (label: string, count: number, onClick: () => void, tone: string) => (
-    <button type="button" onClick={onClick} className="rounded-md px-2 py-1 -mx-2 -my-1 text-left hover:bg-hover">
-      <div className="text-[12px] text-fg-muted">{label}</div>
-      <div className={`font-figures text-[22px] font-semibold leading-tight tracking-tight ${tone}`}>{count}</div>
-    </button>
-  );
   return (
-    <div className="flex-none bg-surface px-4 pb-3 md:px-6">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-        {figure(t('firm_tx.summary_needs_review'), summary.needs_review, () => onQueue('NEEDS_REVIEW'), 'text-st-warning')}
-        {figure(t('firm_tx.summary_waiting'), summary.waiting_sp, () => onQueue('WAITING_SP'), 'text-st-info')}
-        <p className="pb-1 text-[12.5px] text-fg-muted">{t('firm_tx.summary_blocked', { count: summary.blocked_sps })}</p>
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label={t('firm_tx.summary_by_type')}>
-        {summary.by_type.map((x) => {
+    <StatStrip footer={<StatNote>{t('firm_tx.summary_blocked', { count: summary.blocked_sps })}</StatNote>}>
+      <StatTile icon={AlertTriangle} tone="warning" label={t('firm_tx.summary_needs_review')} value={summary.needs_review} onClick={() => onQueue('NEEDS_REVIEW')} />
+      <StatTile icon={Clock} tone="info" label={t('firm_tx.summary_waiting')} value={summary.waiting_sp} onClick={() => onQueue('WAITING_SP')} />
+      <StatBreakdown
+        label={t('firm_tx.summary_by_type')}
+        segments={summary.by_type.map((x) => {
           const st = x.review_type ? REVIEW_TYPE_STATUS[x.review_type] : undefined;
-          return (
-            <button key={x.review_type ?? 'none'} type="button" onClick={() => onType(x.review_type)} className="rounded-full transition-opacity hover:opacity-80">
-              <StatusBadge tone={st?.tone ?? 'neutral'}>{st ? t(st.label) : t('firm_tx.summary_other')} · {x.count}</StatusBadge>
-            </button>
-          );
+          return { key: x.review_type ?? 'none', label: st ? t(st.label) : t('firm_tx.summary_other'), value: x.count, tone: st?.tone ?? 'neutral', onClick: () => onType(x.review_type) };
         })}
-      </div>
-    </div>
+      />
+    </StatStrip>
   );
 }
 
