@@ -236,17 +236,18 @@ export class TaxesRepository {
   }
 
   /** Summary numbers of one year, computed with the same state expression as the list. */
-  async summary(tx: Tx, spId: string, year: number, c: Clock) {
+  async summary(tx: Tx, spId: string, year: number, c: Clock, kind?: string) {
+    const ofKind = kind ? sql` AND o.kind = ${kind}` : sql``;
     const r = await tx.execute(sql`
       SELECT
         coalesce(sum(CASE WHEN st IN ('LATE','DUE_SOON') THEN amount - paid_amount END), 0)::numeric(14,2)::text AS owed_now,
         coalesce(sum(paid_amount), 0)::numeric(14,2)::text AS paid,
         coalesce(sum(amount), 0)::numeric(14,2)::text AS total,
         count(*)::int AS count
-      FROM (SELECT o.amount, o.paid_amount, ${stateExpr(c)} AS st FROM tax_obligation o WHERE o.sp_id = ${spId} AND o.period_year = ${year}) s`);
+      FROM (SELECT o.amount, o.paid_amount, ${stateExpr(c)} AS st FROM tax_obligation o WHERE o.sp_id = ${spId} AND o.period_year = ${year}${ofKind}) s`);
     const next = await tx.execute(sql`
       SELECT o.due_date::text AS due_date, greatest(o.amount - o.paid_amount, 0)::text AS amount, o.kind FROM tax_obligation o
-      WHERE o.sp_id = ${spId} AND o.amount > 0 AND o.paid_amount < o.amount - 0.01 AND o.due_date >= ${c.today}::date
+      WHERE o.sp_id = ${spId} AND o.amount > 0 AND o.paid_amount < o.amount - 0.01 AND o.due_date >= ${c.today}::date${ofKind}
       ORDER BY o.due_date, o.kind LIMIT 1`);
     return { totals: r.rows[0] as Raw, next: next.rows[0] as Raw | undefined };
   }

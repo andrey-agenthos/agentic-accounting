@@ -1,17 +1,17 @@
-import type { Me } from '@sp/contracts';
+import type { Me, Role } from '@sp/contracts';
 import { formatDate } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
-import { Banner, Button, Combobox, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
+import { Banner, Button, Combobox, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
-import { LogOut, Menu, Moon, MoreHorizontal, Sun } from 'lucide-react';
+import { ChevronsUpDown, Languages, LogOut, Menu, Moon, MoreHorizontal, Sun, UserRound } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { signOut } from '@/api/auth';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { listSwitcherSps, type SwitcherSp } from '@/api';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
-import { FIRM_NAV, SP_NAV, TAB_KEYS, type NavItem } from './nav';
+import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
 import { useTheme } from './theme';
 
 const LAST_SP = 'sp.lastSp';
@@ -66,28 +66,42 @@ function useActiveSegment() {
   return parts[0] === 'sp' ? parts[2] : parts[0];
 }
 
-function NavLink({ item, spId, onNavigate }: { item: NavItem; spId: string; onNavigate?: () => void }) {
-  const t = useT();
-  const active = useActiveSegment() === item.segment;
-  const Icon = item.icon;
-  const cls = cn(
-    'group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium text-fg-muted transition-colors hover:bg-hover hover:text-fg',
-    active && 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent',
-  );
-  const inner = (
-    <>
-      <Icon className="size-[17px] shrink-0" />
-      <span className="truncate">{t(item.label)}</span>
-      {!item.ready ? <span className="ml-auto rounded bg-hover px-1.5 py-px text-[10.5px] font-medium text-fg-faint">{t('shell.coming_soon')}</span> : null}
-    </>
-  );
-  if (item.to === 'firm') {
-    return <Link to={`/${item.segment}` as '/overview'} className={cls} onClick={onNavigate}>{inner}</Link>;
+const rowCls = 'group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium text-fg-muted transition-colors hover:bg-hover hover:text-fg';
+const activeCls = 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent';
+
+function SegmentLink({ to, segment, spId, className, onNavigate, children }: { to: 'firm' | 'sp'; segment: string; spId: string; className: string; onNavigate?: (() => void) | undefined; children: ReactNode }) {
+  if (to === 'firm') {
+    return <Link to={`/${segment}` as '/overview'} className={className} onClick={onNavigate}>{children}</Link>;
   }
+  return <Link to="/sp/$spId/$section" params={{ spId, section: segment }} className={className} onClick={onNavigate}>{children}</Link>;
+}
+
+/** One top-level row and, while the user is inside it, its children (indented, no icons). */
+function NavRow({ item, spId, visible, onNavigate }: { item: NavItem; spId: string; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
+  const t = useT();
+  const segment = useActiveSegment();
+  const children = (item.children ?? []).filter(visible);
+  const target = item.segment ?? children[0]?.segment;
+  if (!target) return null;
+  const inside = !!segment && rowSegments(item).includes(segment);
+  const self = segment === item.segment || (!!segment && (item.also ?? []).includes(segment));
+  const Icon = item.icon;
   return (
-    <Link to="/sp/$spId/$section" params={{ spId, section: item.segment }} className={cls} onClick={onNavigate}>
-      {inner}
-    </Link>
+    <>
+      <SegmentLink to={item.to} segment={target} spId={spId} onNavigate={onNavigate} className={cn(rowCls, self && activeCls, inside && !self && 'text-fg')}>
+        <Icon className="size-[17px] shrink-0" />
+        <span className="truncate">{t(item.label)}</span>
+      </SegmentLink>
+      {inside && children.length > 0 ? (
+        <div className="ml-[18px] flex flex-col gap-0.5 border-l border-line pl-2">
+          {children.map((c) => (
+            <SegmentLink key={c.key} to={c.to} segment={c.segment} spId={spId} onNavigate={onNavigate} className={cn(rowCls, 'h-8 text-[13px]', segment === c.segment && activeCls)}>
+              <span className="truncate">{t(c.label)}</span>
+            </SegmentLink>
+          ))}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -101,7 +115,7 @@ function SpSwitcher({ spId }: { spId: string }) {
     <Combobox
       options={options}
       value={spId}
-      onChange={(id) => void navigate({ to: '/sp/$spId/$section', params: { spId: id, section: segment && SP_NAV.some((n) => n.segment === segment) ? segment : 'dashboard' } })}
+      onChange={(id) => void navigate({ to: '/sp/$spId/$section', params: { spId: id, section: segment && flatNav(SP_NAV).some((n) => n.segment === segment) ? segment : 'dashboard' } })}
       placeholder={t('shell.switch_sp')}
       searchPlaceholder={t('shell.search_sp')}
       emptyText={t('shell.no_sp')}
@@ -124,36 +138,16 @@ function Brand() {
   );
 }
 
-function Prefs({ className }: { className?: string }) {
-  const t = useT();
-  const { locale, setLocale } = useI18n();
-  const { theme, toggle } = useTheme();
-  const qc = useQueryClient();
-  return (
-    <div className={cn('flex items-center gap-1', className)}>
-      <Button variant="ghost" size="sm" className="font-medium" onClick={() => setLocale(locale === 'ba' ? 'en' : 'ba')} aria-label={t('shell.language')}>
-        {locale === 'ba' ? 'BA' : 'EN'}
-      </Button>
-      <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label={t('shell.theme')}>
-        {theme === 'dark' ? <Sun /> : <Moon />}
-      </Button>
-      <Button variant="ghost" size="icon-sm" aria-label={t('shell.sign_out')} onClick={() => void signOut().then(() => { qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' }); qc.setQueryData(['me'], null); })}>
-        <LogOut />
-      </Button>
-    </div>
-  );
-}
-
 function NavBody({ sp, onNavigate }: { sp: SwitcherSp | undefined; onNavigate?: () => void }) {
   const t = useT();
   const role = useMe()?.active?.role;
   const spId = sp?.id ?? '';
-  const visible = (i: NavItem) => !i.roles || (role && i.roles.includes(role));
+  const visible = (i: { roles?: readonly Role[] | undefined }) => !i.roles || (!!role && i.roles.includes(role));
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-2" aria-label={t('nav.menu')}>
       {role === 'SP_USER' ? null : <div className="flex flex-col gap-0.5">
         <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.firm')}</div>
-        {FIRM_NAV.filter(visible).map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
+        {FIRM_NAV.filter(visible).map((i) => <NavRow key={i.key} item={i} spId={spId} visible={visible} onNavigate={onNavigate} />)}
       </div>}
       <div className="flex flex-col gap-0.5">
         <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.workspace')}</div>
@@ -161,28 +155,52 @@ function NavBody({ sp, onNavigate }: { sp: SwitcherSp | undefined; onNavigate?: 
           <SpSwitcher spId={spId} />
         </div>
         <div className="mb-1 px-2.5 text-[11.5px] text-fg-faint">{sp?.activity_code ?? ''}</div>
-        {SP_NAV.filter(visible).map((i) => <NavLink key={i.key} item={i} spId={spId} {...(onNavigate ? { onNavigate } : {})} />)}
+        {SP_NAV.filter(visible).map((i) => <NavRow key={i.key} item={i} spId={spId} visible={visible} onNavigate={onNavigate} />)}
       </div>
     </nav>
   );
 }
 
+/** The user row at the foot of the menu; account, language, theme and sign-out open from it as a menu. */
 function UserRow() {
   const t = useT();
   const me = useMe();
+  const navigate = useNavigate();
+  const { locale, setLocale } = useI18n();
+  const { theme, toggle } = useTheme();
+  const qc = useQueryClient();
   const name = me?.user.name ?? '';
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
+  const value = 'ml-auto pl-4 text-[12px] font-medium text-fg-faint';
   return (
-    <div className="flex items-center gap-2.5 border-t border-line px-3 py-3">
-      <Link to="/account" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md hover:bg-hover" aria-label={t('nav.account')}>
-        <div className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials}</div>
-        <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[13px] font-medium">{name}</div>
-          <div className="truncate text-[11.5px] text-fg-faint">{me?.active ? t(`role.${me.active.role}` as MessageKey) : ''}</div>
-        </div>
-      </Link>
+    <div className="flex items-center gap-1.5 border-t border-line px-3 py-3">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1 -m-1 text-left hover:bg-hover data-[state=open]:bg-hover" aria-label={t('nav.account')}>
+            <div className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials}</div>
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="truncate text-[13px] font-medium">{name}</div>
+              <div className="truncate text-[11.5px] text-fg-faint">{me?.active ? t(`role.${me.active.role}` as MessageKey) : ''}</div>
+            </div>
+            <ChevronsUpDown className="size-4 flex-none text-fg-faint" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" className="min-w-56">
+          <DropdownMenuItem onSelect={() => void navigate({ to: '/account' })}><UserRound />{t('nav.account')}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setLocale(locale === 'ba' ? 'en' : 'ba'); }}>
+            <Languages />{t('shell.language')}<span className={value}>{locale === 'ba' ? 'BA' : 'EN'}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={(e) => { e.preventDefault(); toggle(); }}>
+            {theme === 'dark' ? <Moon /> : <Sun />}{t('shell.theme')}<span className={value}>{t(theme === 'dark' ? 'shell.theme_dark' : 'shell.theme_light')}</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => void signOut().then(() => { qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' }); qc.setQueryData(['me'], null); })}>
+            <LogOut />{t('shell.sign_out')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <NotificationBell />
-      <Prefs />
     </div>
   );
 }
@@ -211,10 +229,11 @@ export function Shell() {
   }
 
   const allItems = [...FIRM_NAV, ...SP_NAV];
+  const pages = flatNav(allItems);
   // The firm overview is not for an entrepreneur's own sign-in: their first tab is their dashboard.
   const tabKeys = useMe()?.active?.role === 'SP_USER' ? (['dashboard', ...TAB_KEYS.slice(1)] as const) : TAB_KEYS;
   const tabs = tabKeys.map((k) => allItems.find((i) => i.key === k)!);
-  const current = allItems.find((i) => i.segment === segment);
+  const current = pages.find((i) => i.segment === segment) ?? allItems.find((i) => !!segment && (i.also ?? []).includes(segment));
   return (
     <div className="flex h-dvh flex-col bg-bg text-fg">
       <header className="flex h-12 flex-none items-center gap-2 border-b border-line bg-surface px-2">
@@ -224,7 +243,6 @@ export function Shell() {
           {current?.to === 'sp' ? <div className="truncate text-[11.5px] text-fg-faint">{sp?.name}</div> : <div className="truncate text-[11.5px] text-fg-faint">{t('app.firm')}</div>}
         </div>
         <NotificationBell />
-        <Prefs />
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         <OverLimitBanner sp={sp} />
@@ -233,13 +251,13 @@ export function Shell() {
       <nav className="flex flex-none border-t border-line bg-surface pb-[var(--safe-bottom)]" aria-label={t('nav.menu')}>
         {tabs.map((i) => {
           const Icon = i.icon;
-          const active = segment === i.segment;
+          const active = !!segment && rowSegments(i).includes(segment);
           const cls = cn('flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-fg-faint', active && 'text-accent');
           const inner = (<><Icon className="size-5" /><span>{t(i.short ?? i.label)}</span></>);
           return i.to === 'firm' ? (
             <Link key={i.key} to="/overview" className={cls}>{inner}</Link>
           ) : (
-            <Link key={i.key} to="/sp/$spId/$section" params={{ spId: sp?.id ?? '', section: i.segment }} className={cls}>{inner}</Link>
+            <Link key={i.key} to="/sp/$spId/$section" params={{ spId: sp?.id ?? '', section: i.segment ?? '' }} className={cls}>{inner}</Link>
           );
         })}
         <button type="button" className="flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-fg-faint" onClick={() => setDrawer(true)}>

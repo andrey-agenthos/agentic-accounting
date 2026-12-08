@@ -1,12 +1,12 @@
 import {
   formsDownload, formsList, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid,
-  type FormFile, type FormRow, type ListInput, type ListOutput, type TaxDetail, type TaxRow, type TaxSummary, type TaxSyncOutput,
+  type FormFile, type FormRow, type ListInput, type ListOutput, type TaxDetail, type TaxKind, type TaxRow, type TaxSummary, type TaxSyncOutput,
 } from '@sp/contracts';
 import { api } from './client';
 
 /** Taxes, contributions and forms 1002 / 1007 (business 15, 10). */
 export const listTaxes = (spId: string, input: ListInput): Promise<ListOutput<TaxRow>> => api.call(taxesList, { params: { spId }, body: input });
-export const fetchTaxSummary = (spId: string, year: number): Promise<TaxSummary> => api.call(taxesSummary, { params: { spId }, body: { year } });
+export const fetchTaxSummary = (spId: string, year: number, kind?: TaxKind): Promise<TaxSummary> => api.call(taxesSummary, { params: { spId }, body: { year, ...(kind ? { kind } : {}) } });
 export const fetchTax = (spId: string, id: string): Promise<TaxDetail> => api.call(taxesGet, { params: { spId, id } });
 export const syncTaxes = (spId: string, year: number): Promise<TaxSyncOutput> => api.call(taxesSync, { params: { spId }, body: { year } });
 export const markTaxPaid = (spId: string, tax: Pick<TaxRow, 'id' | 'version'>, paidOn: string, amount?: string): Promise<TaxDetail> =>

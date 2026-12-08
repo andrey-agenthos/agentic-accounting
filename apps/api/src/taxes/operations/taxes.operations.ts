@@ -16,7 +16,7 @@ export class TaxesOperations implements OnModuleInit {
   onModuleInit(): void {
     const r = this.registry;
     r.scoped(taxesList, (ctx, { params, body }) => this.taxes.list(ctx, params.spId, body));
-    r.scoped(taxesSummary, (ctx, { params, body }) => this.taxes.summary(ctx, params.spId, body.year));
+    r.scoped(taxesSummary, (ctx, { params, body }) => this.taxes.summary(ctx, params.spId, body.year, body.kind));
     r.scoped(taxesGet, (ctx, { params }) => this.taxes.get(ctx, params.spId, params.id));
     r.scoped(taxesSync, (ctx, { params, body }) => this.taxes.sync(ctx, params.spId, body.year));
     r.scoped(taxesMarkPaid, (ctx, { params, body }) => this.taxes.markPaid(ctx, params.spId, params.id, body));

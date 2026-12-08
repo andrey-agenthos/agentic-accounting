@@ -2,7 +2,6 @@
 export const baSettings = {
   "nav.account": "Moj nalog",
   "nav.calculators": "Kalkulatori",
-  "nav.firm_settings": "Postavke biroa",
   "errors.READ_ONLY": "Račun je u režimu samo za pregled. Aktivirajte pretplatu da biste nastavili",
   "errors.BANK_ACCOUNT_DUPLICATE": "Ovaj bankovni račun već postoji",
   "errors.PAYMENT_FAILED": "Plaćanje nije uspjelo. Provjerite karticu i pokušajte ponovo",

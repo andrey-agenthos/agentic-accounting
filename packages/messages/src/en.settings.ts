@@ -2,7 +2,6 @@
 export const enSettings = {
   "nav.account": "My account",
   "nav.calculators": "Calculators",
-  "nav.firm_settings": "Firm settings",
   "errors.READ_ONLY": "The account is read-only. Activate the subscription to continue",
   "errors.BANK_ACCOUNT_DUPLICATE": "This bank account already exists",
   "errors.PAYMENT_FAILED": "The payment failed. Check the card and try again",
