@@ -33,7 +33,7 @@ Order of fields:
 - File name: `Faktura-{number}-{customer}.pdf` (sanitized). Proforma: `Predracun-…`.
 
 ## 17.2.4 Templates
-- **2 layouts** (Klasični, Moderni) × accent colour (8 presets + custom hex) + logo (decided Q-IN-06). No backgrounds. The current app's 8 themes and 12 backgrounds are not carried over.
+- **2 layouts** (Klasični, Moderni) × invoice colour (8 presets; a custom hex saved earlier is kept and shown as a ninth swatch, but the UI offers no hex field) + logo (decided Q-IN-06). In settings the layouts are chosen from **thumbnail cards** (a miniature invoice in the chosen colour and logo), never from a name-only list; the colour is described as "the colour of the title, lines and table header". The logo is a square thumbnail tile with a placeholder icon until one is uploaded. The number pattern is a default the SP does not need to touch: the settings show an example of the resulting number next to each pattern. No backgrounds. The current app's 8 themes and 12 backgrounds are not carried over.
 - Template, colour, logo, default language, default notes, footer text and the "valid without stamp" line are **SP settings** (persisted), overridable per invoice (persisted on the invoice).
 - Live preview in settings with a sample invoice.
 

@@ -233,6 +233,7 @@ export const spBankAccountsUpdate = defineOperation({
 // ── SP settings (business 19.3) ─────────────────────────────────────────────────────────────────
 export const INCOME_COLUMN_VALUES = ['services', 'goods', 'products', 'other'] as const;
 export const INVOICE_TEMPLATES = ['classic', 'modern'] as const;
+export type InvoiceTemplate = (typeof INVOICE_TEMPLATES)[number];
 /** Notification types an SP can opt out of (the e-mails the SP receives, business 18). */
 export const SP_EMAIL_TYPES = ['invoice_reminder', 'obligation_due', 'limit_warning', 'statement_parsed', 'weekly_digest'] as const;
 export const AUTO_APPLY_CLASSES = ['INVOICE_PAYMENT', 'BANK_FEE', 'CONTRIBUTION', 'INCOME_TAX', 'SERVICE_FEE'] as const;

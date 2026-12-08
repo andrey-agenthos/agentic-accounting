@@ -95,6 +95,21 @@ export function RadioItem({ className, ...props }: ComponentProps<typeof RadioGr
   );
 }
 
+/** A radio choice drawn as a card around any content (e.g. a template thumbnail); use inside a `RadioGroup`. */
+export function RadioCard({ className, children, ...props }: ComponentProps<typeof RadioGroupPrimitive.Item>) {
+  return (
+    <RadioGroupPrimitive.Item
+      className={cn(
+        'flex flex-col gap-2 rounded-lg border border-line-strong bg-surface p-2.5 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 data-[state=checked]:border-accent data-[state=checked]:bg-accent-soft data-[state=checked]:ring-1 data-[state=checked]:ring-accent',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </RadioGroupPrimitive.Item>
+  );
+}
+
 export type SelectOption = { value: string; label: ReactNode };
 
 export function Select({
