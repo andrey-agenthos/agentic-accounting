@@ -1,7 +1,7 @@
 import {
-  matchingRun, reviewDecide, statementUploadsList, statementsBook, statementsCreate, statementsDelete, statementsGet, statementsList,
+  firmTransactionsList, firmTransactionsSummary, matchingRun, reviewDecide, statementUploadsList, statementsBook, statementsCreate, statementsDelete, statementsGet, statementsList,
   statementsResolveWarning, statementsUploadUrls, transactionsGet, transactionsList,
-  type Decision, type ListInput, type ListOutput, type StatementRow, type TransactionRow, type UploadRow,
+  type Decision, type FirmTransactionRow, type FirmTransactionsSummary, type ListInput, type ListOutput, type StatementRow, type TransactionRow, type UploadRow,
 } from '@sp/contracts';
 import { ApiError } from '@sp/api-client';
 import { api } from './client';
@@ -12,6 +12,9 @@ export const listTransactions = (spId: string, input: ListInput): Promise<ListOu
 export const fetchTransaction = (spId: string, id: string) => api.call(transactionsGet, { params: { spId, id } });
 export const decideTransaction = (spId: string, id: string, decision: Decision) =>
   api.call(reviewDecide, { params: { spId, id }, body: decision });
+/** Firm-wide: every SP's lines with their work-queue state, and what blocks the monthly send (business 12.5.5). */
+export const listFirmTransactions = (input: ListInput): Promise<ListOutput<FirmTransactionRow>> => api.call(firmTransactionsList, { body: input });
+export const fetchFirmTransactionsSummary = (): Promise<FirmTransactionsSummary> => api.call(firmTransactionsSummary, {});
 export const runMatching = (spId: string) => api.call(matchingRun, { params: { spId } });
 
 export const listStatements = (spId: string, input: ListInput): Promise<ListOutput<StatementRow>> =>

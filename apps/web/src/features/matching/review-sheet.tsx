@@ -5,7 +5,7 @@ import { useT } from '@sp/messages/react';
 import { Button, Checkbox, Code, Combobox, DateText, Field, Input, Money, Percent, Select, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, EyeOff, Undo2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { decideTransaction, fetchTransaction, listCustomers, listInvoices } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from './credit-note-picker';
@@ -53,7 +53,11 @@ export function SuggestionCard({ s, index, onAccept, disabled }: { s: Suggestion
 }
 
 /** The review item: one-click answers first, any other answer below (business 12.5.2). */
-export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: string | undefined; onClose: () => void; onNext?: () => void }) {
+export function ReviewSheet({ spId, id, onClose, onNext, context }: {
+  spId: string; id: string | undefined; onClose: () => void; onNext?: () => void;
+  /** Shown above the line: whose line it is and shortcuts to fix it elsewhere (the firm-wide transactions screen). */
+  context?: (line: TransactionDetail) => ReactNode;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const can = useCan();
@@ -80,6 +84,8 @@ export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: s
     mutationFn: (d: Parameters<typeof decideTransaction>[2]) => decideTransaction(spId, id!, d),
     onSuccess: (row: TransactionDetail, d) => {
       void qc.invalidateQueries({ queryKey: ['sp', spId] });
+      // Firm screens (overview, send run, firm-wide transactions) count open lines too.
+      void qc.invalidateQueries({ queryKey: ['firm'] });
       reset();
       if (d.action === 'UNDO') { toast.success(t('review.undone')); qc.setQueryData(['sp', spId, 'line', id], row); return; }
       toast.success(t('review.undo_toast'));
@@ -128,6 +134,7 @@ export function ReviewSheet({ spId, id, onClose, onNext }: { spId: string; id: s
           ) : undefined
         }
       >
+        {context ? context(line) : null}
         <DetailSection>
           <div className="flex items-end justify-between gap-3">
             <div className="text-[28px] font-semibold leading-none tracking-tight"><Money amount={line.amount} currency={line.currency} tone="auto" /></div>

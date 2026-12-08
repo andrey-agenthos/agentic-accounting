@@ -197,6 +197,41 @@ export const TRANSACTION_LIST_FIELDS = {
   ask_sp: { type: 'boolean', filterable: true },
 } as const satisfies Record<string, ListFieldSpec>;
 
+/**
+ * Where a line stands for the firm's work queue (business 12.5.5): open lines block the monthly send.
+ * NEEDS_REVIEW: waits for the accountant; WAITING_SP: forwarded to the entrepreneur ("Pitaj preduzetnika");
+ * MATCHED: decided (auto, confirmed, manual); PENDING: not yet run through matching; IGNORED: ignored or an overlap.
+ */
+export const LINE_QUEUES = ['NEEDS_REVIEW', 'WAITING_SP', 'PENDING', 'MATCHED', 'IGNORED'] as const;
+export type LineQueue = (typeof LINE_QUEUES)[number];
+
+/** A line of the firm-wide bank transactions screen: the SP's line plus whose it is. */
+export const FirmTransactionRowSchema = TransactionRowSchema.extend({
+  sp_id: IdSchema,
+  sp_name: z.string(),
+  queue: z.enum(LINE_QUEUES),
+});
+export type FirmTransactionRow = z.infer<typeof FirmTransactionRowSchema>;
+
+export const FIRM_TRANSACTION_LIST_FIELDS = {
+  ...TRANSACTION_LIST_FIELDS,
+  sp_id: { type: 'enum', filterable: true },
+  sp_name: { type: 'text', sortable: true, filterable: true },
+  queue: { type: 'enum', sortable: true, filterable: true },
+  /** Filter only: the line is open (needs review or waits for the entrepreneur), so the SP's month cannot be sent. */
+  blocks_send: { type: 'boolean', filterable: true },
+} as const satisfies Record<string, ListFieldSpec>;
+
+/** What blocks the monthly send, across the SPs the member works (business 6.2, 12.5): the strip above the list. */
+export const FirmTransactionsSummarySchema = z.object({
+  needs_review: z.number().int(),
+  waiting_sp: z.number().int(),
+  /** SPs with at least one open line: their month cannot be sent unless the firm allows an open month. */
+  blocked_sps: z.number().int(),
+  by_type: z.array(z.object({ review_type: z.enum(REVIEW_TYPES).nullable(), count: z.number().int() })),
+});
+export type FirmTransactionsSummary = z.infer<typeof FirmTransactionsSummarySchema>;
+
 const TransactionParamsSchema = SpParamsSchema.extend({ id: IdSchema });
 
 /** One human answer to a review item (business 12.5.2). `remember` teaches an SP-scope rule (12.4.3). */
@@ -264,6 +299,15 @@ export const transactionsList = defineOperation({
 export const transactionsGet = defineOperation({
   name: 'transactions.get', method: 'GET', path: '/sp/:spId/transactions/:id', scope: 'sp', permission: 'statements:read',
   params: TransactionParamsSchema, output: TransactionDetailSchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
+});
+/** Every line of every SP the member works (an ACCOUNTANT: assigned SPs only), with the work-queue state (business 12.5.5). */
+export const firmTransactionsList = defineOperation({
+  name: 'firm_transactions.list', method: 'POST', path: '/firm/transactions/query', scope: 'firm', permission: 'review:read',
+  body: ListInputSchema, output: listOutputSchema(FirmTransactionRowSchema), read: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], mcp: { expose: true },
+});
+export const firmTransactionsSummary = defineOperation({
+  name: 'firm_transactions.summary', method: 'GET', path: '/firm/transactions/summary', scope: 'firm', permission: 'review:read',
+  output: FirmTransactionsSummarySchema, read: true, errors: ['FORBIDDEN'], mcp: { expose: true },
 });
 /** The review queue: accountants only (business 12.5.1, Q-T-01). The SP user's own questions are `review.mine`. */
 export const reviewList = defineOperation({

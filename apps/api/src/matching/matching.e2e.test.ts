@@ -329,3 +329,48 @@ describe('the AI layer (AC-12.4.4, AC-12.4.5)', () => {
     ai.reset();
   });
 });
+
+describe('firm-wide bank transactions (business 12.5.5)', () => {
+  const firmLines = async (c: typeof owner, filter?: unknown) =>
+    (await c.call('POST', '/firm/transactions/query', { first: 200, include_total: true, ...(filter ? { filter } : {}) })).body;
+
+  it('lists every line of the firm with its SP and work-queue state; the open queues match the SP review queue', async () => {
+    const all = await firmLines(owner);
+    expect(all.items.length).toBeGreaterThan(0);
+    expect(all.items.every((l: any) => l.sp_id === spA1 && l.sp_name === 'SP A1')).toBe(true);
+    const review = (await accountant.call('POST', `/sp/${spA1}/review/query`, { first: 200 })).body.items as any[];
+    const open = await firmLines(owner, { and: [{ queue: { in: ['NEEDS_REVIEW', 'WAITING_SP'] } }] });
+    expect((await firmLines(owner, { and: [{ blocks_send: { eq: true } }] })).items.map((l: any) => l.id).sort()).toEqual(open.items.map((l: any) => l.id).sort());
+    expect(open.items.map((l: any) => l.id).sort()).toEqual(review.map((l) => l.id).sort());
+    for (const l of open.items) expect(l.queue).toBe(l.ask_sp ? 'WAITING_SP' : 'NEEDS_REVIEW');
+    // Every open line says what it needs, even when the engine found no candidate at all.
+    for (const l of open.items) expect(l.review_type ?? (l.direction === 'IN' ? 'IN_UNKNOWN' : 'OUT_CATEGORY')).toBe(l.review_type);
+    const noInvoice = await firmLines(owner, { and: [{ review_type: { in: ['IN_UNKNOWN'] } }] });
+    expect(noInvoice.items.every((l: any) => l.direction === 'IN')).toBe(true);
+    const matched = all.items.filter((l: any) => ['AUTO', 'CONFIRMED', 'MANUAL'].includes(l.resolution));
+    expect(matched.every((l: any) => l.queue === 'MATCHED')).toBe(true);
+    // Filter by SP and search by its name.
+    expect((await firmLines(owner, { and: [{ sp_id: { in: [spA2] } }] })).items).toHaveLength(0);
+    expect((await owner.call('POST', '/firm/transactions/query', { first: 5, q: 'sp a1' })).body.items.length).toBeGreaterThan(0);
+  });
+
+  it('the summary counts what blocks the send, by type, and agrees with the overview', async () => {
+    const s = (await owner.call('GET', '/firm/transactions/summary')).body;
+    const review = (await accountant.call('POST', `/sp/${spA1}/review/query`, { first: 200 })).body.items as any[];
+    expect(s.needs_review + s.waiting_sp).toBe(review.length);
+    expect(s.waiting_sp).toBe(review.filter((l) => l.ask_sp).length);
+    expect(s.by_type.reduce((a: number, x: any) => a + x.count, 0)).toBe(review.length);
+    expect(s.blocked_sps).toBe(review.length > 0 ? 1 : 0);
+    const ov = (await owner.call('POST', '/firm/overview/query', { first: 10, month: '2026-09' })).body.items as any[];
+    expect(ov.find((r) => r.id === spA1)?.review_count).toBe(review.length);
+  });
+
+  it('an accountant sees assigned SPs only; another firm sees nothing; an SP user is refused', async () => {
+    expect((await firmLines(accountant)).items.length).toBe((await firmLines(owner)).items.length);
+    await h.t.db.runCrossFirm('test: unassign', (tx) => tx.execute(sql`DELETE FROM sp_assignment WHERE sp_id = ${spA1}`));
+    expect((await firmLines(accountant)).items).toHaveLength(0);
+    expect((await accountant.call('GET', '/firm/transactions/summary')).body).toMatchObject({ needs_review: 0, waiting_sp: 0, blocked_sps: 0 });
+    expect((await firmLines(other)).items).toHaveLength(0);
+    expect((await spUser.call('POST', '/firm/transactions/query', { first: 10 })).status).toBe(403);
+  });
+});

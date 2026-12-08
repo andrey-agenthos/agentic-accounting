@@ -24,6 +24,8 @@ export type NavItem = NavBase & { icon: LucideIcon; segment?: string; also?: rea
 
 export const FIRM_NAV: NavItem[] = [
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['email-run'] },
+  // Every SP's bank lines in one list, open ones first: what keeps a month from being sent (business 12.5.5).
+  { key: 'bank-transactions', label: 'nav.bank_transactions', short: 'nav.bank_transactions_short', icon: Landmark, to: 'firm', segment: 'bank-transactions' },
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs' },
   { key: 'firm-calculators', label: 'nav.calculators', icon: Calculator, to: 'firm', segment: 'calculators' },
   // One row: the firm settings (firm, bank accounts, subscription, team, credits, advanced) have their own menu at /settings.

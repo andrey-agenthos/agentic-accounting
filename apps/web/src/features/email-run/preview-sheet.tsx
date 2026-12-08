@@ -5,7 +5,9 @@ import { useT } from '@sp/messages/react';
 import { Button, Money, Sheet, SheetContent, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchEmailPreview, fetchOverviewRow, startEmailRun } from '@/api';
+import { Link } from '@tanstack/react-router';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { openLinesSearch } from '../firm-transactions/definition';
 import { errorText } from '@/shared/error-text';
 
 /** What the entrepreneur would receive, with a send / resend action for this one entrepreneur. */
@@ -38,7 +40,14 @@ export function PreviewSheet({ id, month, onClose }: { id: string | undefined; m
                 {r.readiness === 'ALREADY_SENT' ? t('email_run.resend') : t('email_run.send_one')}
               </Button>
             ) : (
-              <p className="flex-1 text-[13px] text-fg-muted">{t('email_run.not_ready_hint', { reason: t(`readiness.${r.readiness}`) })}</p>
+              <>
+                <p className="flex-1 text-[13px] text-fg-muted">{t('email_run.not_ready_hint', { reason: t(`readiness.${r.readiness}`) })}</p>
+                {r.readiness === 'OPEN_QUESTIONS' ? (
+                  <Button asChild variant="secondary" className="flex-none">
+                    <Link to="/bank-transactions" search={openLinesSearch(r.id)}>{t('email_run.resolve_open')}</Link>
+                  </Button>
+                ) : null}
+              </>
             )
           }
         >

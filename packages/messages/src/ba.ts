@@ -3,6 +3,7 @@ import { baSecurity } from './ba.security';
 import { baInvoices2 } from './ba.invoices2';
 import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
+import { baTransactions } from './ba.transactions';
 /* generated from the prototype key table; edit freely */
 import { baSettings } from './ba.settings';
 
@@ -1112,4 +1113,5 @@ export const ba = {
   ...baObligations,
   ...baOverLimit,
   ...baSecurity,
+  ...baTransactions,
 } as const;

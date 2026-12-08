@@ -11,6 +11,7 @@ import { fetchObligations, fetchOverviewRow, markObligationPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { LimitBar } from './limit-bar';
+import { openLinesSearch } from '../firm-transactions/definition';
 import { errorText } from '@/shared/error-text';
 
 const STATE_TONE: Record<string, StatusTone> = { ready: 'success', review: 'warning', missing_statement: 'danger', emailed: 'sent' };
@@ -80,7 +81,14 @@ export function OverviewDetailSheet({ id, month, onClose }: { id: string | undef
               </div>
               <StatusBadge tone={STATE_TONE[r.state] ?? 'neutral'}>{t(`overview_state.${r.state}`)}</StatusBadge>
             </div>
-            {r.review_count > 0 ? <p className="mt-2 text-[13px] text-st-warning">{t('overview.detail_review', { count: r.review_count })}</p> : null}
+            {r.review_count > 0 ? (
+              <div className="mt-2 flex items-center justify-between gap-3 text-[13px]">
+                <span className="text-st-warning">{t('overview.detail_review', { count: r.review_count })}</span>
+                <Link to="/bank-transactions" search={openLinesSearch(r.id)} className="flex flex-none items-center gap-1 font-medium text-fg-muted hover:text-fg">
+                  {t('overview.detail_resolve')}<ArrowRight className="size-3.5" />
+                </Link>
+              </div>
+            ) : null}
             {r.changed_after_send ? <p className="mt-2 text-[13px] text-st-warning">{t('overview.changed_after_send')}</p> : null}
           </DetailSection>
           <DetailSection title={t('overview.detail_breakdown')}>

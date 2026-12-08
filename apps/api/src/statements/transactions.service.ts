@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError, can, type ListInput, type ListOutput, type TransactionDetail, type TransactionRow } from '@sp/contracts';
+import {
+  AppError, can, type FirmTransactionRow, type FirmTransactionsSummary, type ListInput, type ListOutput, type TransactionDetail, type TransactionRow,
+} from '@sp/contracts';
 import type { ScopedContext } from '../platform/operations';
 import { StatementsRepository, toTransactionDetail } from './statements.repository';
 
@@ -10,6 +12,19 @@ export class TransactionsService {
 
   list(ctx: ScopedContext, spId: string, input: ListInput): Promise<ListOutput<TransactionRow>> {
     return this.repo.listTransactions(ctx.tx, spId, input);
+  }
+
+  /** Firm-wide lines (business 12.5.5): an ACCOUNTANT sees the SPs assigned to them, like the monthly overview. */
+  listFirm(ctx: ScopedContext, input: ListInput): Promise<ListOutput<FirmTransactionRow>> {
+    return this.repo.listFirmTransactions(ctx.tx, this.assignedTo(ctx), input);
+  }
+
+  firmSummary(ctx: ScopedContext): Promise<FirmTransactionsSummary> {
+    return this.repo.firmTransactionsSummary(ctx.tx, this.assignedTo(ctx));
+  }
+
+  private assignedTo(ctx: ScopedContext): string | undefined {
+    return ctx.role === 'ACCOUNTANT' ? ctx.user.id : undefined;
   }
 
   /** Evidence and ranked suggestions are accountant data, except for a question forwarded to the SP user (business 12.5.1). */

@@ -3,7 +3,7 @@ import {
   and, asc, desc, eq, inArray, ne, queryList, schema, sql, type FieldDef, type ListSpec, type SQL, type Tx,
 } from '@sp/db';
 import type {
-  ListInput, ListOutput, Resolution, StatementRow, StatementWarning, Suggestion, TransactionDetail, TransactionRow, UploadRow,
+  FirmTransactionRow, FirmTransactionsSummary, LineQueue, ListInput, ListOutput, Resolution, StatementRow, StatementWarning, Suggestion, TransactionDetail, TransactionRow, UploadRow,
 } from '@sp/contracts';
 import { addMoney, subMoney } from '@sp/domain';
 
@@ -123,6 +123,53 @@ export function toTransactionDetail(r: Raw, withAdvice: boolean): TransactionDet
   };
 }
 
+/* ---------------- firm-wide lines (business 12.5.5) ---------------- */
+
+/** One formula for the work-queue state, shared by the list, its filter and the summary. */
+const QUEUE_EXPR = sql.raw(`CASE
+  WHEN statement_line.resolution IN ('REVIEW','REVIEW_NO_SUGGESTION') AND statement_line.ask_sp THEN 'WAITING_SP'
+  WHEN statement_line.resolution IN ('REVIEW','REVIEW_NO_SUGGESTION') THEN 'NEEDS_REVIEW'
+  WHEN statement_line.resolution = 'PENDING' THEN 'PENDING'
+  WHEN statement_line.resolution IN ('IGNORED','SKIPPED_OVERLAP') THEN 'IGNORED'
+  ELSE 'MATCHED' END`);
+
+/**
+ * An open line the engine found nothing for carries no review type; the question it asks is still clear from the
+ * direction (an inflow without an invoice, an outflow without a category), the same fallback as a stale proposal.
+ */
+const REVIEW_TYPE_EXPR = sql.raw(`coalesce(statement_line.review_type, CASE
+  WHEN statement_line.resolution NOT IN ('REVIEW','REVIEW_NO_SUGGESTION') THEN NULL
+  WHEN statement_line.direction = 'IN' THEN 'IN_UNKNOWN' ELSE 'OUT_CATEGORY' END)`);
+
+export const FIRM_TRANSACTION_LIST: ListSpec = {
+  ...TRANSACTION_LIST,
+  searchExpr: sql`f_unaccent(lower(sp.name || ' ' || ${ln.counterpartyName} || ' ' || ${ln.description} || ' ' || coalesce(${ln.reference}, '')))`,
+  fields: {
+    ...TRANSACTION_LIST.fields,
+    sp_id: f({ type: 'enum', pgType: 'text', expr: sql`${ln.spId}::text` }),
+    sp_name: f({ type: 'text', pgType: 'text', expr: sql`sp.name`, sortExpr: sql`lower(sp.name) COLLATE sp_text`, sortable: true }),
+    review_type: f({ type: 'enum', pgType: 'text', expr: REVIEW_TYPE_EXPR, sortExpr: REVIEW_TYPE_EXPR, sortable: true }),
+    queue: f({ type: 'enum', pgType: 'text', expr: QUEUE_EXPR, sortExpr: QUEUE_EXPR, sortable: true }),
+    blocks_send: f({ type: 'boolean', pgType: 'boolean', expr: sql`${ln.resolution} IN ('REVIEW','REVIEW_NO_SUGGESTION')` }),
+  },
+};
+const FIRM_TRANSACTION_COLUMNS = sql`${TRANSACTION_COLUMNS}, statement_line.sp_id, sp.name AS sp_name, ${QUEUE_EXPR} AS queue, ${REVIEW_TYPE_EXPR} AS firm_review_type`;
+const FIRM_TRANSACTION_FROM = sql`${TRANSACTION_FROM} JOIN sp ON sp.id = statement_line.sp_id`;
+
+/** Which SPs a member sees firm-wide: the overview's rule (active and paused SPs; an ACCOUNTANT only assigned ones). */
+function firmLineScope(assignedTo: string | undefined): SQL {
+  const where: SQL[] = [sql`statement.status <> 'DELETED'`, sql`sp.status IN ('ACTIVE','PAUSED')`];
+  if (assignedTo) where.push(sql`sp.id IN (SELECT sp_id FROM sp_assignment WHERE user_id = ${assignedTo})`);
+  return sql.join(where, sql` AND `);
+}
+
+export function toFirmTransactionRow(r: Raw): FirmTransactionRow {
+  return {
+    ...toTransactionRow(r), review_type: (r['firm_review_type'] ?? null) as FirmTransactionRow['review_type'],
+    sp_id: String(r['sp_id']), sp_name: String(r['sp_name']), queue: r['queue'] as LineQueue,
+  };
+}
+
 export type UploadInsert = { id: string; fileName: string; storageKey: string; sizeBytes: number };
 export type LineInsert = typeof ln.$inferInsert;
 export type LineRow = typeof ln.$inferSelect;
@@ -219,6 +266,28 @@ export class StatementsRepository {
     return queryList(tx, TRANSACTION_LIST, input, {
       select: TRANSACTION_COLUMNS, from: TRANSACTION_FROM, where: sql.join(where, sql` AND `), mapRow: toTransactionRow,
     });
+  }
+  listFirmTransactions(tx: Tx, assignedTo: string | undefined, input: ListInput): Promise<ListOutput<FirmTransactionRow>> {
+    return queryList(tx, FIRM_TRANSACTION_LIST, input, {
+      select: FIRM_TRANSACTION_COLUMNS, from: FIRM_TRANSACTION_FROM, where: firmLineScope(assignedTo), mapRow: toFirmTransactionRow,
+    });
+  }
+  async firmTransactionsSummary(tx: Tx, assignedTo: string | undefined): Promise<FirmTransactionsSummary> {
+    const r = await tx.execute(sql`
+      SELECT ${REVIEW_TYPE_EXPR} AS review_type, count(*)::int AS n,
+        count(*) FILTER (WHERE statement_line.ask_sp)::int AS asked,
+        array_agg(DISTINCT statement_line.sp_id::text) AS sps
+      ${FIRM_TRANSACTION_FROM}
+      WHERE ${firmLineScope(assignedTo)} AND statement_line.resolution IN ('REVIEW','REVIEW_NO_SUGGESTION')
+      GROUP BY 1`);
+    const rows = r.rows as { review_type: FirmTransactionsSummary['by_type'][number]['review_type']; n: number; asked: number; sps: string[] }[];
+    const sps = new Set(rows.flatMap((x) => x.sps));
+    const total = rows.reduce((a, x) => a + x.n, 0);
+    const asked = rows.reduce((a, x) => a + x.asked, 0);
+    return {
+      needs_review: total - asked, waiting_sp: asked, blocked_sps: sps.size,
+      by_type: rows.map((x) => ({ review_type: x.review_type, count: x.n })).sort((a, b) => b.count - a.count),
+    };
   }
   async findTransactionRaw(tx: Tx, spId: string, id: string): Promise<Raw | undefined> {
     const r = await tx.execute(sql`SELECT ${TRANSACTION_COLUMNS} ${TRANSACTION_FROM} WHERE statement_line.id = ${id} AND statement_line.sp_id = ${spId} AND statement.status <> 'DELETED'`);
