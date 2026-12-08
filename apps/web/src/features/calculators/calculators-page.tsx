@@ -1,181 +1,302 @@
 import { CONTRIBUTION_ACTIVITIES, type CalculateInput, type CalculateOutput } from '@sp/contracts';
+import { currencyLabel, formatMonth } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
-import { useT } from '@sp/messages/react';
-import { Button, Field, Figure, Input, Money, Percent, Select, cn } from '@sp/ui';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useI18n } from '@sp/messages/react';
+import {
+  CalculatorLayout, CalculatorShareBar, CalculatorTabsList, Field, MoneyInput, Money, Percent, ResultEmpty, ResultHeadline, ResultRows,
+  Select, Tabs, TabsContent, cn,
+} from '@sp/ui';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Gauge, Layers, PiggyBank, Receipt } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { calculate, fetchCalculatorConfig, fetchCalculatorContext } from '@/api';
-import { DetailRow } from '../shared/detail';
-import { Card, TabbedPage, useErrorToast } from '../settings/common';
+import { errorText } from '@/shared/error-text';
 
 type Kind = CalculateInput['kind'];
 type Result<K extends Kind> = Extract<CalculateOutput, { kind: K }>;
-type Ctx = { activity: (typeof CONTRIBUTION_ACTIVITIES)[number]; year: number; collected: string };
+type Activity = (typeof CONTRIBUTION_ACTIVITIES)[number];
 
-const normalize = (v: string) => v.trim().replace(',', '.');
-
-/** Progress toward the annual limit; amber above 75 %, red above 90 %. */
-function ShareBar({ share }: { share: string }) {
-  const pct = Math.round(Number(share) * 100);
-  const tone = pct >= 90 ? 'bg-st-danger' : pct >= 75 ? 'bg-st-warning' : 'bg-accent';
-  return (
-    <div className="flex w-full items-center gap-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-hover"><div className={cn('h-full rounded-full', tone)} style={{ width: `${Math.min(100, pct)}%` }} /></div>
-      <Figure className="w-12 text-right text-[12.5px]">{pct}%</Figure>
-    </div>
-  );
-}
-
-function useCalc<K extends Kind>() {
-  const onError = useErrorToast();
-  const [result, setResult] = useState<CalculateOutput | null>(null);
-  const run = useMutation({ mutationFn: (input: CalculateInput) => calculate(input), onSuccess: setResult, onError });
-  return { run: (input: CalculateInput) => run.mutate(input), pending: run.isPending, result: result as Result<K> | null };
-}
-
+const CURRENCY = currencyLabel('BAM');
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-function LimitTab({ ctx }: { ctx: Ctx }) {
-  const t = useT();
-  const [collected, setCollected] = useState(ctx.collected);
-  const [planned, setPlanned] = useState('');
-  const { run, pending, result } = useCalc<'limit'>();
+/**
+ * "48.320,50", "48 320,50" and "48320.50" all mean the same amount. Returns the contract's decimal
+ * string, '' for an empty field and null when the text is not an amount.
+ */
+function parseAmount(raw: string): string | null {
+  let v = raw.replace(/[\s ]/g, '');
+  if (!v) return '';
+  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, '');
+  return /^\d{1,12}(\.\d{1,2})?$/.test(v) ? v : null;
+}
+
+/** Debounces a string; callers serialize their input so a new object with the same values is not a change. */
+function useDebounced(value: string, ms = 250): string {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return v;
+}
+
+/** Recalculates as the inputs change (debounced); keeps the previous result on screen while the next one loads. */
+function useLiveCalc<K extends Kind>(input: Extract<CalculateInput, { kind: K }> | null) {
+  const key = input ? JSON.stringify(input) : '';
+  const debounced = useDebounced(key);
+  const q = useQuery({
+    queryKey: ['calculators', 'calculate', debounced],
+    queryFn: () => calculate(JSON.parse(debounced) as CalculateInput),
+    enabled: !!debounced,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  });
+  return { result: (input ? q.data : undefined) as Result<K> | undefined, busy: !!input && (q.isFetching || key !== debounced), error: q.error };
+}
+
+function AmountField({ label, hint, optional, value, onChange }: { label: string; hint?: string; optional?: boolean; value: string; onChange: (v: string) => void }) {
+  const { t } = useI18n();
+  const invalid = parseAmount(value) === null;
   return (
-    <Card title={t('calculators.limit_title')} hint={t('calculators.limit_hint')}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('calculators.collected')}><Input inputMode="decimal" value={collected} onChange={(e) => setCollected(e.target.value)} /></Field>
-        <Field label={t('calculators.planned')}><Input inputMode="decimal" value={planned} onChange={(e) => setPlanned(e.target.value)} /></Field>
-      </div>
-      <div><Button variant="primary" disabled={pending || !collected} onClick={() => run({ kind: 'limit', collected: normalize(collected), ...(planned ? { planned: normalize(planned) } : {}) })}>{t('calculators.calculate')}</Button></div>
-      {result ? (
-        <div className="flex flex-col gap-3">
-          <ShareBar share={result.used_share} />
-          {result.over_limit ? <p className="text-[13.5px] text-st-danger">{t('calculators.over_limit')}</p> : result.warn ? <p className="text-[13.5px] text-st-warning">{t('calculators.near_limit')}</p> : null}
-          <dl>
-            <DetailRow label={t('calculators.limit')}><Money amount={result.limit} /></DetailRow>
-            <DetailRow label={t('calculators.remaining')}><Money amount={result.remaining} /></DetailRow>
-            <DetailRow label={t('calculators.tax_now')}>{result.tax_now ? <Money amount={result.tax_now} /> : t('calculators.tax_na')}</DetailRow>
-            {result.after ? (
-              <>
-                <DetailRow label={t('calculators.after_total')}><Money amount={result.after.total} /></DetailRow>
-                <DetailRow label={t('calculators.after_tax')}>{result.after.tax ? <Money amount={result.after.tax} /> : t('calculators.tax_na')}</DetailRow>
-                <DetailRow label={t('calculators.extra_tax')}>{result.after.extra_tax ? <Money amount={result.after.extra_tax} /> : t('calculators.tax_na')}</DetailRow>
-              </>
-            ) : null}
-          </dl>
-        </div>
-      ) : null}
-    </Card>
+    <Field
+      label={optional ? <>{label} <span className="font-normal text-fg-faint">({t('calculators.optional')})</span></> : label}
+      hint={hint}
+      error={invalid ? t('calculators.invalid_amount') : undefined}
+    >
+      <MoneyInput suffix={CURRENCY} placeholder="0,00" value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid || undefined} />
+    </Field>
   );
 }
 
-function ActivityField({ value, onChange }: { value: Ctx['activity']; onChange: (v: Ctx['activity']) => void }) {
-  const t = useT();
+function ActivityField({ value, onChange }: { value: Activity; onChange: (v: Activity) => void }) {
+  const { t } = useI18n();
   return (
     <Field label={t('calculators.activity')}>
-      <Select value={value} onValueChange={(v) => onChange(v as Ctx['activity'])} options={CONTRIBUTION_ACTIVITIES.map((a) => ({ value: a, label: t(`calculators.activity.${a}` as MessageKey) }))} />
+      <Select value={value} onValueChange={(v) => onChange(v as Activity)} options={CONTRIBUTION_ACTIVITIES.map((a) => ({ value: a, label: t(`calculators.activity.${a}` as MessageKey) }))} />
     </Field>
   );
 }
 
 function YearField({ value, years, onChange }: { value: number; years: number[]; onChange: (v: number) => void }) {
-  const t = useT();
+  const { t } = useI18n();
   return <Field label={t('calculators.year')}><Select value={String(value)} onValueChange={(v) => onChange(Number(v))} options={years.map((y) => ({ value: String(y), label: String(y) }))} /></Field>;
 }
 
-function ContributionsTab({ ctx, years }: { ctx: Ctx; years: number[] }) {
-  const t = useT();
-  const [activity, setActivity] = useState(ctx.activity);
-  const [year, setYear] = useState(ctx.year);
-  const [months, setMonths] = useState(12);
-  const { run, pending, result } = useCalc<'contributions'>();
+/** The panel body: the result, the API error, or what to enter first. */
+function Panel<T>({ result, error, empty, children }: { result: T | undefined; error: unknown; empty: ReactNode; children: (r: T) => ReactNode }) {
+  const { t } = useI18n();
+  if (error) return <ResultEmpty>{errorText(t, error)}</ResultEmpty>;
+  if (!result) return <ResultEmpty>{empty}</ResultEmpty>;
+  return <div className="flex flex-col gap-6">{children(result)}</div>;
+}
+
+const big = (amount: string) => <Money amount={amount} className="[&>span]:text-[0.4em]" />;
+const orNa = (amount: string | null, na: string) => (amount ? <Money amount={amount} /> : na);
+
+type Shared = {
+  income: string; setIncome: (v: string) => void;
+  activity: Activity; setActivity: (v: Activity) => void;
+  year: number; setYear: (v: number) => void;
+  years: number[];
+};
+
+function LimitTab({ s }: { s: Shared }) {
+  const { t } = useI18n();
+  const [planned, setPlanned] = useState('');
+  const collected = parseAmount(s.income);
+  const extra = parseAmount(planned);
+  const input = collected && extra !== null ? { kind: 'limit' as const, collected, ...(extra ? { planned: extra } : {}) } : null;
+  const { result, busy, error } = useLiveCalc<'limit'>(input);
+  const na = t('calculators.tax_na');
   return (
-    <Card title={t('calculators.contributions_title')} hint={t('calculators.contributions_hint')}>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <ActivityField value={activity} onChange={setActivity} />
-        <YearField value={year} years={years} onChange={setYear} />
-        <Field label={t('calculators.months')}><Select value={String(months)} onValueChange={(v) => setMonths(Number(v))} options={MONTHS.map((m) => ({ value: String(m), label: String(m) }))} /></Field>
-      </div>
-      <div><Button variant="primary" disabled={pending} onClick={() => run({ kind: 'contributions', activity, year, months })}>{t('calculators.calculate')}</Button></div>
-      {result ? (
-        <dl>
-          <DetailRow label={t('calculators.salary', { year: result.reference_year })}><Money amount={result.salary} /></DetailRow>
-          <DetailRow label={t('calculators.base')}><Money amount={result.base} /></DetailRow>
-          {result.lines.map((l) => <DetailRow key={l.code} label={t(`calculators.line.${l.code}` as MessageKey)}><Money amount={l.amount} /></DetailRow>)}
-          <DetailRow label={t('calculators.monthly_total')}><Money amount={result.monthly_total} /></DetailRow>
-          <DetailRow label={t('calculators.total_months', { months: result.months })}><Money amount={result.total} className="font-semibold" /></DetailRow>
-        </dl>
-      ) : null}
-    </Card>
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <AmountField label={t('calculators.collected')} hint={t('calculators.collected_hint')} value={s.income} onChange={s.setIncome} />
+        <AmountField label={t('calculators.planned')} hint={t('calculators.planned_hint')} optional value={planned} onChange={setPlanned} />
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_income')}>
+          {(r) => <>
+            <div className="flex flex-col gap-3">
+              <ResultHeadline label={t('calculators.limit_used')} value={<Percent value={Number(r.used_share) * 100} />} />
+              <CalculatorShareBar share={Number(r.used_share)} />
+              {r.over_limit ? <p className="text-[13.5px] text-st-danger">{t('calculators.over_limit')}</p> : r.warn ? <p className="text-[13.5px] text-st-warning">{t('calculators.near_limit')}</p> : null}
+            </div>
+            <ResultRows rows={[
+              { key: 'tax', label: t('calculators.tax_now'), value: orNa(r.tax_now, na), emphasis: true },
+              { key: 'limit', label: t('calculators.limit'), value: <Money amount={r.limit} /> },
+              { key: 'remaining', label: t('calculators.remaining'), value: <Money amount={r.remaining} /> },
+            ]} />
+            {r.after ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-[12px] font-semibold uppercase tracking-wide text-fg-faint">{t('calculators.after_planned')}</p>
+                <ResultRows rows={[
+                  { key: 'total', label: t('calculators.after_total'), value: <Money amount={r.after.total} /> },
+                  { key: 'tax', label: t('calculators.after_tax'), value: orNa(r.after.tax, na) },
+                  { key: 'extra', label: t('calculators.extra_tax'), value: orNa(r.after.extra_tax, na), emphasis: true },
+                  { key: 'remaining', label: t('calculators.remaining'), value: <Money amount={r.after.remaining} /> },
+                ]} />
+              </div>
+            ) : null}
+          </>}
+        </Panel>
+      }
+    />
   );
 }
 
-function NetTab({ ctx, years }: { ctx: Ctx; years: number[] }) {
-  const t = useT();
-  const [income, setIncome] = useState(ctx.collected);
+function ContributionsTab({ s }: { s: Shared }) {
+  const { t } = useI18n();
+  const [months, setMonths] = useState(12);
+  const { result, busy, error } = useLiveCalc<'contributions'>({ kind: 'contributions', activity: s.activity, year: s.year, months });
+  return (
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <ActivityField value={s.activity} onChange={s.setActivity} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <YearField value={s.year} years={s.years} onChange={s.setYear} />
+          <Field label={t('calculators.months')}><Select value={String(months)} onValueChange={(v) => setMonths(Number(v))} options={MONTHS.map((m) => ({ value: String(m), label: String(m) }))} /></Field>
+        </div>
+        {result ? <p className="text-[12.5px] text-fg-muted">{t('calculators.base_note', { year: result.reference_year })}</p> : null}
+      </>}
+      result={
+        <Panel result={result} error={error} empty={null}>
+          {(r) => <>
+            <ResultHeadline label={t('calculators.monthly_total')} value={big(r.monthly_total)} />
+            <ResultRows rows={[
+              { key: 'salary', label: t('calculators.salary', { year: r.reference_year }), value: <Money amount={r.salary} /> },
+              { key: 'base', label: t('calculators.base'), value: <Money amount={r.base} /> },
+              ...r.lines.map((l) => ({
+                key: l.code,
+                label: <>{t(`calculators.line.${l.code}` as MessageKey)} <Percent className="text-fg-faint" value={Number(l.rate) * 100} decimals={1} /></>,
+                value: <Money amount={l.amount} />,
+              })),
+              { key: 'total', label: t('calculators.total_months', { months: r.months }), value: <Money amount={r.total} />, emphasis: true },
+            ]} />
+          </>}
+        </Panel>
+      }
+    />
+  );
+}
+
+function NetTab({ s }: { s: Shared }) {
+  const { t, locale } = useI18n();
   const [expenses, setExpenses] = useState('');
-  const [activity, setActivity] = useState(ctx.activity);
-  const [year, setYear] = useState(ctx.year);
   const [start, setStart] = useState(1);
   const [end, setEnd] = useState(12);
-  const { run, pending, result } = useCalc<'net'>();
-  const months = MONTHS.map((m) => ({ value: String(m), label: String(m) }));
+  const income = parseAmount(s.income);
+  const exp = parseAmount(expenses);
+  const input = income && exp !== null && end >= start
+    ? { kind: 'net' as const, income, start_month: start, end_month: end, activity: s.activity, year: s.year, ...(exp ? { expenses: exp } : {}) }
+    : null;
+  const { result, busy, error } = useLiveCalc<'net'>(input);
+  const months = MONTHS.map((m) => ({ value: String(m), label: formatMonth(s.year, m, locale) }));
+  const na = t('calculators.tax_na');
   return (
-    <Card title={t('calculators.net_title')} hint={t('calculators.net_hint')}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('calculators.income')}><Input inputMode="decimal" value={income} onChange={(e) => setIncome(e.target.value)} /></Field>
-        <Field label={t('calculators.expenses')}><Input inputMode="decimal" value={expenses} onChange={(e) => setExpenses(e.target.value)} /></Field>
-        <ActivityField value={activity} onChange={setActivity} />
-        <YearField value={year} years={years} onChange={setYear} />
-        <Field label={t('calculators.start_month')}><Select value={String(start)} onValueChange={(v) => setStart(Number(v))} options={months} /></Field>
-        <Field label={t('calculators.end_month')}><Select value={String(end)} onValueChange={(v) => setEnd(Number(v))} options={months} /></Field>
-      </div>
-      <div>
-        <Button variant="primary" disabled={pending || !income || end < start} onClick={() => run({ kind: 'net', income: normalize(income), start_month: start, end_month: end, ...(expenses ? { expenses: normalize(expenses) } : {}), activity, year })}>{t('calculators.calculate')}</Button>
-      </div>
-      {result ? (
-        <div className="flex flex-col gap-3">
-          {result.over_limit ? <p className="text-[13.5px] text-st-danger">{t('calculators.over_limit')}</p> : null}
-          <dl>
-            <DetailRow label={t('calculators.income')}><Money amount={result.income} /></DetailRow>
-            <DetailRow label={t('calculators.tax')}>{result.tax ? <Money amount={result.tax} /> : t('calculators.tax_na')}</DetailRow>
-            <DetailRow label={t('calculators.contributions', { months: result.contribution_months })}><Money amount={result.contributions} /></DetailRow>
-            <DetailRow label={t('calculators.expenses')}><Money amount={result.expenses} /></DetailRow>
-            <DetailRow label={t('calculators.net')}>{result.net ? <Money amount={result.net} className="font-semibold" /> : t('calculators.tax_na')}</DetailRow>
-          </dl>
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <AmountField label={t('calculators.income')} hint={t('calculators.collected_hint')} value={s.income} onChange={s.setIncome} />
+        <AmountField label={t('calculators.expenses')} hint={t('calculators.expenses_hint')} optional value={expenses} onChange={setExpenses} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ActivityField value={s.activity} onChange={s.setActivity} />
+          <YearField value={s.year} years={s.years} onChange={s.setYear} />
+          <Field label={t('calculators.start_month')}><Select value={String(start)} onValueChange={(v) => setStart(Number(v))} options={months} /></Field>
+          <Field label={t('calculators.end_month')}><Select value={String(end)} onValueChange={(v) => setEnd(Number(v))} options={months} /></Field>
         </div>
-      ) : null}
-    </Card>
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_income')}>
+          {(r) => <>
+            <ResultHeadline label={t('calculators.net_estimate')} value={r.net ? <>≈ {big(r.net)}</> : na} sub={t('calculators.net_estimate_sub')} />
+            {r.over_limit ? <p className="text-[13.5px] text-st-danger">{t('calculators.over_limit')}</p> : null}
+            <ResultRows rows={[
+              { key: 'income', label: t('calculators.income'), value: <Money amount={r.income} /> },
+              { key: 'tax', label: t('calculators.tax'), value: orNa(r.tax, na) },
+              { key: 'contrib', label: t('calculators.contributions', { months: r.contribution_months }), value: <Money amount={r.contributions} /> },
+              r.expenses !== '0.00' && { key: 'expenses', label: t('calculators.expenses'), value: <Money amount={r.expenses} /> },
+            ]} />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-baseline justify-between text-[13px] text-fg-muted"><span>{t('calculators.limit_share')}</span><Percent value={Number(r.limit_share) * 100} /></div>
+              <CalculatorShareBar share={Number(r.limit_share)} />
+            </div>
+          </>}
+        </Panel>
+      }
+    />
   );
 }
 
-function BracketsTab({ ctx }: { ctx: Ctx }) {
-  const t = useT();
-  const [income, setIncome] = useState(ctx.collected);
-  const { run, pending, result } = useCalc<'brackets'>();
-  const row = (k: string, children: ReactNode) => <td key={k} className="px-2 py-1.5 text-right">{children}</td>;
+function BracketsTab({ s }: { s: Shared }) {
+  const { t } = useI18n();
+  const income = parseAmount(s.income);
+  const { result, busy, error } = useLiveCalc<'brackets'>(income ? { kind: 'brackets', income } : null);
+  const na = t('calculators.tax_na');
   return (
-    <Card title={t('calculators.brackets_title')} hint={t('calculators.brackets_hint')}>
-      <div className="max-w-xs"><Field label={t('calculators.income')}><Input inputMode="decimal" value={income} onChange={(e) => setIncome(e.target.value)} /></Field></div>
-      <div><Button variant="primary" disabled={pending || !income} onClick={() => run({ kind: 'brackets', income: normalize(income) })}>{t('calculators.calculate')}</Button></div>
-      {result ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead><tr className="text-fg-faint"><th className="px-2 py-1.5 text-left font-medium">{t('calculators.bracket_from')}</th><th className="px-2 py-1.5 text-right font-medium">{t('calculators.bracket_to')}</th><th className="px-2 py-1.5 text-right font-medium">{t('calculators.bracket_tax')}</th></tr></thead>
-            <tbody>
-              {result.rows.map((r) => (
-                <tr key={r.from} className={cn('border-t border-line', r.applicable && 'bg-accent-soft')}>
-                  <td className="px-2 py-1.5"><Money amount={r.from} /></td>
-                  {row('to', <Money amount={r.to} />)}
-                  {row('tax', r.kind === 'FIXED' && r.fixed ? <Money amount={r.fixed} /> : r.rate ? <Percent value={Number(r.rate) * 100} decimals={0} /> : null)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-3 text-[13.5px]">{t('calculators.tax_result')}: {result.tax ? <Money amount={result.tax} className="font-semibold" /> : t('calculators.tax_na')}</p>
-        </div>
-      ) : null}
-    </Card>
+    <CalculatorLayout
+      busy={busy}
+      form={<AmountField label={t('calculators.income')} hint={t('calculators.collected_hint')} value={s.income} onChange={s.setIncome} />}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_income')}>
+          {(r) => {
+            const mine = r.rows.find((x) => x.applicable);
+            return <>
+              <ResultHeadline
+                label={t('calculators.tax_result')}
+                value={r.tax ? big(r.tax) : na}
+                sub={mine ? <>{t('calculators.your_bracket')}: <Money amount={mine.from} /> – <Money amount={mine.to} /></> : undefined}
+              />
+              {r.over_limit ? <p className="text-[13.5px] text-st-danger">{t('calculators.over_limit')}</p> : null}
+              <dl className="border-t border-line">
+                <div className="grid grid-cols-[1fr_1fr_auto] gap-3 py-2 text-[12px] font-medium text-fg-faint">
+                  <dt>{t('calculators.bracket_from')}</dt><dt className="text-right">{t('calculators.bracket_to')}</dt><dt className="w-24 text-right">{t('calculators.bracket_tax')}</dt>
+                </div>
+                {r.rows.map((x) => (
+                  <div key={x.from} className={cn('-mx-3 grid grid-cols-[1fr_1fr_auto] gap-3 rounded-md px-3 py-2 text-[13.5px]', x.applicable ? 'bg-accent-soft text-fg' : 'text-fg-muted')}>
+                    <dd><Money amount={x.from} /></dd>
+                    <dd className="text-right"><Money amount={x.to} /></dd>
+                    <dd className="w-24 text-right">{x.kind === 'FIXED' && x.fixed ? <Money amount={x.fixed} /> : x.rate ? <Percent value={Number(x.rate) * 100} /> : null}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>;
+          }}
+        </Panel>
+      }
+    />
+  );
+}
+
+const TABS = [
+  { key: 'limit', icon: Gauge, title: 'calculators.tab_limit', sub: 'calculators.tab_limit_sub', Tab: LimitTab },
+  { key: 'contributions', icon: Receipt, title: 'calculators.tab_contributions', sub: 'calculators.tab_contributions_sub', Tab: ContributionsTab },
+  { key: 'net', icon: PiggyBank, title: 'calculators.tab_net', sub: 'calculators.tab_net_sub', Tab: NetTab },
+  { key: 'brackets', icon: Layers, title: 'calculators.tab_brackets', sub: 'calculators.tab_brackets_sub', Tab: BracketsTab },
+] as const;
+
+function Calculators({ initial, years, tab, onTab }: { initial: { activity: Activity; year: number; income: string }; years: number[]; tab: string | undefined; onTab: (tab: string) => void }) {
+  const { t } = useI18n();
+  // Income, activity and year are shared by the tabs: switching tabs keeps what was typed.
+  const [income, setIncome] = useState(initial.income);
+  const [activity, setActivity] = useState(initial.activity);
+  const [year, setYear] = useState(initial.year);
+  const s: Shared = { income, setIncome, activity, setActivity, year, setYear, years };
+  const current = TABS.some((x) => x.key === tab) ? tab! : TABS[0].key;
+  return (
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 py-5 md:px-6">
+      <header>
+        <h1 className="text-[18px] font-semibold">{t('calculators.title')}</h1>
+        <p className="text-[13px] text-fg-muted">{t('calculators.description')}</p>
+      </header>
+      <Tabs value={current} onValueChange={onTab} className="flex flex-col gap-5">
+        <CalculatorTabsList items={TABS.map((x) => ({ value: x.key, icon: x.icon, title: t(x.title), subtitle: t(x.sub) }))} />
+        {TABS.map(({ key, Tab }) => <TabsContent key={key} value={key}><Tab s={s} /></TabsContent>)}
+      </Tabs>
+    </div>
   );
 }
 
@@ -183,13 +304,9 @@ export function CalculatorsPage({ spId, tab, onTab }: { spId?: string; tab: stri
   const { data: config } = useQuery({ queryKey: ['calculators', 'config'], queryFn: fetchCalculatorConfig });
   const { data: sp } = useQuery({ queryKey: ['sp', spId, 'calculators-context'], queryFn: () => fetchCalculatorContext(spId!), enabled: !!spId });
   if (!config || (spId && !sp)) return null;
-  const ctx: Ctx = { activity: sp?.activity_type ?? 'PRIMARY', year: config.year, collected: sp?.ytd_collected && sp.ytd_collected !== '0.00' ? sp.ytd_collected : '' };
-  const key = `${spId ?? 'none'}-${ctx.collected}`;
-  const tabs = [
-    { key: 'limit', label: 'calculators.tab_limit' as const, content: <LimitTab key={key} ctx={ctx} /> },
-    { key: 'contributions', label: 'calculators.tab_contributions' as const, content: <ContributionsTab key={key} ctx={ctx} years={config.years} /> },
-    { key: 'net', label: 'calculators.tab_net' as const, content: <NetTab key={key} ctx={ctx} years={config.years} /> },
-    { key: 'brackets', label: 'calculators.tab_brackets' as const, content: <BracketsTab key={key} ctx={ctx} /> },
-  ];
-  return <TabbedPage title="calculators.title" description="calculators.description" tabs={tabs} tab={tab} onTab={onTab} />;
+  const collected = sp?.ytd_collected && sp.ytd_collected !== '0.00' ? sp.ytd_collected.replace('.', ',') : '';
+  const initial = { activity: sp?.activity_type ?? 'PRIMARY', year: config.year, income: collected };
+  // A different SP (or newly collected income) starts the calculators over with its own values.
+  return <Calculators key={`${spId ?? 'none'}-${collected}`} initial={initial} years={config.years} tab={tab} onTab={onTab} />;
 }
+
