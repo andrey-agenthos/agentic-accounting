@@ -5,7 +5,7 @@ import { BCP47 } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import { Button, ConfirmDialog, ListView, Money, StatBreakdown, StatNote, StatStrip, StatTile, toast, type StatSegment } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Tags, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Tags } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { categorizeExpenses, fetchExpenseSummary, fetchSimilarCount, listExpenses, useCategories } from '@/api';
 import { todayIso } from '@/shared/dates';
@@ -49,9 +49,8 @@ function Summary({ summary, viewOf, onReview }: { summary: ExpenseSummary; viewO
   const uncategorized = summary.uncategorized_count;
   return (
     <StatStrip footer={summary.missing_rate_count > 0 ? <StatNote tone="warning">{t('expenses.missing_rate', { count: summary.missing_rate_count })}</StatNote> : null}>
-      <StatTile icon={Wallet} label={t('expenses.card_total')} value={<Money amount={summary.total} />} />
+      <StatTile dot={false} label={t('expenses.card_total')} value={<Money amount={summary.total} />} />
       <StatTile
-        icon={Tags}
         tone={uncategorized > 0 ? 'warning' : 'success'}
         label={t('expenses.card_uncategorized')}
         value={uncategorized}

@@ -3,7 +3,7 @@ import { useT } from '@sp/messages/react';
 import { Button, ListView, StatBreakdown, StatNote, StatStrip, StatTile, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ArrowRight, Clock, FilePlus2, HelpCircle, Plus, Undo2 } from 'lucide-react';
+import { ArrowRight, FilePlus2, HelpCircle, Plus, Undo2 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { askSp, decideTransaction, fetchFirmTransactionsSummary, fetchTransaction, listFirmTransactions, listSps } from '@/api';
 import { errorText } from '@/shared/error-text';
@@ -106,9 +106,9 @@ function SummaryStrip({ summary, onQueue, onType }: { summary: FirmTransactionsS
     return <StatStrip><StatNote tone="success">{t('firm_tx.summary_clear')}</StatNote></StatStrip>;
   }
   return (
-    <StatStrip footer={<StatNote>{t('firm_tx.summary_blocked', { count: summary.blocked_sps })}</StatNote>}>
-      <StatTile icon={AlertTriangle} tone="warning" label={t('firm_tx.summary_needs_review')} value={summary.needs_review} onClick={() => onQueue('NEEDS_REVIEW')} />
-      <StatTile icon={Clock} tone="info" label={t('firm_tx.summary_waiting')} value={summary.waiting_sp} onClick={() => onQueue('WAITING_SP')} />
+    <StatStrip footer={<StatNote tone="warning">{t('firm_tx.summary_blocked', { count: summary.blocked_sps })}</StatNote>}>
+      <StatTile tone="warning" label={t('firm_tx.summary_needs_review')} value={summary.needs_review} onClick={() => onQueue('NEEDS_REVIEW')} />
+      <StatTile tone="info" label={t('firm_tx.summary_waiting')} value={summary.waiting_sp} onClick={() => onQueue('WAITING_SP')} />
       <StatBreakdown
         label={t('firm_tx.summary_by_type')}
         segments={summary.by_type.map((x) => {
