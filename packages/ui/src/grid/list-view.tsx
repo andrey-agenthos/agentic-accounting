@@ -10,6 +10,7 @@ import { useIsMobile } from '../use-media-query';
 import { Button } from '../primitives/button';
 import type { StatusTone } from '../primitives/status';
 import { Tabs, TabsList, TabsTrigger, toast } from '../primitives/misc';
+import { Select } from '../primitives/form';
 import { CardList } from './card-list';
 import { DataGrid } from './data-grid';
 import type { GridRow, ListDefinition, ListState } from './definition';
@@ -35,6 +36,8 @@ export type ListViewProps<Row extends GridRow> = {
   entities?: EntityOptions;
   onOpenRow: (row: Row) => void;
   onStatusChange?: (row: Row, columnKey: string, value: string) => void;
+  /** Parent page link(s) shown before the title as a breadcrumb, e.g. a router `<Link>`. */
+  breadcrumb?: ReactNode;
   /** Buttons of the page header (primary action). */
   actions?: ReactNode;
   /** Optional figures strip between toolbar 1 and toolbar 2 (expenses, income book, taxes). */
@@ -139,22 +142,39 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
     </>
   );
 
-  const tabs = definition.statusTabs ? (
-    <Tabs value={state.tab ?? 'all'} onValueChange={(v) => props.onStateChange({ tab: v === 'all' ? undefined : v })}>
+  const statusTabs = definition.statusTabs;
+  const toneOf = (value: string) => definition.columns.find((c) => c.key === statusTabs?.field)?.statuses?.[value]?.tone;
+  const dot = (tone: StatusTone | undefined) => (tone ? <span className={cn('size-1.5 flex-none rounded-full', DOT[tone])} aria-hidden /> : null);
+  const allLabel = t(statusTabs?.allLabel ?? 'common.all');
+  const onTab = (v: string) => props.onStateChange({ tab: v === 'all' ? undefined : v });
+  const tabsAsSelect = statusTabs?.display === 'select';
+  const tabs = !statusTabs ? null : tabsAsSelect ? (
+    <Select
+      size="sm"
+      className="w-auto min-w-48"
+      value={state.tab ?? 'all'}
+      onValueChange={onTab}
+      options={[
+        { value: 'all', label: allLabel },
+        ...statusTabs.options.map((o) => ({
+          value: o.value,
+          label: <span className="inline-flex items-center gap-2">{dot(toneOf(o.value))}{t(o.label)}</span>,
+        })),
+      ]}
+    />
+  ) : (
+    <Tabs value={state.tab ?? 'all'} onValueChange={onTab}>
       <TabsList className="w-fit max-w-full rounded-lg bg-subtle p-1">
-        <TabsTrigger value="all" className={ACTIVE_TAB}>{t('common.all')}</TabsTrigger>
-        {definition.statusTabs.options.map((o) => {
-          const tone = definition.columns.find((c) => c.key === definition.statusTabs?.field)?.statuses?.[o.value]?.tone;
-          return (
-            <TabsTrigger key={o.value} value={o.value} className={ACTIVE_TAB}>
-              {tone ? <span className={cn('size-1.5 rounded-full', DOT[tone])} aria-hidden /> : null}
-              {t(o.label)}
-            </TabsTrigger>
-          );
-        })}
+        <TabsTrigger value="all" className={ACTIVE_TAB}>{allLabel}</TabsTrigger>
+        {statusTabs.options.map((o) => (
+          <TabsTrigger key={o.value} value={o.value} className={ACTIVE_TAB}>
+            {dot(toneOf(o.value))}
+            {t(o.label)}
+          </TabsTrigger>
+        ))}
       </TabsList>
     </Tabs>
-  ) : null;
+  );
 
   const filterBar = (
     <FilterBar
@@ -173,10 +193,17 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
       <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2.5 bg-surface px-4 py-3 md:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
           {definition.icon ? <definition.icon className="size-[18px] flex-none text-fg-muted" aria-hidden /> : null}
+          {props.breadcrumb ? (
+            <nav aria-label={t('list.breadcrumb')} className="flex min-w-0 flex-none items-center gap-2 text-[15px] leading-tight text-fg-muted [&_a:hover]:text-fg [&_a]:transition-colors">
+              {props.breadcrumb}
+              <ChevronRight className="size-3.5 flex-none text-fg-faint" aria-hidden />
+            </nav>
+          ) : null}
           <h1 className="min-w-0 truncate text-[15px] font-semibold leading-tight tracking-tight">{t(definition.title)}</h1>
         </div>
         {tabs ? <div aria-hidden className="hidden h-6 w-px flex-none bg-line-strong md:block" /> : null}
-        {tabs ? <div className="order-last -mx-1 w-full overflow-x-auto no-scrollbar px-1 md:order-none md:w-auto md:min-w-0">{tabs}</div> : null}
+        {tabs && tabsAsSelect ? <div className="flex-none">{tabs}</div> : null}
+        {tabs && !tabsAsSelect ? <div className="order-last -mx-1 w-full overflow-x-auto no-scrollbar px-1 md:order-none md:w-auto md:min-w-0">{tabs}</div> : null}
         <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{props.actions}</div>
       </div>
       {props.summary}

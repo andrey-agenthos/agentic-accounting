@@ -89,8 +89,17 @@ export type ListDefinition<Row extends GridRow = GridRow> = {
   filterFields: readonly FilterFieldDef[];
   searchPlaceholder: MessageKey;
   defaultSort: readonly SortKey[];
-  /** A status tab strip = fixed filters on one multi-select field. */
-  statusTabs?: { field: string; options: readonly { value: string; label: MessageKey }[] };
+  /**
+   * A status tab strip = fixed filters on one multi-select field.
+   * `display: 'select'` renders it as a dropdown (with the same coloured dots) when there are too many statuses for a strip.
+   * `allLabel` replaces the generic "All" for the unfiltered option.
+   */
+  statusTabs?: {
+    field: string;
+    options: readonly { value: string; label: MessageKey }[];
+    display?: 'tabs' | 'select';
+    allLabel?: MessageKey;
+  };
   builtinViews?: readonly BuiltinView[];
   card: CardLayout<Row>;
   bulkActions?: readonly BulkActionDef[];

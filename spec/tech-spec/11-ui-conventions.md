@@ -31,6 +31,8 @@ Top to bottom, edge to edge, no side margins around the table:
 1. **Toolbar 1** (white, `px-6 py-3`), one row: **module icon** (18 px, muted) + **title** (15 px semibold) + **vertical separator** + **status tabs** + primary actions at the far right.
    - Tabs: a pill strip (`bg-subtle`, rounded) **as wide as its content, never stretched**; each tab has a **coloured dot** taken from the status tone; the selected tab is **solid chrome** (`bg-chrome`, `text-chrome-fg`, the same near-black as the sidebar).
    - Tab counts are not shown (they need extra requests); do not add them without a backend count operation.
+   - **Many statuses** (more than ~5, e.g. email run readiness): `statusTabs.display: 'select'` renders a compact `Select` instead of the strip; every option keeps its coloured dot. `statusTabs.allLabel` names the unfiltered option after the records ("Svi preduzetnici") instead of the generic "Sve".
+   - **Sub-pages** reached from another list (email run from the monthly overview) pass `ListView` `breadcrumb`: the parent page link, muted, then a chevron, then the title. The link keeps the shared context (month).
    - Primary action(s): `Button variant="primary"` (accent). Exactly **one primary** per page; further actions are `secondary`. The record count is **not** shown here.
    An optional **figures strip** (`ListView` `summary` slot: expenses, income book, taxes) sits directly under toolbar 1, same background, `px-6 pb-3`.
 2. **Toolbar 2** (white, separated from toolbar 1 by a 1 px line), one row: search box, filter chips and the "+ Filter" button on the left, **Views** button and the **settings gear** at the right edge. Details in 11.5 and 11.7.
