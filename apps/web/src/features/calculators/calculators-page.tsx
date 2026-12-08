@@ -18,6 +18,8 @@ type Activity = (typeof CONTRIBUTION_ACTIVITIES)[number];
 
 const CURRENCY = currencyLabel('BAM');
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+/** Sample inputs (as in the previous app) so every tab opens with a result; an SP's own collected income replaces the income. */
+const SAMPLE = { income: '48320', planned: '5000', expenses: '2140' } as const;
 
 /**
  * "48.320,50", "48 320,50" and "48320.50" all mean the same amount. Returns the contract's decimal
@@ -103,7 +105,7 @@ type Shared = {
 
 function LimitTab({ s }: { s: Shared }) {
   const { t } = useI18n();
-  const [planned, setPlanned] = useState('');
+  const [planned, setPlanned] = useState<string>(SAMPLE.planned);
   const collected = parseAmount(s.income);
   const extra = parseAmount(planned);
   const input = collected && extra !== null ? { kind: 'limit' as const, collected, ...(extra ? { planned: extra } : {}) } : null;
@@ -185,7 +187,7 @@ function ContributionsTab({ s }: { s: Shared }) {
 
 function NetTab({ s }: { s: Shared }) {
   const { t, locale } = useI18n();
-  const [expenses, setExpenses] = useState('');
+  const [expenses, setExpenses] = useState<string>(SAMPLE.expenses);
   const [start, setStart] = useState(1);
   const [end, setEnd] = useState(12);
   const income = parseAmount(s.income);
@@ -304,7 +306,7 @@ export function CalculatorsPage({ spId, tab, onTab }: { spId?: string; tab: stri
   const { data: config } = useQuery({ queryKey: ['calculators', 'config'], queryFn: fetchCalculatorConfig });
   const { data: sp } = useQuery({ queryKey: ['sp', spId, 'calculators-context'], queryFn: () => fetchCalculatorContext(spId!), enabled: !!spId });
   if (!config || (spId && !sp)) return null;
-  const collected = sp?.ytd_collected && sp.ytd_collected !== '0.00' ? sp.ytd_collected.replace('.', ',') : '';
+  const collected = sp?.ytd_collected && sp.ytd_collected !== '0.00' ? sp.ytd_collected.replace('.', ',') : SAMPLE.income;
   const initial = { activity: sp?.activity_type ?? 'PRIMARY', year: config.year, income: collected };
   // A different SP (or newly collected income) starts the calculators over with its own values.
   return <Calculators key={`${spId ?? 'none'}-${collected}`} initial={initial} years={config.years} tab={tab} onTab={onTab} />;
