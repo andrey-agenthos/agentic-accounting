@@ -4,7 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import { Button, ListView, Money, Select, StatNote, StatStrip, StatTile, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CheckCircle2, Receipt, RefreshCw, Sigma } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { fetchTax, fetchTaxSummary, listTaxes, syncTaxes } from '@/api';
 import { formatDate } from '@sp/domain';
@@ -45,14 +45,14 @@ function Summary({ summary, kind }: { summary: TaxSummary; kind: TaxKind }) {
         </>
       )}
     >
-      <StatTile icon={Receipt} tone={owed ? 'danger' : 'neutral'} label={t('taxes.card_owed')} value={<Money amount={summary.owed_now} />} />
+      <StatTile tone={owed ? 'danger' : 'neutral'} label={t('taxes.card_owed')} value={<Money amount={summary.owed_now} />} />
       {next ? (
-        <StatTile icon={CalendarClock} tone="info" label={t('taxes.card_next')} value={<Money amount={next.amount} />} hint={formatDate(next.due_date)} />
+        <StatTile tone="info" label={t('taxes.card_next')} value={<Money amount={next.amount} />} hint={formatDate(next.due_date)} />
       ) : (
-        <StatTile icon={CalendarClock} tone="muted" label={t('taxes.card_next')} value="—" hint={t('taxes.card_next_none')} />
+        <StatTile tone="muted" label={t('taxes.card_next')} value="—" hint={t('taxes.card_next_none')} />
       )}
-      <StatTile icon={CheckCircle2} tone="success" label={t('taxes.card_paid')} value={<Money amount={summary.paid_this_year} />} />
-      <StatTile icon={Sigma} label={t('taxes.card_total')} value={<Money amount={summary.total_this_year} />} />
+      <StatTile tone="success" label={t('taxes.card_paid')} value={<Money amount={summary.paid_this_year} />} />
+      <StatTile dot={false} label={t('taxes.card_total')} value={<Money amount={summary.total_this_year} />} />
     </StatStrip>
   );
 }

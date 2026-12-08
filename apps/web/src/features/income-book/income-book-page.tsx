@@ -1,9 +1,9 @@
 import { INCOME_BOOK_COLUMNS, type FilterAst, type IncomeBookColumn, type IncomeSummary, type ListInput } from '@sp/contracts';
 import { BCP47 } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
-import { Button, ListView, Money, Select, StatNote, StatPanel, StatStrip, StatTile } from '@sp/ui';
+import { Button, ListView, Money, Select, StatBand, StatNote, StatStrip, StatTile } from '@sp/ui';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Plus, TrendingUp } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { fetchIncomeSummary, listIncome } from '@/api';
 import { todayIso } from '@/shared/dates';
@@ -28,7 +28,7 @@ function SummaryStrip({ summary }: { summary: IncomeSummary }) {
     <StatStrip
       footer={(
         <>
-          <StatPanel label={t('income_book.months')} className="flex-none">
+          <StatBand>
             <ol className="grid grid-cols-6 gap-x-3 gap-y-1.5 text-[12px] md:grid-cols-12" aria-label={t('income_book.months')}>
               {Array.from({ length: 12 }, (_, k) => {
                 const m = months.get(k + 1);
@@ -40,13 +40,13 @@ function SummaryStrip({ summary }: { summary: IncomeSummary }) {
                 );
               })}
             </ol>
-          </StatPanel>
+          </StatBand>
           {open === 0 ? <StatNote tone="success">{t('income_book.reconciled')}</StatNote> : null}
         </>
       )}
     >
-      <StatTile icon={TrendingUp} tone="success" label={t('income_book.year_total', { year: summary.year })} value={<Money amount={summary.totals.total} tone="in" />} />
-      {open > 0 ? <StatTile icon={AlertTriangle} tone="warning" label={t('income_book.payments_without_entry', { count: open })} value={open} /> : null}
+      <StatTile tone="success" label={t('income_book.year_total', { year: summary.year })} dot={false} value={<Money amount={summary.totals.total} tone="in" />} />
+      {open > 0 ? <StatTile tone="warning" label={t('income_book.payments_without_entry', { count: open })} value={open} /> : null}
     </StatStrip>
   );
 }
