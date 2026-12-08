@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, ne, schema, sql, type Tx } from '@sp/db';
+import { and, asc, desc, eq, ne, or, schema, sql, type Tx } from '@sp/db';
 
 type Firm = typeof schema.firmSettings.$inferSelect;
 type SpSet = typeof schema.spSettings.$inferSelect;
@@ -41,11 +41,12 @@ export class SettingsRepository {
     return row;
   }
 
-  async firmAccountNumberTaken(tx: Tx, number: string, exceptId?: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: schema.firmBankAccount.id })
-      .from(schema.firmBankAccount)
-      .where(and(eq(schema.firmBankAccount.accountNumber, number), exceptId ? ne(schema.firmBankAccount.id, exceptId) : undefined));
+  /** Same account number or same IBAN as another firm account (business 11.7). */
+  async firmAccountTaken(tx: Tx, key: { number: string | null; iban: string | null }, exceptId?: string): Promise<boolean> {
+    const a = schema.firmBankAccount;
+    const same = or(key.number ? eq(a.accountNumber, key.number) : undefined, key.iban ? eq(a.iban, key.iban) : undefined);
+    if (!same) return false;
+    const rows = await tx.select({ id: a.id }).from(a).where(and(same, exceptId ? ne(a.id, exceptId) : undefined));
     return rows.length > 0;
   }
 
@@ -130,11 +131,12 @@ export class SettingsRepository {
     return row;
   }
 
-  async spAccountTaken(tx: Tx, spId: string, number: string, currency: string, exceptId?: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: schema.bankAccount.id })
-      .from(schema.bankAccount)
-      .where(and(eq(schema.bankAccount.spId, spId), eq(schema.bankAccount.accountNumber, number), eq(schema.bankAccount.currency, currency), exceptId ? ne(schema.bankAccount.id, exceptId) : undefined));
+  /** Same account number or same IBAN in the same currency as another account of the SP (business 11.7). */
+  async spAccountTaken(tx: Tx, spId: string, key: { number: string | null; iban: string | null }, currency: string, exceptId?: string): Promise<boolean> {
+    const a = schema.bankAccount;
+    const same = or(key.number ? eq(a.accountNumber, key.number) : undefined, key.iban ? eq(a.iban, key.iban) : undefined);
+    if (!same) return false;
+    const rows = await tx.select({ id: a.id }).from(a).where(and(eq(a.spId, spId), same, eq(a.currency, currency), exceptId ? ne(a.id, exceptId) : undefined));
     return rows.length > 0;
   }
 

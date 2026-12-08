@@ -82,12 +82,31 @@ describe('firm settings (19.2)', () => {
   });
 
   it('manages the firm bank accounts', async () => {
-    const created = await owner.call('POST', '/firm/bank-accounts', { bank_name: 'Banka', account_number: '5620000000000013', is_default: true });
+    const created = await owner.call('POST', '/firm/bank-accounts', { kind: 'DOMESTIC', currency: 'BAM', bank_name: 'Banka', account_number: '5620000000000013', is_default: true });
     expect(created.status).toBeLessThan(300);
+    expect(created.body).toMatchObject({ kind: 'DOMESTIC', currency: 'BAM', iban: null, swift: null });
     const list = await owner.call('GET', '/firm/bank-accounts');
     expect(list.body.rows).toHaveLength(1);
     expect((await owner.call('DELETE', `/firm/bank-accounts/${created.body.id}`)).status).toBe(200);
-    expect((await owner.call('POST', '/firm/bank-accounts', { account_number: 'abc' })).status).toBe(400);
+    expect((await owner.call('POST', '/firm/bank-accounts', { kind: 'DOMESTIC', currency: 'BAM', account_number: 'abc' })).status).toBe(400);
+  });
+
+  it('firm foreign accounts need IBAN and SWIFT and keep the intermediary bank (11.7)', async () => {
+    const missing = await owner.call('POST', '/firm/bank-accounts', { kind: 'FOREIGN', currency: 'EUR', iban: 'BA391290079401028494' });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.field_errors).toMatchObject({ swift: 'common.required' });
+    expect((await owner.call('POST', '/firm/bank-accounts', { kind: 'FOREIGN', currency: 'BAM', iban: 'BA391290079401028494', swift: 'UNCRBA22' })).status).toBe(400);
+    const created = await owner.call('POST', '/firm/bank-accounts', {
+      kind: 'FOREIGN', currency: 'EUR', bank_name: 'UniCredit', bank_address: 'Banja Luka', iban: 'ba39 1290 0794 0102 8494', swift: 'uncrba22',
+      has_intermediary: true, intermediary_bank_name: 'Commerzbank', intermediary_swift: 'COBADEFF',
+    });
+    expect(created.status).toBeLessThan(300);
+    expect(created.body).toMatchObject({ kind: 'FOREIGN', currency: 'EUR', iban: 'BA391290079401028494', swift: 'UNCRBA22', account_number: null, intermediary_bank_name: 'Commerzbank' });
+    const toDomestic = await owner.call('PUT', `/firm/bank-accounts/${created.body.id}`, {
+      kind: 'DOMESTIC', currency: 'BAM', account_number: '5620000000000021', iban: 'BA391290079401028494', swift: 'UNCRBA22', expected_version: created.body.version,
+    });
+    expect(toDomestic.body).toMatchObject({ kind: 'DOMESTIC', iban: null, swift: null, intermediary_bank_name: null, bank_address: null });
+    await owner.call('DELETE', `/firm/bank-accounts/${created.body.id}`);
   });
 });
 
@@ -101,15 +120,20 @@ describe('SP settings and restricted rows (19.3, tech spec 90.2)', () => {
     expect(edit.body.payment_terms_days).toBe(30);
     const treasury = await spUser.call('PUT', `/sp/${sp1}/settings`, { treasury_account: '123', expected_version: edit.body.version });
     expect(treasury.status).toBe(403);
-    expect((await spUser.call('POST', `/sp/${sp1}/bank-accounts`, { account_number: '5620000000000013', currency: 'BAM' })).status).toBe(403);
+    expect((await spUser.call('POST', `/sp/${sp1}/bank-accounts`, { kind: 'DOMESTIC', account_number: '5620000000000013', currency: 'BAM' })).status).toBe(403);
     expect((await spUser.call('POST', `/sp/${sp1}/fee-schedule`, { valid_from: '2026-01-01', amount: '50' })).status).toBe(403);
     expect((await spUser.call('GET', `/sp/${sp1}/bank-accounts`)).status).toBe(200);
   });
 
   it('the owner (a firm member) manages the restricted rows', async () => {
-    const bank = await owner.call('POST', `/sp/${sp1}/bank-accounts`, { account_number: '5620000000000013', currency: 'BAM', is_default: true });
+    const bank = await owner.call('POST', `/sp/${sp1}/bank-accounts`, { kind: 'DOMESTIC', account_number: '5620000000000013', currency: 'BAM', is_default: true });
     expect(bank.status).toBeLessThan(300);
-    expect((await owner.call('POST', `/sp/${sp1}/bank-accounts`, { account_number: '5620000000000013', currency: 'BAM' })).body.error.code).toBe('BANK_ACCOUNT_DUPLICATE');
+    expect((await owner.call('POST', `/sp/${sp1}/bank-accounts`, { kind: 'DOMESTIC', account_number: '5620000000000013', currency: 'BAM' })).body.error.code).toBe('BANK_ACCOUNT_DUPLICATE');
+    const foreign = { kind: 'FOREIGN', currency: 'EUR', iban: 'BA391290079401028494', swift: 'UNCRBA22' };
+    const eur = await owner.call('POST', `/sp/${sp1}/bank-accounts`, foreign);
+    expect(eur.body).toMatchObject({ kind: 'FOREIGN', currency: 'EUR', origin: 'MANUAL', account_number: null });
+    expect((await owner.call('POST', `/sp/${sp1}/bank-accounts`, foreign)).body.error.code).toBe('BANK_ACCOUNT_DUPLICATE');
+    expect((await owner.call('POST', `/sp/${sp1}/bank-accounts`, { ...foreign, iban: 'BA391290079401028495', swift: 'BAD' })).status).toBe(400);
     const fee = await owner.call('POST', `/sp/${sp1}/fee-schedule`, { valid_from: '2026-01-01', amount: '60,50' });
     expect(fee.status).toBeLessThan(300);
     expect(fee.body.fee_schedule[0]).toMatchObject({ amount: '60.50' });

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  and, asc, desc, eq, inArray, ne, queryList, schema, sql, type FieldDef, type ListSpec, type SQL, type Tx,
+  and, asc, desc, eq, inArray, ne, or, queryList, schema, sql, type FieldDef, type ListSpec, type SQL, type Tx,
 } from '@sp/db';
 import type {
   ListInput, ListOutput, Resolution, StatementRow, StatementWarning, Suggestion, TransactionDetail, TransactionRow, UploadRow,
@@ -191,10 +191,14 @@ export class StatementsRepository {
   /* bank accounts */
   async findOrCreateAccount(tx: Tx, scope: { firmId: string; spId: string }, a: { number: string; iban: string | null; currency: string; bankName: string | null }): Promise<string> {
     const b = schema.bankAccount;
-    const [hit] = await tx.select({ id: b.id }).from(b).where(and(eq(b.spId, scope.spId), eq(b.accountNumber, a.number), eq(b.currency, a.currency)));
+    // By normalized number or IBAN plus currency (business 11.7): a manual foreign account may carry only its IBAN.
+    const iban = a.iban ? a.iban.replace(/\s+/g, '').toUpperCase() : null;
+    const same = iban ? or(eq(b.accountNumber, a.number), eq(b.iban, iban)) : eq(b.accountNumber, a.number);
+    const [hit] = await tx.select({ id: b.id }).from(b).where(and(eq(b.spId, scope.spId), same, eq(b.currency, a.currency)));
     if (hit) return hit.id;
     const [row] = await tx.insert(b).values({
-      firmId: scope.firmId, spId: scope.spId, accountNumber: a.number, iban: a.iban, currency: a.currency, bankName: a.bankName, origin: 'STATEMENT',
+      firmId: scope.firmId, spId: scope.spId, kind: a.currency === 'BAM' ? 'DOMESTIC' : 'FOREIGN', accountNumber: a.number, iban, currency: a.currency,
+      bankName: a.bankName, origin: 'STATEMENT',
     }).returning({ id: b.id });
     return row!.id;
   }

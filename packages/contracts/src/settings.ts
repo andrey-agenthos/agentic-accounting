@@ -117,26 +117,75 @@ export const firmSettingsUpdate = defineOperation({
 });
 
 // ── Bank accounts: the firm's (fee receiving) and the SP's (business 19.2, 19.3) ───────────────
+/** Domestic = account number in BAM; foreign = IBAN + SWIFT in a foreign currency, optional intermediary bank (business 11.7). */
+export const BANK_ACCOUNT_KINDS = ['DOMESTIC', 'FOREIGN'] as const;
+export type BankAccountKind = (typeof BANK_ACCOUNT_KINDS)[number];
+export const BANK_CURRENCIES = ['BAM', 'EUR', 'USD'] as const;
 /** Digits and dashes as printed by banks; stored as digits only. */
 const AccountNumberSchema = z.string().trim().regex(/^[\d-]{10,24}$/, msg('settings.err_account_number'));
-const IbanSchema = z.string().trim().toUpperCase().regex(/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/, msg('settings.err_iban'));
+/** Spaces are dropped and letters upper-cased before the check, so a pasted "BA39 1290 ..." passes. */
+const compact = (re: RegExp, key: MessageKey) =>
+  z.string().transform((v) => v.replace(/\s+/g, '').toUpperCase()).pipe(z.union([z.literal(''), z.string().regex(re, msg(key))]));
+const IbanSchema = compact(/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/, 'settings.err_iban');
+const SwiftSchema = compact(/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/, 'settings.err_swift');
 
-export const FirmBankAccountInputSchema = z.object({
+const BankAccountFieldsSchema = z.object({
+  kind: z.enum(BANK_ACCOUNT_KINDS),
   bank_name: optional(120),
-  account_number: AccountNumberSchema,
-  iban: IbanSchema.or(z.literal('')).optional(),
+  bank_address: optional(300),
+  account_number: AccountNumberSchema.or(z.literal('')).optional(),
+  iban: IbanSchema.optional(),
+  swift: SwiftSchema.optional(),
+  currency: z.enum(BANK_CURRENCIES),
+  has_intermediary: z.boolean().optional(),
+  intermediary_bank_name: optional(120),
+  intermediary_bank_address: optional(300),
+  intermediary_swift: SwiftSchema.optional(),
   is_default: z.boolean().optional(),
   is_active: z.boolean().optional(),
 });
-export const FirmBankAccountSchema = z.object({
+type BankAccountFields = z.infer<typeof BankAccountFieldsSchema>;
+
+/** The fields each kind requires (business 11.7). */
+function refineBankAccount(v: BankAccountFields, ctx: z.RefinementCtx): void {
+  const need = (field: keyof BankAccountFields) => {
+    if (!v[field]) ctx.addIssue({ code: 'custom', path: [field], ...msg('common.required') });
+  };
+  if (v.kind === 'DOMESTIC') {
+    need('account_number');
+    if (v.currency !== 'BAM') ctx.addIssue({ code: 'custom', path: ['currency'], ...msg('settings.err_domestic_currency') });
+    return;
+  }
+  need('iban');
+  need('swift');
+  if (v.currency === 'BAM') ctx.addIssue({ code: 'custom', path: ['currency'], ...msg('settings.err_foreign_currency') });
+  if (v.has_intermediary) {
+    need('intermediary_bank_name');
+    need('intermediary_swift');
+  }
+}
+
+const BankAccountOutputFields = {
   id: IdSchema,
+  kind: z.enum(BANK_ACCOUNT_KINDS),
   bank_name: z.string().nullable(),
-  account_number: z.string(),
+  bank_address: z.string().nullable(),
+  account_number: z.string().nullable(),
   iban: z.string().nullable(),
+  swift: z.string().nullable(),
+  currency: z.enum(BANK_CURRENCIES),
+  intermediary_bank_name: z.string().nullable(),
+  intermediary_bank_address: z.string().nullable(),
+  intermediary_swift: z.string().nullable(),
   is_default: z.boolean(),
   is_active: z.boolean(),
   version: z.number().int(),
-});
+};
+const Versioned = { expected_version: z.number().int().min(1) };
+
+export const FirmBankAccountInputSchema = BankAccountFieldsSchema.superRefine(refineBankAccount);
+const FirmBankAccountUpdateSchema = BankAccountFieldsSchema.extend(Versioned).superRefine(refineBankAccount);
+export const FirmBankAccountSchema = z.object(BankAccountOutputFields);
 export type FirmBankAccount = z.infer<typeof FirmBankAccountSchema>;
 const FirmBankParams = z.object({ id: IdSchema });
 
@@ -146,38 +195,22 @@ export const firmBankAccountsList = defineOperation({
 });
 export const firmBankAccountsCreate = defineOperation({
   name: 'firm_bank_accounts.create', method: 'POST', path: '/firm/bank-accounts', scope: 'firm', permission: 'firm_settings:write',
-  body: FirmBankAccountInputSchema, output: FirmBankAccountSchema, read: false, errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'READ_ONLY', 'FORBIDDEN'],
+  body: FirmBankAccountInputSchema, output: FirmBankAccountSchema, read: false, errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'BANK_ACCOUNT_DUPLICATE', 'READ_ONLY', 'FORBIDDEN'],
   events: ['firm_bank_account.created'],
 });
 export const firmBankAccountsUpdate = defineOperation({
   name: 'firm_bank_accounts.update', method: 'PUT', path: '/firm/bank-accounts/:id', scope: 'firm', permission: 'firm_settings:write',
-  params: FirmBankParams, body: FirmBankAccountInputSchema.extend({ expected_version: z.number().int().min(1) }), output: FirmBankAccountSchema, read: false,
-  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['firm_bank_account.updated'],
+  params: FirmBankParams, body: FirmBankAccountUpdateSchema, output: FirmBankAccountSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'BANK_ACCOUNT_DUPLICATE', 'NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['firm_bank_account.updated'],
 });
 export const firmBankAccountsDelete = defineOperation({
   name: 'firm_bank_accounts.delete', method: 'DELETE', path: '/firm/bank-accounts/:id', scope: 'firm', permission: 'firm_settings:write',
   params: FirmBankParams, output: OkSchema, read: false, errors: ['NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['firm_bank_account.deleted'],
 });
 
-export const SpBankAccountInputSchema = z.object({
-  bank_name: optional(120),
-  account_number: AccountNumberSchema,
-  iban: IbanSchema.or(z.literal('')).optional(),
-  currency: z.enum(['BAM', 'EUR', 'USD']),
-  is_default: z.boolean().optional(),
-  is_active: z.boolean().optional(),
-});
-export const SpBankAccountSchema = z.object({
-  id: IdSchema,
-  bank_name: z.string().nullable(),
-  account_number: z.string(),
-  iban: z.string().nullable(),
-  currency: z.enum(['BAM', 'EUR', 'USD']),
-  is_default: z.boolean(),
-  is_active: z.boolean(),
-  origin: z.enum(['MANUAL', 'STATEMENT']),
-  version: z.number().int(),
-});
+export const SpBankAccountInputSchema = BankAccountFieldsSchema.superRefine(refineBankAccount);
+const SpBankAccountUpdateSchema = BankAccountFieldsSchema.extend(Versioned).superRefine(refineBankAccount);
+export const SpBankAccountSchema = z.object({ ...BankAccountOutputFields, origin: z.enum(['MANUAL', 'STATEMENT']) });
 export type SpBankAccount = z.infer<typeof SpBankAccountSchema>;
 const SpBankParams = SpParamsSchema.extend({ id: IdSchema });
 
@@ -193,7 +226,7 @@ export const spBankAccountsCreate = defineOperation({
 });
 export const spBankAccountsUpdate = defineOperation({
   name: 'sp_bank_accounts.update', method: 'PUT', path: '/sp/:spId/bank-accounts/:id', scope: 'sp', permission: 'sp_restricted:write',
-  params: SpBankParams, body: SpBankAccountInputSchema.extend({ expected_version: z.number().int().min(1) }), output: SpBankAccountSchema, read: false,
+  params: SpBankParams, body: SpBankAccountUpdateSchema, output: SpBankAccountSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'BANK_ACCOUNT_DUPLICATE', 'READ_ONLY', 'NOT_FOUND', 'FORBIDDEN'], events: ['bank_account.updated'],
 });
 

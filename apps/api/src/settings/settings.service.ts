@@ -27,6 +27,29 @@ function accountNumber(raw: string): string {
   return d;
 }
 
+/**
+ * The stored columns of a firm or SP account (business 11.7): a domestic account keeps only its number; a foreign one its IBAN,
+ * SWIFT, bank address, optional local number and the intermediary bank when ticked. Fields of the other kind are cleared.
+ */
+function accountColumns(input: FirmAccountInput | SpAccountInput) {
+  const foreign = input.kind === 'FOREIGN';
+  const raw = blank(input.account_number);
+  const number = raw === null ? null : accountNumber(raw);
+  if (!foreign && number === null) throw fieldError('account_number', 'common.required');
+  const iban = foreign ? blank(input.iban) : null;
+  const swift = foreign ? blank(input.swift) : null;
+  if (foreign && !iban) throw fieldError('iban', 'common.required');
+  if (foreign && !swift) throw fieldError('swift', 'common.required');
+  const intermediary = foreign && (input.has_intermediary ?? !!(blank(input.intermediary_bank_name) || blank(input.intermediary_swift)));
+  return {
+    kind: input.kind, bankName: blank(input.bank_name), bankAddress: foreign ? blank(input.bank_address) : null, accountNumber: number, iban, swift,
+    currency: input.currency,
+    intermediaryBankName: intermediary ? blank(input.intermediary_bank_name) : null,
+    intermediaryBankAddress: intermediary ? blank(input.intermediary_bank_address) : null,
+    intermediarySwift: intermediary ? blank(input.intermediary_swift) : null,
+  };
+}
+
 /** Firm settings, the firm's fee accounts and the SP's settings, bank accounts and fee schedule (business 19.2, 19.3). */
 @Injectable()
 export class SettingsService {
@@ -59,13 +82,13 @@ export class SettingsService {
   }
 
   async createFirmAccount(ctx: ScopedContext, input: FirmAccountInput): Promise<FirmBankAccount> {
-    const number = accountNumber(input.account_number);
-    if (await this.repo.firmAccountNumberTaken(ctx.tx, number)) throw new AppError('BANK_ACCOUNT_DUPLICATE');
+    const cols = accountColumns(input);
+    if (await this.repo.firmAccountTaken(ctx.tx, { number: cols.accountNumber, iban: cols.iban })) throw new AppError('BANK_ACCOUNT_DUPLICATE');
     const isActive = input.is_active ?? true;
     const isDefault = isActive && (input.is_default ?? (await this.repo.firmAccounts(ctx.tx)).every((a) => !a.isDefault));
     if (isDefault) await this.repo.clearFirmDefault(ctx.tx);
     const id = await this.repo.insertFirmAccount(ctx.tx, {
-      firmId: ctx.firmId, bankName: blank(input.bank_name), accountNumber: number, iban: blank(input.iban), isDefault, isActive,
+      firmId: ctx.firmId, ...cols, isDefault, isActive,
       createdBy: ctx.actor.id, updatedBy: ctx.actor.id,
     });
     const after = toFirmAccount((await this.repo.firmAccount(ctx.tx, id))!);
@@ -77,13 +100,13 @@ export class SettingsService {
     const row = await this.repo.firmAccount(ctx.tx, id);
     if (!row) throw new AppError('NOT_FOUND');
     if (row.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: toFirmAccount(row) });
-    const number = accountNumber(input.account_number);
-    if (await this.repo.firmAccountNumberTaken(ctx.tx, number, id)) throw new AppError('BANK_ACCOUNT_DUPLICATE');
+    const cols = accountColumns(input);
+    if (await this.repo.firmAccountTaken(ctx.tx, { number: cols.accountNumber, iban: cols.iban }, id)) throw new AppError('BANK_ACCOUNT_DUPLICATE');
     const isActive = input.is_active ?? row.isActive;
     const isDefault = isActive && (input.is_default ?? row.isDefault);
     if (isDefault) await this.repo.clearFirmDefault(ctx.tx);
     const ok = await this.repo.updateFirmAccount(ctx.tx, id, input.expected_version, ctx.actor.id, {
-      bankName: blank(input.bank_name), accountNumber: number, iban: blank(input.iban), isDefault, isActive,
+      ...cols, isDefault, isActive,
     });
     if (!ok) throw new AppError('VERSION_CONFLICT');
     const after = toFirmAccount((await this.repo.firmAccount(ctx.tx, id))!);
@@ -167,13 +190,13 @@ export class SettingsService {
   }
 
   async createSpAccount(ctx: ScopedContext, spId: string, input: SpAccountInput): Promise<SpBankAccount> {
-    const number = accountNumber(input.account_number);
-    if (await this.repo.spAccountTaken(ctx.tx, spId, number, input.currency)) throw new AppError('BANK_ACCOUNT_DUPLICATE');
+    const cols = accountColumns(input);
+    if (await this.repo.spAccountTaken(ctx.tx, spId, { number: cols.accountNumber, iban: cols.iban }, cols.currency)) throw new AppError('BANK_ACCOUNT_DUPLICATE');
     const isActive = input.is_active ?? true;
     const isDefault = isActive && (input.is_default ?? (await this.repo.spAccounts(ctx.tx, spId)).every((a) => !a.isDefault));
     if (isDefault) await this.repo.clearSpDefault(ctx.tx, spId);
     const id = await this.repo.insertSpAccount(ctx.tx, {
-      firmId: ctx.firmId, spId, bankName: blank(input.bank_name), accountNumber: number, iban: blank(input.iban), currency: input.currency,
+      firmId: ctx.firmId, spId, ...cols,
       isDefault, isActive, origin: 'MANUAL', createdBy: ctx.actor.id, updatedBy: ctx.actor.id,
     });
     const after = toSpAccount((await this.repo.spAccount(ctx.tx, spId, id))!);
@@ -185,13 +208,13 @@ export class SettingsService {
     const row = await this.repo.spAccount(ctx.tx, spId, id);
     if (!row) throw new AppError('NOT_FOUND');
     if (row.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: toSpAccount(row) });
-    const number = accountNumber(input.account_number);
-    if (await this.repo.spAccountTaken(ctx.tx, spId, number, input.currency, id)) throw new AppError('BANK_ACCOUNT_DUPLICATE');
+    const cols = accountColumns(input);
+    if (await this.repo.spAccountTaken(ctx.tx, spId, { number: cols.accountNumber, iban: cols.iban }, cols.currency, id)) throw new AppError('BANK_ACCOUNT_DUPLICATE');
     const isActive = input.is_active ?? row.isActive;
     const isDefault = isActive && (input.is_default ?? row.isDefault);
     if (isDefault) await this.repo.clearSpDefault(ctx.tx, spId);
     const ok = await this.repo.updateSpAccount(ctx.tx, spId, id, input.expected_version, ctx.actor.id, {
-      bankName: blank(input.bank_name), accountNumber: number, iban: blank(input.iban), currency: input.currency, isDefault, isActive,
+      ...cols, isDefault, isActive,
     });
     if (!ok) throw new AppError('VERSION_CONFLICT');
     const after = toSpAccount((await this.repo.spAccount(ctx.tx, spId, id))!);
