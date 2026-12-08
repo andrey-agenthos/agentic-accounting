@@ -15,14 +15,18 @@ export function toFirmSettings(name: string, r: FirmRow): FirmSettings {
   };
 }
 
-export const toFirmAccount = (r: typeof schema.firmBankAccount.$inferSelect): FirmBankAccount => ({
-  id: r.id, bank_name: r.bankName, account_number: r.accountNumber, iban: r.iban, is_default: r.isDefault, is_active: r.isActive, version: r.version,
+type AccountRow = typeof schema.firmBankAccount.$inferSelect | typeof schema.bankAccount.$inferSelect;
+
+/** The fields both account tables share (business 11.7). */
+const accountFields = (r: AccountRow) => ({
+  id: r.id, kind: r.kind as FirmBankAccount['kind'], bank_name: r.bankName, bank_address: r.bankAddress, account_number: r.accountNumber, iban: r.iban,
+  swift: r.swift, currency: r.currency.trim() as FirmBankAccount['currency'], intermediary_bank_name: r.intermediaryBankName,
+  intermediary_bank_address: r.intermediaryBankAddress, intermediary_swift: r.intermediarySwift, is_default: r.isDefault, is_active: r.isActive, version: r.version,
 });
 
-export const toSpAccount = (r: typeof schema.bankAccount.$inferSelect): SpBankAccount => ({
-  id: r.id, bank_name: r.bankName, account_number: r.accountNumber, iban: r.iban, currency: r.currency.trim() as SpBankAccount['currency'],
-  is_default: r.isDefault, is_active: r.isActive, origin: r.origin as SpBankAccount['origin'], version: r.version,
-});
+export const toFirmAccount = (r: typeof schema.firmBankAccount.$inferSelect): FirmBankAccount => accountFields(r);
+
+export const toSpAccount = (r: typeof schema.bankAccount.$inferSelect): SpBankAccount => ({ ...accountFields(r), origin: r.origin as SpBankAccount['origin'] });
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, char, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { standardColumns } from './common';
 import { firm, sp } from './tenancy';
@@ -72,16 +72,26 @@ export const firmBankAccount = pgTable(
   {
     ...standardColumns(),
     firmId: uuid('firm_id').notNull().references(() => firm.id),
+    /** DOMESTIC = account number in BAM; FOREIGN = IBAN + SWIFT in a foreign currency (business 11.7). */
+    kind: text('kind').notNull().default('DOMESTIC'),
     bankName: text('bank_name'),
-    /** Digits only. */
-    accountNumber: text('account_number').notNull(),
+    bankAddress: text('bank_address'),
+    /** Digits only. Required for DOMESTIC, optional for FOREIGN. */
+    accountNumber: text('account_number'),
     iban: text('iban'),
+    swift: text('swift'),
+    intermediaryBankName: text('intermediary_bank_name'),
+    intermediaryBankAddress: text('intermediary_bank_address'),
+    intermediarySwift: text('intermediary_swift'),
+    currency: char('currency', { length: 3 }).notNull().default('BAM'),
     isDefault: boolean('is_default').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
   },
   (t) => [
     uniqueIndex('firm_bank_account_number_uq').on(t.firmId, t.accountNumber),
+    uniqueIndex('firm_bank_account_iban_uq').on(t.firmId, t.iban).where(sql`iban IS NOT NULL`),
     uniqueIndex('firm_bank_account_default_uq').on(t.firmId).where(sql`is_default AND is_active`),
+    check('firm_bank_account_kind_chk', sql`(kind = 'DOMESTIC' AND account_number IS NOT NULL AND currency = 'BAM') OR (kind = 'FOREIGN' AND currency <> 'BAM' AND iban IS NOT NULL)`),
   ],
 );
 

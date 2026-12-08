@@ -9,17 +9,26 @@ import { sp } from './tenancy';
  * composite FK to `sp(id, firm_id)`, forced RLS (migration `statements`).
  */
 
-/** One business account of an SP (business 11.7). Attribution of a statement is by normalized number or IBAN plus currency. */
+/**
+ * One business account of an SP (business 11.7). Attribution of a statement is by normalized number or IBAN plus currency.
+ * `kind` decides the fields: DOMESTIC = account number in BAM; FOREIGN = IBAN + SWIFT in a foreign currency, optional intermediary bank.
+ */
 export const bankAccount = pgTable(
   'bank_account',
   {
     ...standardColumns(),
     firmId: uuid('firm_id').notNull(),
     spId: uuid('sp_id').notNull(),
+    kind: text('kind').notNull().default('DOMESTIC'),
     bankName: text('bank_name'),
-    /** Digits only. */
-    accountNumber: text('account_number').notNull(),
+    bankAddress: text('bank_address'),
+    /** Digits only. Required for DOMESTIC, optional for FOREIGN. */
+    accountNumber: text('account_number'),
     iban: text('iban'),
+    swift: text('swift'),
+    intermediaryBankName: text('intermediary_bank_name'),
+    intermediaryBankAddress: text('intermediary_bank_address'),
+    intermediarySwift: text('intermediary_swift'),
     currency: char('currency', { length: 3 }).notNull(),
     isDefault: boolean('is_default').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
@@ -28,7 +37,9 @@ export const bankAccount = pgTable(
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     uniqueIndex('bank_account_sp_number_uq').on(t.spId, t.accountNumber, t.currency),
+    uniqueIndex('bank_account_sp_iban_uq').on(t.spId, t.iban, t.currency).where(sql`iban IS NOT NULL`),
     check('bank_account_origin_chk', sql`origin IN ('MANUAL','STATEMENT')`),
+    check('bank_account_kind_chk', sql`(kind = 'DOMESTIC' AND account_number IS NOT NULL AND currency = 'BAM') OR (kind = 'FOREIGN' AND currency <> 'BAM' AND (iban IS NOT NULL OR account_number IS NOT NULL))`),
   ],
 );
 

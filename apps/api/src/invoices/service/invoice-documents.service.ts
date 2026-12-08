@@ -94,7 +94,10 @@ export class InvoiceDocumentsService {
       showBamEquivalent: settings?.showBamEquivalent ?? true, lines: v.lines, notes: v.notes, fiscalReceiptNumber: customer.type === 'DOMESTIC_PERSON' ? v.fiscal : null,
       issuer: { name: issuer.name, address: issuer.address, city: issuer.city, postalCode: issuer.postalCode, jib: issuer.jib, activityCode: issuer.activityCode, email: issuer.contactEmail, phone: issuer.phone },
       customer: { name: customer.name, address: customer.address, city: customer.city, postalCode: customer.postalCode, country: customer.country.trim(), taxId: customer.taxId, pdvNumber: customer.pdvNumber },
-      account: account ? { bankName: account.bankName, accountNumber: account.accountNumber, iban: account.iban, currency: account.currency.trim() } : null,
+      account: account ? {
+        kind: account.kind === 'FOREIGN' ? 'FOREIGN' : 'DOMESTIC', bankName: account.bankName, bankAddress: account.bankAddress, accountNumber: account.accountNumber,
+        iban: account.iban, swift: account.swift, intermediaryBankName: account.intermediaryBankName, intermediarySwift: account.intermediarySwift, currency: account.currency.trim(),
+      } : null,
       showPaymentReference: settings?.showPaymentReference ?? false,
       nonVatNote: settings?.nonVatNote ?? '{business} nije u sistemu PDV-a.',
       validWithoutStamp: settings?.validWithoutStamp ?? true, footer: settings?.footer ?? null, logo: settings?.logo ?? null,
@@ -115,7 +118,7 @@ export class InvoiceDocumentsService {
       currency: 'BAM', total: '1240.00', totalBam: null, showBamEquivalent: false, lines, notes: settings?.notes ?? null, fiscalReceiptNumber: null,
       issuer: { name: issuer.name, address: issuer.address, city: issuer.city, postalCode: issuer.postalCode, jib: issuer.jib, activityCode: issuer.activityCode, email: issuer.contactEmail, phone: issuer.phone },
       customer: { name: 'Acme d.o.o.', address: 'Ulica 1', city: 'Banja Luka', postalCode: '78000', country: 'BA', taxId: '4400000000001', pdvNumber: null },
-      account: { bankName: 'Banka', accountNumber: '5620000000000000', iban: null, currency: 'BAM' }, showPaymentReference: settings?.showPaymentReference ?? false,
+      account: { kind: 'DOMESTIC', bankName: 'Banka', bankAddress: null, accountNumber: '5620000000000000', iban: null, swift: null, intermediaryBankName: null, intermediarySwift: null, currency: 'BAM' }, showPaymentReference: settings?.showPaymentReference ?? false,
       nonVatNote: settings?.nonVatNote ?? '{business} nije u sistemu PDV-a.', validWithoutStamp: settings?.validWithoutStamp ?? true, footer: settings?.footer ?? null, logo: settings?.logo ?? null,
       template: settings?.template === 'modern' ? 'modern' : 'classic', accent: settings?.accentColor ?? DEFAULT_ACCENT, creditOf: null, refundDue: null,
     };

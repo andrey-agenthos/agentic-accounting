@@ -20,7 +20,10 @@ export type PdfData = {
   fiscalReceiptNumber: string | null;
   issuer: { name: string; address: string | null; city: string | null; postalCode: string | null; jib: string | null; activityCode: string | null; email: string | null; phone: string | null };
   customer: { name: string; address: string | null; city: string | null; postalCode: string | null; country: string; taxId: string | null; pdvNumber: string | null };
-  account: { bankName: string | null; accountNumber: string; iban: string | null; currency: string } | null;
+  account: {
+    kind: 'DOMESTIC' | 'FOREIGN'; bankName: string | null; bankAddress: string | null; accountNumber: string | null; iban: string | null; swift: string | null;
+    intermediaryBankName: string | null; intermediarySwift: string | null; currency: string;
+  } | null;
   showPaymentReference: boolean;
   nonVatNote: string | null;
   validWithoutStamp: boolean;
@@ -122,9 +125,20 @@ export function buildModel(d: PdfData): PdfModel {
 
   const payment: PdfModel['payment'] = [];
   if (d.kind !== 'CREDIT_NOTE' && d.account) {
-    payment.push({ label: t('invoice_pdf.account'), value: d.account.accountNumber });
-    if (d.account.bankName) payment.push({ label: t('invoice_pdf.bank'), value: d.account.bankName });
-    if (d.account.iban && d.customer.country !== 'BA') payment.push({ label: t('invoice_pdf.iban'), value: d.account.iban });
+    // Business 17.2: domestic → account number and bank; foreign → IBAN, SWIFT, bank and its address, intermediary bank.
+    const a = d.account;
+    const push = (label: Parameters<typeof t>[0], value: string | null) => { if (value) payment.push({ label: t(label), value }); };
+    if (a.kind === 'DOMESTIC') {
+      push('invoice_pdf.account', a.accountNumber);
+      push('invoice_pdf.bank', a.bankName);
+    } else {
+      push('invoice_pdf.iban', a.iban ?? a.accountNumber);
+      push('invoice_pdf.swift', a.swift);
+      push('invoice_pdf.bank', a.bankName);
+      push('invoice_pdf.bank_address', a.bankAddress);
+      push('invoice_pdf.intermediary', a.intermediaryBankName);
+      push('invoice_pdf.intermediary_swift', a.intermediarySwift);
+    }
     if (d.showPaymentReference && d.number) payment.push({ label: t('invoice_pdf.reference'), value: d.number });
   }
   const tail = [
