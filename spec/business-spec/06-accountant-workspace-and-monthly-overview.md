@@ -3,7 +3,7 @@
 > Depends on: 05, 12, 13, 15, 08, 10.
 
 ## 6.1 Navigation (accountant)
-Firm-level menu: **Pregled** (monthly overview, the home page) · **Pitanja** (review inbox across SPs) · **Preduzetnici** (SP list and management) · **Izvodi** (bulk statement upload and coverage) · **Slanje obaveza** (slice 08) · **Kalkulatori** · **Podešavanja biroa**.
+Firm-level menu: **Čeka vas** (everything waiting for a person, with a count badge; replaces "Pitanja", see 6.3) · **Pregled** (monthly overview, the home page) · **Preduzetnici** (SP list and management) · **Izvodi** (bulk statement upload and coverage) · **Slanje obaveza** (slice 08) · **Kalkulatori** · **Podešavanja biroa**.
 SP-level menu (inside an SP; the switcher is always at the top: search by name or JIB, recent SPs, ⌘K): Kontrolna tabla · Kupci · Fakture · Troškovi · Izvodi · Za potvrdu · Knjiga prihoda · Porezi i doprinosi · Kalkulatori · Podešavanja SP-a.
 
 **SP user navigation (new, decided 2026-12-07):** an SP who logs in sees only the SP-level menu above for their own SP, with no firm-level menu and no SP switcher; "Za potvrdu" shows only items addressed to the SP (Q-T-01, default: accountant-only items and internal notes are hidden). Settings show the SP's own data, security and notification preferences; business data, bank accounts, activity type and the service fee are read-only for them.
@@ -36,8 +36,13 @@ Month selector (default: **the previous month** until its obligations email is s
 - Export CSV/XLSX of the table.
 - Row click → expands an inline detail: obligations breakdown, last statement, top 3 questions with one-click answers (the same as 12.5).
 
-## 6.3 Questions inbox ("Pitanja")
-Review items across SPs (12.5), grouped by SP. The keyboard flow is the same. Counters in the nav badge. "Prihvati sve predložene" works per SP or across all.
+## 6.3 Waiting for you ("Čeka vas", decided 2026-12-09)
+The firm-level inbox, first row of the menu, with a badge of open items. Scope: the SPs the member can see.
+- **Figure strip on top:** one tile per group with its count (click opens that tab): **Za potvrdu** (matching questions: `IN_MATCH`, `IN_UNKNOWN`, `IN_DIFF`, `OUT_CATEGORY`, `OUT_OBLIGATION`, `OUT_OBLIGATION_DIFF`, `OUT_DOCUMENT`), **Duplikati** (`OUT_DUPLICATE`), **Nedostaje** (`STMT_GAP`, `RATE_MISSING`), **Čeka preduzetnika** (opens the firm "Izvodi" list on that state). When nothing is open the strip says so.
+- **Tabs below** (`?tab=`): Sve, and one per group. Each is the firm-wide line list with the same review sheet, one-click answers and bulk actions as 12.5; only lines that block the monthly send are listed.
+- **Planned groups** (added as their data exists): unapproved email senders ("Na čekanju", business 25), duplicate invoices, failed obligations emails, SPs near the 100k limit.
+- Keyboard flow and "Prihvati sve predložene" work as in 12.5.
+- SP users do not see this screen (they keep "Za potvrdu" with their own questions).
 
 ## 6.4 SP list ("Preduzetnici")
 Table: name, JIB, activity code, status, assignee, monthly fee, onboarding date, last activity. Actions: open, edit data, change fee (dated: "od mjeseca"), assign, pause, close, end collaboration (OWNER), export data.

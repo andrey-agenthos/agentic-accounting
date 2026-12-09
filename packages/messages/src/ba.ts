@@ -4,6 +4,7 @@ import { baInvoices2 } from './ba.invoices2';
 import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
 import { baTransactions } from './ba.transactions';
+import { baAttention } from './ba.attention';
 import { baEmailIntake } from './ba.emailintake';
 import { baRegistration } from './ba.registration';
 /* generated from the prototype key table; edit freely */
@@ -1116,6 +1117,7 @@ export const ba = {
   ...baOverLimit,
   ...baSecurity,
   ...baTransactions,
+  ...baAttention,
   ...baEmailIntake,
   ...baRegistration,
 } as const;

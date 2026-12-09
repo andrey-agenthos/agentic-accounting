@@ -55,8 +55,9 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   const [selection, setSelection] = useState<{ sig: string; ids: ReadonlySet<string> }>({ sig: '', ids: new Set() });
 
   const sort = state.sort.length > 0 ? state.sort : definition.defaultSort;
+  const tabOption = definition.statusTabs?.options.find((o) => o.value === state.tab);
   const tabChip: FilterChip | undefined =
-    definition.statusTabs && state.tab ? { field: definition.statusTabs.field, op: 'in', value: [state.tab] } : undefined;
+    definition.statusTabs && state.tab ? { field: definition.statusTabs.field, op: 'in', value: [...(tabOption?.values ?? [state.tab])] } : undefined;
   const filter = useMemo(() => chipsToAst(state.chips, state.match, tabChip ? [tabChip] : []), [state.chips, state.match, tabChip]);
   const aggregates = useMemo(() => {
     const out: NonNullable<ListInput['aggregates']> = {};

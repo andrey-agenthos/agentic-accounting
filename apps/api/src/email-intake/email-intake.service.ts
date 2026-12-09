@@ -97,7 +97,6 @@ export class EmailIntakeService {
     const senders = await this.repo.senders(ctx.tx);
     const missing: EmailIntake['missing'] = [];
     if (row.syncState !== 'SYNCED') missing.push('SYNC');
-    if (!senders.some((s) => s.kind !== 'BLOCK')) missing.push('SENDER');
     const state: EmailIntake['state'] = row.paused ? 'PAUSED' : missing.length > 0 ? 'NOT_READY' : row.lastReceivedAt ? 'ACTIVE' : 'WAITING';
     return {
       alias: row.alias, address: this.address(row.alias),

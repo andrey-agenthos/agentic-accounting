@@ -2,7 +2,7 @@ import type { FilterChip, FirmTransactionsSummary, TransactionDetail } from '@sp
 import { useT } from '@sp/messages/react';
 import { Button, ListView, StatBreakdown, StatNote, StatStrip, StatTile, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, FilePlus2, HelpCircle, Plus, Undo2 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { askSp, decideTransaction, fetchFirmTransactionsSummary, fetchTransaction, listFirmTransactions, listSps } from '@/api';
@@ -12,17 +12,22 @@ import { DetailSection } from '../shared/detail';
 import { REVIEW_TYPE_STATUS } from '../matching/definition';
 import { ReviewSheet } from '../matching/review-sheet';
 import { useCan } from '../statements/use-role';
+import { ATTENTION_GROUPS, attentionList, groupCount, OPEN_ONLY } from '../attention/definition';
 import { BLOCKING_CHIP, firmTransactionList } from './definition';
 
 /** `sp` names the entrepreneur of the open line (`item`), so the sheet survives a reload. */
 export type FirmTransactionsSearch = ListSearch & { sp?: string | undefined };
+
+/** `all` is "Izvodi" (every line); `attention` is "Čeka vas" (only open lines, grouped in tabs, with a figure per group). */
+export type FirmLinesVariant = 'all' | 'attention';
 
 /**
  * "Izvodi" of the firm (business 12.5.5): every SP's bank lines in one list, so the firm sees at a glance what keeps
  * months from being sent (lines nobody matched, outflows without a category, payments without an invoice) and fixes
  * them in place with the same review sheet as the SP's own queue.
  */
-export function FirmTransactionsPage({ search, onSearch }: { search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void }) {
+export function FirmTransactionsPage({ search, onSearch, variant = 'all' }: { search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; variant?: FirmLinesVariant }) {
+  const attention = variant === 'attention';
   const t = useT();
   const qc = useQueryClient();
   const can = useCan();
@@ -54,7 +59,7 @@ export function FirmTransactionsPage({ search, onSearch }: { search: FirmTransac
   };
 
   const definition = {
-    ...firmTransactionList,
+    ...(attention ? attentionList : firmTransactionList),
     bulkActions: decider
       ? [
           { key: 'confirm', label: 'bulk.confirm' as const, run: (ids: readonly string[]) => decideMany(ids, 'ACCEPT') },
@@ -73,20 +78,22 @@ export function FirmTransactionsPage({ search, onSearch }: { search: FirmTransac
         state={state}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={async (input) => {
-          const page = await listFirmTransactions(input);
+          const page = await listFirmTransactions(attention ? { ...input, filter: { and: [...(input.filter?.and ?? []), OPEN_ONLY] } } : input);
           for (const r of page.items) spOf.current.set(r.id, r.sp_id);
           return page;
         }}
-        queryScope={['firm', 'transactions']}
+        queryScope={['firm', 'transactions', variant]}
         entities={entities}
         onOpenRow={(r) => onSearch({ item: r.id, sp: r.sp_id })}
-        summary={summary.data ? (
+        summary={summary.data ? (attention ? (
+          <AttentionStrip summary={summary.data} tab={search.tab} onTab={(tab) => onSearch({ ...toSearchPatch({ tab, chips: [], q: '' }), item: undefined, sp: undefined })} />
+        ) : (
           <SummaryStrip
             summary={summary.data}
             onQueue={(q) => showChips([], q)}
             onType={(type) => showChips(type ? [{ field: 'review_type', op: 'in', value: [type] }] : [BLOCKING_CHIP])}
           />
-        ) : null}
+        )) : null}
       />
       <ReviewSheet
         spId={search.sp ?? ''}
@@ -95,6 +102,21 @@ export function FirmTransactionsPage({ search, onSearch }: { search: FirmTransac
         context={(line) => <LineContext spId={search.sp!} spName={entities.sp_id.find((s) => s.value === search.sp)?.label} line={line} canAsk={decider} />}
       />
     </>
+  );
+}
+
+/** "Čeka vas": one figure per group of open items; each tile opens its tab, and "waiting for the entrepreneur" opens its list in Izvodi. */
+function AttentionStrip({ summary, tab, onTab }: { summary: FirmTransactionsSummary; tab: string | undefined; onTab: (tab: string | undefined) => void }) {
+  const t = useT();
+  const navigate = useNavigate();
+  if (summary.needs_review + summary.waiting_sp === 0) return <StatStrip><StatNote tone="success">{t('attention.clear')}</StatNote></StatStrip>;
+  return (
+    <StatStrip>
+      {ATTENTION_GROUPS.map((g) => (
+        <StatTile key={g.key} tone={g.tone} label={t(g.label)} value={groupCount(summary, g.types)} active={tab === g.key} onClick={() => onTab(tab === g.key ? undefined : g.key)} />
+      ))}
+      <StatTile tone="neutral" label={t('firm_tx.summary_waiting')} value={summary.waiting_sp} onClick={() => void navigate({ to: '/all-statements', search: { tab: 'WAITING_SP' } })} />
+    </StatStrip>
   );
 }
 
