@@ -119,6 +119,7 @@ export function Select({
   placeholder,
   className,
   size = 'md',
+  icon,
   id,
   'aria-invalid': invalid,
 }: {
@@ -128,6 +129,8 @@ export function Select({
   placeholder?: string;
   className?: string;
   size?: 'sm' | 'md';
+  /** Leading icon inside the trigger. */
+  icon?: ReactNode;
   id?: string;
   'aria-invalid'?: boolean;
 }) {
@@ -143,6 +146,7 @@ export function Select({
           className,
         )}
       >
+        {icon ? <span aria-hidden className="flex-none text-fg-faint [&_svg]:size-4">{icon}</span> : null}
         <SelectPrimitive.Value placeholder={placeholder} className="min-w-0 flex-1 truncate" />
         <SelectPrimitive.Icon className="shrink-0">
           <ChevronDown className="size-4 text-fg-faint" />

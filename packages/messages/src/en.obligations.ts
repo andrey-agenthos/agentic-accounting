@@ -126,6 +126,8 @@ export const enObligations = {
   "dash.others": "Others",
   "dash.no_customer": "No customer",
   "dash.uncategorized": "Uncategorized",
+  "dash.margin": "{percent}% of income",
+  "dash.chart_monthly_empty": "No income or expenses in the last 12 months yet.",
   "dash.chart_empty": "No data yet.",
   "dash.year_title": "The year in numbers",
   "dash.year_income": "Income",

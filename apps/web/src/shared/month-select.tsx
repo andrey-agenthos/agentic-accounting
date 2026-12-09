@@ -1,6 +1,7 @@
 import { BCP47 } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import { Select } from '@sp/ui';
+import { CalendarDays } from 'lucide-react';
 import { recentMonths } from './dates';
 
 /** "novembar 2026" for `2026-11`. */
@@ -16,5 +17,5 @@ export function MonthSelect({ value, onChange, className }: { value: string; onC
   const label = useMonthLabel();
   const months = recentMonths();
   if (!months.includes(value)) months.push(value);
-  return <Select size="sm" className={className ?? 'w-44'} value={value} onValueChange={onChange} options={months.map((m) => ({ value: m, label: label(m) }))} />;
+  return <Select icon={<CalendarDays />} className={className ?? 'w-48'} value={value} onValueChange={onChange} options={months.map((m) => ({ value: m, label: label(m) }))} />;
 }

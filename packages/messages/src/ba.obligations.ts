@@ -126,6 +126,8 @@ export const baObligations = {
   "dash.others": "Ostali",
   "dash.no_customer": "Bez kupca",
   "dash.uncategorized": "Bez kategorije",
+  "dash.margin": "{percent}% prihoda",
+  "dash.chart_monthly_empty": "Još nema prihoda ni rashoda u zadnjih 12 mjeseci.",
   "dash.chart_empty": "Još nema podataka.",
   "dash.year_title": "Godina u brojkama",
   "dash.year_income": "Prihod",
