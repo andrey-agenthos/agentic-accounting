@@ -30,7 +30,6 @@ export const enAttention = {
   "attention.item.obligations_due": "{count, plural, one {# obligation is due soon} other {# obligations are due soon}}",
   "attention.item.obligations_late": "{count, plural, one {# obligation is overdue} other {# obligations are overdue}}",
   "attention.item.over_limit": "The entrepreneur is over the limit",
-  "attention.clear": "Nothing is waiting for you. Everything is done.",
   "attention.empty_title": "Nothing waiting",
   "attention.empty_body": "When something needs your decision it shows up here.",
 } as const;
