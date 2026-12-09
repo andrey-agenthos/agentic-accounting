@@ -8,7 +8,7 @@ import { FilterBar } from '../filters/filter-bar';
 import type { EntityOptions } from '../filters/editors';
 import { useIsMobile } from '../use-media-query';
 import { Button } from '../primitives/button';
-import type { StatusTone } from '../primitives/status';
+import { CountBadge, type StatusTone } from '../primitives/status';
 import { Tabs, TabsList, TabsTrigger, toast } from '../primitives/misc';
 import { Select } from '../primitives/form';
 import { CardList } from './card-list';
@@ -19,6 +19,24 @@ import { useTableSettings } from './settings';
 import { DisplayMenu, SearchBox, SortSheet, ViewsMenu } from './toolbar';
 
 const defaultStore = new LocalSavedViewsStore();
+
+export type ListTab = { value: string; label: ReactNode; count?: number; tone?: StatusTone };
+
+/** The list page's tab strip (same look as status tabs) for pages that own their tabs; each tab may carry a coloured count. */
+export function ListTabs({ value, onValueChange, tabs }: { value: string; onValueChange: (value: string) => void; tabs: readonly ListTab[] }) {
+  return (
+    <Tabs value={value} onValueChange={onValueChange}>
+      <TabsList className="w-fit max-w-full rounded-lg bg-subtle p-1">
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.value} value={tab.value} className={ACTIVE_TAB}>
+            {tab.label}
+            {tab.count !== undefined ? <CountBadge tone={tab.tone}>{tab.count}</CountBadge> : null}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
+}
 const PAGE_SIZE = 50;
 const ACTIVE_TAB = 'data-[state=active]:bg-chrome data-[state=active]:text-chrome-fg data-[state=active]:shadow-none';
 const DOT: Record<StatusTone, string> = {
@@ -42,6 +60,8 @@ export type ListViewProps<Row extends GridRow> = {
   actions?: ReactNode;
   /** Optional figures strip between toolbar 1 and toolbar 2 (expenses, income book, taxes). */
   summary?: ReactNode;
+  /** Page-owned tabs (usually `<ListTabs>`) shown after the title, in place of the definition's status tabs. */
+  tabs?: ReactNode;
   viewsStore?: SavedViewsStore;
 };
 
@@ -148,8 +168,8 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   const dot = (tone: StatusTone | undefined) => (tone ? <span className={cn('size-1.5 flex-none rounded-full', DOT[tone])} aria-hidden /> : null);
   const allLabel = t(statusTabs?.allLabel ?? 'common.all');
   const onTab = (v: string) => props.onStateChange({ tab: v === 'all' ? undefined : v });
-  const tabsAsSelect = statusTabs?.display === 'select';
-  const tabs = !statusTabs ? null : tabsAsSelect ? (
+  const tabsAsSelect = !props.tabs && statusTabs?.display === 'select';
+  const tabs = props.tabs ? props.tabs : !statusTabs ? null : tabsAsSelect ? (
     <Select
       size="sm"
       className="w-auto min-w-48"

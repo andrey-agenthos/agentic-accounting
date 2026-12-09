@@ -135,7 +135,7 @@ function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageR
 
 /** "Pristigla pošta" (business 25.9): the mail that reached the firm address. The open message is `?item=`. */
 /** `embedded` is "Čeka vas": only the held mail, under the hub's own header and tabs. */
-export type EmbeddedInbox = { header: ReactNode };
+export type EmbeddedInbox = { tabs: ReactNode };
 export function EmailInboxPage({ search, onSearch, embedded }: { search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void; embedded?: EmbeddedInbox }) {
   const t = useT();
   const canDecide = useCan()('email_messages:decide');
@@ -149,7 +149,7 @@ export function EmailInboxPage({ search, onSearch, embedded }: { search: ListSea
     <>
       <ListView
         definition={embedded ? embeddedHeldList : emailMessagesListDef}
-        summary={embedded?.header}
+        tabs={embedded?.tabs}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={fetchPage}

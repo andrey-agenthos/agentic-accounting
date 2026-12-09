@@ -71,3 +71,12 @@ export function StatusSelect({
     </DropdownMenu>
   );
 }
+
+/** A count in the status colours, e.g. on a tab: how many items wait in that group. */
+export function CountBadge({ tone = 'neutral', children, className }: { tone?: StatusTone; children: ReactNode; className?: string }) {
+  return (
+    <span className={cn('inline-flex h-[18px] min-w-[18px] flex-none items-center justify-center rounded-full px-1.5 font-figures text-[11px] font-semibold tabular-nums', tones[tone], className)}>
+      {children}
+    </span>
+  );
+}
