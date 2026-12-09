@@ -17,12 +17,17 @@ export const archiveCustomer = (spId: string, c: CustomerRow) =>
 export const deleteCustomer = (spId: string, id: string) => api.call(customersDelete, { params: { spId, id } });
 
 
+/** The one fetcher behind every `['sp', spId, 'customer-options']` query: a plain array, never a page (one cache key, one shape). */
+export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]> {
+  return (await listCustomers(spId, { first: 200, sort: [{ field: 'name', direction: 'asc' }] })).items;
+}
+
 /** Options for a customer picker; one page of up to 200 by name, shared with the customers list through the `sp` query prefix. */
 export function useCustomerOptions(spId: string) {
   const { data } = useQuery({
     queryKey: ['sp', spId, 'customer-options'],
-    queryFn: () => listCustomers(spId, { first: 200, sort: [{ field: 'name', direction: 'asc' }] }),
+    queryFn: () => fetchCustomerOptions(spId),
     staleTime: 60_000,
   });
-  return (data?.items ?? []).filter((c) => !c.archived).map((c) => ({ value: c.id, label: c.name, hint: c.city ?? '' }));
+  return (data ?? []).filter((c) => !c.archived).map((c) => ({ value: c.id, label: c.name, hint: c.city ?? '' }));
 }

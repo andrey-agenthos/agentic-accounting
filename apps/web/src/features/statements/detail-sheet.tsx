@@ -6,7 +6,7 @@ import { Button, Code, Combobox, DateText, Field, Money, Percent, Select, Sheet,
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, EyeOff, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { decideTransaction, fetchTransaction, listCustomers } from '@/api';
+import { decideTransaction, fetchCustomerOptions, fetchTransaction } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from '../matching/credit-note-picker';
 import { RESOLUTIONS } from './definition';
@@ -55,7 +55,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
   const [pickCustomer, setPickCustomer] = useState<string | undefined>();
   const [pickNote, setPickNote] = useState<string | undefined>();
   const notes = useRefundableCreditNotes(spId, !!id && reviewer && pickClass === 'REFUND_OUT');
-  const customers = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => listCustomers(spId, { first: 200 }), enabled: !!id && reviewer });
+  const customers = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => fetchCustomerOptions(spId), enabled: !!id && reviewer });
 
   const done = (message?: MessageKey) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); if (message) toast.success(t(message)); };
   const fail = (e: unknown) => toast.error(errorText(t, e));
@@ -133,7 +133,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
                 <Field label={t('statements.detail_customer')}>
                   <Combobox
                     value={pickCustomer} onChange={setPickCustomer} placeholder={t('statements.detail_pick_customer')} searchPlaceholder={t('common.search')} emptyText={t('filter.no_values')}
-                    options={(customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.name, ...(c.city ? { hint: c.city } : {}) }))}
+                    options={(customers.data ?? []).map((c) => ({ value: c.id, label: c.name, ...(c.city ? { hint: c.city } : {}) }))}
                   />
                 </Field>
               ) : null}

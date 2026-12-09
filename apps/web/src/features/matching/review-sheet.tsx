@@ -6,7 +6,7 @@ import { Button, Checkbox, Code, Combobox, DateText, Field, Input, Money, Percen
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, EyeOff, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { decideTransaction, fetchTransaction, listCustomers, listInvoices } from '@/api';
+import { decideTransaction, fetchCustomerOptions, fetchTransaction, listInvoices } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
 import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from './credit-note-picker';
 import { REVIEW_TYPE_STATUS } from './definition';
@@ -70,7 +70,7 @@ export function ReviewSheet({ spId, id, onClose, onNext, context }: {
   const [partAmount, setPartAmount] = useState('');
   const [writeOff, setWriteOff] = useState(false);
   const [remember, setRemember] = useState(true);
-  const customers = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => listCustomers(spId, { first: 200 }), enabled: !!id && reviewer });
+  const customers = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => fetchCustomerOptions(spId), enabled: !!id && reviewer });
   const invoices = useQuery({
     queryKey: ['sp', spId, 'open-invoices', pickCustomer],
     queryFn: () => listInvoices(spId, { first: 100, filter: { and: [{ customer_id: { eq: pickCustomer! } }, { status: { in: ['ISSUED', 'PARTIAL', 'OVERDUE'] } }] } }),
@@ -170,7 +170,7 @@ export function ReviewSheet({ spId, id, onClose, onNext, context }: {
                 <Field label={t('review.pick_customer')}>
                   <Combobox
                     value={pickCustomer} onChange={(v) => { setPickCustomer(v); setPickInvoice(undefined); }} placeholder={t('statements.detail_pick_customer')} searchPlaceholder={t('common.search')} emptyText={t('filter.no_values')}
-                    options={(customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.name, ...(c.city ? { hint: c.city } : {}) }))}
+                    options={(customers.data ?? []).map((c) => ({ value: c.id, label: c.name, ...(c.city ? { hint: c.city } : {}) }))}
                   />
                 </Field>
               ) : null}
