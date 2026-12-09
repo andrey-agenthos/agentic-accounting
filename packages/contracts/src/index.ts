@@ -24,3 +24,4 @@ export * from './auth';
 export * from './registry';
 export * from './openapi';
 export * from './taxes';
+export * from './email-intake';

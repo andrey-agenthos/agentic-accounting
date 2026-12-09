@@ -13,3 +13,4 @@ export * from './documents';
 export * from './notifications';
 export * from './obligations';
 export * from './email';
+export * from './email-intake';

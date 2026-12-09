@@ -11,6 +11,8 @@ import { useState, type ReactNode } from 'react';
 import { listSwitcherSps, type SwitcherSp } from '@/api';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
+import { useEmailIntake } from '@/features/settings/email-intake-section';
+import { useCan } from '@/features/statements/use-role';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
 import { useTheme } from './theme';
 
@@ -31,6 +33,20 @@ function useMe() {
 function useSwitcherSps() {
   const spId = useMe()?.active?.sp_id ?? null;
   return useQuery({ queryKey: ['firm', 'sps', 'switcher', spId], queryFn: () => listSwitcherSps(spId), staleTime: 60_000 });
+}
+
+/** The owner's reminder that email import is not set up to the end. Only on the monthly overview, where it is noticed; it goes when the cause does. */
+function EmailIntakeBanner() {
+  const t = useT();
+  const onOverview = useRouterState({ select: (s) => s.location.pathname === '/overview' });
+  const isOwner = useCan()('email_intake:manage');
+  const { data } = useEmailIntake(onOverview && isOwner);
+  if (!onOverview || !isOwner || data?.state !== 'NOT_READY') return null;
+  return (
+    <Banner tone="warning" action={<Link to="/settings/email-import">{t('email_intake.banner_action')}</Link>}>
+      {t('email_intake.banner_not_ready')}
+    </Banner>
+  );
 }
 
 function useCurrentSp(): SwitcherSp | undefined {
@@ -222,6 +238,7 @@ export function Shell() {
         </aside>
         <main className="flex min-w-0 flex-1 flex-col">
           <OverLimitBanner sp={sp} />
+          <EmailIntakeBanner />
           <Outlet />
         </main>
       </div>
@@ -246,6 +263,7 @@ export function Shell() {
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         <OverLimitBanner sp={sp} />
+        <EmailIntakeBanner />
         <Outlet />
       </main>
       <nav className="flex flex-none border-t border-line bg-surface pb-[var(--safe-bottom)]" aria-label={t('nav.menu')}>

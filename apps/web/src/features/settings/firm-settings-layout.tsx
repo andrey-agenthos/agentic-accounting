@@ -3,7 +3,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { cn, useIsMobile } from '@sp/ui';
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
-import { Building2, Coins, CreditCard, Landmark, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react';
+import { Building2, Coins, CreditCard, Inbox, Landmark, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react';
 import { useCan } from '../statements/use-role';
 
 type Section = { key: string; label: MessageKey; icon: LucideIcon; permission?: Permission };
@@ -12,6 +12,7 @@ type Section = { key: string; label: MessageKey; icon: LucideIcon; permission?: 
 export const FIRM_SETTINGS_SECTIONS: readonly Section[] = [
   { key: 'firm', label: 'settings.tab_firm', icon: Building2 },
   { key: 'bank', label: 'settings.tab_bank', icon: Landmark },
+  { key: 'email-import', label: 'settings.tab_email_import', icon: Inbox, permission: 'email_senders:manage' },
   { key: 'subscription', label: 'settings.tab_billing', icon: CreditCard, permission: 'billing:manage' },
   { key: 'team', label: 'nav.team', icon: Users, permission: 'team:manage' },
   { key: 'credits', label: 'nav.credits', icon: Coins, permission: 'credits:read' },

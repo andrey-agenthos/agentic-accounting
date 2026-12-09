@@ -1,0 +1,94 @@
+import { z } from 'zod';
+import type { MessageKey } from '@sp/messages';
+import { IdSchema } from './common';
+import { defineOperation } from './operation';
+
+const msg = (k: MessageKey) => ({ message: k });
+
+/** Public mail services: a domain rule for them would trust everyone (business R-25.3.2). Configurable later (`email.public_domains`). */
+export const PUBLIC_EMAIL_DOMAINS: readonly string[] = [
+  'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'yahoo.com', 'icloud.com', 'me.com', 'proton.me', 'protonmail.com', 'aol.com', 'gmx.com', 'mail.com',
+];
+
+export const SENDER_KINDS = ['EMAIL', 'DOMAIN', 'BLOCK'] as const;
+export type SenderKind = (typeof SENDER_KINDS)[number];
+
+/** Where the address stands, from the owner's point of view. NOT_READY lists what is missing in `missing`. */
+export const INTAKE_STATES = ['NOT_READY', 'WAITING', 'ACTIVE', 'PAUSED'] as const;
+export const INTAKE_MISSING = ['SYNC', 'SENDER'] as const;
+export const SYNC_STATES = ['PENDING', 'SYNCED', 'FAILED'] as const;
+
+const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+export const EmailSenderSchema = z.object({
+  id: IdSchema,
+  kind: z.enum(SENDER_KINDS),
+  value: z.string(),
+  sp_id: IdSchema.nullable(),
+  sp_name: z.string().nullable(),
+  created_at: z.string(),
+});
+export type EmailSender = z.infer<typeof EmailSenderSchema>;
+
+export const EmailIntakeSchema = z.object({
+  address: z.string(),
+  state: z.enum(INTAKE_STATES),
+  missing: z.array(z.enum(INTAKE_MISSING)),
+  sync_state: z.enum(SYNC_STATES),
+  auto_scan: z.boolean(),
+  paused: z.boolean(),
+  last_received_at: z.string().nullable(),
+  senders: z.array(EmailSenderSchema),
+  version: z.number().int(),
+});
+export type EmailIntake = z.infer<typeof EmailIntakeSchema>;
+
+export const EmailIntakeUpdateSchema = z.object({
+  auto_scan: z.boolean().optional(),
+  paused: z.boolean().optional(),
+});
+
+/** A sender rule. Public mail domains are refused as `DOMAIN` rules (business R-25.3.2). */
+export const EmailSenderInputSchema = z
+  .object({
+    kind: z.enum(SENDER_KINDS),
+    value: z.string().trim().toLowerCase().min(1, msg('common.required')).max(254),
+    sp_id: IdSchema.nullable().optional(),
+  })
+  .superRefine((v, ctx) => {
+    const isEmail = z.email().safeParse(v.value).success;
+    const isDomain = DOMAIN_RE.test(v.value);
+    const bad = (key: MessageKey) => ctx.addIssue({ code: 'custom', path: ['value'], message: key });
+    if (v.kind === 'EMAIL' && !isEmail) bad('email_intake.err_email');
+    else if (v.kind === 'DOMAIN' && !isDomain) bad('email_intake.err_domain');
+    else if (v.kind === 'DOMAIN' && PUBLIC_EMAIL_DOMAINS.includes(v.value)) bad('email_intake.err_public_domain');
+    else if (v.kind === 'BLOCK' && !isEmail && !isDomain) bad('email_intake.err_block');
+    if (v.kind === 'BLOCK' && v.sp_id) ctx.addIssue({ code: 'custom', path: ['sp_id'], message: 'email_intake.err_block' });
+  });
+
+const SenderParams = z.object({ id: IdSchema });
+
+export const emailIntakeGet = defineOperation({
+  name: 'email_intake.get', method: 'GET', path: '/firm/email-intake', scope: 'firm', permission: 'email_intake:read',
+  output: EmailIntakeSchema, read: true, errors: ['FORBIDDEN'],
+});
+/** Pause, resume and the auto-scan switch: OWNER only (business 25.7). */
+export const emailIntakeUpdate = defineOperation({
+  name: 'email_intake.update', method: 'PATCH', path: '/firm/email-intake', scope: 'firm', permission: 'email_intake:manage',
+  body: EmailIntakeUpdateSchema, output: EmailIntakeSchema, read: false, errors: ['VALIDATION_FAILED', 'READ_ONLY', 'FORBIDDEN'],
+  events: ['email_intake.updated'],
+});
+/** The old address stops working immediately (business R-25.2.3). */
+export const emailIntakeReplaceAddress = defineOperation({
+  name: 'email_intake.replace_address', method: 'POST', path: '/firm/email-intake/replace-address', scope: 'firm', permission: 'email_intake:manage',
+  output: EmailIntakeSchema, read: false, errors: ['READ_ONLY', 'FORBIDDEN'], events: ['email_intake.address_replaced'],
+});
+export const emailSendersAdd = defineOperation({
+  name: 'email_senders.add', method: 'POST', path: '/firm/email-senders', scope: 'firm', permission: 'email_senders:manage',
+  body: EmailSenderInputSchema, output: EmailIntakeSchema, read: false, errors: ['VALIDATION_FAILED', 'NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'],
+  events: ['email_sender.added'],
+});
+export const emailSendersRemove = defineOperation({
+  name: 'email_senders.remove', method: 'DELETE', path: '/firm/email-senders/:id', scope: 'firm', permission: 'email_senders:manage',
+  params: SenderParams, output: EmailIntakeSchema, read: false, errors: ['NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['email_sender.removed'],
+});

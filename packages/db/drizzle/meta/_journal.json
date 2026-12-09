@@ -120,6 +120,13 @@
       "when": 1796709943848,
       "tag": "0017_bank_account_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796793207039,
+      "tag": "0018_email_intake",
+      "breakpoints": true
     }
   ]
 }

@@ -49,3 +49,4 @@ export * from './matching';
 export * from './ledger';
 export * from './taxes';
 export * from './documents';
+export * from './email-intake';

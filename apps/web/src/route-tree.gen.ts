@@ -23,6 +23,7 @@ import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsAdvancedRouteImport } from './routes/settings.advanced'
 import { Route as SettingsBankRouteImport } from './routes/settings.bank'
 import { Route as SettingsCreditsRouteImport } from './routes/settings.credits'
+import { Route as SettingsEmailImportRouteImport } from './routes/settings.email-import'
 import { Route as SettingsFirmRouteImport } from './routes/settings.firm'
 import { Route as SettingsSubscriptionRouteImport } from './routes/settings.subscription'
 import { Route as SettingsTeamRouteImport } from './routes/settings.team'
@@ -113,6 +114,11 @@ const SettingsBankRoute = SettingsBankRouteImport.update({
 const SettingsCreditsRoute = SettingsCreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsEmailImportRoute = SettingsEmailImportRouteImport.update({
+  id: '/email-import',
+  path: '/email-import',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsFirmRoute = SettingsFirmRouteImport.update({
@@ -235,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/email-import': typeof SettingsEmailImportRoute
   '/settings/firm': typeof SettingsFirmRoute
   '/settings/subscription': typeof SettingsSubscriptionRoute
   '/settings/team': typeof SettingsTeamRoute
@@ -271,6 +278,7 @@ export interface FileRoutesByTo {
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/email-import': typeof SettingsEmailImportRoute
   '/settings/firm': typeof SettingsFirmRoute
   '/settings/subscription': typeof SettingsSubscriptionRoute
   '/settings/team': typeof SettingsTeamRoute
@@ -309,6 +317,7 @@ export interface FileRoutesById {
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
+  '/settings/email-import': typeof SettingsEmailImportRoute
   '/settings/firm': typeof SettingsFirmRoute
   '/settings/subscription': typeof SettingsSubscriptionRoute
   '/settings/team': typeof SettingsTeamRoute
@@ -348,6 +357,7 @@ export interface FileRouteTypes {
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
+    | '/settings/email-import'
     | '/settings/firm'
     | '/settings/subscription'
     | '/settings/team'
@@ -384,6 +394,7 @@ export interface FileRouteTypes {
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
+    | '/settings/email-import'
     | '/settings/firm'
     | '/settings/subscription'
     | '/settings/team'
@@ -421,6 +432,7 @@ export interface FileRouteTypes {
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
+    | '/settings/email-import'
     | '/settings/firm'
     | '/settings/subscription'
     | '/settings/team'
@@ -574,6 +586,13 @@ declare module '@tanstack/react-router' {
       path: '/credits'
       fullPath: '/settings/credits'
       preLoaderRoute: typeof SettingsCreditsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/email-import': {
+      id: '/settings/email-import'
+      path: '/email-import'
+      fullPath: '/settings/email-import'
+      preLoaderRoute: typeof SettingsEmailImportRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/firm': {
@@ -730,6 +749,7 @@ interface SettingsRouteChildren {
   SettingsAdvancedRoute: typeof SettingsAdvancedRoute
   SettingsBankRoute: typeof SettingsBankRoute
   SettingsCreditsRoute: typeof SettingsCreditsRoute
+  SettingsEmailImportRoute: typeof SettingsEmailImportRoute
   SettingsFirmRoute: typeof SettingsFirmRoute
   SettingsSubscriptionRoute: typeof SettingsSubscriptionRoute
   SettingsTeamRoute: typeof SettingsTeamRoute
@@ -740,6 +760,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAdvancedRoute: SettingsAdvancedRoute,
   SettingsBankRoute: SettingsBankRoute,
   SettingsCreditsRoute: SettingsCreditsRoute,
+  SettingsEmailImportRoute: SettingsEmailImportRoute,
   SettingsFirmRoute: SettingsFirmRoute,
   SettingsSubscriptionRoute: SettingsSubscriptionRoute,
   SettingsTeamRoute: SettingsTeamRoute,

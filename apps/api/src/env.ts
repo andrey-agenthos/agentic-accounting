@@ -22,6 +22,8 @@ const EnvSchema = z.object({
   RESEND_API_URL: z.string().url().optional(),
   /** Sender of platform mail, on the domain verified in Resend. */
   EMAIL_FROM: z.string().default('Knjigovodstvo SP <no-reply@example.com>'),
+  /** Domain of the firms' import addresses (business 25.2). VorxOS owns the real inbound domain. */
+  EMAIL_INBOUND_DOMAIN: z.string().default('in.example.test'),
   /** Invitation validity (business `auth.invite_days`). */
   INVITE_DAYS: z.coerce.number().int().min(1).max(60).default(14),
   /** Statements slice (tech spec 05 §5.8): `memory` for tests, `local` writes under STORAGE_DIR, `r2` uses Cloudflare R2 (EU) and needs the R2_* variables. */

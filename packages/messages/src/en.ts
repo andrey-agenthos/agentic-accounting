@@ -4,6 +4,7 @@ import { enInvoices2 } from './en.invoices2';
 import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
 import { enTransactions } from './en.transactions';
+import { enEmailIntake } from './en.emailintake';
 /* generated from the prototype key table; edit freely */
 import type { ba } from './ba';
 
@@ -1116,4 +1117,5 @@ export const en: Record<keyof typeof ba, string> = {
   ...enOverLimit,
   ...enSecurity,
   ...enTransactions,
+  ...enEmailIntake,
 };
