@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { InvoiceFormSchema, type InvoiceForm } from '@sp/contracts';
+import { InvoiceFormSchema, type InvoiceDetail, type InvoiceForm } from '@sp/contracts';
 import { addMoney, mulMoney, parseMoneyInput } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
@@ -8,10 +8,11 @@ import { INVOICE_TEMPLATES } from '@sp/contracts';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Eye, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { fetchCustomerOptions, fetchInvoice, fetchNextInvoiceNumber, fetchSpBankAccounts, openPdf, previewInvoicePdf, saveInvoice } from '@/api';
 import { addDaysIso, todayIso } from '@/shared/dates';
+import { CustomerDialog } from '../customers/customer-dialog';
 import { detailToForm, emptyInvoiceForm, formToInput } from './form';
 import { errorText } from '@/shared/error-text';
 
@@ -22,7 +23,7 @@ const dot = (v: string) => (v || '0').replace(',', '.');
 const safeQty = (v: string) => (/^\d+(\.\d+)?$/.test(dot(v)) ? dot(v) : '0');
 const safePrice = (v: string) => parseMoneyInput(v) ?? '0.00';
 
-function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string; id: string | undefined; version: number | undefined; initial: InvoiceForm; onClose: () => void }) {
+function InvoiceFormBody({ spId, id, version, initial, onClose, onSaved }: { spId: string; id: string | undefined; version: number | undefined; initial: InvoiceForm; onClose: () => void; onSaved: ((inv: InvoiceDetail) => void | Promise<void>) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const { data: customers = [] } = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => fetchCustomerOptions(spId) });
@@ -36,6 +37,8 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
   const dueAt = useWatch({ control, name: 'due_at' });
   const customerId = useWatch({ control, name: 'customer_id' });
   const customer = customers.find((c) => c.id === customerId);
+  /** The one dialog over a dialog (Q-WP-03): a new customer made without leaving the invoice. */
+  const [newCustomer, setNewCustomer] = useState(false);
   const { data: banks } = useQuery({ queryKey: ['sp', spId, 'bank-accounts'], queryFn: () => fetchSpBankAccounts(spId) });
   const accounts = (banks?.rows ?? []).filter((b) => b.is_active);
 
@@ -69,9 +72,11 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
 
   const save = useMutation({
     mutationFn: ({ form, issue }: { form: InvoiceForm; issue: boolean }) => saveInvoice(spId, formToInput(form, issue), { ...(id ? { id } : {}), ...(version ? { version } : {}) }),
-    onSuccess: () => {
+    onSuccess: async (inv) => {
       void qc.invalidateQueries({ queryKey: ['sp', spId] });
+      void qc.invalidateQueries({ queryKey: ['firm'] });
       toast.success(t(id ? 'invoices.updated' : 'invoices.created'));
+      try { await onSaved?.(inv); } catch (e) { toast.error(errorText(t, e)); }
       onClose();
     },
     onError: (e) => {
@@ -141,6 +146,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
                   />
                 )}
               />
+              <Button variant="ghost" size="sm" className="mt-1 self-start" onClick={() => setNewCustomer(true)}><Plus />{t('invoice_form.new_customer')}</Button>
             </Field>
             <Field label={t('invoice_form.currency')}>
               <Controller control={control} name="currency" render={({ field }) => <Select value={field.value ?? 'BAM'} onValueChange={field.onChange} options={CURRENCIES} />} />
@@ -214,17 +220,29 @@ function InvoiceFormBody({ spId, id, version, initial, onClose }: { spId: string
           </div>
         </form>
       </DialogContent>
+      <CustomerDialog
+        spId={spId}
+        open={newCustomer}
+        onClose={() => setNewCustomer(false)}
+        onSaved={(customerId) => { void qc.invalidateQueries({ queryKey: ['sp', spId, 'customer-options'] }).then(() => pick(customerId, (v) => setValue('customer_id', v))); }}
+      />
     </Dialog>
   );
 }
 
 /** `id` set = edit; `id` undefined while open = create. The edit form starts from the server's current row (and version). */
-export function InvoiceDialog({ spId, open, id, onClose }: { spId: string; open: boolean; id?: string | undefined; onClose: () => void }) {
+export function InvoiceDialog({ spId, open, id, onClose, prefill, onSaved }: {
+  spId: string; open: boolean; id?: string | undefined; onClose: () => void;
+  /** Starting values of a new invoice (an invoice made from a bank line). */
+  prefill?: Partial<InvoiceForm> | undefined;
+  /** Runs after a successful save, before the dialog closes (links the bank line). */
+  onSaved?: ((inv: InvoiceDetail) => void | Promise<void>) | undefined;
+}) {
   const { data } = useQuery({ queryKey: ['sp', spId, 'invoice', id], queryFn: () => fetchInvoice(spId, id!), enabled: open && !!id });
   if (!open) return null;
   if (id && !data) {
     return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent title="…" footer={null}><Skeleton className="h-40 w-full" /></DialogContent></Dialog>;
   }
   const today = todayIso();
-  return <InvoiceFormBody key={data?.version ?? 'new'} spId={spId} id={id} version={data?.version} initial={data ? detailToForm(data) : emptyInvoiceForm(today, addDaysIso(today, 15))} onClose={onClose} />;
+  return <InvoiceFormBody key={data?.version ?? 'new'} spId={spId} id={id} version={data?.version} initial={data ? detailToForm(data) : { ...emptyInvoiceForm(today, addDaysIso(today, 15)), ...prefill }} onClose={onClose} onSaved={onSaved} />;
 }

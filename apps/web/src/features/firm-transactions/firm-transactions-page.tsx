@@ -10,13 +10,14 @@ import { errorText } from '@/shared/error-text';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { DetailSection } from '../shared/detail';
 import { REVIEW_TYPE_STATUS } from '../matching/definition';
-import { ReviewSheet } from '../matching/review-sheet';
+import { useFirmLayer } from '../sp-panel/use-firm-layer';
+import type { FirmSearch } from '@/shared/firm-search';
 import { useCan } from '../statements/use-role';
 import { attentionLineList, lineGroupFilter } from '../attention/definition';
 import { BLOCKING_CHIP, firmTransactionList } from './definition';
 
-/** `sp` names the entrepreneur of the open line (`item`), so the sheet survives a reload. */
-export type FirmTransactionsSearch = ListSearch & { sp?: string | undefined };
+/** The list's own state plus the in-place layers (`?sp=&task=line:<id>` is an open line, tech 11.15). */
+export type FirmTransactionsSearch = ListSearch & FirmSearch;
 
 /** What "Čeka vas" mounts for a group made of lines: only the open lines of that group, under the hub's own header. */
 export type AttentionLines = { group: LineGroup; header: ReactNode };
@@ -29,6 +30,7 @@ export type AttentionLines = { group: LineGroup; header: ReactNode };
 export function FirmTransactionsPage({ search, onSearch, attention }: { search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; attention?: AttentionLines }) {
   const t = useT();
   const qc = useQueryClient();
+  const layer = useFirmLayer();
   const can = useCan();
   const decider = can('review:decide');
   const spOf = useRef(new Map<string, string>());
@@ -68,7 +70,7 @@ export function FirmTransactionsPage({ search, onSearch, attention }: { search: 
       : [],
   };
   const state = toListState(search);
-  const showChips = (chips: FilterChip[], tab?: string) => onSearch({ ...toSearchPatch({ chips, tab, q: '' }), item: undefined, sp: undefined });
+  const showChips = (chips: FilterChip[], tab?: string) => onSearch({ ...toSearchPatch({ chips, tab, q: '' }), item: undefined, sp: undefined, task: undefined });
 
   return (
     <>
@@ -83,7 +85,7 @@ export function FirmTransactionsPage({ search, onSearch, attention }: { search: 
         }}
         queryScope={['firm', 'transactions', attention ? `attention-${attention.group}` : 'all']}
         entities={entities}
-        onOpenRow={(r) => onSearch({ item: r.id, sp: r.sp_id })}
+        onOpenRow={(r) => layer.openTask(r.sp_id, 'line', r.id)}
         summary={attention ? attention.header : summary.data ? (
           <SummaryStrip
             summary={summary.data}
@@ -91,12 +93,6 @@ export function FirmTransactionsPage({ search, onSearch, attention }: { search: 
             onType={(type) => showChips(type ? [{ field: 'review_type', op: 'in', value: [type] }] : [BLOCKING_CHIP])}
           />
         ) : null}
-      />
-      <ReviewSheet
-        spId={search.sp ?? ''}
-        id={search.sp ? search.item : undefined}
-        onClose={() => onSearch({ item: undefined, sp: undefined })}
-        context={(line) => <LineContext spId={search.sp!} spName={entities.sp_id.find((s) => s.value === search.sp)?.label} line={line} canAsk={decider} />}
       />
     </>
   );
@@ -121,49 +117,5 @@ function SummaryStrip({ summary, onQueue, onType }: { summary: FirmTransactionsS
         })}
       />
     </StatStrip>
-  );
-}
-
-/** Whose line it is and the fixes that happen elsewhere: a missing invoice, an expense, a question to the entrepreneur. */
-function LineContext({ spId, spName, line, canAsk }: { spId: string; spName: string | undefined; line: TransactionDetail; canAsk: boolean }) {
-  const t = useT();
-  const qc = useQueryClient();
-  const open = line.resolution === 'REVIEW' || line.resolution === 'REVIEW_NO_SUGGESTION';
-  const ask = useMutation({
-    mutationFn: (on: boolean) => askSp(spId, [line.id], on),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['firm'] }); void qc.invalidateQueries({ queryKey: ['sp', spId] }); },
-    onError: (e) => toast.error(errorText(t, e)),
-  });
-  return (
-    <DetailSection title={t('firm_tx.sheet_sp')}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-[14px] font-semibold">{spName ?? '—'}</span>
-        <Link to="/sp/$spId/statements" params={{ spId }} search={{ item: line.id }} className="flex flex-none items-center gap-1 text-[13px] text-fg-muted hover:text-fg">
-          {t('firm_tx.open_statements')}<ArrowRight className="size-3.5" />
-        </Link>
-      </div>
-      {open ? (
-        <>
-          <p className="mt-2 text-[13px] text-st-warning">{t('firm_tx.blocks_send')}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {line.direction === 'IN' ? (
-              <Button size="sm" variant="secondary" asChild>
-                <Link to="/sp/$spId/invoices" params={{ spId }} search={{ new: true }}><FilePlus2 />{t('firm_tx.create_invoice')}</Link>
-              </Button>
-            ) : (
-              <Button size="sm" variant="secondary" asChild>
-                <Link to="/sp/$spId/expenses" params={{ spId }} search={{ new: true }}><Plus />{t('firm_tx.add_expense')}</Link>
-              </Button>
-            )}
-            {canAsk ? (
-              line.ask_sp
-                ? <Button size="sm" variant="ghost" disabled={ask.isPending} onClick={() => ask.mutate(false)}><Undo2 />{t('firm_tx.unask_sp')}</Button>
-                : <Button size="sm" variant="ghost" disabled={ask.isPending} onClick={() => ask.mutate(true)}><HelpCircle />{t('firm_tx.ask_sp_one')}</Button>
-            ) : null}
-          </div>
-          {line.direction === 'IN' ? <p className="mt-2 text-[12px] text-fg-faint">{t('firm_tx.create_invoice_hint')}</p> : null}
-        </>
-      ) : null}
-    </DetailSection>
   );
 }

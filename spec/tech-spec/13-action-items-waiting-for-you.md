@@ -30,6 +30,8 @@ type ActionSource = {
 
 The line list keeps its own operations (`firmTransactions.list|summary`, `emailMessages.list`); the hub mounts them as tabs. `firmTransactions.summary` stays the source of truth for the matching groups; `actionItems.summary` calls it.
 
+**Approved 2026-12-09 (business 6.7, tech 11.15; not built yet):** a row with an `sp_id` never links into the SP workspace. Its `link` is the hub's own route with the in-place layer in `search`: `{ to: '/attention', search: { tab, sp, task } }` (`obligations_due` and `over_limit` are one row per SP, so both → `sp` alone, which opens the panel with its obligations and limit; built so; a missing statement → `task: 'statement.upload'`). `ActionLinkSchema` does not change. The registry test fails when a `link.to` starts with `/sp/`. Both rows used to link into `/sp/<id>/...`; they no longer do.
+
 ## 13.4 Counting, scoping and freshness
 - **Units:** matching lines, held emails, unassigned documents, missing statements (one per SP-account-month) and so on. A firm-wide item counts 1.
 - **Scope:** every source runs in the caller's scoped transaction and, for ACCOUNTANT, joins the assigned-SP list (04). `permission` is checked once in the registry, before `count`, so an unauthorised source costs no query.

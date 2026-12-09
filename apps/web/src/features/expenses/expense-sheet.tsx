@@ -13,7 +13,7 @@ import { EXPENSE_SOURCE_STATUSES } from './definition';
 import { errorText } from '@/shared/error-text';
 
 /** Drawer of one expense (business 14.3): all fields, the links, and delete for a manual one (R-14.1). */
-export function ExpenseSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void }) {
+export function ExpenseSheet({ spId, id, onClose, onEdit, onBack }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void; onBack?: (() => void) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const can = useCan();
@@ -33,6 +33,7 @@ export function ExpenseSheet({ spId, id, onClose, onEdit }: { spId: string; id: 
       <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
         {e ? (
           <SheetContent
+            onBack={onBack} backLabel={onBack ? t('common.back') : undefined}
             title={e.title}
             description={e.supplier ?? undefined}
             actions={can('expenses:write') ? <Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(e.id)}><Pencil /></Button> : undefined}

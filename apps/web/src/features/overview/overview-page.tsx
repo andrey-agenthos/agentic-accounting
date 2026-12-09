@@ -5,11 +5,11 @@ import { Mail } from 'lucide-react';
 import { listOverview } from '@/api';
 import { previousMonth } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
+import type { FirmSearch } from '@/shared/firm-search';
 import { MonthSelect } from '@/shared/month-select';
 import { overviewList } from './definition';
-import { OverviewDetailSheet } from './detail-sheet';
 
-export type OverviewSearch = ListSearch & { month?: string | undefined };
+export type OverviewSearch = ListSearch & FirmSearch & { month?: string | undefined };
 
 export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onSearch: (patch: Partial<OverviewSearch>) => void }) {
   const t = useT();
@@ -23,17 +23,16 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={(input) => listOverview(month, input)}
         queryScope={['firm', 'overview', month]}
-        onOpenRow={(r) => onSearch({ item: r.id })}
+        onOpenRow={(r) => onSearch({ sp: r.id, task: undefined })}
         actions={
           <>
-            <MonthSelect value={month} onChange={(m) => onSearch({ month: m, item: undefined })} />
+            <MonthSelect value={month} onChange={(m) => onSearch({ month: m })} />
             <Button variant="primary" asChild>
               <Link to="/email-run" search={{ month }}><Mail />{t('overview.send_all')}</Link>
             </Button>
           </>
         }
       />
-      <OverviewDetailSheet id={search.item} month={month} onClose={() => onSearch({ item: undefined })} />
     </>
   );
 }

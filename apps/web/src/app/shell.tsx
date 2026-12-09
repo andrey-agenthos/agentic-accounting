@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useAttentionBadge } from '@/features/attention/attention-page';
 import { useCan } from '@/features/statements/use-role';
+import { SpTaskHost } from '@/features/sp-panel/sp-task-host';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
 import { useTheme } from './theme';
 
@@ -288,6 +289,12 @@ function UserRow() {
   );
 }
 
+/** The in-place entrepreneur panel and tasks exist on firm routes only; an SP workspace has its own screens (tech 11.15). */
+function FirmLayers() {
+  const firm = useRouterState({ select: (s) => !s.location.pathname.startsWith('/sp/') });
+  return firm ? <SpTaskHost /> : null;
+}
+
 export function Shell() {
   const t = useT();
   const mobile = useIsMobile();
@@ -307,6 +314,7 @@ export function Shell() {
           <OverLimitBanner sp={sp} />
           <Outlet />
         </main>
+        <FirmLayers />
       </div>
     );
   }
@@ -331,6 +339,7 @@ export function Shell() {
         <OverLimitBanner sp={sp} />
         <Outlet />
       </main>
+      <FirmLayers />
       <nav className="flex flex-none border-t border-line bg-surface pb-[var(--safe-bottom)]" aria-label={t('nav.menu')}>
         {tabs.map((i) => {
           const Icon = i.icon;

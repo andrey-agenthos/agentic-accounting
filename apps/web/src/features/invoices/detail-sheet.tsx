@@ -21,7 +21,7 @@ import { errorText } from '@/shared/error-text';
 
 type Dialogs = { kind: 'send'; mail: 'INVOICE' | 'REMINDER' } | { kind: 'credit' } | { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | null;
 
-export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void; onOpen: (id: string) => void }) {
+export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void; onOpen: (id: string) => void; onBack?: (() => void) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<Dialogs>(null);
@@ -72,6 +72,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen }: { spId
       <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
         {inv ? (
           <SheetContent
+            onBack={onBack} backLabel={onBack ? t('common.back') : undefined}
             title={<Figure>{inv.number ?? t('invoices.number_draft')}</Figure>}
             description={inv.customer}
             actions={!isNote && isEditable(inv.status, hasPayments, inv.credited_amount) ? <Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(inv.id)}><Pencil /></Button> : undefined}

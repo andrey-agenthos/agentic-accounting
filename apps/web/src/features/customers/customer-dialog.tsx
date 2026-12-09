@@ -15,7 +15,7 @@ const FORM_ID = 'customer-form';
 const CURRENCIES = [{ value: 'BAM', label: 'KM' }, { value: 'EUR', label: 'EUR' }, { value: 'USD', label: 'USD' }];
 const TYPES = ['DOMESTIC_COMPANY', 'DOMESTIC_PERSON', 'FOREIGN'] as const;
 
-function Body({ spId, id, version, initial, onClose }: { spId: string; id: string | undefined; version: number | undefined; initial: CustomerForm; onClose: () => void }) {
+function Body({ spId, id, version, initial, onClose, onSaved }: { spId: string; id: string | undefined; version: number | undefined; initial: CustomerForm; onClose: () => void; onSaved: ((customerId: string) => void) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const [duplicate, setDuplicate] = useState<string | null>(null);
@@ -29,7 +29,7 @@ function Body({ spId, id, version, initial, onClose }: { spId: string; id: strin
 
   const save = useMutation({
     mutationFn: ({ form, allowDuplicate }: { form: CustomerForm; allowDuplicate: boolean }) => saveCustomer(spId, form, { ...(id ? { id } : {}), ...(version ? { version } : {}), allowDuplicate }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('customers.saved')); onClose(); },
+    onSuccess: (saved) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('customers.saved')); onSaved?.(saved.id); onClose(); },
     onError: (e) => {
       if (!(e instanceof ApiError)) return toast.error(t('errors.INTERNAL'));
       if (e.code === 'CUSTOMER_DUPLICATE') return setDuplicate(String(e.params?.['name'] ?? ''));
@@ -117,11 +117,11 @@ function Body({ spId, id, version, initial, onClose }: { spId: string; id: strin
 }
 
 /** `id` set = edit; `id` undefined while open = create. The edit form starts from the server's current row (and version). */
-export function CustomerDialog({ spId, open, id, onClose }: { spId: string; open: boolean; id?: string | undefined; onClose: () => void }) {
+export function CustomerDialog({ spId, open, id, onClose, onSaved }: { spId: string; open: boolean; id?: string | undefined; onClose: () => void; /** The saved customer's id: a dialog opened from the invoice form picks it (Q-WP-03). */ onSaved?: ((customerId: string) => void) | undefined }) {
   const { data } = useQuery({ queryKey: ['sp', spId, 'customer', id], queryFn: () => fetchCustomer(spId, id!), enabled: open && !!id });
   if (!open) return null;
   if (id && !data) {
     return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent title="…" footer={null}><Skeleton className="h-40 w-full" /></DialogContent></Dialog>;
   }
-  return <Body key={data?.version ?? 'new'} spId={spId} id={id} version={data?.version} initial={data ? rowToForm(data) : emptyCustomerForm()} onClose={onClose} />;
+  return <Body key={data?.version ?? 'new'} spId={spId} id={id} version={data?.version} initial={data ? rowToForm(data) : emptyCustomerForm()} onClose={onClose} onSaved={onSaved} />;
 }

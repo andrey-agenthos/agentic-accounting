@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { validateFirmSearch } from '@/shared/firm-search';
 import { EmailInboxPage } from '@/features/email-inbox/email-inbox-page';
 import { validateListSearch } from '@/shared/list-search';
 
 export const Route = createFileRoute('/email-inbox')({
-  validateSearch: validateListSearch,
+  validateSearch: (raw: Record<string, unknown>) => ({ ...validateListSearch(raw), ...validateFirmSearch(raw) }),
   component: function Page() {
     const search = Route.useSearch();
     const navigate = Route.useNavigate();

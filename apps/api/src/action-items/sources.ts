@@ -122,7 +122,7 @@ export const dueObligationsSource = (): ActionSource => ({
     return (r.rows as { sp_id: string; sp_name: string; n: number; due: string; late: boolean }[]).map((m) => row({
       id: `obligations_due:${m.sp_id}`, source: 'obligations_due', group: 'deadlines', severity: m.late ? 'danger' : 'warning', sp_id: m.sp_id, sp_name: m.sp_name, count: m.n, at: m.due,
       title_key: m.late ? 'attention.item.obligations_late' : 'attention.item.obligations_due', title_params: { count: m.n },
-      link: { to: `/sp/${m.sp_id}/contributions`, search: {} },
+      link: { to: '/attention', search: { tab: 'deadlines', sp: m.sp_id } },
     }));
   },
 });
@@ -138,7 +138,7 @@ export const overLimitSource = (): ActionSource => ({
       WHERE sp.over_limit_since IS NOT NULL AND ${spScope(ctx)} ORDER BY sp.over_limit_since, sp.name`);
     return (r.rows as { sp_id: string; sp_name: string; since: string }[]).map((m) => row({
       id: `over_limit:${m.sp_id}`, source: 'over_limit', group: 'limit', severity: 'danger', sp_id: m.sp_id, sp_name: m.sp_name, count: 1, at: m.since,
-      title_key: 'attention.item.over_limit', link: { to: `/sp/${m.sp_id}/dashboard`, search: {} },
+      title_key: 'attention.item.over_limit', link: { to: '/attention', search: { tab: 'limit', sp: m.sp_id } },
     }));
   },
 });
