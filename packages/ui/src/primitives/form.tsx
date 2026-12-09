@@ -143,8 +143,8 @@ export function Select({
           className,
         )}
       >
-        <SelectPrimitive.Value placeholder={placeholder} />
-        <SelectPrimitive.Icon>
+        <SelectPrimitive.Value placeholder={placeholder} className="min-w-0 flex-1 truncate" />
+        <SelectPrimitive.Icon className="shrink-0">
           <ChevronDown className="size-4 text-fg-faint" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
