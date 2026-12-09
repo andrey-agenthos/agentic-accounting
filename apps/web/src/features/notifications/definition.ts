@@ -15,7 +15,10 @@ const STATUS: StatusMap = {
 };
 const opts = (prefix: string, keys: string[]) => keys.map((k) => ({ value: k, label: `${prefix}.${k}` as 'notifications.severity.INFO' }));
 
-/** The full "Obavještenja" page (business 18.4). The tabs Sve · Nepročitano · Rokovi · Kritično are built-in views. */
+/**
+ * The full "Obavještenja" page (business 18.4): the news feed, Sve · Nepročitano. Work to do (deadlines, what is critical)
+ * is "Čeka vas"; a notification only points there.
+ */
 export const notificationsListDef: ListDefinition<NotificationRow> = {
   tableKey: 'notifications',
   title: 'notifications.title',
@@ -43,8 +46,6 @@ export const notificationsListDef: ListDefinition<NotificationRow> = {
   builtinViews: [
     { id: 'all', label: 'notifications.tab.all', chips: [] },
     { id: 'unread', label: 'notifications.tab.unread', chips: [{ field: 'status', op: 'in', value: ['UNREAD'] }] },
-    { id: 'due', label: 'notifications.tab.due', chips: [{ field: 'due_date', op: 'is_not_null', value: null }], sort: [{ field: 'due_date', direction: 'asc' }] },
-    { id: 'critical', label: 'notifications.tab.critical', chips: [{ field: 'severity', op: 'in', value: ['CRITICAL'] }] },
   ],
   card: { title: 'title', subtitle: 'body', badge: 'severity', meta: ['sp_name', 'created_at'] },
 };

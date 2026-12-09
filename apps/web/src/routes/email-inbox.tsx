@@ -4,7 +4,11 @@ import { EmailInboxPage } from '@/features/email-inbox/email-inbox-page';
 import { validateListSearch } from '@/shared/list-search';
 
 export const Route = createFileRoute('/email-inbox')({
-  validateSearch: (raw: Record<string, unknown>) => ({ ...validateListSearch(raw), ...validateFirmSearch(raw) }),
+  // Status tabs are upper case; older notification links said `tab=held`.
+  validateSearch: (raw: Record<string, unknown>) => {
+    const list = validateListSearch(raw);
+    return { ...list, tab: list.tab?.toUpperCase(), ...validateFirmSearch(raw) };
+  },
   component: function Page() {
     const search = Route.useSearch();
     const navigate = Route.useNavigate();

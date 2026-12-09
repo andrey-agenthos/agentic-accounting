@@ -56,6 +56,24 @@ export type NotificationType = keyof typeof NOTIFICATION_CATALOGUE;
 export const NOTIFICATION_TYPES = Object.keys(NOTIFICATION_CATALOGUE) as NotificationType[];
 export const NotificationTypeSchema = z.enum(NOTIFICATION_TYPES as [NotificationType, ...NotificationType[]]);
 
+/** The entrepreneur page an `action_url` names → the in-place task that fixes it on a firm page (tech 11.15, UI-09). */
+const SECTION_TASK: Record<string, string> = { statements: 'lines', review: 'lines', 'statement-files': 'statement.upload' };
+
+/**
+ * Where a firm member lands for a notification's `action_url`. The stored URL stays the entrepreneur's own page (an SP
+ * user follows it as it is); a firm member never leaves the firm screens: `/sp/<id>/<page>` opens the entrepreneur panel,
+ * with the matching task on top, over "Obavještenja". Older held-mail links go to "Čeka vas".
+ */
+export function firmActionUrl(url: string): string {
+  const sp = /^\/sp\/([^/?#]+)(?:\/([^/?#]+))?/.exec(url);
+  if (sp) {
+    const task = sp[2] ? SECTION_TASK[sp[2]] : undefined;
+    return `/notifications?sp=${sp[1]}${task ? `&task=${task}` : ''}`;
+  }
+  if (/^\/email-inbox\?tab=held(&|$)/i.test(url)) return '/attention?tab=email';
+  return url;
+}
+
 export const NotificationRowSchema = z.object({
   id: IdSchema,
   type: NotificationTypeSchema,
@@ -86,7 +104,8 @@ export const NOTIFICATION_LIST_FIELDS = {
 export const UnreadSchema = z.object({ unread: z.number().int(), critical: z.number().int() });
 
 export const MarkSchema = z.object({
-  action: z.enum(['READ', 'DONE', 'DISMISS']),
+  /** Read or dismiss only: a notification is news, the work itself is resolved in "Čeka vas". `DONE` is set by the system when the cause is fixed. */
+  action: z.enum(['READ', 'DISMISS']),
   /** Omit to apply to everything unread ("Označi sve kao pročitano"). */
   ids: z.array(IdSchema).min(1).max(200).optional(),
 });

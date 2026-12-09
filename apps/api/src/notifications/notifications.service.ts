@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
-  NOTIFICATION_CATALOGUE, NOTIFICATION_TYPES, type ListInput, type ListOutput, type NotificationRow, type NotificationType, type Recipient, type Severity,
+  firmActionUrl, NOTIFICATION_CATALOGUE, NOTIFICATION_TYPES, type ListInput, type ListOutput, type NotificationRow, type NotificationType, type Recipient, type Severity,
 } from '@sp/contracts';
 import { queryList, schema, sql, type Database, type FieldDef, type ListSpec, type Tx } from '@sp/db';
 import { notificationEmail, renderHtml } from '@sp/email';
@@ -138,7 +138,12 @@ export class NotificationsService {
     let inApp = 0;
     const mails: { id: string; to: string; subject: string; text: string; html: string }[] = [];
     const origin = this.env.WEB_ORIGINS[0] ?? '';
-    for (const t of await this.targets(tx, p)) {
+    const targets = await this.targets(tx, p);
+    // A firm member's email link opens in place on the firm screens (UI-09); an SP user's goes to their own page.
+    const ids = targets.flatMap((t) => (t.userId ? [t.userId] : []));
+    const members = new Set(ids.length === 0 ? [] : ((await tx.execute(sql`SELECT user_id AS "userId" FROM firm_member
+      WHERE firm_id = ${p.firmId} AND status = 'ACTIVE' AND user_id IN (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`)).rows as { userId: string }[]).map((r) => r.userId));
+    for (const t of targets) {
       if (t.inApp && t.userId) {
         const r = await tx.insert(schema.notification).values({ ...base, recipientUserId: t.userId, channel: 'IN_APP', status: 'UNREAD' }).onConflictDoNothing().returning({ id: schema.notification.id });
         inApp += r.length;
@@ -149,7 +154,8 @@ export class NotificationsService {
         }).onConflictDoNothing().returning({ id: schema.notification.id });
         if (r[0]) {
           const quiet = entry.severity === 'CRITICAL' || p.type.startsWith('security_') || p.type.startsWith('payment_');
-          const composed = notificationEmail({ title, body, actionUrl: p.actionUrl ? `${origin}${p.actionUrl}` : null, settingsUrl: quiet ? null : `${origin}/notifications` }, 'ba');
+          const link = p.actionUrl && t.userId && members.has(t.userId) ? firmActionUrl(p.actionUrl) : p.actionUrl;
+          const composed = notificationEmail({ title, body, actionUrl: link ? `${origin}${link}` : null, settingsUrl: quiet ? null : `${origin}/notifications` }, 'ba');
           mails.push({ id: r[0].id, to: t.email, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba') });
         }
       }
@@ -164,7 +170,9 @@ export class NotificationsService {
     if (!row?.by) return;
     await this.emit({
       firmId: u.firmId, spId: u.spId, type: outcome === 'COMPLETED' ? 'statement_parsed' : 'statement_failed', userIds: [row.by],
-      params: { file: row.file, count: info.statements ?? 0, reason: info.reason ?? '' }, dedupeKey: `statement_upload:${u.id}:${outcome}`, actionUrl: `/sp/${u.spId}/statement-files`,
+      params: { file: row.file, count: info.statements ?? 0, reason: info.reason ?? '' }, dedupeKey: `statement_upload:${u.id}:${outcome}`,
+      // Parsed: its lines are the next step. Failed: upload again. A firm member gets either in place (`firmActionUrl`).
+      actionUrl: outcome === 'COMPLETED' ? `/sp/${u.spId}/statements` : `/sp/${u.spId}/statement-files`,
     });
   }
 
@@ -203,8 +211,9 @@ export class NotificationsService {
     return { unread: Number(row.unread), critical: Number(row.critical) };
   }
 
-  async mark(ctx: ScopedContext, action: 'READ' | 'DONE' | 'DISMISS', ids?: string[]): Promise<{ unread: number; critical: number }> {
-    const status = action === 'READ' ? 'READ' : action === 'DONE' ? 'DONE' : 'DISMISSED';
+  /** The user reads or dismisses; `DONE` is only the system's, when the cause is fixed (`resolve`). */
+  async mark(ctx: ScopedContext, action: 'READ' | 'DISMISS', ids?: string[]): Promise<{ unread: number; critical: number }> {
+    const status = action === 'READ' ? 'READ' : 'DISMISSED';
     const from = action === 'READ' ? sql`status = 'UNREAD'` : sql`status <> ${status}`;
     const only = ids ? sql`AND id IN (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``;
     await ctx.tx.execute(sql`UPDATE notification SET status = ${status}, read_at = coalesce(read_at, now()), version = version + 1, updated_at = now()
