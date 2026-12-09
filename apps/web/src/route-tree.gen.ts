@@ -17,8 +17,11 @@ import { Route as EmailRunRouteImport } from './routes/email-run'
 import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OverviewRouteImport } from './routes/overview'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsAdvancedRouteImport } from './routes/settings.advanced'
 import { Route as SettingsBankRouteImport } from './routes/settings.bank'
@@ -86,6 +89,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OverviewRoute = OverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
@@ -94,6 +102,16 @@ const OverviewRoute = OverviewRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -236,8 +254,11 @@ export interface FileRoutesByFullPath {
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/signup': typeof SignupRoute
+  '/verify': typeof VerifyRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
@@ -274,7 +295,10 @@ export interface FileRoutesByTo {
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
+  '/signup': typeof SignupRoute
+  '/verify': typeof VerifyRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
@@ -312,8 +336,11 @@ export interface FileRoutesById {
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/signup': typeof SignupRoute
+  '/verify': typeof VerifyRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
@@ -352,8 +379,11 @@ export interface FileRouteTypes {
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
+    | '/onboarding'
     | '/overview'
     | '/settings'
+    | '/signup'
+    | '/verify'
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
@@ -390,7 +420,10 @@ export interface FileRouteTypes {
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
+    | '/onboarding'
     | '/overview'
+    | '/signup'
+    | '/verify'
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
@@ -427,8 +460,11 @@ export interface FileRouteTypes {
     | '/entrepreneurs'
     | '/invite'
     | '/notifications'
+    | '/onboarding'
     | '/overview'
     | '/settings'
+    | '/signup'
+    | '/verify'
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
@@ -466,8 +502,11 @@ export interface RootRouteChildren {
   EntrepreneursRoute: typeof EntrepreneursRoute
   InviteRoute: typeof InviteRoute
   NotificationsRoute: typeof NotificationsRoute
+  OnboardingRoute: typeof OnboardingRoute
   OverviewRoute: typeof OverviewRoute
   SettingsRoute: typeof SettingsRouteWithChildren
+  SignupRoute: typeof SignupRoute
+  VerifyRoute: typeof VerifyRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
   SpSpIdCalculatorsRoute: typeof SpSpIdCalculatorsRoute
   SpSpIdContributionsRoute: typeof SpSpIdContributionsRoute
@@ -546,6 +585,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/overview': {
       id: '/overview'
       path: '/overview'
@@ -558,6 +604,20 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/': {
@@ -780,8 +840,11 @@ const rootRouteChildren: RootRouteChildren = {
   EntrepreneursRoute: EntrepreneursRoute,
   InviteRoute: InviteRoute,
   NotificationsRoute: NotificationsRoute,
+  OnboardingRoute: OnboardingRoute,
   OverviewRoute: OverviewRoute,
   SettingsRoute: SettingsRouteWithChildren,
+  SignupRoute: SignupRoute,
+  VerifyRoute: VerifyRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
   SpSpIdCalculatorsRoute: SpSpIdCalculatorsRoute,
   SpSpIdContributionsRoute: SpSpIdContributionsRoute,

@@ -5,6 +5,7 @@ import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
 import { enTransactions } from './en.transactions';
 import { enEmailIntake } from './en.emailintake';
+import { enRegistration } from './en.registration';
 /* generated from the prototype key table; edit freely */
 import type { ba } from './ba';
 
@@ -610,7 +611,7 @@ export const en: Record<keyof typeof ba, string> = {
   "invite.expires": "Valid until",
   "invite.go_app": "Open the app",
   "login.title": "Sign in",
-  "login.email": "Email",
+  "login.email": "Email or username",
   "login.password": "Password",
   "login.submit": "Sign in",
   "login.sign_out": "Sign out",
@@ -1118,4 +1119,5 @@ export const en: Record<keyof typeof ba, string> = {
   ...enSecurity,
   ...enTransactions,
   ...enEmailIntake,
+  ...enRegistration,
 };

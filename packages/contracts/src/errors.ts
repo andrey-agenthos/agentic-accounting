@@ -38,6 +38,10 @@ export const ERROR_CODES = [
   'CAPTCHA_FAILED',
   'EMAIL_QUOTA_EXCEEDED',
   'EMAIL_FAILED',
+  'EMAIL_NOT_VERIFIED',
+  'CODE_INVALID',
+  'CODE_EXPIRED',
+  'CODE_ATTEMPTS_EXCEEDED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -90,6 +94,10 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   CAPTCHA_FAILED: 422,
   EMAIL_QUOTA_EXCEEDED: 429,
   EMAIL_FAILED: 502,
+  EMAIL_NOT_VERIFIED: 403,
+  CODE_INVALID: 400,
+  CODE_EXPIRED: 410,
+  CODE_ATTEMPTS_EXCEEDED: 429,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */

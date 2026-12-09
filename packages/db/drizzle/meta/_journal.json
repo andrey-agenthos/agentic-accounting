@@ -134,6 +134,13 @@
       "when": 1796794091355,
       "tag": "0019_email_intake_alias",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796794662319,
+      "tag": "0020_registration",
+      "breakpoints": true
     }
   ]
 }

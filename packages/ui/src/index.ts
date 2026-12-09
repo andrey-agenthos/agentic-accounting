@@ -22,3 +22,4 @@ export * from './grid/data-grid';
 export * from './grid/card-list';
 export * from './grid/toolbar';
 export * from './primitives/file-drop';
+export * from './primitives/otp';

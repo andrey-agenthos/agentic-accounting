@@ -26,6 +26,7 @@ import { LifecycleModule } from './lifecycle/lifecycle.module';
 import { CalculatorsModule } from './calculators/calculators.module';
 import { EmailIntakeModule } from './email-intake/email-intake.module';
 import { EmailWebhookModule } from './email/email-webhook.module';
+import { RegistrationModule } from './registration/registration.module';
 
 @Module({})
 export class AppModule {
@@ -33,7 +34,7 @@ export class AppModule {
     return { module: AppModule, imports: [
         PlatformModule.forRoot(env, overrides), SecurityModule.forRoot(overrides.security), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule,
         DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
-        SettingsModule, BillingModule, LifecycleModule, CalculatorsModule, EmailWebhookModule, EmailIntakeModule,
+        SettingsModule, BillingModule, LifecycleModule, CalculatorsModule, EmailWebhookModule, EmailIntakeModule, RegistrationModule,
         SettingsModule, BillingModule.forRoot({ stripeClient: overrides.stripeClient }), LifecycleModule, CalculatorsModule,
       ] };
   }

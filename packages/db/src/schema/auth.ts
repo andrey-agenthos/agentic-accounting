@@ -10,6 +10,11 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
+  /** Lower-case `a-z0-9._`, 3 to 30 characters, unique (business 05 §5.1.1). Null for users created before sign-up existed. */
+  username: text('username').unique(),
+  /** Legal consent recorded at sign-up: when and which version of the terms and privacy notice (business 05 §5.1.1). */
+  termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+  termsVersion: text('terms_version'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

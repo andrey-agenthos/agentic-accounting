@@ -5,6 +5,7 @@ import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
 import { baTransactions } from './ba.transactions';
 import { baEmailIntake } from './ba.emailintake';
+import { baRegistration } from './ba.registration';
 /* generated from the prototype key table; edit freely */
 import { baSettings } from './ba.settings';
 
@@ -608,7 +609,7 @@ export const ba = {
   "invite.expires": "Poziv vrijedi do",
   "invite.go_app": "Otvori aplikaciju",
   "login.title": "Prijava",
-  "login.email": "E-pošta",
+  "login.email": "E-pošta ili korisničko ime",
   "login.password": "Lozinka",
   "login.submit": "Prijavi se",
   "login.sign_out": "Odjava",
@@ -1116,4 +1117,5 @@ export const ba = {
   ...baSecurity,
   ...baTransactions,
   ...baEmailIntake,
+  ...baRegistration,
 } as const;

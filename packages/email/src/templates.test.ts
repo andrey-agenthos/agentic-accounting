@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '@sp/messages';
-import { blocksToText, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
+import { renderVerificationHtml, verificationCodeEmail, blocksToText, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
 
 const lines = [
   { kind: 'CONTRIBUTIONS' as const, period: '2026-11', amount: '120.50', due: '2026-12-15', arrears: false },
@@ -93,5 +93,19 @@ describe('html', () => {
     const e = obligationsEmail({ firm: 'Biro A', ownerFirstName: 'Marko', month: '2026-11', lines, correction: false });
     const html = (await renderHtml(e, 'ba')).replace(/<!-- -->/g, '');
     for (const l of e.text.split('\n').filter(Boolean)) expect(html).toContain(l.replace(/&/g, '&amp;'));
+  });
+});
+
+describe('verification code email', () => {
+  it('puts the code in the subject, the text and the HTML, in both languages', async () => {
+    for (const locale of ['ba', 'en'] as const) {
+      const e = verificationCodeEmail({ name: 'Marko', code: '482916', minutes: 10 }, locale);
+      expect(e.subject).toContain('482916');
+      expect(e.text).toContain('482916');
+      const html = await renderVerificationHtml({ name: 'Marko', code: '482916', minutes: 10 }, locale);
+      for (const d of '482916') expect(html).toContain(`>${d}<`);
+      expect(html).toContain('Marko');
+      expect(html).not.toContain('undefined');
+    }
   });
 });

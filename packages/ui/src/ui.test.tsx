@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Banner, Button, Checkbox, cn, DatePicker, Dialog, DialogContent, Field, Input, Money, StatusBadge, Switch } from './index';
+import { Banner, Button, Checkbox, cn, DatePicker, Dialog, DialogContent, Field, Input, Money, OtpInput, passwordStrength, StatusBadge, Switch } from './index';
+import { useState } from 'react';
 
 describe('cn', () => {
   it('merges and de-duplicates tailwind classes', () => {
@@ -99,5 +100,45 @@ describe('DatePicker', () => {
     render(<DatePicker value="2026-03-10" onChange={() => undefined} placeholder="Pick" />);
     fireEvent.click(screen.getByRole('button'));
     expect(await screen.findByText(month as RegExp)).toBeInTheDocument();
+  });
+});
+
+describe('OtpInput', () => {
+  function Harness({ onComplete }: { onComplete: (v: string) => void }) {
+    const [v, setV] = useState('');
+    return <OtpInput label="Code" value={v} onChange={setV} onComplete={onComplete} />;
+  }
+
+  it('has one box per digit and fills all of them from a pasted code', () => {
+    const onComplete = vi.fn();
+    render(<Harness onComplete={onComplete} />);
+    const boxes = screen.getAllByRole('textbox');
+    expect(boxes).toHaveLength(6);
+    fireEvent.paste(boxes[0]!, { clipboardData: { getData: () => '48 29-16' } });
+    expect(boxes.map((b) => (b as HTMLInputElement).value).join('')).toBe('482916');
+    expect(onComplete).toHaveBeenCalledWith('482916');
+  });
+
+  it('keeps digits only and moves back on Backspace', () => {
+    const onComplete = vi.fn();
+    render(<Harness onComplete={onComplete} />);
+    const boxes = screen.getAllByRole('textbox') as HTMLInputElement[];
+    fireEvent.change(boxes[0]!, { target: { value: 'a' } });
+    expect(boxes[0]!.value).toBe('');
+    fireEvent.change(boxes[0]!, { target: { value: '4' } });
+    fireEvent.change(boxes[1]!, { target: { value: '8' } });
+    fireEvent.keyDown(boxes[2]!, { key: 'Backspace' });
+    expect(boxes.map((b) => b.value).join('')).toBe('4');
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});
+
+describe('passwordStrength', () => {
+  it('is 0 under 10 characters and grows with length and variety', () => {
+    expect(passwordStrength('short')).toBe(0);
+    expect(passwordStrength('aaaaaaaaaa')).toBe(0);
+    expect(passwordStrength('Abcdefghij1')).toBe(1);
+    expect(passwordStrength('Abcdefghijk12345')).toBe(2);
+    expect(passwordStrength('Correct-Horse-9-battery')).toBe(3);
   });
 });

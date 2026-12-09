@@ -52,6 +52,9 @@ export const firmSettings = pgTable(
     feeDueDay: integer('fee_due_day').notNull().default(15),
     feeChargeMode: text('fee_charge_mode').notNull().default('ARREARS'),
     feeSlipPurpose: text('fee_slip_purpose'),
+    /** Set when the owner finishes (or skips to the end of) the firm wizard; null keeps showing it (business 05 §5.1.3). */
+    onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
+    marketingConsent: boolean('marketing_consent').notNull().default(false),
     // Zatvaranje biroa (19.6): the firm stays the controller; books are kept read-only.
     closedAt: timestamp('closed_at', { withTimezone: true }),
     closedBy: uuid('closed_by'),

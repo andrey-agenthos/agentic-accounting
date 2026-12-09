@@ -22,7 +22,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 | # | Slice | Spec | Status | Notes |
 |---|---|---|---|---|
-| 1 | Auth, sign-in, firm + SP onboarding, team, invitations | business 01, 05; tech 04 | Needs check | `/UI-partial`; no captcha or rate limits yet (secops) |
+| 1 | Auth, sign-up with 6-digit email code, 3-step firm wizard (firm, email import, team), invitations | business 01, 05; tech 04 | Needs check | `/UI-partial`; sign-up/verify/wizard exercised in a browser on desktop (ba), verify screen on phone; Turnstile widget not wired in web (server gate exists); logo upload and JIB duplicate warning omitted; Google sign-up deferred to a follow-up PR |
 | 2 | Customers | 16 | Needs check | `/UI-partial` |
 | 3 | Invoices part 1 (model, list, drawer, payments, proforma) | 17-1 | Needs check | `/UI-partial` |
 | 4 | Invoices part 2 (numbering, PDF, templates, credit notes, sending) | 17-2 | Stub | merged; `/stub` invoice emails go through the dev transport (no Resend); `/UI-partial`; PDF layout not compared to a real invoice sample |
@@ -103,6 +103,7 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Gap review: invoices part 2 partly built, over-100k mostly missing, security/ops not started; third wave started |
 | 2026-12-07 | `STATUS.md` created |
 | 2026-12-07 | Status rules tightened: Done only when no stub/mock and verified; every slice re-graded to Built with tags |
+| 2026-12-09 | Registration with email verification built on `claude/email-registration-verification-795a36` (not merged): migration 0020, 6-digit OTP, branded email, firm wizard; api 429+17 tests, typecheck green |
 | 2026-12-07 | Over-limit slice merged (`52b9a96`); typecheck green, api 256 pass |
 | 2026-12-07 | Status scheme changed: Done = shippable now; Stub and Needs check are separate statuses |
 | 2026-12-07 | Security/ops baseline merged (`e1fb27f`); migration renumbered to 0013 against the over-limit snapshot; api 278 tests pass |
