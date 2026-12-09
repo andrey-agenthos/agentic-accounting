@@ -1,7 +1,7 @@
 import { LINE_GROUPS, type ActionGroup, type ActionItemsSummary, type LineGroup } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { ListView, StatStrip, StatTile, Tabs, TabsList, TabsTrigger } from '@sp/ui';
+import { Button, CountBadge, ListTabs, ListView } from '@sp/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -17,47 +17,40 @@ const ALL = 'all';
 type Tab = typeof ALL | ActionGroup;
 const isLineGroup = (g: string): g is LineGroup => (LINE_GROUPS as readonly string[]).includes(g);
 
-/** The figure strip and the tab row: only groups that have something open, each with its count (business 6.3.3). */
+/** The tab row next to the title: only groups that have something open, each with its count in the group's colour (business 6.3.3). */
 function Header({ summary, tab, onTab }: { summary: ActionItemsSummary; tab: Tab; onTab: (tab: Tab) => void }) {
   const t = useT();
   const navigate = useNavigate();
   const open = summary.groups;
   // The group the user is inside stays in the row, even at 0, until they leave it.
   const shown = tab !== ALL && !open.some((g) => g.group === tab) ? [...open, { group: tab, count: 0, severity: 'info' as const }] : open;
-  // Nothing open: no strip and no tabs; the table's own empty state says so.
-  const hasStrip = open.length > 0 || summary.waiting_others > 0;
-  const hasTabs = shown.length > 0;
-  if (!hasStrip && !hasTabs) return null;
+  // Lines forwarded to the SP are not the member's work: a muted link after the tabs, not a tab (Q-CV-01).
+  const waiting = summary.waiting_others > 0 ? (
+    <Button variant="ghost" size="sm" className="flex-none text-fg-muted" onClick={() => void navigate({ to: '/all-statements', search: { tab: 'WAITING_SP' } })}>
+      {t('firm_tx.summary_waiting')}
+      <CountBadge tone="muted">{summary.waiting_others}</CountBadge>
+    </Button>
+  ) : null;
+  // Nothing open: no tabs; the table's own empty state says so.
+  if (shown.length === 0) return waiting;
+  const allTone = open.some((g) => g.severity === 'danger') ? 'danger' : open.some((g) => g.severity === 'warning') ? 'warning' : 'info';
   return (
-    <>
-      {hasStrip ? (
-        <StatStrip>
-          {open.map((g) => (
-            <StatTile key={g.group} tone={SEVERITY_TONE[g.severity]} label={t(GROUP_LABEL[g.group])} value={g.count} active={tab === g.group} onClick={() => onTab(tab === g.group ? ALL : g.group)} />
-          ))}
-          {summary.waiting_others > 0 ? (
-            <StatTile tone="neutral" label={t('firm_tx.summary_waiting')} value={summary.waiting_others} onClick={() => void navigate({ to: '/all-statements', search: { tab: 'WAITING_SP' } })} />
-          ) : null}
-        </StatStrip>
-      ) : null}
-      {hasTabs ? (
-        <div className="flex-none bg-surface px-4 pb-3 md:px-6">
-          <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)}>
-            <TabsList>
-              <TabsTrigger value={ALL}>{t('attention.tab.all')}<span className="ml-1.5 tabular-nums text-fg-faint">{summary.total}</span></TabsTrigger>
-              {shown.map((g) => (
-                <TabsTrigger key={g.group} value={g.group}>{t(GROUP_LABEL[g.group])}<span className="ml-1.5 tabular-nums text-fg-faint">{g.count}</span></TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
-      ) : null}
-    </>
+    <div className="flex items-center gap-2">
+      <ListTabs
+        value={tab}
+        onValueChange={(v) => onTab(v as Tab)}
+        tabs={[
+          { value: ALL, label: t('attention.tab.all'), count: summary.total, tone: allTone },
+          ...shown.map((g) => ({ value: g.group, label: t(GROUP_LABEL[g.group]), count: g.count, tone: g.count > 0 ? SEVERITY_TONE[g.severity] : ('muted' as const) })),
+        ]}
+      />
+      {waiting}
+    </div>
   );
 }
 
 /** "Sve" and the groups without a screen of their own: one row per action item; a row opens the place where it is fixed. */
-function ItemList({ group, search, onSearch, header }: { group: ActionGroup | undefined; search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; header: ReactNode }) {
+function ItemList({ group, search, onSearch, tabs }: { group: ActionGroup | undefined; search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; tabs: ReactNode }) {
   const t = useT();
   const navigate = useNavigate();
   const toRow = (r: Awaited<ReturnType<typeof listActionItems>>['items'][number]): ActionRow => ({
@@ -68,7 +61,7 @@ function ItemList({ group, search, onSearch, header }: { group: ActionGroup | un
       definition={actionItemList}
       state={toListState(search)}
       onStateChange={(p) => onSearch(toSearchPatch(p))}
-      summary={header}
+      tabs={tabs}
       queryScope={[...ACTION_ITEMS_KEY, 'list', group ?? ALL]}
       fetchPage={async (input) => {
         const { items } = await listActionItems(group ? { group } : {});
@@ -94,11 +87,11 @@ export function AttentionPage({ search, onSearch }: { search: FirmTransactionsSe
 
   const tab: Tab = requested && (open.has(requested) || requested === pinned) ? (requested as ActionGroup) : ALL;
   const go = (next: Tab) => onSearch({ ...toSearchPatch({ tab: next === ALL ? undefined : next, chips: [], q: '' }), item: undefined, sp: undefined });
-  const header = <Header summary={summary.data} tab={tab} onTab={go} />;
+  const tabs = <Header summary={summary.data} tab={tab} onTab={go} />;
 
-  if (isLineGroup(tab)) return <FirmTransactionsPage key={tab} search={search} onSearch={onSearch} attention={{ group: tab, header }} />;
-  if (tab === 'email') return <EmailInboxPage key={tab} search={search} onSearch={onSearch} embedded={{ header }} />;
-  return <ItemList key={tab} group={tab === ALL ? undefined : tab} search={search} onSearch={onSearch} header={header} />;
+  if (isLineGroup(tab)) return <FirmTransactionsPage key={tab} search={search} onSearch={onSearch} attention={{ group: tab, tabs }} />;
+  if (tab === 'email') return <EmailInboxPage key={tab} search={search} onSearch={onSearch} embedded={{ tabs }} />;
+  return <ItemList key={tab} group={tab === ALL ? undefined : tab} search={search} onSearch={onSearch} tabs={tabs} />;
 }
 
 /** Used by the shell's badge: the total of units waiting and whether any is urgent. */

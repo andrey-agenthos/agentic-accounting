@@ -19,8 +19,8 @@ import { BLOCKING_CHIP, firmTransactionList } from './definition';
 /** The list's own state plus the in-place layers (`?sp=&task=line:<id>` is an open line, tech 11.15). */
 export type FirmTransactionsSearch = ListSearch & FirmSearch;
 
-/** What "Čeka vas" mounts for a group made of lines: only the open lines of that group, under the hub's own header. */
-export type AttentionLines = { group: LineGroup; header: ReactNode };
+/** What "Čeka vas" mounts for a group made of lines: only the open lines of that group, under the hub's own tabs. */
+export type AttentionLines = { group: LineGroup; tabs: ReactNode };
 
 /**
  * "Izvodi" of the firm (business 12.5.5): every SP's bank lines in one list, so the firm sees at a glance what keeps
@@ -86,7 +86,8 @@ export function FirmTransactionsPage({ search, onSearch, attention }: { search: 
         queryScope={['firm', 'transactions', attention ? `attention-${attention.group}` : 'all']}
         entities={entities}
         onOpenRow={(r) => layer.openTask(r.sp_id, 'line', r.id)}
-        summary={attention ? attention.header : summary.data ? (
+        tabs={attention?.tabs}
+        summary={attention ? undefined : summary.data ? (
           <SummaryStrip
             summary={summary.data}
             onQueue={(q) => showChips([], q)}
