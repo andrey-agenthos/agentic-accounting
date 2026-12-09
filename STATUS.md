@@ -41,7 +41,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 17 | Calculators | 20 | Needs check | `/draft-config`; `/UI-partial` |
 | 18 | Over-100k placeholder | 22 | Needs check | tax stop and over-limit MVP merged (AC-22.1 to 22.3, migration 0012, 256 api tests); banner and badge `/UI-partial`; data-model fields are as reported by the session, not independently verified |
 | 19 | Read-only MCP server | tech T-03/T-04 | Needs check | tools generated from `mcp: { expose: true }` reads; per-tool output not tested |
-| 20 | Email import setup (firm address, verified senders, status) | business 25.2, 25.3, 25.7, 25.9; tech 12 | Stub | Settings → Email uvoz (OWNER and ACCOUNTANT; switches and replace-address OWNER only) plus an overview banner while not ready; migration 0018; api e2e 7 pass. `/stub` fake `EmailIntakeProvider` (no VorxOS R25 yet); not built: Email inbox, held/unassigned screens, test-email helper, owner notifications, push of senders to VorxOS; `/UI-partial` (desktop and phone opened in `ba`; `en` and the accountant role not opened) |
+| 20 | Email import setup (firm address, verified senders, status) | business 25.2, 25.3, 25.7, 25.9; tech 12 | Stub | Settings → Email uvoz (OWNER and ACCOUNTANT; switches and change-alias OWNER only); address is `{alias}@{inbound domain}`, alias chosen by the owner plus an overview banner while not ready; migrations 0018, 0019 (alias); api e2e 9 pass. `/stub` fake `EmailIntakeProvider` (no VorxOS R25 yet); not built: Email inbox, held/unassigned screens, test-email helper, owner notifications, push of senders to VorxOS; `/UI-partial` (desktop and phone opened in `ba`; `en` and the accountant role not opened) |
 
 ## 2. Platform, quality and operations
 
@@ -81,7 +81,8 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 0015 | email_events (Resend webhook, suppression) | merged |
 | 0016 | stripe_billing | merged |
 | 0017 | bank_account_kinds (domestic/foreign, IBAN, SWIFT, intermediary bank) | merged |
-| 0018 | email_intake (firm address, verified senders; RLS) | on branch claude/email-parser-accounting-setup-bd03bc |
+| 0018 | email_intake (firm address, verified senders; RLS) | merged |
+| 0019 | email_intake_alias (owner-chosen address alias replaces the random token) | on branch claude/email-parser-accounting-setup-bd03bc |
 
 ## 4. Work in flight
 
@@ -125,3 +126,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-09 | VorxOS local fallback: on a localhost `API_BASE_URL` no `webhook_url` is sent and local-storage files go inline as base64, so results are polled and no tunnel is needed; 2 new adapter tests (17 pass), typecheck green. On branch `claude/app-status-overview-9746fa`, not merged |
 | 2026-12-09 | Fixed API startup crash `FST_ERR_CTP_ALREADY_PRESENT`: the VorxOS webhook scope now calls `removeAllContentTypeParsers()` before adding its raw-body JSON parser (same as the Resend and Stripe webhooks). Not verified by a boot or tests yet. Merged to local `main`, not pushed |
 | 2026-12-09 | Email import setup on branch claude/email-parser-accounting-setup-bd03bc: Settings → Email uvoz (address, senders, auto-scan, pause, replace address, status card) and overview banner, on a fake provider until VorxOS R25 release A. Typecheck 9/9; api e2e 7, db, contracts, messages, web tests pass. Checked in a browser (BA, desktop and phone). Not merged |
+| 2026-12-09 | Firm email address is now `{alias}@{inbound domain}` with an owner-chosen alias (spec 25.2 updated, migration 0019 renames `address_token` to `alias`); "Replace address" became "Change address". Typecheck and api e2e (9) green; dialog not re-checked in a browser. Not merged |

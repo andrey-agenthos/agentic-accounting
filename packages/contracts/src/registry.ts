@@ -49,7 +49,7 @@ import {
   dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, feeReport, feeSchedule, feeSetSchedule,
   obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsWaive, overviewGet, overviewList,
 } from './obligations';
-import { emailIntakeGet, emailIntakeReplaceAddress, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from './email-intake';
+import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from './email-intake';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -80,6 +80,6 @@ export const operations: readonly AnyOperation[] = [
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
   overviewList, overviewGet, obligationsList, obligationsMarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
-  emailIntakeGet, emailIntakeUpdate, emailIntakeReplaceAddress, emailSendersAdd, emailSendersRemove,
+  emailIntakeGet, emailIntakeUpdate, emailIntakeSetAlias, emailSendersAdd, emailSendersRemove,
   emailRunReadiness, emailRunPreview, emailRunStart, emailRunStatus, emailRunRetry, dashboardGet,
 ];

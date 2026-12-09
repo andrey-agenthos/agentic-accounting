@@ -7,11 +7,36 @@ type Sender = typeof schema.emailSender.$inferSelect;
 /** The only place that touches the email intake tables. Tenant isolation is RLS. */
 @Injectable()
 export class EmailIntakeRepository {
-  /** The firm's row, created with the given token on first read. */
-  async intake(tx: Tx, firmId: string, actorId: string | null, newToken: () => string): Promise<Intake> {
-    await tx.insert(schema.emailIntake).values({ firmId, addressToken: newToken(), createdBy: actorId, updatedBy: actorId }).onConflictDoNothing({ target: schema.emailIntake.firmId });
-    const [row] = await tx.select().from(schema.emailIntake).where(eq(schema.emailIntake.firmId, firmId));
-    return row!;
+  /**
+   * The firm's row. On the first read it is created with the first free alias of `candidates` (the alias is unique across firms,
+   * and RLS hides other firms' rows, so a taken alias shows only as a conflict on insert).
+   */
+  async intake(tx: Tx, firmId: string, actorId: string | null, candidates: Iterable<string>): Promise<Intake> {
+    const find = async () => (await tx.select().from(schema.emailIntake).where(eq(schema.emailIntake.firmId, firmId)))[0];
+    const existing = await find();
+    if (existing) return existing;
+    for (const alias of candidates) {
+      const rows = await tx.insert(schema.emailIntake).values({ firmId, alias, createdBy: actorId, updatedBy: actorId }).onConflictDoNothing().returning({ id: schema.emailIntake.id });
+      if (rows.length > 0 || (await find())) return (await find())!;
+    }
+    throw new Error('No free email alias');
+  }
+
+  /** False when another firm already has the alias. A savepoint keeps the unique violation from aborting the request's transaction. */
+  async setAlias(tx: Tx, firmId: string, actorId: string | null, alias: string): Promise<boolean> {
+    try {
+      await tx.transaction(async (sp) => {
+        await sp
+          .update(schema.emailIntake)
+          .set({ alias, syncState: 'PENDING', syncError: null, syncedAt: null, version: sql`${schema.emailIntake.version} + 1`, updatedAt: new Date(), updatedBy: actorId })
+          .where(eq(schema.emailIntake.firmId, firmId));
+      });
+      return true;
+    } catch (e) {
+      const code = (e as { code?: string; cause?: { code?: string } }).code ?? (e as { cause?: { code?: string } }).cause?.code;
+      if (code === '23505') return false;
+      throw e;
+    }
   }
 
   async update(tx: Tx, firmId: string, actorId: string | null, values: Partial<typeof schema.emailIntake.$inferInsert>): Promise<void> {

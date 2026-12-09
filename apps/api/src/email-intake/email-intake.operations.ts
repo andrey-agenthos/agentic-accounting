@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { emailIntakeGet, emailIntakeReplaceAddress, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from '@sp/contracts';
+import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
 import { EmailIntakeService } from './email-intake.service';
 
@@ -15,7 +15,7 @@ export class EmailIntakeOperations implements OnModuleInit {
     const s = this.service;
     r.scoped(emailIntakeGet, (ctx) => s.get(ctx));
     r.scoped(emailIntakeUpdate, (ctx, { body }) => s.update(ctx, body));
-    r.scoped(emailIntakeReplaceAddress, (ctx) => s.replaceAddress(ctx));
+    r.scoped(emailIntakeSetAlias, (ctx, { body }) => s.setAlias(ctx, body.alias));
     r.scoped(emailSendersAdd, (ctx, { body }) => s.addSender(ctx, body));
     r.scoped(emailSendersRemove, (ctx, { params }) => s.removeSender(ctx, params.id));
   }

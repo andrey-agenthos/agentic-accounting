@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { EmailSenderInputSchema, SENDER_KINDS, type EmailIntake, type EmailSender, type SenderKind } from '@sp/contracts';
+import { EmailAliasInputSchema, EmailSenderInputSchema, SENDER_KINDS, type EmailIntake, type EmailSender, type SenderKind } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, Input, RadioGroup, RadioItem, Select, StatusBadge, Switch, toast, type StatusTone } from '@sp/ui';
@@ -8,7 +8,7 @@ import { Copy, Mail, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { addEmailSender, fetchEmailIntake, listSps, removeEmailSender, replaceEmailAddress, updateEmailIntake } from '@/api';
+import { addEmailSender, fetchEmailIntake, listSps, removeEmailSender, setEmailAlias, updateEmailIntake } from '@/api';
 import { useCan } from '../statements/use-role';
 import { Card, SettingsSection, fieldError, useErrorToast } from './common';
 
@@ -50,10 +50,40 @@ function StatusCard({ intake }: { intake: EmailIntake }) {
   );
 }
 
+function ChangeAliasDialog({ intake, open, onOpenChange }: { intake: EmailIntake; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const t = useT();
+  const domain = intake.address.split('@')[1] ?? '';
+  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<{ alias: string }>({
+    resolver: zodResolver(EmailAliasInputSchema), values: { alias: intake.alias },
+  });
+  const change = useIntakeMutation((v: { alias: string }) => setEmailAlias(v.alias), 'email_intake.replaced');
+  const submit = handleSubmit((v) => change.mutate(v, {
+    onSuccess: () => { reset(); onOpenChange(false); },
+    onError: (e) => { const m = (e as { fieldErrors?: Record<string, string> }).fieldErrors?.alias; if (m) setError('alias', { message: m }); },
+  }));
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={t('email_intake.replace_title')}
+        footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button><Button variant="primary" disabled={change.isPending} onClick={() => void submit()}>{t('email_intake.replace')}</Button></>}
+      >
+        <form noValidate className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <p className="text-[13.5px] text-fg-muted">{t('email_intake.replace_body')}</p>
+          <Field label={t('email_intake.alias')} hint={t('email_intake.alias_hint')} error={fieldError(t, errors.alias?.message)}>
+            <div className="flex items-center gap-2">
+              <Input autoComplete="off" className="min-w-0 flex-1" {...register('alias')} />
+              <span className="flex-none font-mono text-[13px] text-fg-muted">@{domain}</span>
+            </div>
+          </Field>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function AddressCard({ intake, canManage }: { intake: EmailIntake; canManage: boolean }) {
   const t = useT();
-  const [confirm, setConfirm] = useState(false);
-  const replace = useIntakeMutation(() => replaceEmailAddress(), 'email_intake.replaced');
+  const [changing, setChanging] = useState(false);
   const copy = () => { void navigator.clipboard?.writeText(intake.address).then(() => toast.success(t('email_intake.copied'))); };
   return (
     <Card title={t('email_intake.address_title')} hint={t('email_intake.address_hint')}>
@@ -63,14 +93,9 @@ function AddressCard({ intake, canManage }: { intake: EmailIntake; canManage: bo
           <span className="min-w-0 flex-1 break-all font-mono text-[13px]" data-testid="email-intake-address">{intake.address}</span>
         </div>
         <Button variant="secondary" onClick={copy}><Copy className="size-4" aria-hidden />{t('email_intake.copy')}</Button>
-        {canManage ? <Button variant="secondary" onClick={() => setConfirm(true)}>{t('email_intake.replace')}</Button> : null}
+        {canManage ? <Button variant="secondary" onClick={() => setChanging(true)}>{t('email_intake.replace')}</Button> : null}
       </div>
-      <ConfirmDialog
-        open={confirm} onOpenChange={setConfirm} destructive pending={replace.isPending}
-        title={t('email_intake.replace_title')} description={t('email_intake.replace_body')}
-        confirmLabel={t('email_intake.replace')} cancelLabel={t('common.cancel')}
-        onConfirm={() => replace.mutate(undefined, { onSuccess: () => setConfirm(false) })}
-      />
+      {canManage ? <ChangeAliasDialog intake={intake} open={changing} onOpenChange={setChanging} /> : null}
     </Card>
   );
 }

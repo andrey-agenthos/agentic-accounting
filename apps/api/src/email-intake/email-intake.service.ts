@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError, type EmailIntake } from '@sp/contracts';
+import { AppError, RESERVED_ALIASES, type EmailIntake } from '@sp/contracts';
 import type { z } from 'zod';
 import type { EmailIntakeUpdateSchema, EmailSenderInputSchema } from '@sp/contracts';
 import type { Env } from '../env';
@@ -10,13 +10,17 @@ import { ENV } from '../platform/tokens';
 import { EmailIntakeRepository } from './email-intake.repository';
 import { EMAIL_INTAKE_PROVIDER, type EmailIntakeProvider } from './ports';
 
-/** No look-alikes (0/o, 1/l/i): the address is read aloud and typed (business R-25.2.2). */
-const TOKEN_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-export const newToken = (): string => Array.from({ length: 12 }, () => TOKEN_ALPHABET[randomInt(TOKEN_ALPHABET.length)]).join('');
-
-/** The cosmetic part of the address: lookup is by the whole address. */
+/** A name made of letters, digits and single hyphens from a firm's name; the OWNER can change it. */
 export const slugOf = (name: string): string =>
   name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/g, '') || 'biro';
+
+/** The aliases offered to a new firm, in order: its name, then the name with a number until one is free. */
+function* aliasCandidates(firmName: string): Generator<string> {
+  let base = slugOf(firmName);
+  if (base.length < 3 || RESERVED_ALIASES.includes(base)) base = `biro-${base}`.replace(/-+$/g, '');
+  yield base;
+  for (let i = 0; i < 20; i++) yield `${base.slice(0, 26)}-${randomInt(10, 10000)}`;
+}
 
 type Update = z.infer<typeof EmailIntakeUpdateSchema>;
 type SenderInput = z.infer<typeof EmailSenderInputSchema>;
@@ -31,14 +35,14 @@ export class EmailIntakeService {
   ) {}
 
   async get(ctx: ScopedContext): Promise<EmailIntake> {
-    let row = await this.repo.intake(ctx.tx, ctx.firmId, ctx.actor.id, newToken);
+    let row = await this.intakeRow(ctx);
     // A failure never blocks the owner: the state shows what is wrong, and the next read tries again (tech 12.2).
     if (row.syncState !== 'SYNCED') {
-      const result = await this.provider.provision({ firmId: ctx.firmId, address: await this.address(ctx, row.addressToken) });
+      const result = await this.provider.provision({ firmId: ctx.firmId, address: this.address(row.alias) });
       await this.repo.update(ctx.tx, ctx.firmId, ctx.actor.id, result.ok
         ? { syncState: 'SYNCED', syncError: null, syncedAt: new Date() }
         : { syncState: 'FAILED', syncError: result.error });
-      row = await this.repo.intake(ctx.tx, ctx.firmId, ctx.actor.id, newToken);
+      row = await this.intakeRow(ctx);
     }
     return this.view(ctx, row);
   }
@@ -54,12 +58,13 @@ export class EmailIntakeService {
     return after;
   }
 
-  async replaceAddress(ctx: ScopedContext): Promise<EmailIntake> {
+  async setAlias(ctx: ScopedContext, alias: string): Promise<EmailIntake> {
     const before = await this.get(ctx);
+    if (before.alias === alias) return before;
     // The new address has to be provisioned again; the old one stops working at once.
-    await this.repo.update(ctx.tx, ctx.firmId, ctx.actor.id, { addressToken: newToken(), syncState: 'PENDING', syncError: null, syncedAt: null });
+    if (!(await this.repo.setAlias(ctx.tx, ctx.firmId, ctx.actor.id, alias))) throw new AppError('VALIDATION_FAILED', undefined, { alias: 'email_intake.err_alias_taken' });
     const after = await this.get(ctx);
-    await recordAudit(ctx.tx, ctx, { action: 'email_intake.address_replaced', entity: 'email_intake', entityId: ctx.firmId, before: { address: before.address }, after: { address: after.address } });
+    await recordAudit(ctx.tx, ctx, { action: 'email_intake.alias_changed', entity: 'email_intake', entityId: ctx.firmId, before: { address: before.address }, after: { address: after.address } });
     return after;
   }
 
@@ -80,8 +85,12 @@ export class EmailIntakeService {
     return this.get(ctx);
   }
 
-  private async address(ctx: ScopedContext, token: string): Promise<string> {
-    return `${slugOf(await this.repo.firmName(ctx.tx, ctx.firmId))}-${token}@${this.env.EMAIL_INBOUND_DOMAIN}`;
+  private address(alias: string): string {
+    return `${alias}@${this.env.EMAIL_INBOUND_DOMAIN}`;
+  }
+
+  private async intakeRow(ctx: ScopedContext) {
+    return this.repo.intake(ctx.tx, ctx.firmId, ctx.actor.id, aliasCandidates(await this.repo.firmName(ctx.tx, ctx.firmId)));
   }
 
   private async view(ctx: ScopedContext, row: Awaited<ReturnType<EmailIntakeRepository['intake']>>): Promise<EmailIntake> {
@@ -91,7 +100,7 @@ export class EmailIntakeService {
     if (!senders.some((s) => s.kind !== 'BLOCK')) missing.push('SENDER');
     const state: EmailIntake['state'] = row.paused ? 'PAUSED' : missing.length > 0 ? 'NOT_READY' : row.lastReceivedAt ? 'ACTIVE' : 'WAITING';
     return {
-      address: await this.address(ctx, row.addressToken),
+      alias: row.alias, address: this.address(row.alias),
       state, missing,
       sync_state: row.syncState as EmailIntake['sync_state'],
       auto_scan: row.autoScan, paused: row.paused,

@@ -7,7 +7,7 @@
 ## 25.1 Terms
 | Term | Meaning |
 |---|---|
-| **Firm address** | The firm's private email address, e.g. `biro-maric-k7q2m9xw4tfb@in.<domain>`. One per firm. |
+| **Firm address** | The firm's private email address, e.g. `lescesen@colosius.com`. One per firm. |
 | **Verified sender** (Provjeren pošiljalac) | An email address or company domain the firm trusts. Its mail is imported automatically. |
 | **Unverified sender** (Neprovjeren pošiljalac) | Any other sender. Its mail is held for an OWNER or ACCOUNTANT to approve or decline. |
 | **Email inbox** (Pristigla pošta) | The firm-level list of everything that arrived, held, imported or was declined. |
@@ -15,8 +15,8 @@
 
 ## 25.2 The firm address
 - R-25.2.1 Created automatically when the firm registers (05). Shown in Firm settings → "Email uvoz" with a Copy button, and in every SP's workspace ("Pošaljite izvode i fakture na …").
-- R-25.2.2 Format: `{firm-slug}-{token}@{email.inbound_domain}`. The token is 12 random characters (no look-alikes, about 59 bits). The slug is cosmetic: lookup is by the whole address.
-- R-25.2.3 **Replace address** (OWNER only): a new token is generated, and the old address stops working immediately. Use it when the address leaks. The confirmation dialog says so.
+- R-25.2.2 Format (decided 2026-12-09): `{alias}@{email.inbound_domain}`. The **alias** is chosen by the OWNER, unique across all firms, 3 to 32 characters (lower-case letters, digits, single hyphens, not at the start or end), and a short reserved list (`admin`, `info`, `support`, `postmaster` and the like) is refused. A new firm starts with an alias made from its name (a number is added when it is taken). The address is **guessable**: that is accepted, because mail from unverified senders is held and never imported (25.4); the cap on held mail (`email.max_held`) is the exposure.
+- R-25.2.3 **Change address** (OWNER only): the owner picks a new alias; the old address stops working immediately and mail to it is dropped. The dialog says so. Audited and emailed to all OWNERs like any sender change (25.3.3).
 - R-25.2.4 There are no per-SP addresses in the MVP (decided 2026-12-07). Routing to the SP is done from the document (25.5). The model must not prevent per-SP addresses later.
 - R-25.2.5 The address only receives. The app never replies, bounces or confirms to the sender (no backscatter, no address probing). Mail to an unknown address on our domain is dropped silently.
 

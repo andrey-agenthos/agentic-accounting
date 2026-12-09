@@ -12,8 +12,8 @@ export const emailIntake = pgTable(
   {
     ...standardColumns(),
     firmId: uuid('firm_id').notNull().references(() => firm.id),
-    /** The random part of the address (12 characters). The address is `{slug}-{token}@{domain}`. */
-    addressToken: text('address_token').notNull(),
+    /** The local part of the firm's address: `{alias}@{inbound domain}`. Unique across all firms, chosen by the OWNER (business 25.2). */
+    alias: text('alias').notNull(),
     autoScan: boolean('auto_scan').notNull().default(true),
     paused: boolean('paused').notNull().default(false),
     syncState: text('sync_state').notNull().default('PENDING'),
@@ -23,7 +23,8 @@ export const emailIntake = pgTable(
   },
   (t) => [
     uniqueIndex('email_intake_firm_uq').on(t.firmId),
-    uniqueIndex('email_intake_token_uq').on(t.addressToken),
+    uniqueIndex('email_intake_alias_uq').on(t.alias),
+    check('email_intake_alias_chk', sql`alias ~ '^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$'`),
     check('email_intake_sync_chk', sql`sync_state IN ('PENDING','SYNCED','FAILED')`),
   ],
 );

@@ -30,7 +30,22 @@ export const EmailSenderSchema = z.object({
 });
 export type EmailSender = z.infer<typeof EmailSenderSchema>;
 
+/** Names nobody should get as an address: they read as official or invite mail meant for someone else. */
+export const RESERVED_ALIASES: readonly string[] = ['admin', 'administrator', 'info', 'support', 'postmaster', 'abuse', 'root', 'webmaster', 'hostmaster', 'noreply', 'no-reply', 'mail', 'office', 'kontakt', 'racun', 'racuni'];
+const ALIAS_RE = /^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$/;
+
+/** The local part of the firm address (business 25.2). 3 to 32 characters, lower case, digits and single hyphens. */
+export const EmailAliasSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .superRefine((v, ctx) => {
+    if (!ALIAS_RE.test(v) || v.includes('--')) ctx.addIssue({ code: 'custom', message: 'email_intake.err_alias_format' });
+    else if (RESERVED_ALIASES.includes(v)) ctx.addIssue({ code: 'custom', message: 'email_intake.err_alias_reserved' });
+  });
+
 export const EmailIntakeSchema = z.object({
+  alias: z.string(),
   address: z.string(),
   state: z.enum(INTAKE_STATES),
   missing: z.array(z.enum(INTAKE_MISSING)),
@@ -78,10 +93,11 @@ export const emailIntakeUpdate = defineOperation({
   body: EmailIntakeUpdateSchema, output: EmailIntakeSchema, read: false, errors: ['VALIDATION_FAILED', 'READ_ONLY', 'FORBIDDEN'],
   events: ['email_intake.updated'],
 });
+export const EmailAliasInputSchema = z.object({ alias: EmailAliasSchema });
 /** The old address stops working immediately (business R-25.2.3). */
-export const emailIntakeReplaceAddress = defineOperation({
-  name: 'email_intake.replace_address', method: 'POST', path: '/firm/email-intake/replace-address', scope: 'firm', permission: 'email_intake:manage',
-  output: EmailIntakeSchema, read: false, errors: ['READ_ONLY', 'FORBIDDEN'], events: ['email_intake.address_replaced'],
+export const emailIntakeSetAlias = defineOperation({
+  name: 'email_intake.set_alias', method: 'PUT', path: '/firm/email-intake/alias', scope: 'firm', permission: 'email_intake:manage',
+  body: EmailAliasInputSchema, output: EmailIntakeSchema, read: false, errors: ['VALIDATION_FAILED', 'READ_ONLY', 'FORBIDDEN'], events: ['email_intake.alias_changed'],
 });
 export const emailSendersAdd = defineOperation({
   name: 'email_senders.add', method: 'POST', path: '/firm/email-senders', scope: 'firm', permission: 'email_senders:manage',
