@@ -290,8 +290,17 @@ export class StatementsRepository {
     const asked = rows.reduce((a, x) => a + x.asked, 0);
     return {
       needs_review: total - asked, waiting_sp: asked, blocked_sps: sps.size,
-      by_type: rows.map((x) => ({ review_type: x.review_type, count: x.n })).sort((a, b) => b.count - a.count),
+      by_type: rows.map((x) => ({ review_type: x.review_type, count: x.n, own: x.n - x.asked })).sort((a, b) => b.count - a.count),
     };
+  }
+  /** Open lines the member has to answer (not forwarded to the SP), rolled up per entrepreneur and review type: the rows of "Čeka vas". */
+  async firmOpenLinesBySp(tx: Tx, assignedTo: string | undefined): Promise<{ sp_id: string; sp_name: string; review_type: string | null; n: number; since: string | null }[]> {
+    const r = await tx.execute(sql`
+      SELECT statement_line.sp_id::text AS sp_id, sp.name AS sp_name, ${REVIEW_TYPE_EXPR} AS review_type, count(*)::int AS n, min(statement_line.posted_at)::text AS since
+      ${FIRM_TRANSACTION_FROM}
+      WHERE ${firmLineScope(assignedTo)} AND statement_line.resolution IN ('REVIEW','REVIEW_NO_SUGGESTION') AND NOT statement_line.ask_sp
+      GROUP BY 1, 2, 3 ORDER BY sp.name`);
+    return r.rows as never;
   }
   async findTransactionRaw(tx: Tx, spId: string, id: string): Promise<Raw | undefined> {
     const r = await tx.execute(sql`SELECT ${TRANSACTION_COLUMNS} ${TRANSACTION_FROM} WHERE statement_line.id = ${id} AND statement_line.sp_id = ${spId} AND statement.status <> 'DELETED'`);

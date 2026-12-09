@@ -5,14 +5,14 @@ import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, ListView, RadioGroup, RadioItem, Select, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, FileText, UserPlus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { approveAndAddEmailMessage, approveEmailMessage, declineAndBlockEmailMessage, declineEmailMessage, listEmailMessages, listSps } from '@/api';
 import { errorText } from '@/shared/error-text';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useCan } from '../statements/use-role';
-import { emailMessagesListDef, type InboxRow } from './definition';
+import { embeddedHeldList, emailMessagesListDef, type InboxRow } from './definition';
 
 const NONE = '__none';
 const reasonText = (t: ReturnType<typeof useT>, code: string | null) => (code ? t(`email_messages.reason.${code}` as MessageKey) : '');
@@ -134,23 +134,26 @@ function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageR
 }
 
 /** "Pristigla pošta" (business 25.9): the mail that reached the firm address. The open message is `?item=`. */
-export function EmailInboxPage({ search, onSearch }: { search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void }) {
+/** `embedded` is "Čeka vas": only the held mail, under the hub's own header and tabs. */
+export type EmbeddedInbox = { header: ReactNode };
+export function EmailInboxPage({ search, onSearch, embedded }: { search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void; embedded?: EmbeddedInbox }) {
   const t = useT();
   const canDecide = useCan()('email_messages:decide');
   const [seen, setSeen] = useState<Record<string, EmailMessageRow>>({});
   const fetchPage = async (input: ListInput) => {
-    const page = await listEmailMessages(input);
+    const page = await listEmailMessages(embedded ? { ...input, filter: { and: [...(input.filter?.and ?? []), { status: { eq: 'HELD' } }] } } : input);
     setSeen((prev) => ({ ...prev, ...Object.fromEntries(page.items.map((m) => [m.id, m])) }));
     return { ...page, items: page.items.map((m): InboxRow => ({ ...m, reason_text: reasonText(t, m.reason) })) };
   };
   return (
     <>
       <ListView
-        definition={emailMessagesListDef}
+        definition={embedded ? embeddedHeldList : emailMessagesListDef}
+        summary={embedded?.header}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={fetchPage}
-        queryScope={['firm', 'email-messages']}
+        queryScope={['firm', 'email-messages', embedded ? 'held' : 'all']}
         onOpenRow={(r) => onSearch({ item: r.id })}
       />
       <MessageDialog message={search.item ? seen[search.item] : undefined} canDecide={canDecide} onClose={() => onSearch({ item: undefined })} />

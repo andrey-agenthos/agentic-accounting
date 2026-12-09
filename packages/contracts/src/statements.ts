@@ -228,7 +228,7 @@ export const FirmTransactionsSummarySchema = z.object({
   waiting_sp: z.number().int(),
   /** SPs with at least one open line: their month cannot be sent unless the firm allows an open month. */
   blocked_sps: z.number().int(),
-  by_type: z.array(z.object({ review_type: z.enum(REVIEW_TYPES).nullable(), count: z.number().int() })),
+  by_type: z.array(z.object({ review_type: z.enum(REVIEW_TYPES).nullable(), count: z.number().int(), /** Of `count`, the lines not forwarded to the entrepreneur (the member's own work). */ own: z.number().int() })),
 });
 export type FirmTransactionsSummary = z.infer<typeof FirmTransactionsSummarySchema>;
 

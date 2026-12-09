@@ -23,6 +23,11 @@ export class TransactionsService {
     return this.repo.firmTransactionsSummary(ctx.tx, this.assignedTo(ctx));
   }
 
+  /** Open lines the member has to answer, rolled up per entrepreneur and review type (for "Čeka vas"). */
+  openLinesBySp(ctx: ScopedContext) {
+    return this.repo.firmOpenLinesBySp(ctx.tx, this.assignedTo(ctx));
+  }
+
   private assignedTo(ctx: ScopedContext): string | undefined {
     return ctx.role === 'ACCOUNTANT' ? ctx.user.id : undefined;
   }

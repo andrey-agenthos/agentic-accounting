@@ -55,6 +55,6 @@ import { TransactionsService } from './transactions.service';
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
   // Shared with the documents and notifications slices (same storage, scanner and live stream).
-  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository, VORXOS_CLIENT],
+  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository, TransactionsService, VORXOS_CLIENT],
 })
 export class StatementsModule {}

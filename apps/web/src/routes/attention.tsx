@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { FirmTransactionsPage, type FirmTransactionsSearch } from '@/features/firm-transactions/firm-transactions-page';
+import { AttentionPage } from '@/features/attention/attention-page';
+import type { FirmTransactionsSearch } from '@/features/firm-transactions/firm-transactions-page';
 import { validateListSearch } from '@/shared/list-search';
 
 export const Route = createFileRoute('/attention')({
@@ -9,6 +10,6 @@ export const Route = createFileRoute('/attention')({
   component: function Page() {
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
-    return <FirmTransactionsPage variant="attention" search={search} onSearch={(p) => void navigate({ search: (prev) => ({ ...prev, ...p }), replace: true })} />;
+    return <AttentionPage search={search} onSearch={(p) => void navigate({ search: (prev) => ({ ...prev, ...p }), replace: true })} />;
   },
 });

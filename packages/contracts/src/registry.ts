@@ -52,6 +52,7 @@ import {
   obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsWaive, overviewGet, overviewList,
 } from './obligations';
 import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from './email-intake';
+import { actionItemsList, actionItemsSummary } from './action-items';
 import { emailMessagesApproveAndAdd, emailMessagesApproveOnce, emailMessagesDecline, emailMessagesDeclineAndBlock, emailMessagesList, emailMessagesWaiting } from './email-messages';
 import type { AnyOperation } from './operation';
 
@@ -84,6 +85,7 @@ export const operations: readonly AnyOperation[] = [
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
   overviewList, overviewGet, obligationsList, obligationsMarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
   emailIntakeGet, emailIntakeUpdate, emailIntakeSetAlias, emailSendersAdd, emailSendersRemove,
+  actionItemsSummary, actionItemsList,
   emailMessagesList, emailMessagesWaiting, emailMessagesApproveOnce, emailMessagesApproveAndAdd, emailMessagesDecline, emailMessagesDeclineAndBlock,
   emailRunReadiness, emailRunPreview, emailRunStart, emailRunStatus, emailRunRetry, dashboardGet,
 ];
