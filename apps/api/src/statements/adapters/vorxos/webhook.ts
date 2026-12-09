@@ -11,6 +11,7 @@ import { VORXOS_CLIENT, type VorxosClient } from './client';
  */
 export function registerVorxosWebhook(app: FastifyInstance, client: VorxosClient, onJob: (jobId: string) => void = () => {}): void {
   void app.register(async (scope) => {
+    scope.removeAllContentTypeParsers();
     scope.addContentTypeParser('application/json', { parseAs: 'string', bodyLimit: 256 * 1024 }, (_req, body, done) => done(null, body));
     scope.post('/api/webhooks/vorxos', async (req, reply) => {
       const raw = typeof req.body === 'string' ? req.body : '';
