@@ -67,7 +67,7 @@
 | Q-T-08 | No platform-admin UI in the MVP: config, activity codes, holidays and packs change through versioned seed files and a CLI. | 2026-12-07 |
 
 ## Open (email import, slice 25): build with the default
-| ID | Question | Default until answered |
+| ID | Question | Decision |
 |---|---|---|
 | Q-EM-01 | Are emailed invoices and bills scanned automatically (credits spent without the 9.3 confirmation)? | Yes, with a firm switch to turn it off (25.7). Statements always parse. |
 | Q-EM-02 | Is email import in the MVP or the first release after it? | MVP. It is the preferred way in. It depends on VorxOS V-1 to V-9 (tech 12.6). |
@@ -75,10 +75,20 @@
 | Q-EM-04 | Per-SP addresses later (so banks can send straight to one SP)? | Not in the MVP; the model keeps it possible (R-25.2.4). |
 
 ## Open ("Čeka vas", slice 06.3): build with the default
-| ID | Question | Default until answered |
+| ID | Question | Decision |
 |---|---|---|
 | Q-CV-01 | Do lines forwarded to the entrepreneur count as "waiting for you"? | No. They are a muted tile, outside the badge and counts (06.3.1). |
 | Q-CV-02 | Can an item be dismissed or snoozed? | No. Items clear only when their cause is gone, so nothing hides a real problem. Revisit if deadlines items prove noisy. |
 | Q-CV-03 | Do limit items (80/90 percent, projected over, over) belong here, or only on the SP dashboard and notifications? | Here, in their own group, because a firm has to act (talk to the SP). Drop the group if it duplicates the dashboard card too much. |
 | Q-CV-04 | Does the badge count units of work (lines, emails) or rolled-up rows? | Units, so it says how much there is to do. The Sve list rolls matching lines up per SP. |
 | Q-CV-05 | Should SP users get their own "Čeka vas" (documents to send, questions to answer)? | No. They keep "Za potvrdu". A later slice may reuse the same registry with an SP-user scope. |
+
+## Decided 2026-12-09 (working in place, slice 06.7): all defaults approved
+| ID | Question | Decision |
+|---|---|---|
+| Q-WP-01 | Is the entrepreneur panel one drawer shared by every firm screen, or only the drawer of Pregled? | One shared panel, opened from the entrepreneur's name anywhere on a firm screen. |
+| Q-WP-02 | Does "Otvori preduzetnika" stay on firm screens? | Yes, as a secondary link only, with a way back to the firm page (R-6.7.3). |
+| Q-WP-03 | May a new customer be created from inside the in-place invoice dialog (a dialog over a dialog)? | Yes, and it is the only such case. Without it "invoice from this payment" stops whenever the payer is not yet a customer. |
+| Q-WP-04 | Do event notifications (invoice paid, statement parsed) open their record in place too? | Not in the first version; they still open the SP workspace. Only notifications of action-item states open in place. |
+| Q-WP-05 | Does the browser's Back close the top layer (dialog, then panel) before leaving the page? | Yes. |
+| Q-WP-06 | Is the list of in-place tasks (6.7.3) complete for daily firm work, or should customers, the income book or SP settings also open in place? | The list as written; the rest stays in the SP workspace (6.7.6). |

@@ -11,7 +11,7 @@ import { openLinesSearch } from '../firm-transactions/definition';
 import { errorText } from '@/shared/error-text';
 
 /** What the entrepreneur would receive, with a send / resend action for this one entrepreneur. */
-export function PreviewSheet({ id, month, onClose }: { id: string | undefined; month: string; onClose: () => void }) {
+export function PreviewSheet({ id, month, onClose, onBack }: { id: string | undefined; month: string; onClose: () => void; onBack?: (() => void) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const row = useQuery({ queryKey: ['firm', 'overview', month, 'row', id], queryFn: () => fetchOverviewRow(id!, month), enabled: !!id });
@@ -32,6 +32,7 @@ export function PreviewSheet({ id, month, onClose }: { id: string | undefined; m
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       {r ? (
         <SheetContent
+          onBack={onBack} backLabel={onBack ? t('common.back') : undefined}
           title={r.name}
           description={t('email_run.preview')}
           footer={

@@ -2,7 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import { Check, X } from 'lucide-react';
+import { ArrowLeft, Check, X } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../cn';
 import { useIsMobile } from '../use-media-query';
@@ -110,7 +110,12 @@ export function SheetContent({
   className,
   forceSide,
   width = 'md',
+  onBack,
+  backLabel,
 }: {
+  /** In-place task sheets (tech 11.15): shows a back arrow left of the title that returns to the entrepreneur panel. */
+  onBack?: (() => void) | undefined;
+  backLabel?: string | undefined;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -139,7 +144,12 @@ export function SheetContent({
       >
         {side === 'bottom' ? <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong" aria-hidden /> : null}
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">
-          <div className="min-w-0">
+          {onBack ? (
+            <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" onClick={onBack} aria-label={backLabel ?? '←'}>
+              <ArrowLeft />
+            </Button>
+          ) : null}
+          <div className="min-w-0 flex-1">
             <DialogPrimitive.Title className="truncate text-[15px] font-semibold">{title}</DialogPrimitive.Title>
             {description ? (
               <DialogPrimitive.Description className="mt-0.5 text-[12.5px] text-fg-muted">{description}</DialogPrimitive.Description>

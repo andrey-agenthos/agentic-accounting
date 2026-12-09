@@ -4,14 +4,16 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Figure, Money, Sheet, SheetContent, StatusBadge, toast, type StatusTone } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
-import { useState } from 'react';
-import { fetchObligations, fetchOverviewRow, markObligationPaid } from '@/api';
+import { useNavigate } from '@tanstack/react-router';
+import { ArrowRight, FilePlus2, FileUp, Mail, Receipt, Upload, UserPen } from 'lucide-react';
+import { fetchObligations, fetchOverviewRow, listActionItems, markObligationPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { DetailRow, DetailSection } from '../shared/detail';
-import { LimitBar } from './limit-bar';
-import { openLinesSearch } from '../firm-transactions/definition';
+import { LimitBar } from '../overview/limit-bar';
+import { OpenSpLink } from './open-sp-link';
+import type { TaskKind } from '@/shared/firm-search';
+import { ACTION_ITEMS_KEY } from '../attention/use-action-items';
+import { useCan } from '../statements/use-role';
 import { errorText } from '@/shared/error-text';
 
 const STATE_TONE: Record<string, StatusTone> = { ready: 'success', review: 'warning', missing_statement: 'danger', emailed: 'sent' };
@@ -39,19 +41,40 @@ function ObligationLine({ o, onPay }: { o: ObligationRow; onPay: (o: ObligationR
   );
 }
 
-export function OverviewDetailSheet({ id, month, onClose }: { id: string | undefined; month: string; onClose: () => void }) {
+const ACTIONS: { kind: TaskKind; label: MessageKey; icon: typeof Mail; permission: Parameters<ReturnType<typeof useCan>>[0] }[] = [
+  { kind: 'invoice.new', label: 'sp_panel.new_invoice', icon: FilePlus2, permission: 'invoices:write' },
+  { kind: 'expense.new', label: 'sp_panel.new_expense', icon: Receipt, permission: 'expenses:write' },
+  { kind: 'statement.upload', label: 'sp_panel.upload_statement', icon: Upload, permission: 'statements:write' },
+  { kind: 'document.upload', label: 'sp_panel.upload_document', icon: FileUp, permission: 'documents:write' },
+  { kind: 'send', label: 'sp_panel.send', icon: Mail, permission: 'email_run:send' },
+  { kind: 'sp.edit', label: 'sp_panel.edit', icon: UserPen, permission: 'sps:write' },
+];
+
+/**
+ * The entrepreneur panel (business 6.7.2): everything a member does for one entrepreneur without leaving the firm page.
+ * `payId` is the obligation of `?task=obligation:<id>`; the task opens the "mark paid" confirmation over the panel.
+ */
+export function SpPanel({ spId, month, payId, onOpenTask, onPayId, onClose }: {
+  spId: string | undefined; month: string; payId: string | undefined;
+  onOpenTask: (kind: TaskKind, id?: string) => void; onPayId: (id: string | undefined) => void; onClose: () => void;
+}) {
   const t = useT();
   const qc = useQueryClient();
-  const [paying, setPaying] = useState<ObligationRow | null>(null);
+  const navigate = useNavigate();
+  const can = useCan();
+  const id = spId;
   const row = useQuery({ queryKey: ['firm', 'overview', month, 'row', id], queryFn: () => fetchOverviewRow(id!, month), enabled: !!id });
   const obligations = useQuery({ queryKey: ['sp', id, 'obligations', month], queryFn: () => fetchObligations(id!, month), enabled: !!id });
+  const items = useQuery({ queryKey: [...ACTION_ITEMS_KEY, 'list', 'all'], queryFn: () => listActionItems({}), enabled: !!id && can('review:read') });
+  const mine = (items.data?.items ?? []).filter((i) => i.sp_id === id);
+  const paying = obligations.data?.find((o) => o.id === payId) ?? null;
   const pay = useMutation({
     mutationFn: (o: ObligationRow) => markObligationPaid(id!, o, todayIso()),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['firm'] });
       void qc.invalidateQueries({ queryKey: ['sp', id] });
       toast.success(t('invoices.paid_recorded'));
-      setPaying(null);
+      onPayId(undefined);
     },
     onError: (e) => toast.error(errorText(t, e)),
   });
@@ -59,20 +82,7 @@ export function OverviewDetailSheet({ id, month, onClose }: { id: string | undef
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       {r ? (
-        <SheetContent
-          title={r.name}
-          description={r.owner}
-          footer={
-            <>
-              <Button asChild variant="secondary" className="flex-1">
-                <Link to="/email-run" search={{ month, item: r.id }}>{t('overview.detail_open_email_run')}</Link>
-              </Button>
-              <Button asChild className="flex-1">
-                <Link to="/sp/$spId/$section" params={{ spId: r.id, section: 'dashboard' }}>{t('overview.detail_open_sp')}<ArrowRight /></Link>
-              </Button>
-            </>
-          }
-        >
+        <SheetContent title={r.name} description={r.owner} footer={<OpenSpLink spId={r.id} className="flex-1" />}>
           <DetailSection>
             <div className="flex items-end justify-between gap-3">
               <div>
@@ -84,12 +94,35 @@ export function OverviewDetailSheet({ id, month, onClose }: { id: string | undef
             {r.review_count > 0 ? (
               <div className="mt-2 flex items-center justify-between gap-3 text-[13px]">
                 <span className="text-st-warning">{t('overview.detail_review', { count: r.review_count })}</span>
-                <Link to="/all-statements" search={openLinesSearch(r.id)} className="flex flex-none items-center gap-1 font-medium text-fg-muted hover:text-fg">
+                <button type="button" onClick={() => onOpenTask('lines')} className="flex flex-none items-center gap-1 font-medium text-fg-muted hover:text-fg">
                   {t('overview.detail_resolve')}<ArrowRight className="size-3.5" />
-                </Link>
+                </button>
               </div>
             ) : null}
             {r.changed_after_send ? <p className="mt-2 text-[13px] text-st-warning">{t('overview.changed_after_send')}</p> : null}
+          </DetailSection>
+          <DetailSection title={t('sp_panel.actions')}>
+            <div className="grid grid-cols-2 gap-2">
+              {ACTIONS.filter((a) => can(a.permission)).map((a) => (
+                <Button key={a.kind} variant="secondary" size="sm" className="justify-start" onClick={() => onOpenTask(a.kind)}><a.icon />{t(a.label)}</Button>
+              ))}
+            </div>
+          </DetailSection>
+          <DetailSection title={t('sp_panel.items')}>
+            {mine.length > 0 ? (
+              mine.map((i) => (
+                <button
+                  key={i.id}
+                  type="button"
+                  className="flex w-full items-center justify-between gap-3 border-b border-line py-2 text-left text-[13.5px] last:border-b-0 hover:text-accent"
+                  onClick={() => void navigate({ to: i.link.to as '/', search: i.link.search as never })}
+                >
+                  <span className="min-w-0">{t(i.title_key as MessageKey, i.title_params)}</span><ArrowRight className="size-3.5 flex-none text-fg-faint" />
+                </button>
+              ))
+            ) : (
+              <p className="text-[13px] text-fg-muted">{t('sp_panel.no_items')}</p>
+            )}
           </DetailSection>
           <DetailSection title={t('overview.detail_breakdown')}>
             <dl>
@@ -101,7 +134,7 @@ export function OverviewDetailSheet({ id, month, onClose }: { id: string | undef
           </DetailSection>
           <DetailSection title={t('overview.detail_obligations')}>
             {obligations.data && obligations.data.length > 0 ? (
-              obligations.data.map((o) => <ObligationLine key={o.id} o={o} onPay={setPaying} />)
+              obligations.data.map((o) => <ObligationLine key={o.id} o={o} onPay={(x) => onPayId(x.id)} />)
             ) : (
               <p className="text-[13px] text-fg-muted">{t('obligation.empty')}</p>
             )}
@@ -122,7 +155,7 @@ export function OverviewDetailSheet({ id, month, onClose }: { id: string | undef
           </DetailSection>
           <ConfirmDialog
             open={!!paying}
-            onOpenChange={(o) => !o && setPaying(null)}
+            onOpenChange={(o) => !o && onPayId(undefined)}
             title={t('obligation.mark_paid')}
             description={paying ? (
               <>{t(`obligation.kind.${paying.kind}`)} · {paying.period}: <Money amount={paying.remaining} /></>

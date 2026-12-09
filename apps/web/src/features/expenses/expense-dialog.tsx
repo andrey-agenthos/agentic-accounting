@@ -15,9 +15,9 @@ const FORM_ID = 'expense-form';
 const NO_LINK = 'none';
 const CURRENCIES = [{ value: 'BAM', label: 'KM' }, { value: 'EUR', label: 'EUR' }, { value: 'USD', label: 'USD' }];
 
-type Values = { title: string; date: string; amount: string; currency: Currency; category_id: string; supplier: string; notes: string; link: string };
+export type Values = { title: string; date: string; amount: string; currency: Currency; category_id: string; supplier: string; notes: string; link: string };
 
-function Body({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail | undefined; onClose: () => void }) {
+function Body({ spId, expense, onClose, prefill }: { spId: string; expense: ExpenseDetail | undefined; onClose: () => void; prefill: Partial<Values> | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const { data: categories } = useCategories(spId);
@@ -26,7 +26,7 @@ function Body({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail
   const { control, register, handleSubmit, setError, formState: { errors } } = useForm<Values>({
     defaultValues: expense
       ? { title: expense.title, date: expense.date, amount: expense.amount.replace('.', ','), currency: expense.currency, category_id: expense.category_id ?? '', supplier: expense.supplier ?? '', notes: expense.notes ?? '', link: NO_LINK }
-      : { title: '', date: todayIso(), amount: '', currency: 'BAM', category_id: '', supplier: '', notes: '', link: NO_LINK },
+      : { title: '', date: todayIso(), amount: '', currency: 'BAM', category_id: '', supplier: '', notes: '', link: NO_LINK, ...prefill },
   });
   const [date, amountText, currency, link] = useWatch({ control, name: ['date', 'amount', 'currency', 'link'] });
   const amount = parseMoneyInput(amountText);
@@ -51,7 +51,7 @@ function Body({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail
         ...(v.link !== NO_LINK ? { statement_line_id: v.link } : {}),
       });
     },
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('expenses.saved')); onClose(); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); void qc.invalidateQueries({ queryKey: ['firm'] }); toast.success(t('expenses.saved')); onClose(); },
     onError: (e) => {
       if (e instanceof ApiError && e.fieldErrors) {
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof Values, { message: key });
@@ -126,9 +126,9 @@ function Body({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail
 }
 
 /** New (cash) or edit expense dialog; a statement expense locks date, amount and currency (business 14.1). */
-export function ExpenseDialog({ spId, open, id, onClose }: { spId: string; open: boolean; id: string | undefined; onClose: () => void }) {
+export function ExpenseDialog({ spId, open, id, onClose, prefill }: { spId: string; open: boolean; id: string | undefined; onClose: () => void; /** Starting values of a new expense (an expense made from a bank line; `link` is the line's id). */ prefill?: Partial<Values> | undefined }) {
   const { data: expense, isLoading } = useQuery({ queryKey: ['sp', spId, 'expense', id], queryFn: () => fetchExpense(spId, id!), enabled: open && !!id });
   if (!open) return null;
   if (id && isLoading) return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent title=" "><Skeleton className="h-48" /></DialogContent></Dialog>;
-  return <Body key={expense ? `${expense.id}:${expense.version}` : 'new'} spId={spId} expense={expense} onClose={onClose} />;
+  return <Body key={expense ? `${expense.id}:${expense.version}` : 'new'} spId={spId} expense={expense} onClose={onClose} prefill={prefill} />;
 }

@@ -53,8 +53,8 @@ export function SuggestionCard({ s, index, onAccept, disabled }: { s: Suggestion
 }
 
 /** The review item: one-click answers first, any other answer below (business 12.5.2). */
-export function ReviewSheet({ spId, id, onClose, onNext, context }: {
-  spId: string; id: string | undefined; onClose: () => void; onNext?: () => void;
+export function ReviewSheet({ spId, id, onClose, onNext, onBack, context }: {
+  spId: string; id: string | undefined; onClose: () => void; onNext?: () => void; onBack?: (() => void) | undefined;
   /** Shown above the line: whose line it is and shortcuts to fix it elsewhere (the firm-wide transactions screen). */
   context?: (line: TransactionDetail) => ReactNode;
 }) {
@@ -121,6 +121,7 @@ export function ReviewSheet({ spId, id, onClose, onNext, context }: {
   return (
     <Sheet open={!!id} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
       <SheetContent
+        onBack={onBack} backLabel={onBack ? t('common.back') : undefined}
         title={line.counterparty}
         description={<DateText value={line.posted_at} />}
         footer={
