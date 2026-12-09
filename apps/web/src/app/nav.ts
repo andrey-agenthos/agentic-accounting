@@ -9,6 +9,8 @@ type NavBase = {
   label: MessageKey;
   short?: MessageKey;
   to: 'firm' | 'sp';
+  /** Heading the row sits under in the entrepreneur menu; rows without one are listed first or last. */
+  group?: 'documents' | 'books' | 'taxes';
   /** Roles that see the item; all firm roles when omitted. */
   roles?: readonly Role[];
 };
@@ -32,25 +34,25 @@ export const FIRM_NAV: NavItem[] = [
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs' },
   { key: 'firm-calculators', label: 'nav.calculators', icon: Calculator, to: 'firm', segment: 'calculators' },
   // One row: the firm settings (firm, bank accounts, subscription, team, credits, advanced) have their own menu at /settings.
-  { key: 'firm-settings', label: 'nav.settings', icon: Settings, to: 'firm', segment: 'settings' },
+  { key: 'firm-settings', label: 'nav.firm_settings', icon: Settings, to: 'firm', segment: 'settings' },
 ];
 
 export const SP_NAV: NavItem[] = [
   { key: 'dashboard', label: 'nav.dashboard', icon: LayoutDashboard, to: 'sp', segment: 'dashboard' },
-  { key: 'invoices', label: 'nav.invoices', icon: FileText, to: 'sp', segment: 'invoices' },
+  { key: 'review', label: 'nav.review', icon: ListChecks, to: 'sp', segment: 'review' },
+  { key: 'invoices', label: 'nav.invoices', icon: FileText, to: 'sp', segment: 'invoices', group: 'documents' },
   {
-    key: 'statements', label: 'nav.statements', icon: Landmark, to: 'sp', segment: 'statements',
+    key: 'statements', label: 'nav.statements', icon: Landmark, to: 'sp', segment: 'statements', group: 'documents',
     children: [{ key: 'statement-files', label: 'nav.statement_files', to: 'sp', segment: 'statement-files' }],
   },
-  { key: 'review', label: 'nav.review', icon: ListChecks, to: 'sp', segment: 'review' },
-  { key: 'rules', label: 'nav.rules', icon: Scale, to: 'sp', segment: 'rules', roles: ['OWNER', 'ACCOUNTANT'] },
-  { key: 'income-book', label: 'nav.income_book', icon: BookOpen, to: 'sp', segment: 'income-book' },
-  { key: 'expenses', label: 'nav.expenses', icon: Wallet, to: 'sp', segment: 'expenses' },
-  { key: 'contributions', label: 'nav.contributions', icon: HandCoins, to: 'sp', segment: 'contributions' },
-  { key: 'income-tax', label: 'nav.income_tax', icon: Receipt, to: 'sp', segment: 'income-tax' },
-  { key: 'customers', label: 'nav.customers', icon: Users, to: 'sp', segment: 'customers' },
-  { key: 'settings', label: 'nav.settings', icon: Settings, to: 'sp', segment: 'settings' },
-  { key: 'calculators', label: 'nav.calculators', icon: Calculator, to: 'sp', segment: 'calculators' },
+  { key: 'customers', label: 'nav.customers', icon: Users, to: 'sp', segment: 'customers', group: 'documents' },
+  { key: 'income-book', label: 'nav.income_book', icon: BookOpen, to: 'sp', segment: 'income-book', group: 'books' },
+  { key: 'expenses', label: 'nav.expenses', icon: Wallet, to: 'sp', segment: 'expenses', group: 'books' },
+  { key: 'rules', label: 'nav.rules', icon: Scale, to: 'sp', segment: 'rules', roles: ['OWNER', 'ACCOUNTANT'], group: 'books' },
+  { key: 'contributions', label: 'nav.contributions', icon: HandCoins, to: 'sp', segment: 'contributions', group: 'taxes' },
+  { key: 'income-tax', label: 'nav.income_tax', icon: Receipt, to: 'sp', segment: 'income-tax', group: 'taxes' },
+  { key: 'calculators', label: 'nav.calculators', icon: Calculator, to: 'sp', segment: 'calculators', group: 'taxes' },
+  { key: 'settings', label: 'nav.sp_settings', icon: Settings, to: 'sp', segment: 'settings' },
 ];
 
 /** Every row that is a page, children included, in menu order. */
