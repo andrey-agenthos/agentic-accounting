@@ -62,6 +62,8 @@ export type ListViewProps<Row extends GridRow> = {
   summary?: ReactNode;
   /** Page-owned tabs (usually `<ListTabs>`) shown after the title, in place of the definition's status tabs. */
   tabs?: ReactNode;
+  /** Counts shown as coloured badges (the status's tone) on the definition's status tabs, keyed by tab value. */
+  tabCounts?: Readonly<Record<string, number>>;
   viewsStore?: SavedViewsStore;
 };
 
@@ -189,8 +191,9 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
         <TabsTrigger value="all" className={ACTIVE_TAB}>{allLabel}</TabsTrigger>
         {statusTabs.options.map((o) => (
           <TabsTrigger key={o.value} value={o.value} className={ACTIVE_TAB}>
-            {dot(toneOf(o.value))}
+            {props.tabCounts?.[o.value] === undefined ? dot(toneOf(o.value)) : null}
             {t(o.label)}
+            {props.tabCounts?.[o.value] !== undefined ? <CountBadge tone={toneOf(o.value)}>{props.tabCounts[o.value]}</CountBadge> : null}
           </TabsTrigger>
         ))}
       </TabsList>
