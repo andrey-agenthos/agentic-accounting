@@ -1,7 +1,7 @@
 import type { AttentionKind, Dashboard } from '@sp/contracts';
 import { useI18n } from '@sp/messages/react';
 import { localizeParams } from '@/shared/dates';
-import { BCP47 } from '@sp/messages';
+import { BCP47, type Locale } from '@sp/messages';
 import { Button, Code, DateText, Figure, IconChip, Money, StatusBadge, type StatusTone } from '@sp/ui';
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, BarChart3, CalendarClock, ChevronRight, ClipboardCheck, FileX, Gauge, Hourglass, Landmark, Plus, Receipt, Scale,
@@ -119,7 +119,7 @@ function MonthlyChart({ monthly, emptyText, cta }: { monthly: Dashboard['monthly
   );
 }
 
-function MonthlyBars({ monthly, max, locale }: { monthly: Dashboard['monthly']; max: number; locale: 'ba' | 'en' }) {
+function MonthlyBars({ monthly, max, locale }: { monthly: Dashboard['monthly']; max: number; locale: Locale }) {
   return (
     <div className="flex h-44 items-stretch gap-1.5 md:gap-3">
       {monthly.map((m) => {
@@ -363,7 +363,7 @@ function CategoryRows({ categories, empty }: { categories: Dashboard['by_categor
   const { locale, t } = useI18n();
   const rows = categories.map((c) => ({
     key: c.category ?? 'none',
-    label: c.name_ba || c.name_en ? ((locale === 'ba' ? c.name_ba : c.name_en) ?? c.name_ba ?? c.name_en ?? '') : c.category ? t(`expense_category.${c.category}` as 'expense_category.sys_taxes') : t('dash.uncategorized'),
+    label: c.name_ba || c.name_en ? ((locale === 'en' ? c.name_en : c.name_ba) ?? c.name_ba ?? c.name_en ?? '') : c.category ? t(`expense_category.${c.category}` as 'expense_category.sys_taxes') : t('dash.uncategorized'),
     value: c.total,
   }));
   return <BarRows rows={rows} empty={empty} />;

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AccountUpdateSchema, DELETE_CONFIRMATION, LANGUAGES, THEMES, type Account } from '@sp/contracts';
+import { AccountUpdateSchema, DELETE_CONFIRMATION, THEMES, UI_LANGUAGES, type Account } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, Field, Input, Select, toast } from '@sp/ui';
@@ -51,7 +51,7 @@ function PreferencesCard({ account }: { account: Account }) {
     <Card title={t('account.preferences')}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('account.language')}>
-          <Select value={account.language} onValueChange={(v) => save.mutate({ language: v as Account['language'], theme: account.theme })} options={LANGUAGES.map((l) => ({ value: l, label: t(`settings.language.${l}` as MessageKey) }))} />
+          <Select value={account.language} onValueChange={(v) => save.mutate({ language: v as Account['language'], theme: account.theme })} options={UI_LANGUAGES.map((l) => ({ value: l, label: t(`shell.language_${l}` as MessageKey) }))} />
         </Field>
         <Field label={t('account.theme')}>
           <Select value={account.theme} onValueChange={(v) => save.mutate({ language: account.language, theme: v as Account['theme'] })} options={THEMES.map((l) => ({ value: l, label: t(`account.theme.${l}` as MessageKey) }))} />

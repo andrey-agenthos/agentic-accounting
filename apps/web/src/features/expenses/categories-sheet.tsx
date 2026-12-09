@@ -87,7 +87,7 @@ function MergeDialog({ spId, source, all, onClose }: { spId: string; source: Exp
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         width="sm"
-        title={t('categories.merge_title', { name: locale === 'ba' ? source.name_ba : source.name_en })}
+        title={t('categories.merge_title', { name: locale === 'en' ? source.name_en : source.name_ba })}
         description={t('categories.merge_body')}
         footer={
           <>
@@ -97,7 +97,7 @@ function MergeDialog({ spId, source, all, onClose }: { spId: string; source: Exp
         }
       >
         <Field label={t('categories.merge_into')}>
-          <Select value={into} onValueChange={setInto} placeholder={t('categories.merge_pick')} options={targets.map((c) => ({ value: c.id, label: locale === 'ba' ? c.name_ba : c.name_en }))} />
+          <Select value={into} onValueChange={setInto} placeholder={t('categories.merge_pick')} options={targets.map((c) => ({ value: c.id, label: locale === 'en' ? c.name_en : c.name_ba }))} />
         </Field>
       </DialogContent>
     </Dialog>
@@ -130,7 +130,7 @@ export function CategoriesSheet({ spId, manage, cat, merge, onChange }: Props) {
               <li key={c.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <StatusBadge tone={COLOR_TONE[c.color]}>{locale === 'ba' ? c.name_ba : c.name_en}</StatusBadge>
+                    <StatusBadge tone={COLOR_TONE[c.color]}>{locale === 'en' ? c.name_en : c.name_ba}</StatusBadge>
                     {c.archived ? <span className="text-[12px] text-fg-faint">{t('categories.archived')}</span> : null}
                     {c.sp_id ? <span className="text-[12px] text-fg-faint">{t('categories.sp_only')}</span> : null}
                   </div>

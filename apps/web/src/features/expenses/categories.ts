@@ -23,7 +23,7 @@ export function useCategoryView(categories: readonly ExpenseCategory[] | undefin
     if (!id) return { id: null, name: t('expenses.uncategorized'), tone: 'neutral' };
     if (isSystemCategory(id)) return { id, name: t(SYSTEM_CATEGORY_KEYS[id]), tone: 'muted' };
     const c = categories?.find((x) => x.id === id);
-    return c ? { id, name: locale === 'ba' ? c.name_ba : c.name_en, tone: COLOR_TONE[c.color] } : { id, name: '—', tone: 'neutral' };
+    return c ? { id, name: locale === 'en' ? c.name_en : c.name_ba, tone: COLOR_TONE[c.color] } : { id, name: '—', tone: 'neutral' };
   };
 }
 

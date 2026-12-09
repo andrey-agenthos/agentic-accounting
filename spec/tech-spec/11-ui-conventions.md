@@ -34,7 +34,7 @@ The reference implementation is the source of truth for pixels: `packages/ui/src
 Top to bottom, edge to edge, no side margins around the table:
 
 1. **Toolbar 1** (white, `px-6 py-3`), one row: **module icon** (18 px, muted) + **title** (15 px semibold) + **vertical separator** + **status tabs** + primary actions at the far right.
-   - Tabs: a pill strip (`bg-subtle`, rounded) **as wide as its content, never stretched**; each tab has a **coloured dot** taken from the status tone; the selected tab is **solid chrome** (`bg-chrome`, `text-chrome-fg`, the same near-black as the sidebar).
+   - Tabs: a segmented strip **as wide as its content, never stretched**; each tab has a **coloured dot** taken from the status tone; the selected tab is a **white, lightly lifted tab** (`bg-surface`, normal text, a soft shadow). The strip is the shared `TabsList`/`TabsTrigger` from `@sp/ui`: a soft-gray track (10 px radius, 6 px on the tabs) (`--line` mixed 40 % into `--subtle`), 4 px padding, no border, 34 px tabs. Every tab strip (status tabs, `ListTabs`, settings `TabbedPage`) uses it unstyled; do not restyle it per screen.
    - Tab counts are not shown (they need extra requests); do not add them without a backend count operation.
    - **Many statuses** (more than ~5, e.g. email run readiness): `statusTabs.display: 'select'` renders a compact `Select` instead of the strip; every option keeps its coloured dot. `statusTabs.allLabel` names the unfiltered option after the records ("Svi preduzetnici") instead of the generic "Sve".
    - **Sub-pages** reached from another list (email run from the monthly overview) pass `ListView` `breadcrumb`: the parent page link, muted, then a chevron, then the title. The link keeps the shared context (month).
@@ -81,7 +81,7 @@ Opened from the gear. A centered dialog titled "Postavke tabele" with the descri
 
 ## 11.7 Statuses and colours
 - Status tones: `neutral, info, sent, progress, warning, danger, success, muted`. A status is always **dot or icon + text** (danger has an alert icon, success a check), never colour alone. A screen maps its domain values to tones in its list definition; it never picks colours.
-- **Accent** (indigo) is for primary actions, active nav, selected rows, filter chips, focus. **Chrome** (near-black `#131417`) is for the sidebar and the selected tab. Money: green for inflow, red for outflow.
+- **Accent** (indigo) is for primary actions, active nav, selected rows, filter chips, focus. **Chrome** (near-black `#131417`) is for the sidebar. Money: green for inflow, red for outflow.
 - Light and dark themes both ship; the sidebar is dark in both.
 
 ## 11.8 Detail sheet (row click)

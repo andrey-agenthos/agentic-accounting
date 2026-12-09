@@ -41,6 +41,8 @@ describe('account (19.1)', () => {
     expect(upd.body).toMatchObject({ name: 'Nova Ime', phone: '065 123 456' });
     const prefs = await owner.call('PUT', '/me/preferences', { language: 'en', theme: 'dark' });
     expect(prefs.body).toMatchObject({ language: 'en', theme: 'dark' });
+    const sr = await owner.call('PUT', '/me/preferences', { language: 'sr', theme: 'dark' });
+    expect(sr.body).toMatchObject({ language: 'sr', theme: 'dark' });
   });
 
   it('exports the personal data as JSON', async () => {

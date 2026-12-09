@@ -28,7 +28,7 @@ export const userSettings = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check('user_settings_language_chk', sql`language IN ('ba','en')`),
+    check('user_settings_language_chk', sql`language IN ('ba','sr','en')`),
     check('user_settings_theme_chk', sql`theme IN ('light','dark','system')`),
     index('user_settings_anonymize_idx').on(t.anonymizeAfter).where(sql`anonymized_at IS NULL AND anonymize_after IS NOT NULL`),
   ],

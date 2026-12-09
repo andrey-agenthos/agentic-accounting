@@ -25,12 +25,12 @@ export type NavChild = NavBase & { segment: string; icon?: undefined };
 export type NavItem = NavBase & { icon: LucideIcon; segment?: string; also?: readonly string[]; children?: readonly NavChild[] };
 
 export const FIRM_NAV: NavItem[] = [
+  { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['email-run'] },
   // Everything that needs a person, grouped in tabs; the row carries the count of open items.
   { key: 'attention', label: 'nav.attention', short: 'nav.attention', icon: Inbox, to: 'firm', segment: 'attention' },
   // Everything that reached the firm address, whatever it carries (statements today, invoices and bills next); the held
   // mail that needs a decision is also a group of "Čeka vas" (business 25.9).
   { key: 'email-inbox', label: 'nav.email_inbox', short: 'nav.email_inbox_short', icon: Mail, to: 'firm', segment: 'email-inbox' },
-  { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['email-run'] },
   // Every SP's bank lines in one list, open ones first: what keeps a month from being sent (business 12.5.5).
   // Its own URL segment: `statements` is the SP's row, and the shell lights rows by the last segment.
   { key: 'firm-statements', label: 'nav.firm_statements', short: 'nav.firm_statements_short', icon: Landmark, to: 'firm', segment: 'all-statements' },

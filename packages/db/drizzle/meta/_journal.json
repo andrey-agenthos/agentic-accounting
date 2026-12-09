@@ -155,6 +155,13 @@
       "when": 1796824875261,
       "tag": "0022_email_message",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0023_user_language_sr",
+      "breakpoints": true
     }
   ]
 }

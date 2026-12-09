@@ -26,9 +26,9 @@ export type ListTab = { value: string; label: ReactNode; count?: number; tone?: 
 export function ListTabs({ value, onValueChange, tabs }: { value: string; onValueChange: (value: string) => void; tabs: readonly ListTab[] }) {
   return (
     <Tabs value={value} onValueChange={onValueChange}>
-      <TabsList className="w-fit max-w-full rounded-lg bg-subtle p-1">
+      <TabsList>
         {tabs.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value} className={ACTIVE_TAB}>
+          <TabsTrigger key={tab.value} value={tab.value}>
             {tab.label}
             {tab.count !== undefined ? <CountBadge tone={tab.tone}>{tab.count}</CountBadge> : null}
           </TabsTrigger>
@@ -38,7 +38,6 @@ export function ListTabs({ value, onValueChange, tabs }: { value: string; onValu
   );
 }
 const PAGE_SIZE = 50;
-const ACTIVE_TAB = 'data-[state=active]:bg-chrome data-[state=active]:text-chrome-fg data-[state=active]:shadow-none';
 const DOT: Record<StatusTone, string> = {
   neutral: 'bg-st-neutral', info: 'bg-st-info', sent: 'bg-st-sent', progress: 'bg-st-progress',
   warning: 'bg-st-warning', danger: 'bg-st-danger', success: 'bg-st-success', muted: 'bg-st-muted',
@@ -187,10 +186,10 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
     />
   ) : (
     <Tabs value={state.tab ?? 'all'} onValueChange={onTab}>
-      <TabsList className="w-fit max-w-full rounded-lg bg-subtle p-1">
-        <TabsTrigger value="all" className={ACTIVE_TAB}>{allLabel}</TabsTrigger>
+      <TabsList>
+        <TabsTrigger value="all">{allLabel}</TabsTrigger>
         {statusTabs.options.map((o) => (
-          <TabsTrigger key={o.value} value={o.value} className={ACTIVE_TAB}>
+          <TabsTrigger key={o.value} value={o.value}>
             {props.tabCounts?.[o.value] === undefined ? dot(toneOf(o.value)) : null}
             {t(o.label)}
             {props.tabCounts?.[o.value] !== undefined ? <CountBadge tone={toneOf(o.value)}>{props.tabCounts[o.value]}</CountBadge> : null}

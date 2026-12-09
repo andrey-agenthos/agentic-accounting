@@ -1,10 +1,10 @@
 import type { Me, Role } from '@sp/contracts';
 import { formatDate } from '@sp/domain';
-import type { MessageKey } from '@sp/messages';
+import { LOCALES, type MessageKey } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
-import { Banner, Button, Combobox, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
+import { Banner, Button, Combobox, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
-import { ArrowLeft, ChevronsUpDown, Languages, LogOut, Menu, Moon, MoreHorizontal, Sun, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronsUpDown, LogOut, Menu, Moon, MoreHorizontal, Sun, UserRound } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { signOut } from '@/api/auth';
 import { useState, type ReactNode } from 'react';
@@ -15,6 +15,7 @@ import { useAttentionBadge } from '@/features/attention/attention-page';
 import { useCan } from '@/features/statements/use-role';
 import { SpTaskHost } from '@/features/sp-panel/sp-task-host';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
+import { TabulaMark } from './logo';
 import { useTheme } from './theme';
 
 const LAST_SP = 'sp.lastSp';
@@ -157,17 +158,12 @@ function SpSwitcher({ spId, placeholder }: { spId: string; placeholder: string }
   );
 }
 
+/** The mark alone; who is signed in and for which firm sits at the foot of the menu. */
 function Brand() {
   const t = useT();
   return (
-    <div className="flex items-center gap-2.5 px-1">
-      <div className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-fg">
-        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden><path d="M6 19V5h6.2a3.6 3.6 0 0 1 0 7.2H6" /></svg>
-      </div>
-      <div className="min-w-0 leading-tight">
-        <div className="truncate text-[13.5px] font-semibold">{t('app.name')}</div>
-        <div className="truncate text-[11.5px] text-fg-faint">{t('app.firm')}</div>
-      </div>
+    <div className="flex items-center px-1.5">
+      <TabulaMark className="h-6 w-auto text-fg" label={t('app.name')} />
     </div>
   );
 }
@@ -205,6 +201,7 @@ function FirmMenu({ spId, visible, onNavigate }: { spId: string; visible: (i: { 
 /** The entrepreneur context: an accented header (way back, switcher) and the entrepreneur's pages in groups. */
 function SpMenu({ sp, role, visible, onNavigate }: { sp: SwitcherSp | undefined; role: Role | undefined; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
   const t = useT();
+  const me = useMe();
   const spId = sp?.id ?? '';
   const items = SP_NAV.filter(visible);
   return (
@@ -213,7 +210,7 @@ function SpMenu({ sp, role, visible, onNavigate }: { sp: SwitcherSp | undefined;
         {role === 'SP_USER' ? null : (
           <Link to="/overview" onClick={onNavigate} className="flex h-7 items-center gap-2 rounded-md px-1.5 text-[12px] font-medium text-accent hover:bg-accent-line/40">
             <ArrowLeft className="size-3.5 shrink-0" />
-            <span className="truncate">{t('nav.back_to_firm', { firm: t('app.firm') })}</span>
+            <span className="truncate">{t('nav.back_to_firm', { firm: me?.active?.firm_name ?? '' })}</span>
           </Link>
         )}
         <div className="mt-1"><SpSwitcher spId={spId} placeholder={t('shell.switch_sp')} /></div>
@@ -264,7 +261,7 @@ function UserRow() {
             <div className="flex size-8 flex-none items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{initials}</div>
             <div className="min-w-0 flex-1 leading-tight">
               <div className="truncate text-[13px] font-medium">{name}</div>
-              <div className="truncate text-[11.5px] text-fg-faint">{me?.active ? t(`role.${me.active.role}` as MessageKey) : ''}</div>
+              <div className="truncate text-[11.5px] text-fg-faint">{me?.active?.firm_name ?? ''}</div>
             </div>
             <ChevronsUpDown className="size-4 flex-none text-fg-faint" />
           </button>
@@ -272,9 +269,13 @@ function UserRow() {
         <DropdownMenuContent side="top" align="start" className="min-w-56">
           <DropdownMenuItem onSelect={() => void navigate({ to: '/account' })}><UserRound />{t('nav.account')}</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setLocale(locale === 'ba' ? 'en' : 'ba'); }}>
-            <Languages />{t('shell.language')}<span className={value}>{locale === 'ba' ? 'BA' : 'EN'}</span>
-          </DropdownMenuItem>
+          <DropdownMenuLabel>{t('shell.language')}</DropdownMenuLabel>
+          {LOCALES.map((l) => (
+            <DropdownMenuCheckboxItem key={l} checked={locale === l} onSelect={() => setLocale(l)}>
+              {t(`shell.language_${l}` as MessageKey)}
+            </DropdownMenuCheckboxItem>
+          ))}
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={(e) => { e.preventDefault(); toggle(); }}>
             {theme === 'dark' ? <Moon /> : <Sun />}{t('shell.theme')}<span className={value}>{t(theme === 'dark' ? 'shell.theme_dark' : 'shell.theme_light')}</span>
           </DropdownMenuItem>
@@ -301,6 +302,7 @@ export function Shell() {
   const sp = useCurrentSp();
   const [drawer, setDrawer] = useState(false);
   const segment = useActiveSegment();
+  const me = useMe();
 
   if (!mobile) {
     return (
@@ -322,7 +324,7 @@ export function Shell() {
   const allItems = [...FIRM_NAV, ...SP_NAV];
   const pages = flatNav(allItems);
   // The firm overview is not for an entrepreneur's own sign-in: their first tab is their dashboard.
-  const tabKeys = useMe()?.active?.role === 'SP_USER' ? (['dashboard', ...TAB_KEYS.slice(1)] as const) : TAB_KEYS;
+  const tabKeys = me?.active?.role === 'SP_USER' ? (['dashboard', ...TAB_KEYS.slice(1)] as const) : TAB_KEYS;
   const tabs = tabKeys.map((k) => allItems.find((i) => i.key === k)!);
   const current = pages.find((i) => i.segment === segment) ?? allItems.find((i) => !!segment && (i.also ?? []).includes(segment));
   return (
@@ -331,7 +333,7 @@ export function Shell() {
         <Button variant="ghost" size="icon" onClick={() => setDrawer(true)} aria-label={t('nav.menu')}><Menu /></Button>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[14px] font-semibold">{current ? t(current.label) : t('app.name')}</div>
-          {current?.to === 'sp' ? <div className="truncate text-[11.5px] text-fg-faint">{sp?.name}</div> : <div className="truncate text-[11.5px] text-fg-faint">{t('app.firm')}</div>}
+          {current?.to === 'sp' ? <div className="truncate text-[11.5px] text-fg-faint">{sp?.name}</div> : <div className="truncate text-[11.5px] text-fg-faint">{me?.active?.firm_name}</div>}
         </div>
         <NotificationBell />
       </header>

@@ -51,7 +51,7 @@ export function VerificationDocument({ i, locale }: { i: VerificationCodeInput; 
   const p = { name: i.name, code: i.code, minutes: i.minutes };
   const subject = tr(locale, 'email.verify_subject', p);
   return (
-    <Html lang={locale === 'ba' ? 'bs' : 'en'}>
+    <Html lang={locale === 'en' ? 'en' : locale === 'sr' ? 'sr-Latn' : 'bs'}>
       <Head><title>{subject}</title></Head>
       <Preview>{tr(locale, 'email.verify_preheader', p)}</Preview>
       <Body style={{ margin: 0, padding: '32px 0', backgroundColor: '#f3f4f6', fontFamily: font }}>

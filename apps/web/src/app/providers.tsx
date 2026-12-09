@@ -1,4 +1,4 @@
-import type { Locale } from '@sp/messages';
+import { LOCALES, type Locale } from '@sp/messages';
 import { I18nProvider } from '@sp/messages/react';
 import { TooltipProvider, Toaster } from '@sp/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -6,9 +6,11 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { queryClient } from './query-client';
 
 const LOCALE_KEY = 'sp.locale';
+const HTML_LANG: Record<Locale, string> = { ba: 'bs', sr: 'sr-Latn', en: 'en' };
 const readLocale = (): Locale => {
   try {
-    return window.localStorage.getItem(LOCALE_KEY) === 'en' ? 'en' : 'ba';
+    const saved = window.localStorage.getItem(LOCALE_KEY);
+    return LOCALES.find((l) => l === saved) ?? 'ba';
   } catch {
     return 'ba';
   }
@@ -23,7 +25,7 @@ export function Providers({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    document.documentElement.lang = l === 'ba' ? 'bs' : 'en';
+    document.documentElement.lang = HTML_LANG[l];
   }, []);
   return (
     <QueryClientProvider client={queryClient}>

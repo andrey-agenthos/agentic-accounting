@@ -11,7 +11,10 @@ const optional = (max: number) => z.string().trim().max(max).optional();
 export const MoneyInputSchema = z.string().trim().regex(/^\d{1,10}([.,]\d{1,2})?$/, msg('settings.err_money'));
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, msg('sp_form.err_date'));
 
+/** Document languages (invoices, customers, SP settings). */
 export const LANGUAGES = ['ba', 'en'] as const;
+/** Interface languages of a user account: Bosnian, Serbian Latin and English. */
+export const UI_LANGUAGES = ['ba', 'sr', 'en'] as const;
 export const THEMES = ['light', 'dark', 'system'] as const;
 /** The phrase a user types to confirm deleting their account (business 19.1). */
 export const DELETE_CONFIRMATION = 'OBRIŠI';
@@ -22,7 +25,7 @@ export const AccountSchema = z.object({
   name: z.string(),
   email: z.string(),
   phone: z.string().nullable(),
-  language: z.enum(LANGUAGES),
+  language: z.enum(UI_LANGUAGES),
   theme: z.enum(THEMES),
 });
 export type Account = z.infer<typeof AccountSchema>;
@@ -31,7 +34,7 @@ export const AccountUpdateSchema = z.object({
   name: z.string().trim().min(1, msg('sp_form.err_name')).max(200).optional(),
   phone: z.string().trim().max(40).nullable().optional(),
 });
-export const PreferencesSchema = z.object({ language: z.enum(LANGUAGES), theme: z.enum(THEMES) });
+export const PreferencesSchema = z.object({ language: z.enum(UI_LANGUAGES), theme: z.enum(THEMES) });
 
 /** The personal data download (JSON): everything the platform holds about the user. */
 export const PersonalExportSchema = z.object({

@@ -1,8 +1,10 @@
 import IntlMessageFormat from 'intl-messageformat';
 import { ba } from './ba';
 import { en } from './en';
+import { sr } from './sr';
 
-export type Locale = 'ba' | 'en';
+export type Locale = 'ba' | 'sr' | 'en';
+export const LOCALES: readonly Locale[] = ['en', 'ba', 'sr'];
 export type MessageKey = keyof typeof ba;
 export type MessageParams = Record<string, string | number | Date>;
 
@@ -22,9 +24,9 @@ function resolveBosnian(): string {
   }
 }
 
-export const BCP47: Record<Locale, string> = { ba: resolveBosnian(), en: 'en' };
+export const BCP47: Record<Locale, string> = { ba: resolveBosnian(), sr: 'sr-Latn-BA', en: 'en' };
 
-const catalogs: Record<Locale, Record<MessageKey, string>> = { ba, en };
+const catalogs: Record<Locale, Record<MessageKey, string>> = { ba, sr, en };
 const cache = new Map<string, IntlMessageFormat>();
 
 export function translate(locale: Locale, key: MessageKey, params?: MessageParams): string {
@@ -37,6 +39,9 @@ export function translate(locale: Locale, key: MessageKey, params?: MessageParam
   }
   return String(fmt.format(params));
 }
+
+/** Bosnian and Serbian Latin share one set of catalog-derived names (`name_ba`); only English has its own. */
+export const isEnglish = (locale: Locale): boolean => locale === 'en';
 
 export type TFunction = (key: MessageKey, params?: MessageParams) => string;
 export function createT(locale: Locale): TFunction {

@@ -2,7 +2,7 @@
  * Figures formatting (business spec 21.2). Same in every language:
  * amounts `1.234,56`, dates `dd.MM.yyyy`, minus sign U+2212. Never use Intl for these.
  */
-export type FormatLocale = 'ba' | 'en';
+export type FormatLocale = 'ba' | 'sr' | 'en';
 
 const MINUS = '−';
 
@@ -69,8 +69,10 @@ export function formatDateTime(iso: string): string {
   return `${get('day')}.${get('month')}.${get('year')} ${get('hour')}:${get('minute')}`;
 }
 
+const MONTHS_BA = ['Januar', 'Februar', 'Mart', 'April', 'Maj', 'Juni', 'Juli', 'August', 'Septembar', 'Oktobar', 'Novembar', 'Decembar'] as const;
 const MONTHS: Record<FormatLocale, readonly string[]> = {
-  ba: ['Januar', 'Februar', 'Mart', 'April', 'Maj', 'Juni', 'Juli', 'August', 'Septembar', 'Oktobar', 'Novembar', 'Decembar'],
+  ba: MONTHS_BA,
+  sr: MONTHS_BA,
   en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
 };
 
