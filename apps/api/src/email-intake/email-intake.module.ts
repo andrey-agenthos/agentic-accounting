@@ -14,6 +14,6 @@ import { EMAIL_INTAKE_PROVIDER, FakeEmailIntakeProvider } from './ports';
     { provide: EMAIL_INTAKE_PROVIDER, useClass: FakeEmailIntakeProvider },
     { provide: FakeEmailIntakeProvider, useExisting: EMAIL_INTAKE_PROVIDER },
   ],
-  exports: [EmailMessagesService],
+  exports: [EmailMessagesService, EmailIntakeService],
 })
 export class EmailIntakeModule {}

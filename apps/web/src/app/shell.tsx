@@ -11,8 +11,7 @@ import { useState, type ReactNode } from 'react';
 import { fetchFirmTransactionsSummary, listSwitcherSps, type SwitcherSp } from '@/api';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
-import { useEmailIntake } from '@/features/settings/email-intake-section';
-import { useEmailWaiting } from '@/features/email-inbox/use-email-waiting';
+import { useAttentionBadge } from '@/features/attention/attention-page';
 import { useCan } from '@/features/statements/use-role';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
 import { useTheme } from './theme';
@@ -34,33 +33,6 @@ function useMe() {
 function useSwitcherSps() {
   const spId = useMe()?.active?.sp_id ?? null;
   return useQuery({ queryKey: ['firm', 'sps', 'switcher', spId], queryFn: () => listSwitcherSps(spId), staleTime: 60_000 });
-}
-
-/** The owner's reminder that email import is not set up to the end. Only on the monthly overview, where it is noticed; it goes when the cause does. */
-function EmailIntakeBanner() {
-  const t = useT();
-  const onOverview = useRouterState({ select: (s) => s.location.pathname === '/overview' });
-  const isOwner = useCan()('email_intake:manage');
-  const { data } = useEmailIntake(onOverview && isOwner);
-  if (!onOverview || !isOwner || data?.state !== 'NOT_READY') return null;
-  return (
-    <Banner tone="warning" action={<Link to="/settings/email-import">{t('email_intake.banner_action')}</Link>}>
-      {t('email_intake.banner_not_ready')}
-    </Banner>
-  );
-}
-
-/** The owner's and accountant's notice that held mail waits for a decision. On the monthly overview, with a link to the held mail. */
-function EmailHeldBanner() {
-  const t = useT();
-  const onOverview = useRouterState({ select: (s) => s.location.pathname === '/overview' });
-  const held = useEmailWaiting(onOverview);
-  if (!onOverview || held === 0) return null;
-  return (
-    <Banner tone="warning" action={<Link to="/email-inbox" search={{ tab: 'HELD' }}>{t('email_messages.banner_action')}</Link>}>
-      {t('email_messages.banner', { count: held })}
-    </Banner>
-  );
 }
 
 function useCurrentSp(): SwitcherSp | undefined {
@@ -106,13 +78,11 @@ function SegmentLink({ to, segment, spId, className, onNavigate, children }: { t
   return <Link to="/sp/$spId/$section" params={{ spId, section: segment }} className={className} onClick={onNavigate}>{children}</Link>;
 }
 
-/** Open items waiting for a person (lines to confirm or answered by an entrepreneur), shared with the "Čeka vas" page through the query cache. */
+/** Everything waiting for a person (business 6.3): units of work over all groups the member can resolve, shared with the "Čeka vas" page through the query cache. */
 function AttentionBadge() {
-  const can = useCan();
-  const { data } = useQuery({ queryKey: ['firm', 'transactions', 'summary'], queryFn: fetchFirmTransactionsSummary, enabled: can('review:read') });
-  const count = data ? data.needs_review + data.waiting_sp : 0;
+  const { count, urgent } = useAttentionBadge();
   if (count === 0) return null;
-  return <span className="ml-auto min-w-5 rounded-full bg-st-warning px-1.5 text-center text-[11px] font-semibold leading-5 text-white" aria-label={String(count)}>{count > 99 ? '99+' : count}</span>;
+  return <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 text-white ${urgent ? 'bg-st-danger' : 'bg-st-warning'}`} aria-label={String(count)}>{count > 99 ? '99+' : count}</span>;
 }
 
 /** One top-level row and, while the user is inside it, its children (indented, no icons). */
@@ -262,8 +232,6 @@ export function Shell() {
         </aside>
         <main className="flex min-w-0 flex-1 flex-col">
           <OverLimitBanner sp={sp} />
-          <EmailIntakeBanner />
-          <EmailHeldBanner />
           <Outlet />
         </main>
       </div>
@@ -288,8 +256,6 @@ export function Shell() {
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         <OverLimitBanner sp={sp} />
-        <EmailIntakeBanner />
-        <EmailHeldBanner />
         <Outlet />
       </main>
       <nav className="flex flex-none border-t border-line bg-surface pb-[var(--safe-bottom)]" aria-label={t('nav.menu')}>

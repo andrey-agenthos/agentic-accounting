@@ -73,3 +73,12 @@
 | Q-EM-02 | Is email import in the MVP or the first release after it? | MVP. It is the preferred way in. It depends on VorxOS V-1 to V-9 (tech 12.6). |
 | Q-EM-03 | Does the address use VorxOS's domain (`in.vorxos.com`) or our own (`in.<app-domain>`)? | Our own domain (VorxOS V-10). Firms and their clients should not see a third-party name. |
 | Q-EM-04 | Per-SP addresses later (so banks can send straight to one SP)? | Not in the MVP; the model keeps it possible (R-25.2.4). |
+
+## Open ("Čeka vas", slice 06.3): build with the default
+| ID | Question | Default until answered |
+|---|---|---|
+| Q-CV-01 | Do lines forwarded to the entrepreneur count as "waiting for you"? | No. They are a muted tile, outside the badge and counts (06.3.1). |
+| Q-CV-02 | Can an item be dismissed or snoozed? | No. Items clear only when their cause is gone, so nothing hides a real problem. Revisit if deadlines items prove noisy. |
+| Q-CV-03 | Do limit items (80/90 percent, projected over, over) belong here, or only on the SP dashboard and notifications? | Here, in their own group, because a firm has to act (talk to the SP). Drop the group if it duplicates the dashboard card too much. |
+| Q-CV-04 | Does the badge count units of work (lines, emails) or rolled-up rows? | Units, so it says how much there is to do. The Sve list rolls matching lines up per SP. |
+| Q-CV-05 | Should SP users get their own "Čeka vas" (documents to send, questions to answer)? | No. They keep "Za potvrdu". A later slice may reuse the same registry with an SP-user scope. |

@@ -43,3 +43,7 @@ export const emailMessagesListDef: ListDefinition<InboxRow> = {
   statusTabs: { field: 'status', options: (['HELD', 'IMPORTED', 'DECLINED', 'REJECTED'] as const).map((k) => ({ value: k, label: `email_messages.status.${k}` as const })), allLabel: 'email_messages.tab.all' },
   card: { title: 'from_address', subtitle: 'subject', badge: 'status', meta: ['received_at', 'file_names'] },
 };
+
+const { statusTabs: _tabs, ...heldBase } = emailMessagesListDef;
+/** The held mail as "Čeka vas" shows it: the same list with its own title and without the status tabs. */
+export const embeddedHeldList: ListDefinition<InboxRow> = { ...heldBase, tableKey: 'attention-email', title: 'attention.title', emptyTitle: 'attention.empty_title', emptyBody: 'attention.empty_body', filterFields: heldBase.filterFields.filter((f) => f.key !== 'status') };
