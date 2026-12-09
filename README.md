@@ -112,7 +112,7 @@ pnpm --filter @sp/api dev
 pnpm --filter @sp/web dev
 ```
 
-- API: http://localhost:3000 (`GET /health`, `GET /ready`)
+- API: http://localhost:3001 (`GET /health`, `GET /ready`)
 - Web: http://localhost:5173. Vite forwards `/api` to the API, so the session cookie stays on one origin. Set `API_PROXY`
   to point it at another API.
 
