@@ -46,6 +46,7 @@
 | 10 | [Testing, CI, observability](10-testing-ci-observability.md) | Test pyramid, CI jobs, logging, definition of done |
 | 11 | [UI conventions (layout and design contract)](11-ui-conventions.md) | The approved prototype's layout, list page, table, filters, dialogs, phones; rules every screen must follow |
 | 12 | [Email import through VorxOS](12-email-import-via-vorxos.md) | Who owns what, firm/SP ↔ VorxOS mapping, flow, tables, operations, required VorxOS changes (V-1..V-10) |
+| 13 | [Action items: "Čeka vas"](13-action-items-waiting-for-you.md) | The read-model over sources, the source registry, summary/list operations, counting and freshness, the action-hub page type |
 | 90 | [Open decisions and business-spec deltas](90-open-decisions-and-deltas.md) | Defaults assumed, changes to the business spec |
 
 ## Hard rules (summary; each is detailed in its file)
