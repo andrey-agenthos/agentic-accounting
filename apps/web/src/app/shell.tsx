@@ -4,7 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
 import { Banner, Button, Combobox, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Sheet, SheetContent, cn, useIsMobile } from '@sp/ui';
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
-import { ChevronsUpDown, Languages, LogOut, Menu, Moon, MoreHorizontal, Sun, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronsUpDown, Languages, LogOut, Menu, Moon, MoreHorizontal, Sun, UserRound } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { signOut } from '@/api/auth';
 import { useState, type ReactNode } from 'react';
@@ -25,6 +25,24 @@ const lastSp = (): string | null => {
   }
 };
 
+const RECENT_SPS = 'sp.recent';
+const RECENT_MAX = 3;
+const recentSpIds = (): string[] => {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(RECENT_SPS) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+const rememberSp = (id: string) => {
+  try {
+    window.localStorage.setItem(RECENT_SPS, JSON.stringify([id, ...recentSpIds().filter((x) => x !== id)].slice(0, RECENT_MAX + 1)));
+  } catch {
+    /* ignore */
+  }
+};
+
 function useMe() {
   return useQueryClient().getQueryData<Me | null>(['me']);
 }
@@ -42,6 +60,7 @@ function useCurrentSp(): SwitcherSp | undefined {
   if (params.spId) {
     try {
       window.localStorage.setItem(LAST_SP, params.spId);
+      rememberSp(params.spId);
     } catch {
       /* ignore */
     }
@@ -70,6 +89,8 @@ function useActiveSegment() {
 
 const rowCls = 'group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium text-fg-muted transition-colors hover:bg-hover hover:text-fg';
 const activeCls = 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent';
+/** Inside an entrepreneur the header block carries the accent, so the selected page is neutral. */
+const activeNeutralCls = 'bg-line text-fg hover:bg-line hover:text-fg';
 
 function SegmentLink({ to, segment, spId, className, onNavigate, children }: { to: 'firm' | 'sp'; segment: string; spId: string; className: string; onNavigate?: (() => void) | undefined; children: ReactNode }) {
   if (to === 'firm') {
@@ -86,7 +107,7 @@ function AttentionBadge() {
 }
 
 /** One top-level row and, while the user is inside it, its children (indented, no icons). */
-function NavRow({ item, spId, visible, onNavigate }: { item: NavItem; spId: string; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
+function NavRow({ item, spId, visible, onNavigate, tone = 'accent' }: { item: NavItem; spId: string; tone?: 'accent' | 'neutral'; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
   const t = useT();
   const segment = useActiveSegment();
   const children = (item.children ?? []).filter(visible);
@@ -95,9 +116,10 @@ function NavRow({ item, spId, visible, onNavigate }: { item: NavItem; spId: stri
   const inside = !!segment && rowSegments(item).includes(segment);
   const self = segment === item.segment || (!!segment && (item.also ?? []).includes(segment));
   const Icon = item.icon;
+  const activeStyle = tone === 'neutral' ? activeNeutralCls : activeCls;
   return (
     <>
-      <SegmentLink to={item.to} segment={target} spId={spId} onNavigate={onNavigate} className={cn(rowCls, self && activeCls, inside && !self && 'text-fg')}>
+      <SegmentLink to={item.to} segment={target} spId={spId} onNavigate={onNavigate} className={cn(rowCls, self && activeStyle, inside && !self && 'text-fg')}>
         <Icon className="size-[17px] shrink-0" />
         <span className="truncate">{t(item.label)}</span>
         {item.key === 'attention' ? <AttentionBadge /> : null}
@@ -105,7 +127,7 @@ function NavRow({ item, spId, visible, onNavigate }: { item: NavItem; spId: stri
       {inside && children.length > 0 ? (
         <div className="ml-[18px] flex flex-col gap-0.5 border-l border-line pl-2">
           {children.map((c) => (
-            <SegmentLink key={c.key} to={c.to} segment={c.segment} spId={spId} onNavigate={onNavigate} className={cn(rowCls, 'h-8 text-[13px]', segment === c.segment && activeCls)}>
+            <SegmentLink key={c.key} to={c.to} segment={c.segment} spId={spId} onNavigate={onNavigate} className={cn(rowCls, 'h-8 text-[13px]', segment === c.segment && activeStyle)}>
               <span className="truncate">{t(c.label)}</span>
             </SegmentLink>
           ))}
@@ -115,7 +137,8 @@ function NavRow({ item, spId, visible, onNavigate }: { item: NavItem; spId: stri
   );
 }
 
-function SpSwitcher({ spId }: { spId: string }) {
+/** Picks an entrepreneur and opens it on the page the user is on (the dashboard when that page is a firm page). */
+function SpSwitcher({ spId, placeholder }: { spId: string; placeholder: string }) {
   const t = useT();
   const navigate = useNavigate();
   const segment = useActiveSegment();
@@ -126,7 +149,7 @@ function SpSwitcher({ spId }: { spId: string }) {
       options={options}
       value={spId}
       onChange={(id) => void navigate({ to: '/sp/$spId/$section', params: { spId: id, section: segment && flatNav(SP_NAV).some((n) => n.segment === segment) ? segment : 'dashboard' } })}
-      placeholder={t('shell.switch_sp')}
+      placeholder={placeholder}
       searchPlaceholder={t('shell.search_sp')}
       emptyText={t('shell.no_sp')}
     />
@@ -148,25 +171,75 @@ function Brand() {
   );
 }
 
+const headingCls = 'px-2.5 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-fg-faint';
+
+/** The firm context: the firm's pages, a way into one entrepreneur, and the last ones opened. */
+function FirmMenu({ spId, visible, onNavigate }: { spId: string; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
+  const t = useT();
+  const { data: sps = [] } = useSwitcherSps();
+  const recent = recentSpIds().map((id) => sps.find((s) => s.id === id)).filter((s): s is SwitcherSp => !!s).slice(0, RECENT_MAX);
+  return (
+    <>
+      <div className="px-0.5 pb-2">
+        <SpSwitcher spId="" placeholder={t('shell.jump_to_sp')} />
+      </div>
+      <div className="flex flex-col gap-0.5">
+        {FIRM_NAV.filter(visible).map((i) => <NavRow key={i.key} item={i} spId={spId} visible={visible} onNavigate={onNavigate} />)}
+      </div>
+      {recent.length > 0 ? (
+        <div className="flex flex-col gap-0.5">
+          <div className={headingCls}>{t('nav.recent')}</div>
+          {recent.map((s) => (
+            <Link key={s.id} to="/sp/$spId/$section" params={{ spId: s.id, section: 'dashboard' }} onClick={onNavigate} className={rowCls}>
+              <span className="flex size-[17px] shrink-0 items-center justify-center rounded bg-line text-[9px] font-semibold text-fg-muted">{s.name.slice(0, 2).toUpperCase()}</span>
+              <span className="truncate">{s.name}</span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The entrepreneur context: an accented header (way back, switcher) and the entrepreneur's pages in groups. */
+function SpMenu({ sp, role, visible, onNavigate }: { sp: SwitcherSp | undefined; role: Role | undefined; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
+  const t = useT();
+  const spId = sp?.id ?? '';
+  const items = SP_NAV.filter(visible);
+  return (
+    <>
+      <div className="rounded-lg border border-accent-line bg-accent-soft p-1.5">
+        {role === 'SP_USER' ? null : (
+          <Link to="/overview" onClick={onNavigate} className="flex h-7 items-center gap-2 rounded-md px-1.5 text-[12px] font-medium text-accent hover:bg-accent-line/40">
+            <ArrowLeft className="size-3.5 shrink-0" />
+            <span className="truncate">{t('nav.back_to_firm', { firm: t('app.firm') })}</span>
+          </Link>
+        )}
+        <div className="mt-1"><SpSwitcher spId={spId} placeholder={t('shell.switch_sp')} /></div>
+        {sp?.activity_code ? <div className="px-1.5 pt-1 text-[11.5px] text-fg-faint">{sp.activity_code}</div> : null}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        {items.map((i, idx) => (
+          <div key={i.key} className="flex flex-col gap-0.5">
+            {i.group && items[idx - 1]?.group !== i.group ? <div className={headingCls}>{t(`nav.group_${i.group}` as MessageKey)}</div> : null}
+            {i.key === 'settings' ? <div className="mx-2.5 my-1.5 border-t border-line" /> : null}
+            <NavRow item={i} spId={spId} tone="neutral" visible={visible} onNavigate={onNavigate} />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** One context at a time: an entrepreneur's own sign-in and every `/sp/...` route show that entrepreneur's menu, everything else the firm's. */
 function NavBody({ sp, onNavigate }: { sp: SwitcherSp | undefined; onNavigate?: () => void }) {
   const t = useT();
   const role = useMe()?.active?.role;
-  const spId = sp?.id ?? '';
+  const inSp = useRouterState({ select: (s) => s.location.pathname.startsWith('/sp/') }) || role === 'SP_USER';
   const visible = (i: { roles?: readonly Role[] | undefined }) => !i.roles || (!!role && i.roles.includes(role));
   return (
-    <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-2" aria-label={t('nav.menu')}>
-      {role === 'SP_USER' ? null : <div className="flex flex-col gap-0.5">
-        <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.firm')}</div>
-        {FIRM_NAV.filter(visible).map((i) => <NavRow key={i.key} item={i} spId={spId} visible={visible} onNavigate={onNavigate} />)}
-      </div>}
-      <div className="flex flex-col gap-0.5">
-        <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{t('nav.workspace')}</div>
-        <div className="mb-1.5 px-0.5">
-          <SpSwitcher spId={spId} />
-        </div>
-        <div className="mb-1 px-2.5 text-[11.5px] text-fg-faint">{sp?.activity_code ?? ''}</div>
-        {SP_NAV.filter(visible).map((i) => <NavRow key={i.key} item={i} spId={spId} visible={visible} onNavigate={onNavigate} />)}
-      </div>
+    <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-2" aria-label={t('nav.menu')}>
+      {inSp ? <SpMenu sp={sp} role={role} visible={visible} onNavigate={onNavigate} /> : <FirmMenu spId={sp?.id ?? ''} visible={visible} onNavigate={onNavigate} />}
     </nav>
   );
 }
