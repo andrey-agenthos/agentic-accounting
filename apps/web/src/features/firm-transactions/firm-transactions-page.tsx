@@ -1,4 +1,3 @@
-import type { LineGroup, TransactionDetail } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
 import { Button, ListView, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,14 +11,14 @@ import { DetailSection } from '../shared/detail';
 import { useFirmLayer } from '../sp-panel/use-firm-layer';
 import type { FirmSearch } from '@/shared/firm-search';
 import { useCan } from '../statements/use-role';
-import { attentionLineList, lineGroupFilter } from '../attention/definition';
+import { attentionLineList, OPEN_LINES_FILTER } from '../attention/definition';
 import { firmTransactionList } from './definition';
 
 /** The list's own state plus the in-place layers (`?sp=&task=line:<id>` is an open line, tech 11.15). */
 export type FirmTransactionsSearch = ListSearch & FirmSearch;
 
-/** What "Čeka vas" mounts for a group made of lines: only the open lines of that group, under the hub's own tabs. */
-export type AttentionLines = { group: LineGroup; tabs: ReactNode };
+/** What "Čeka vas" mounts as its Izvodi tab: every open line, under the hub's own tabs. */
+export type AttentionLines = { tabs: ReactNode };
 
 /**
  * "Izvodi" of the firm (business 12.5.5): every SP's bank lines in one list, so the firm sees at a glance what keeps
@@ -77,11 +76,11 @@ export function FirmTransactionsPage({ search, onSearch, attention }: { search: 
         state={state}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={async (input) => {
-          const page = await listFirmTransactions(attention ? { ...input, filter: { and: [...(input.filter?.and ?? []), ...lineGroupFilter(attention.group).and] } } : input);
+          const page = await listFirmTransactions(attention ? { ...input, filter: { and: [...(input.filter?.and ?? []), ...OPEN_LINES_FILTER.and] } } : input);
           for (const r of page.items) spOf.current.set(r.id, r.sp_id);
           return page;
         }}
-        queryScope={['firm', 'transactions', attention ? `attention-${attention.group}` : 'all']}
+        queryScope={['firm', 'transactions', attention ? 'attention' : 'all']}
         entities={entities}
         onOpenRow={(r) => layer.openTask(r.sp_id, 'line', r.id)}
         tabs={attention?.tabs}

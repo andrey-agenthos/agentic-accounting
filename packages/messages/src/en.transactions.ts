@@ -26,7 +26,6 @@ export const enTransactions: Record<keyof typeof baTransactions, string> = {
   "firm_tx.summary_clear": "Every transaction is resolved. Nothing blocks sending obligations.",
   "firm_tx.summary_blocked": "{count, plural, one{# entrepreneur is} other{# entrepreneurs are}} waiting on these before obligations can be sent",
   "firm_tx.summary_needs_review": "Needs review",
-  "firm_tx.summary_waiting": "Waiting for entrepreneur",
   "firm_tx.summary_by_type": "By type",
   "firm_tx.summary_other": "Other",
   "firm_tx.sheet_sp": "Entrepreneur",

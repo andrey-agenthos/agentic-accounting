@@ -4,7 +4,7 @@ export const enAttention = {
   "attention.title": "Waiting for you",
   "attention.count": "{count, plural, one {# item} other {# items}}",
   "attention.search": "Search by description or entrepreneur",
-  "attention.tab.all": "All",
+  "attention.tab.statements": "Statements",
   "attention.tab.confirm": "To confirm",
   "attention.tab.duplicates": "Duplicates",
   "attention.tab.missing": "Missing",

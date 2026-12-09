@@ -4,7 +4,7 @@ export const baAttention = {
   "attention.title": "Čeka vas",
   "attention.count": "{count, plural, one {# stavka} few {# stavke} other {# stavki}}",
   "attention.search": "Traži po opisu ili preduzetniku",
-  "attention.tab.all": "Sve",
+  "attention.tab.statements": "Izvodi",
   "attention.tab.confirm": "Za potvrdu",
   "attention.tab.duplicates": "Duplikati",
   "attention.tab.missing": "Nedostaje",

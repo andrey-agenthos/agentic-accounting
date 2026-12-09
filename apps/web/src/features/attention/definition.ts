@@ -1,14 +1,38 @@
-import { ACTION_GROUPS, ACTION_SEVERITIES, LINE_GROUP_TYPES, type ActionGroup, type ActionItemRow, type ActionSeverity, type FilterAst, type FirmTransactionRow } from '@sp/contracts';
+import { ACTION_GROUPS, ACTION_SEVERITIES, LINE_QUEUES, type ActionGroup, type ActionItemRow, type ActionItemsSummary, type ActionSeverity, type FilterAst, type FirmTransactionRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import type { ListDefinition, StatusMap, StatusTone } from '@sp/ui';
 import { ListChecks } from 'lucide-react';
 import { firmTransactionList } from '../firm-transactions/definition';
 
 /**
- * "Čeka vas" (business 6.3, tech 13): everything that needs a person. A tab is a group; the groups made of statement
- * lines show the line list with the review sheet, the email group shows the held mail, every other group (and "Sve")
- * shows the list of action items.
+ * "Čeka vas" (business 6.3, tech 13): everything that needs a person. A tab is a module (Izvodi, Pošta, ...); the module
+ * shows its own list, whose rows say what has to be done. Izvodi shows the open lines with the review sheet, Pošta the
+ * held mail, every other module the list of action items.
  */
+export const MODULES = ['statements', 'email', 'send', 'deadlines', 'limit', 'account'] as const;
+export type Module = (typeof MODULES)[number];
+export const MODULE_OF: Record<ActionGroup, Module> = {
+  confirm: 'statements', duplicates: 'statements', missing: 'statements', email: 'email', send: 'send', deadlines: 'deadlines', limit: 'limit', account: 'account',
+};
+export const MODULE_LABEL: Record<Module, MessageKey> = {
+  statements: 'attention.tab.statements', email: 'attention.tab.email', send: 'attention.tab.send', deadlines: 'attention.tab.deadlines', limit: 'attention.tab.limit', account: 'attention.tab.account',
+};
+
+/** One tab per module that has something open: its units summed and its worst severity. Lines forwarded to the SP open the Izvodi tab too, but are not counted (they are not the member's work). */
+export function moduleTabs(summary: ActionItemsSummary): { module: Module; count: number; severity: ActionSeverity }[] {
+  const out = new Map<Module, { module: Module; count: number; severity: ActionSeverity }>();
+  for (const g of summary.groups) {
+    const m = MODULE_OF[g.group];
+    const prev = out.get(m);
+    out.set(m, { module: m, count: (prev?.count ?? 0) + g.count, severity: prev && SEVERITY_RANK[prev.severity] > SEVERITY_RANK[g.severity] ? prev.severity : g.severity });
+  }
+  if (summary.waiting_others > 0 && !out.has('statements')) out.set('statements', { module: 'statements', count: 0, severity: 'info' });
+  return MODULES.flatMap((m) => out.get(m) ?? []);
+}
+
+/** A `?tab=` from a link: a module, or one of the old group values (`confirm`, ...) that now live inside a module. */
+export const toModule = (tab: string | undefined): Module | undefined =>
+  !tab ? undefined : (MODULES as readonly string[]).includes(tab) ? (tab as Module) : (ACTION_GROUPS as readonly string[]).includes(tab) ? MODULE_OF[tab as ActionGroup] : undefined;
 export const GROUP_LABEL: Record<ActionGroup, MessageKey> = {
   confirm: 'attention.tab.confirm', duplicates: 'attention.tab.duplicates', missing: 'attention.tab.missing', email: 'attention.tab.email',
   send: 'attention.tab.send', deadlines: 'attention.tab.deadlines', limit: 'attention.tab.limit', account: 'attention.tab.account',
@@ -19,12 +43,14 @@ const SEVERITY_STATUS: StatusMap = Object.fromEntries(
   ACTION_SEVERITIES.map((s) => [s, { label: `attention.severity.${s}` as MessageKey, tone: SEVERITY_TONE[s] }]),
 );
 
-/** The line groups' filter: open lines of their review types that the member has to answer (not forwarded to the SP). */
-export const lineGroupFilter = (group: keyof typeof LINE_GROUP_TYPES): FilterAst =>
-  ({ and: [{ review_type: { in: [...LINE_GROUP_TYPES[group]] } }, { queue: { eq: 'NEEDS_REVIEW' } }] });
+/** The Izvodi module's filter: every open line, the member's own and those forwarded to the SP. */
+export const OPEN_LINES_FILTER: FilterAst = { and: [{ blocks_send: { eq: true } }] };
 
 const { statusTabs: _own, ...lineBase } = firmTransactionList;
-/** The line list as "Čeka vas" shows it: the firm's lines without their own tabs (the page's tabs are the groups). */
+/**
+ * The line list as "Čeka vas" shows it: open lines only, without their own tabs (the page's tabs are the modules).
+ * The member's lines come first; the "Status" and "Šta treba" columns say what each one needs.
+ */
 export const attentionLineList: ListDefinition<FirmTransactionRow> = {
   ...lineBase,
   tableKey: 'attention-lines',
@@ -32,7 +58,15 @@ export const attentionLineList: ListDefinition<FirmTransactionRow> = {
   icon: ListChecks,
   emptyTitle: 'attention.empty_title',
   emptyBody: 'attention.empty_body',
-  builtinViews: [],
+  defaultSort: [{ field: 'queue', direction: 'asc' }, { field: 'posted_at', direction: 'desc' }],
+  filterFields: [
+    { key: 'queue', label: 'firm_tx.col.queue', editor: 'multi_select', options: LINE_QUEUES.filter((q) => q === 'NEEDS_REVIEW' || q === 'WAITING_SP').map((q) => ({ value: q, label: `line_queue.${q}` as const })) },
+    ...lineBase.filterFields.filter((f) => f.key !== 'blocks_send'),
+  ],
+  builtinViews: [
+    { id: 'mine', label: 'line_queue.NEEDS_REVIEW', chips: [{ field: 'queue', op: 'in', value: ['NEEDS_REVIEW'] }] },
+    { id: 'waiting-sp', label: 'line_queue.WAITING_SP', chips: [{ field: 'queue', op: 'in', value: ['WAITING_SP'] }] },
+  ],
 };
 
 export type ActionRow = ActionItemRow & { title_text: string; group_text: string; severity_rank: number };

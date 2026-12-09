@@ -24,7 +24,6 @@ export const baTransactions = {
   "firm_tx.summary_clear": "Sve transakcije su riješene. Ništa ne blokira slanje obaveza.",
   "firm_tx.summary_blocked": "{count, plural, one{# preduzetnik čeka} few{# preduzetnika čekaju} other{# preduzetnika čeka}} na ove stavke prije slanja obaveza",
   "firm_tx.summary_needs_review": "Za pregled",
-  "firm_tx.summary_waiting": "Čeka preduzetnika",
   "firm_tx.summary_by_type": "Po vrsti",
   "firm_tx.summary_other": "Ostalo",
   "firm_tx.sheet_sp": "Preduzetnik",
