@@ -36,6 +36,6 @@ export const buyCreditPack = (pack: string) => api.call(creditsBuyPack, { body: 
 
 export const listNotifications = (input: ListInput): Promise<ListOutput<NotificationRow>> => api.call(notificationsList, { body: input });
 export const fetchUnread = () => api.call(notificationsUnread, {});
-export const markNotifications = (action: 'READ' | 'DONE' | 'DISMISS', ids?: string[]) => api.call(notificationsMark, { body: { action, ...(ids ? { ids } : {}) } });
+export const markNotifications = (action: 'READ' | 'DISMISS', ids?: string[]) => api.call(notificationsMark, { body: { action, ...(ids ? { ids } : {}) } });
 export const fetchPreferences = () => api.call(notificationsPreferences, {});
 export const savePreferences = (items: { type: NotificationRow['type']; in_app?: boolean; email?: boolean }[]) => api.call(notificationsSetPreferences, { body: { items } });

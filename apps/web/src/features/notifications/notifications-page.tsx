@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { NOTIFICATION_CATALOGUE, type ListInput, type NotificationRow } from '@sp/contracts';
+import { firmActionUrl, NOTIFICATION_CATALOGUE, type ListInput, type Me, type NotificationRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Dialog, DialogContent, ListView, Skeleton, StatusBadge, Switch, toast } from '@sp/ui';
@@ -7,6 +7,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { CheckCheck, Settings } from 'lucide-react';
 import { fetchPreferences, listNotifications, markNotifications, savePreferences } from '@/api';
+import { fetchMe } from '@/api/auth';
+import { parseTask } from '@/shared/firm-search';
+import { useFirmLayer } from '../sp-panel/use-firm-layer';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useDocumentEvents } from '../documents/live-events';
 import { notificationsListDef } from './definition';
@@ -60,7 +63,21 @@ export function NotificationsPage({ search, onSearch }: { search: ListSearch; on
   const navigate = useNavigate();
   useDocumentEvents(undefined);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['notifications'] });
-  const mark = (action: 'READ' | 'DONE' | 'DISMISS') => async (ids?: readonly string[]) => { await markNotifications(action, ids ? [...ids] : undefined); refresh(); };
+  const layer = useFirmLayer();
+  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, staleTime: Infinity });
+  const spUser = (me.data as Me | null | undefined)?.active?.role === 'SP_USER';
+  /** A firm member stays on the firm screens: an entrepreneur's page opens as the panel (and its task) over this list (UI-09). */
+  const open = (url: string) => {
+    if (spUser) return void navigate({ href: url });
+    const target = new URL(firmActionUrl(url), window.location.origin);
+    const sp = target.searchParams.get('sp');
+    if (target.pathname === '/notifications' && sp) {
+      const task = parseTask(target.searchParams.get('task') ?? undefined);
+      return task ? layer.openTask(sp, task.kind, task.id) : layer.openPanel(sp);
+    }
+    void navigate({ href: `${target.pathname}${target.search}` });
+  };
+  const mark = (action: 'READ' | 'DISMISS') => async (ids?: readonly string[]) => { await markNotifications(action, ids ? [...ids] : undefined); refresh(); };
   /** The stored title and body are in the default locale; the app renders them again in the viewer's from type + params. */
   const fetchPage = async (input: ListInput) => {
     const page = await listNotifications(input);
@@ -70,7 +87,6 @@ export function NotificationsPage({ search, onSearch }: { search: ListSearch; on
     ...notificationsListDef,
     bulkActions: [
       { key: 'read', label: 'notifications.mark_read' as const, run: mark('READ') },
-      { key: 'done', label: 'notifications.done' as const, run: mark('DONE') },
       { key: 'dismiss', label: 'notifications.dismiss' as const, destructive: true, run: mark('DISMISS') },
     ],
   };
@@ -84,7 +100,7 @@ export function NotificationsPage({ search, onSearch }: { search: ListSearch; on
         queryScope={['notifications']}
         onOpenRow={(r) => {
           void mark('READ')([r.id]);
-          if (r.action_url) void navigate({ to: r.action_url as never });
+          if (r.action_url) open(r.action_url);
         }}
         actions={
           <>

@@ -49,7 +49,9 @@ Email import types (`email_held`, `email_unassigned`, `email_imported`, `email_n
 - Per SP: opt-out of SP emails (e.g. the SP prefers a phone call). Obligation emails from slice 08 are not affected (they are a service, not a notification).
 
 ## 18.4 In-app center
-Bell with an unread count. Panel tabs: Sve · Nepročitano · Rokovi · Kritično. Grouped by SP. Actions: mark read, done, dismiss, open. Realtime updates. The full page "Obavještenja" has filters.
+Bell with an unread count. Tabs: Sve · Nepročitano. Actions: mark read, dismiss, open. Realtime updates. The full page "Obavještenja" has filters.
+
+Notifications are news ("what happened"); "Čeka vas" (business 6.3) is the work ("what is open"). A notification has no "done" of its own: anything that needs a person is an item in "Čeka vas", and the notification points there or to the place where it is fixed. `DONE` ("Riješeno") is set only automatically, when the cause is fixed. For a firm member, opening a notification about an entrepreneur never leaves the firm screens: the entrepreneur panel opens over the list, with the task that fixes it (business 6.7).
 
 ## 18.5 Email
 One transactional email provider for everything: **Resend** (decided Q-NO-01; the current app uses Brevo + SMTP). All sending goes through one `EmailProvider` interface (send, send with attachments, webhook for delivered/bounced/complained), selected by config `email.provider`, so switching to Brevo, Postmark or SES means writing one adapter and changing config, with no change to templates or callers. Templates live in the app (not in the provider), in ba and en. Every email has an unsubscribe/preferences link, except security and billing emails.

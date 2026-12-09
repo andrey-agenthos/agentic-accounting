@@ -96,7 +96,7 @@ export class EmailMessagesService {
     if (status === 'HELD') {
       // One per firm per hour (business 25.10).
       const hour = Math.floor(Date.now() / 3_600_000);
-      await this.notifications.emit({ firmId, type: 'email_held', dedupeKey: `email_held:${firmId}:${hour}`, actionUrl: '/email-inbox?tab=held', params: { from } });
+      await this.notifications.emit({ firmId, type: 'email_held', dedupeKey: `email_held:${firmId}:${hour}`, actionUrl: '/attention?tab=email', params: { from } });
     }
     return 'applied';
   }

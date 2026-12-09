@@ -3,6 +3,7 @@ import { PERMISSIONS } from './permissions';
 import { operations } from './registry';
 import { CustomerInputSchema, effectiveCustomerType, missingCustomerFields } from './customers';
 import { buildOpenApi } from './openapi';
+import { firmActionUrl } from './notifications';
 
 describe('operation registry', () => {
   it('has unique names and unique method+path pairs', () => {
@@ -55,5 +56,21 @@ describe('customer rules', () => {
   it('lists what is missing for the type ("Nepotpuni")', () => {
     expect(missingCustomerFields({ country: 'BA', type: 'DOMESTIC_COMPANY', tax_id: null, address: 'a', city: null })).toEqual(['tax_id', 'city']);
     expect(missingCustomerFields({ country: 'BA', type: 'DOMESTIC_PERSON', tax_id: null, address: null, city: null })).toEqual([]);
+  });
+});
+
+/** UI-09: a notification never takes a firm member into an entrepreneur workspace (tech 11.15). */
+describe('firmActionUrl', () => {
+  it('opens the entrepreneur panel in place, with the task that fixes the page', () => {
+    expect(firmActionUrl('/sp/abc/statements')).toBe('/notifications?sp=abc&task=lines');
+    expect(firmActionUrl('/sp/abc/statement-files')).toBe('/notifications?sp=abc&task=statement.upload');
+    expect(firmActionUrl('/sp/abc/over-limit')).toBe('/notifications?sp=abc');
+    expect(firmActionUrl('/sp/abc')).toBe('/notifications?sp=abc');
+  });
+
+  it('sends older held-mail links to "Čeka vas" and leaves firm pages alone', () => {
+    expect(firmActionUrl('/email-inbox?tab=held')).toBe('/attention?tab=email');
+    expect(firmActionUrl('/email-run?month=2026-11')).toBe('/email-run?month=2026-11');
+    expect(firmActionUrl('/credits')).toBe('/credits');
   });
 });

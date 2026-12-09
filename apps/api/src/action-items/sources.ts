@@ -69,7 +69,7 @@ export const heldEmailSource = (): ActionSource => ({
     return (r.rows as { id: string; from_address: string; received_at: string }[]).map((m) => row({
       id: `email_held:${m.id}`, source: 'email_held', group: 'email', severity: 'warning', count: 1, at: m.received_at,
       title_key: 'attention.item.email_held', title_params: { from: m.from_address },
-      link: { to: '/email-inbox', search: { tab: 'HELD', item: m.id } },
+      link: { to: '/attention', search: { tab: 'email', item: m.id } },
     }));
   },
 });

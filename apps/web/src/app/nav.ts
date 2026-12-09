@@ -1,7 +1,7 @@
 import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BookOpen, Calculator, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
+  BookOpen, Calculator, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Mail, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
 } from 'lucide-react';
 
 type NavBase = {
@@ -27,6 +27,9 @@ export type NavItem = NavBase & { icon: LucideIcon; segment?: string; also?: rea
 export const FIRM_NAV: NavItem[] = [
   // Everything that needs a person, grouped in tabs; the row carries the count of open items.
   { key: 'attention', label: 'nav.attention', short: 'nav.attention', icon: Inbox, to: 'firm', segment: 'attention' },
+  // Everything that reached the firm address, whatever it carries (statements today, invoices and bills next); the held
+  // mail that needs a decision is also a group of "Čeka vas" (business 25.9).
+  { key: 'email-inbox', label: 'nav.email_inbox', short: 'nav.email_inbox_short', icon: Mail, to: 'firm', segment: 'email-inbox' },
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['email-run'] },
   // Every SP's bank lines in one list, open ones first: what keeps a month from being sent (business 12.5.5).
   // Its own URL segment: `statements` is the SP's row, and the shell lights rows by the last segment.
