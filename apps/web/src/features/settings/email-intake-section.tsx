@@ -4,7 +4,9 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, Input, RadioGroup, RadioItem, Select, StatusBadge, Switch, toast, type StatusTone } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Mail, Trash2 } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { Copy, Inbox, Mail, Trash2 } from 'lucide-react';
+import { useEmailWaiting } from '../email-inbox/use-email-waiting';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -206,6 +208,19 @@ function SwitchesCard({ intake }: { intake: EmailIntake }) {
 }
 
 /** Settings → Email import: the firm address, verified senders and the owner's switches, with the state of the whole set-up on top. */
+/** The way to the held mail until the "Waiting for you" hub mounts the list as a tab. */
+function HeldMailCard() {
+  const t = useT();
+  const held = useEmailWaiting();
+  return (
+    <Card title={t('email_messages.title')} hint={t('email_messages.settings_hint')}>
+      <Link to="/email-inbox" search={{ tab: 'HELD' }} className="inline-flex items-center gap-2 text-[13.5px] font-medium text-accent">
+        <Inbox className="size-4" />{t('email_messages.settings_link', { count: held })}
+      </Link>
+    </Card>
+  );
+}
+
 export function EmailIntakeSection() {
   const can = useCan();
   const { data } = useEmailIntake();
@@ -214,6 +229,7 @@ export function EmailIntakeSection() {
       {data ? (
         <>
           <StatusCard intake={data} />
+          {can('email_messages:read') ? <HeldMailCard /> : null}
           <AddressCard intake={data} canManage={can('email_intake:manage')} />
           <SendersCard intake={data} canManage={can('email_senders:manage')} />
           {can('email_intake:manage') ? <SwitchesCard intake={data} /> : null}

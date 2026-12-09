@@ -74,6 +74,8 @@ export class EmailIntakeService {
     if (await this.repo.senderExists(ctx.tx, input.kind, input.value)) throw new AppError('VALIDATION_FAILED', undefined, { value: 'email_intake.err_duplicate' });
     const id = await this.repo.insertSender(ctx.tx, ctx.firmId, ctx.actor.id, { kind: input.kind, value: input.value, spId: input.sp_id ?? null });
     await recordAudit(ctx.tx, ctx, { action: 'email_sender.added', entity: 'email_sender', entityId: id, after: { kind: input.kind, value: input.value, sp_id: input.sp_id ?? null } });
+    // The provider keeps a copy (tech 12.2). A failure never blocks the user; the rule is saved here either way.
+    await this.provider.syncSender({ firmId: ctx.firmId, action: 'ADD', rule: { kind: input.kind, value: input.value, spId: input.sp_id ?? null } });
     return this.get(ctx);
   }
 
@@ -82,6 +84,7 @@ export class EmailIntakeService {
     if (!row) throw new AppError('NOT_FOUND');
     await this.repo.deleteSender(ctx.tx, id);
     await recordAudit(ctx.tx, ctx, { action: 'email_sender.removed', entity: 'email_sender', entityId: id, before: { kind: row.kind, value: row.value, sp_id: row.spId } });
+    await this.provider.syncSender({ firmId: ctx.firmId, action: 'REMOVE', rule: { kind: row.kind as 'EMAIL' | 'DOMAIN' | 'BLOCK', value: row.value, spId: row.spId } });
     return this.get(ctx);
   }
 
@@ -97,7 +100,6 @@ export class EmailIntakeService {
     const senders = await this.repo.senders(ctx.tx);
     const missing: EmailIntake['missing'] = [];
     if (row.syncState !== 'SYNCED') missing.push('SYNC');
-    if (!senders.some((s) => s.kind !== 'BLOCK')) missing.push('SENDER');
     const state: EmailIntake['state'] = row.paused ? 'PAUSED' : missing.length > 0 ? 'NOT_READY' : row.lastReceivedAt ? 'ACTIVE' : 'WAITING';
     return {
       alias: row.alias, address: this.address(row.alias),

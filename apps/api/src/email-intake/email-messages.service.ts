@@ -1,0 +1,196 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { AppError, EMAIL_MESSAGE_REASONS, PUBLIC_EMAIL_DOMAINS, type EmailMessageRow, type ListInput, type ListOutput } from '@sp/contracts';
+import { queryList, schema, sql, type Database, type FieldDef, type ListSpec } from '@sp/db';
+import type { Env } from '../env';
+import { NotificationsService } from '../notifications/notifications.service';
+import { assertSpAccess } from '../platform/access';
+import { recordAudit } from '../platform/audit';
+import type { ScopedContext } from '../platform/operations';
+import { DATABASE, ENV } from '../platform/tokens';
+import type { VorxosEmailEvent } from './email-events';
+import { EmailIntakeRepository } from './email-intake.repository';
+import { EMAIL_INTAKE_PROVIDER, type EmailIntakeProvider } from './ports';
+
+/** `email.held_days` (business 25.4). */
+const HELD_DAYS = 30;
+
+const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
+const LIST: ListSpec = {
+  idExpr: sql`email_message.id`,
+  defaultSort: [{ field: 'received_at', direction: 'desc' }],
+  searchExpr: sql`f_unaccent(lower(email_message.from_address || ' ' || email_message.subject))`,
+  fields: {
+    received_at: f({ type: 'date', pgType: 'date', expr: sql`email_message.received_at`, sortable: true }),
+    from_address: f({ type: 'text', pgType: 'text', expr: sql`email_message.from_address`, sortable: true }),
+    subject: f({ type: 'text', pgType: 'text', expr: sql`email_message.subject`, sortable: true }),
+    status: f({ type: 'enum', pgType: 'text', expr: sql`email_message.status`, sortExpr: sql`email_message.status`, sortable: true }),
+    reason: f({ type: 'enum', pgType: 'text', expr: sql`email_message.reason`, sortExpr: sql`coalesce(email_message.reason, '')` }),
+  },
+};
+
+type Row = typeof schema.emailMessage.$inferSelect;
+
+const toRow = (m: Row): EmailMessageRow => ({
+  id: m.id, from_address: m.fromAddress, from_domain: m.fromDomain, subject: m.subject, received_at: m.receivedAt.toISOString(),
+  status: m.status as EmailMessageRow['status'], reason: m.reason, attachments: m.attachments.map((a) => ({ ...a, outcome: a.outcome ?? null })),
+  file_names: m.attachments.map((a) => a.filename).join(', '),
+  decided_at: m.decidedAt?.toISOString() ?? null, expires_at: m.expiresAt?.toISOString() ?? null,
+  domain_is_public: PUBLIC_EMAIL_DOMAINS.includes(m.fromDomain), version: m.version,
+});
+
+/**
+ * Mail that arrived on a firm address and the decisions on held mail (business 25.4, tech 12.3-12.5). VorxOS decides whether a
+ * message is held; this keeps the mirror and carries out a person's decision, once.
+ */
+@Injectable()
+export class EmailMessagesService {
+  private readonly log = new Logger('EmailMessages');
+
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(EmailIntakeRepository) private readonly repo: EmailIntakeRepository,
+    @Inject(EMAIL_INTAKE_PROVIDER) private readonly provider: EmailIntakeProvider,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
+  ) {}
+
+  /* ---------------- the webhook ---------------- */
+
+  /**
+   * Applies one VorxOS event. The inbox address names the firm (platform-level lookup, then everything runs in that firm's
+   * scope). Delivering the same message twice changes nothing, and a decided message is never moved back.
+   * Returns what happened, for the webhook answer and the tests.
+   */
+  async ingest(event: VorxosEmailEvent): Promise<'applied' | 'duplicate' | 'unknown_inbox'> {
+    const [local, domain] = event.inbox_address.trim().toLowerCase().split('@');
+    if (!local || domain !== this.env.EMAIL_INBOUND_DOMAIN.toLowerCase()) return 'unknown_inbox';
+    const firmId = await this.db.runCrossFirm('vorxos email event: find the firm of an inbox', async (tx) => {
+      const rows = (await tx.execute(sql`SELECT firm_id FROM email_intake WHERE alias = ${local}`)).rows as { firm_id: string }[];
+      return rows[0]?.firm_id ?? null;
+    });
+    // An address that was replaced or never existed: mail to it is dropped without trace (business R-25.2.3, AC-25.11).
+    if (!firmId) return 'unknown_inbox';
+
+    const m = event.message;
+    const from = m.from.trim().toLowerCase();
+    const at = new Date(m.received_at);
+    const receivedAt = Number.isNaN(at.getTime()) ? new Date() : at;
+    const status = event.type === 'EMAIL_HELD' ? 'HELD' : event.type === 'EMAIL_IMPORTED' ? 'IMPORTED' : event.type === 'EMAIL_REJECTED' ? 'REJECTED' : 'DECLINED';
+    const reason = m.reason ? ((EMAIL_MESSAGE_REASONS as readonly string[]).includes(m.reason) ? m.reason : 'OTHER') : null;
+    const outcome = await this.db.runInScope({ firmId, actor: { type: 'system', id: null } }, async (tx) => {
+      const values = {
+        firmId, vorxosMessageId: m.id, fromAddress: from, fromDomain: from.split('@')[1] ?? '', subject: (m.subject ?? '').slice(0, 200),
+        receivedAt, status, reason, attachments: m.attachments.map((a) => ({ filename: a.filename, size: a.size, outcome: a.outcome ?? null })),
+        expiresAt: status === 'HELD' ? new Date(receivedAt.getTime() + HELD_DAYS * 86_400_000) : null,
+      };
+      const inserted = await tx.insert(schema.emailMessage).values(values).onConflictDoNothing().returning({ id: schema.emailMessage.id });
+      await tx.execute(sql`UPDATE email_intake SET last_received_at = greatest(coalesce(last_received_at, ${receivedAt}), ${receivedAt}), updated_at = now() WHERE firm_id = ${firmId}`);
+      if (inserted.length > 0) return 'inserted' as const;
+      // Already known. Only a held message may move on (the provider imported or discarded it); the rest is a replay.
+      if (status === 'HELD') return 'duplicate' as const;
+      const moved = await tx.execute(sql`UPDATE email_message SET status = ${status}, reason = coalesce(${reason}, reason), expires_at = NULL, version = version + 1, updated_at = now()
+        WHERE vorxos_message_id = ${m.id} AND status = 'HELD' RETURNING id`);
+      return moved.rows.length > 0 ? ('inserted' as const) : ('duplicate' as const);
+    });
+    if (outcome === 'duplicate') return 'duplicate';
+    if (status === 'HELD') {
+      // One per firm per hour (business 25.10).
+      const hour = Math.floor(Date.now() / 3_600_000);
+      await this.notifications.emit({ firmId, type: 'email_held', dedupeKey: `email_held:${firmId}:${hour}`, actionUrl: '/email-inbox?tab=held', params: { from } });
+    }
+    return 'applied';
+  }
+
+  /* ---------------- reads ---------------- */
+
+  list(ctx: ScopedContext, input: ListInput): Promise<ListOutput<EmailMessageRow>> {
+    return queryList(ctx.tx, LIST, input, {
+      select: sql`email_message.*`,
+      from: sql`FROM email_message`,
+      where: sql`true`,
+      mapRow: (r) => toRow({
+        id: String(r['id']), createdAt: new Date(r['created_at'] as string), createdBy: null, updatedAt: new Date(r['updated_at'] as string), updatedBy: null,
+        version: Number(r['version']), firmId: String(r['firm_id']), vorxosMessageId: String(r['vorxos_message_id']), fromAddress: String(r['from_address']),
+        fromDomain: String(r['from_domain']), subject: String(r['subject']), receivedAt: new Date(r['received_at'] as string), status: String(r['status']),
+        reason: r['reason'] ? String(r['reason']) : null, attachments: (r['attachments'] ?? []) as Row['attachments'],
+        decidedBy: null, decidedAt: r['decided_at'] ? new Date(r['decided_at'] as string) : null, expiresAt: r['expires_at'] ? new Date(r['expires_at'] as string) : null,
+      }),
+    });
+  }
+
+  async waiting(ctx: ScopedContext): Promise<{ held: number }> {
+    const r = await ctx.tx.execute(sql`SELECT count(*)::int AS n FROM email_message WHERE status = 'HELD' AND (expires_at IS NULL OR expires_at > now())`);
+    return { held: Number((r.rows[0] as { n: number }).n) };
+  }
+
+  /* ---------------- decisions ---------------- */
+
+  approveOnce(ctx: ScopedContext, id: string): Promise<EmailMessageRow> {
+    return this.approve(ctx, id, null);
+  }
+
+  /** Adds an `EMAIL` rule (or the `DOMAIN` one) for the sender, optionally bound to an SP, then imports the message. */
+  approveAndAdd(ctx: ScopedContext, id: string, input: { kind: 'EMAIL' | 'DOMAIN'; sp_id?: string | null }): Promise<EmailMessageRow> {
+    return this.approve(ctx, id, input);
+  }
+
+  async decline(ctx: ScopedContext, id: string): Promise<EmailMessageRow> {
+    return this.refuse(ctx, id, false);
+  }
+
+  /** Also puts the sender on the block list: its future mail is declined without being held (business 25.4). */
+  async declineAndBlock(ctx: ScopedContext, id: string): Promise<EmailMessageRow> {
+    return this.refuse(ctx, id, true);
+  }
+
+  private async held(ctx: ScopedContext, id: string): Promise<Row> {
+    const [row] = await ctx.tx.select().from(schema.emailMessage).where(sql`${schema.emailMessage.id} = ${id}`);
+    if (!row) throw new AppError('NOT_FOUND');
+    if (row.status !== 'HELD') throw new AppError('INVALID_STATE');
+    return row;
+  }
+
+  private async approve(ctx: ScopedContext, id: string, add: { kind: 'EMAIL' | 'DOMAIN'; sp_id?: string | null } | null): Promise<EmailMessageRow> {
+    const msg = await this.held(ctx, id);
+    let rule: { kind: 'EMAIL' | 'DOMAIN'; value: string; spId: string | null } | null = null;
+    if (add) {
+      if (add.kind === 'DOMAIN' && PUBLIC_EMAIL_DOMAINS.includes(msg.fromDomain)) throw new AppError('VALIDATION_FAILED', undefined, { kind: 'email_intake.err_public_domain' });
+      // An ACCOUNTANT can bind a sender only to SPs assigned to them (business R-25.3.3).
+      if (add.sp_id) await assertSpAccess(ctx.tx, { role: ctx.role, userId: ctx.user.id, firmId: ctx.firmId }, add.sp_id);
+      rule = { kind: add.kind, value: add.kind === 'EMAIL' ? msg.fromAddress : msg.fromDomain, spId: add.sp_id ?? null };
+    }
+    // The provider first: if it refuses, nothing here changes and the message stays held.
+    const sent = await this.provider.decide({ firmId: ctx.firmId, vorxosMessageId: msg.vorxosMessageId, decision: 'APPROVE' });
+    if (!sent.ok) throw new AppError('EMAIL_FAILED');
+    if (rule) await this.addRule(ctx, rule);
+    const after = await this.settle(ctx, msg, 'IMPORTED');
+    await recordAudit(ctx.tx, ctx, { action: 'email_message.approved', entity: 'email_message', entityId: id, before: { status: 'HELD' }, after: { status: 'IMPORTED', rule: rule ? { kind: rule.kind, value: rule.value, sp_id: rule.spId } : null } });
+    return toRow(after);
+  }
+
+  private async refuse(ctx: ScopedContext, id: string, block: boolean): Promise<EmailMessageRow> {
+    const msg = await this.held(ctx, id);
+    const sent = await this.provider.decide({ firmId: ctx.firmId, vorxosMessageId: msg.vorxosMessageId, decision: 'DECLINE' });
+    if (!sent.ok) throw new AppError('EMAIL_FAILED');
+    if (block) await this.addRule(ctx, { kind: 'BLOCK', value: msg.fromAddress, spId: null });
+    const after = await this.settle(ctx, msg, 'DECLINED');
+    await recordAudit(ctx.tx, ctx, { action: 'email_message.declined', entity: 'email_message', entityId: id, before: { status: 'HELD' }, after: { status: 'DECLINED', blocked: block } });
+    return toRow(after);
+  }
+
+  private async settle(ctx: ScopedContext, msg: Row, status: 'IMPORTED' | 'DECLINED'): Promise<Row> {
+    const [row] = await ctx.tx.update(schema.emailMessage)
+      .set({ status, decidedBy: ctx.user.id, decidedAt: new Date(), expiresAt: null, version: sql`${schema.emailMessage.version} + 1`, updatedAt: new Date(), updatedBy: ctx.user.id })
+      .where(sql`${schema.emailMessage.id} = ${msg.id}`).returning();
+    return row!;
+  }
+
+  /** Adds a sender rule unless an equal one exists (the sender may already be listed). Audited and copied to the provider like the settings screen's. */
+  private async addRule(ctx: ScopedContext, rule: { kind: 'EMAIL' | 'DOMAIN' | 'BLOCK'; value: string; spId: string | null }): Promise<void> {
+    if (await this.repo.senderExists(ctx.tx, rule.kind, rule.value)) return;
+    const senderId = await this.repo.insertSender(ctx.tx, ctx.firmId, ctx.actor.id, rule);
+    await recordAudit(ctx.tx, ctx, { action: 'email_sender.added', entity: 'email_sender', entityId: senderId, after: { kind: rule.kind, value: rule.value, sp_id: rule.spId } });
+    const synced = await this.provider.syncSender({ firmId: ctx.firmId, action: 'ADD', rule });
+    if (!synced.ok) this.log.warn(`sender rule ${rule.kind} ${rule.value} not copied to the provider: ${synced.error}`);
+  }
+}

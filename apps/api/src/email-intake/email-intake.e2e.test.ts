@@ -28,7 +28,7 @@ describe('email intake (business 25.2, 25.3, 25.7)', () => {
   it('creates the firm address on first read and keeps it', async () => {
     const first = (await owner.call('GET', '/firm/email-intake')).body;
     expect(first).toMatchObject({ alias: 'biro-maric', address: 'biro-maric@in.example.test' });
-    expect(first).toMatchObject({ state: 'NOT_READY', missing: ['SENDER'], sync_state: 'SYNCED', auto_scan: true, paused: false, senders: [] });
+    expect(first).toMatchObject({ state: 'WAITING', missing: [], sync_state: 'SYNCED', auto_scan: true, paused: false, senders: [] });
     expect((await owner.call('GET', '/firm/email-intake')).body.address).toBe(first.address);
     expect((await other.call('GET', '/firm/email-intake')).body.alias).toBe('drugi-biro');
   });

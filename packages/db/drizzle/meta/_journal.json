@@ -148,6 +148,13 @@
       "when": 1796795000000,
       "tag": "0021_onboarding_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796824875261,
+      "tag": "0022_email_message",
+      "breakpoints": true
     }
   ]
 }

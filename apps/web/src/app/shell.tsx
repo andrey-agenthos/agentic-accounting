@@ -12,6 +12,7 @@ import { listSwitcherSps, type SwitcherSp } from '@/api';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useEmailIntake } from '@/features/settings/email-intake-section';
+import { useEmailWaiting } from '@/features/email-inbox/use-email-waiting';
 import { useCan } from '@/features/statements/use-role';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
 import { useTheme } from './theme';
@@ -45,6 +46,19 @@ function EmailIntakeBanner() {
   return (
     <Banner tone="warning" action={<Link to="/settings/email-import">{t('email_intake.banner_action')}</Link>}>
       {t('email_intake.banner_not_ready')}
+    </Banner>
+  );
+}
+
+/** The owner's and accountant's notice that held mail waits for a decision. On the monthly overview, with a link to the held mail. */
+function EmailHeldBanner() {
+  const t = useT();
+  const onOverview = useRouterState({ select: (s) => s.location.pathname === '/overview' });
+  const held = useEmailWaiting(onOverview);
+  if (!onOverview || held === 0) return null;
+  return (
+    <Banner tone="warning" action={<Link to="/email-inbox" search={{ tab: 'HELD' }}>{t('email_messages.banner_action')}</Link>}>
+      {t('email_messages.banner', { count: held })}
     </Banner>
   );
 }
@@ -239,6 +253,7 @@ export function Shell() {
         <main className="flex min-w-0 flex-1 flex-col">
           <OverLimitBanner sp={sp} />
           <EmailIntakeBanner />
+          <EmailHeldBanner />
           <Outlet />
         </main>
       </div>
@@ -264,6 +279,7 @@ export function Shell() {
       <main className="flex min-h-0 flex-1 flex-col">
         <OverLimitBanner sp={sp} />
         <EmailIntakeBanner />
+        <EmailHeldBanner />
         <Outlet />
       </main>
       <nav className="flex flex-none border-t border-line bg-surface pb-[var(--safe-bottom)]" aria-label={t('nav.menu')}>

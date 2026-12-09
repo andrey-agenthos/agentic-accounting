@@ -15,7 +15,7 @@ export type SenderKind = (typeof SENDER_KINDS)[number];
 
 /** Where the address stands, from the owner's point of view. NOT_READY lists what is missing in `missing`. */
 export const INTAKE_STATES = ['NOT_READY', 'WAITING', 'ACTIVE', 'PAUSED'] as const;
-export const INTAKE_MISSING = ['SYNC', 'SENDER'] as const;
+export const INTAKE_MISSING = ['SYNC'] as const;
 export const SYNC_STATES = ['PENDING', 'SYNCED', 'FAILED'] as const;
 
 const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;

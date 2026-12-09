@@ -25,3 +25,4 @@ export * from './registry';
 export * from './openapi';
 export * from './taxes';
 export * from './email-intake';
+export * from './email-messages';

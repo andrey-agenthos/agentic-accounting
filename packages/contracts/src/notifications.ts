@@ -49,6 +49,7 @@ export const NOTIFICATION_CATALOGUE = {
   payment_failed: c('CRITICAL', ['O'], true, true),
   subscription_renewal: c('INFO', ['O'], true, true),
   subscription_cancelled: c('INFO', ['O'], true, true),
+  email_held: c('INFO', ['A', 'O'], true, false),
   security_new_login: c('WARNING', ['U'], false, true),
 } as const satisfies Record<string, CatalogueEntry>;
 export type NotificationType = keyof typeof NOTIFICATION_CATALOGUE;

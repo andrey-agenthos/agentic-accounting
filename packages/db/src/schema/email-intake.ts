@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { standardColumns } from './common';
 import { firm, sp } from './tenancy';
 
@@ -45,5 +45,37 @@ export const emailSender = pgTable(
     index('email_sender_firm_idx').on(t.firmId),
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     check('email_sender_kind_chk', sql`kind IN ('EMAIL','DOMAIN','BLOCK')`),
+  ],
+);
+
+export const EMAIL_MESSAGE_STATUSES = ['HELD', 'IMPORTED', 'REJECTED', 'DECLINED', 'EXPIRED'] as const;
+
+/**
+ * Mirror of a message VorxOS received on the firm's address (business 25.4, tech 12.4): the app lists it, a person decides on
+ * held ones. The files stay at VorxOS; only names, sizes and outcomes are kept here. `vorxos_message_id` is unique, so a
+ * webhook delivered twice changes nothing.
+ */
+export const emailMessage = pgTable(
+  'email_message',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull().references(() => firm.id),
+    vorxosMessageId: text('vorxos_message_id').notNull(),
+    fromAddress: text('from_address').notNull(),
+    fromDomain: text('from_domain').notNull(),
+    subject: text('subject').notNull().default(''),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+    status: text('status').notNull(),
+    /** A code (`UNVERIFIED_SENDER`, `NOT_PROVEN`, `NO_CREDITS`, `TOO_MANY_WAITING`, `BLOCKED`, `VIRUS`, ...); the screen shows it in the user's language. */
+    reason: text('reason'),
+    attachments: jsonb('attachments').$type<{ filename: string; size: number; outcome: string | null }[]>().notNull().default([]),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('email_message_vorxos_uq').on(t.vorxosMessageId),
+    index('email_message_firm_status_idx').on(t.firmId, t.status, t.receivedAt),
+    check('email_message_status_chk', sql`status IN ('HELD','IMPORTED','REJECTED','DECLINED','EXPIRED')`),
   ],
 );

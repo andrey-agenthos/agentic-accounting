@@ -31,6 +31,19 @@ const RETRY_AFTER_CAP_MS = 30_000;
 const CACHE_TTL_MS = 60 * 60_000;
 const CACHE_MAX = 500;
 
+/** The VorxOS webhook signature (`t=<unix>,v1=<hex>` over `<t>.<raw body>`), shared by every route VorxOS posts to. */
+export function verifyVorxosSignature(secret: string, rawBody: string, header: string | undefined, nowFn: () => number = Date.now): boolean {
+  if (!header) return false;
+  const parts = Object.fromEntries(header.split(',').map((p) => p.trim().split('=', 2) as [string, string]));
+  const t = Number(parts['t']);
+  const v1 = parts['v1'];
+  if (!Number.isFinite(t) || !v1) return false;
+  if (Math.abs(nowFn() / 1000 - t) > WEBHOOK_TOLERANCE_S) return false;
+  const expected = createHmac('sha256', secret).update(`${t}.${rawBody}`).digest();
+  const given = Buffer.from(v1, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 /** Thin HTTP client: auth, retries with backoff, error mapping, webhook verification, a cache of webhook-delivered results. No payload knowledge (that is `contract.ts`). */
 export class VorxosClient {
   private readonly f: typeof fetch;
@@ -68,16 +81,7 @@ export class VorxosClient {
 
   /** `t=<unix>,v1=<hex>` over `<t>.<raw body>`; five minutes of clock tolerance. */
   verifySignature(rawBody: string, header: string | undefined): boolean {
-    if (!header) return false;
-    const parts = Object.fromEntries(header.split(',').map((p) => p.trim().split('=', 2) as [string, string]));
-    const t = Number(parts['t']);
-    const v1 = parts['v1'];
-    if (!Number.isFinite(t) || !v1) return false;
-    const now = (this.cfg.now ?? Date.now)();
-    if (Math.abs(now / 1000 - t) > WEBHOOK_TOLERANCE_S) return false;
-    const expected = createHmac('sha256', this.cfg.webhookSecret).update(`${t}.${rawBody}`).digest();
-    const given = Buffer.from(v1, 'hex');
-    return given.length === expected.length && timingSafeEqual(given, expected);
+    return verifyVorxosSignature(this.cfg.webhookSecret, rawBody, header, this.cfg.now);
   }
 
   /** A verified webhook: re-read the job (the body is never trusted) and remember it if finished. Idempotent. */
