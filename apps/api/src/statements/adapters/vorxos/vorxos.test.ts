@@ -130,6 +130,25 @@ describe('VorxosParser over HTTP', () => {
     expect((await parser.getJob(jobId)).status).toBe('COMPLETED');
   });
 
+  it('on a localhost API sends no webhook URL and inlines the file (VorxOS cannot reach a dev machine); results are polled', async () => {
+    const local = 'http://localhost:3000';
+    const parser = new VorxosParser(client({ webhookUrl: `${local}/api/webhooks/vorxos` }), new MemoryStorage('s'.repeat(32), ''), local);
+    await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k', storageKey: 'f/s/statements/2026-03/a.pdf' });
+    const body = JSON.parse(hits[0]!.body) as Record<string, string>;
+    expect(body['webhook_url']).toBeUndefined();
+    expect(body['source_url']).toBeUndefined();
+    expect(body['file_base64']).toBe(Buffer.from(bytes).toString('base64'));
+  });
+
+  it('on a localhost API still sends a public signed URL (R2) as a URL', async () => {
+    const local = 'http://localhost:3000';
+    const parser = new VorxosParser(client({ webhookUrl: `${local}/api/webhooks/vorxos` }), new MemoryStorage('s'.repeat(32), 'https://files.example.test'), local);
+    await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k', storageKey: 'f/s/statements/2026-03/a.pdf' });
+    const body = JSON.parse(hits[0]!.body) as Record<string, string>;
+    expect(body['source_url']).toMatch(/^https:\/\/files\.example\.test\//);
+    expect(body['file_base64']).toBeUndefined();
+  });
+
   it('inlines bytes when there is no storage key, and resolves relative signed URLs against the public API URL', async () => {
     const parser = new VorxosParser(client(), new MemoryStorage('s'.repeat(32), ''), 'https://api.example.test/');
     await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' });

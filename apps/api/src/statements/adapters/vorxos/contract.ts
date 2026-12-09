@@ -43,7 +43,7 @@ export type VorxosCreateRequest = {
   file_name: string;
   source_url?: string;
   file_base64?: string;
-  webhook_url: string;
+  webhook_url?: string;
   language: 'bs';
 };
 
