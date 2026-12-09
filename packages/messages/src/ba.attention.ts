@@ -30,7 +30,6 @@ export const baAttention = {
   "attention.item.obligations_due": "{count, plural, one {# obaveza dospijeva uskoro} other {# obaveza dospijeva uskoro}}",
   "attention.item.obligations_late": "{count, plural, one {# obaveza kasni s plaćanjem} other {# obaveza kasni s plaćanjem}}",
   "attention.item.over_limit": "Preduzetnik je prešao limit",
-  "attention.clear": "Ništa ne čeka na vas. Sve je riješeno.",
   "attention.empty_title": "Ništa ne čeka",
   "attention.empty_body": "Kad nešto zatraži vašu odluku, pojaviće se ovdje.",
 } as const;

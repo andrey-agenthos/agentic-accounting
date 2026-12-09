@@ -1,7 +1,7 @@
 import { LINE_GROUPS, type ActionGroup, type ActionItemsSummary, type LineGroup } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { ListView, StatNote, StatStrip, StatTile, Tabs, TabsList, TabsTrigger } from '@sp/ui';
+import { ListView, StatStrip, StatTile, Tabs, TabsList, TabsTrigger } from '@sp/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -24,25 +24,34 @@ function Header({ summary, tab, onTab }: { summary: ActionItemsSummary; tab: Tab
   const open = summary.groups;
   // The group the user is inside stays in the row, even at 0, until they leave it.
   const shown = tab !== ALL && !open.some((g) => g.group === tab) ? [...open, { group: tab, count: 0, severity: 'info' as const }] : open;
+  // Nothing open: no strip and no tabs; the table's own empty state says so.
+  const hasStrip = open.length > 0 || summary.waiting_others > 0;
+  const hasTabs = shown.length > 0;
+  if (!hasStrip && !hasTabs) return null;
   return (
     <>
-      <StatStrip>
-        {open.length === 0 && summary.waiting_others === 0 ? <StatNote tone="success">{t('attention.clear')}</StatNote> : null}
-        {open.map((g) => (
-          <StatTile key={g.group} tone={SEVERITY_TONE[g.severity]} label={t(GROUP_LABEL[g.group])} value={g.count} active={tab === g.group} onClick={() => onTab(tab === g.group ? ALL : g.group)} />
-        ))}
-        {summary.waiting_others > 0 ? (
-          <StatTile tone="neutral" label={t('firm_tx.summary_waiting')} value={summary.waiting_others} onClick={() => void navigate({ to: '/all-statements', search: { tab: 'WAITING_SP' } })} />
-        ) : null}
-      </StatStrip>
-      <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)}>
-        <TabsList>
-          <TabsTrigger value={ALL}>{t('attention.tab.all')}<span className="ml-1.5 tabular-nums text-fg-faint">{summary.total}</span></TabsTrigger>
-          {shown.map((g) => (
-            <TabsTrigger key={g.group} value={g.group}>{t(GROUP_LABEL[g.group])}<span className="ml-1.5 tabular-nums text-fg-faint">{g.count}</span></TabsTrigger>
+      {hasStrip ? (
+        <StatStrip>
+          {open.map((g) => (
+            <StatTile key={g.group} tone={SEVERITY_TONE[g.severity]} label={t(GROUP_LABEL[g.group])} value={g.count} active={tab === g.group} onClick={() => onTab(tab === g.group ? ALL : g.group)} />
           ))}
-        </TabsList>
-      </Tabs>
+          {summary.waiting_others > 0 ? (
+            <StatTile tone="neutral" label={t('firm_tx.summary_waiting')} value={summary.waiting_others} onClick={() => void navigate({ to: '/all-statements', search: { tab: 'WAITING_SP' } })} />
+          ) : null}
+        </StatStrip>
+      ) : null}
+      {hasTabs ? (
+        <div className="flex-none bg-surface px-4 pb-3 md:px-6">
+          <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)}>
+            <TabsList>
+              <TabsTrigger value={ALL}>{t('attention.tab.all')}<span className="ml-1.5 tabular-nums text-fg-faint">{summary.total}</span></TabsTrigger>
+              {shown.map((g) => (
+                <TabsTrigger key={g.group} value={g.group}>{t(GROUP_LABEL[g.group])}<span className="ml-1.5 tabular-nums text-fg-faint">{g.count}</span></TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+      ) : null}
     </>
   );
 }
