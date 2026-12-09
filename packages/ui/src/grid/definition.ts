@@ -96,7 +96,8 @@ export type ListDefinition<Row extends GridRow = GridRow> = {
    */
   statusTabs?: {
     field: string;
-    options: readonly { value: string; label: MessageKey }[];
+    /** `values` lets one tab cover several values of the field (default: just `value`). */
+    options: readonly { value: string; label: MessageKey; values?: readonly string[] }[];
     display?: 'tabs' | 'select';
     allLabel?: MessageKey;
   };

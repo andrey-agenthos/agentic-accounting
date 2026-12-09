@@ -4,6 +4,7 @@ import { enInvoices2 } from './en.invoices2';
 import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
 import { enTransactions } from './en.transactions';
+import { enAttention } from './en.attention';
 import { enEmailIntake } from './en.emailintake';
 import { enEmailMessages } from './en.emailmessages';
 import { enRegistration } from './en.registration';
@@ -1119,6 +1120,7 @@ export const en: Record<keyof typeof ba, string> = {
   ...enOverLimit,
   ...enSecurity,
   ...enTransactions,
+  ...enAttention,
   ...enEmailIntake,
   ...enEmailMessages,
   ...enRegistration,

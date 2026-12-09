@@ -8,7 +8,7 @@ import { ChevronsUpDown, Languages, LogOut, Menu, Moon, MoreHorizontal, Sun, Use
 import { useQueryClient } from '@tanstack/react-query';
 import { signOut } from '@/api/auth';
 import { useState, type ReactNode } from 'react';
-import { listSwitcherSps, type SwitcherSp } from '@/api';
+import { fetchFirmTransactionsSummary, listSwitcherSps, type SwitcherSp } from '@/api';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useEmailIntake } from '@/features/settings/email-intake-section';
@@ -106,6 +106,15 @@ function SegmentLink({ to, segment, spId, className, onNavigate, children }: { t
   return <Link to="/sp/$spId/$section" params={{ spId, section: segment }} className={className} onClick={onNavigate}>{children}</Link>;
 }
 
+/** Open items waiting for a person (lines to confirm or answered by an entrepreneur), shared with the "Čeka vas" page through the query cache. */
+function AttentionBadge() {
+  const can = useCan();
+  const { data } = useQuery({ queryKey: ['firm', 'transactions', 'summary'], queryFn: fetchFirmTransactionsSummary, enabled: can('review:read') });
+  const count = data ? data.needs_review + data.waiting_sp : 0;
+  if (count === 0) return null;
+  return <span className="ml-auto min-w-5 rounded-full bg-st-warning px-1.5 text-center text-[11px] font-semibold leading-5 text-white" aria-label={String(count)}>{count > 99 ? '99+' : count}</span>;
+}
+
 /** One top-level row and, while the user is inside it, its children (indented, no icons). */
 function NavRow({ item, spId, visible, onNavigate }: { item: NavItem; spId: string; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
   const t = useT();
@@ -121,6 +130,7 @@ function NavRow({ item, spId, visible, onNavigate }: { item: NavItem; spId: stri
       <SegmentLink to={item.to} segment={target} spId={spId} onNavigate={onNavigate} className={cn(rowCls, self && activeCls, inside && !self && 'text-fg')}>
         <Icon className="size-[17px] shrink-0" />
         <span className="truncate">{t(item.label)}</span>
+        {item.key === 'attention' ? <AttentionBadge /> : null}
       </SegmentLink>
       {inside && children.length > 0 ? (
         <div className="ml-[18px] flex flex-col gap-0.5 border-l border-line pl-2">

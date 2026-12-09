@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AllStatementsRouteImport } from './routes/all-statements'
+import { Route as AttentionRouteImport } from './routes/attention'
 import { Route as CalculatorsRouteImport } from './routes/calculators'
 import { Route as EmailInboxRouteImport } from './routes/email-inbox'
 import { Route as EmailRunRouteImport } from './routes/email-run'
@@ -63,6 +64,11 @@ const AccountRoute = AccountRouteImport.update({
 const AllStatementsRoute = AllStatementsRouteImport.update({
   id: '/all-statements',
   path: '/all-statements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AttentionRoute = AttentionRouteImport.update({
+  id: '/attention',
+  path: '/attention',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalculatorsRoute = CalculatorsRouteImport.update({
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/all-statements': typeof AllStatementsRoute
+  '/attention': typeof AttentionRoute
   '/calculators': typeof CalculatorsRoute
   '/email-inbox': typeof EmailInboxRoute
   '/email-run': typeof EmailRunRoute
@@ -297,6 +304,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/all-statements': typeof AllStatementsRoute
+  '/attention': typeof AttentionRoute
   '/calculators': typeof CalculatorsRoute
   '/email-inbox': typeof EmailInboxRoute
   '/email-run': typeof EmailRunRoute
@@ -339,6 +347,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/all-statements': typeof AllStatementsRoute
+  '/attention': typeof AttentionRoute
   '/calculators': typeof CalculatorsRoute
   '/email-inbox': typeof EmailInboxRoute
   '/email-run': typeof EmailRunRoute
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/all-statements'
+    | '/attention'
     | '/calculators'
     | '/email-inbox'
     | '/email-run'
@@ -425,6 +435,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/all-statements'
+    | '/attention'
     | '/calculators'
     | '/email-inbox'
     | '/email-run'
@@ -466,6 +477,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/all-statements'
+    | '/attention'
     | '/calculators'
     | '/email-inbox'
     | '/email-run'
@@ -509,6 +521,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   AllStatementsRoute: typeof AllStatementsRoute
+  AttentionRoute: typeof AttentionRoute
   CalculatorsRoute: typeof CalculatorsRoute
   EmailInboxRoute: typeof EmailInboxRoute
   EmailRunRoute: typeof EmailRunRoute
@@ -561,6 +574,13 @@ declare module '@tanstack/react-router' {
       path: '/all-statements'
       fullPath: '/all-statements'
       preLoaderRoute: typeof AllStatementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/attention': {
+      id: '/attention'
+      path: '/attention'
+      fullPath: '/attention'
+      preLoaderRoute: typeof AttentionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calculators': {
@@ -855,6 +875,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   AllStatementsRoute: AllStatementsRoute,
+  AttentionRoute: AttentionRoute,
   CalculatorsRoute: CalculatorsRoute,
   EmailInboxRoute: EmailInboxRoute,
   EmailRunRoute: EmailRunRoute,

@@ -105,6 +105,7 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-07 | Gap review: invoices part 2 partly built, over-100k mostly missing, security/ops not started; third wave started |
 | 2026-12-07 | `STATUS.md` created |
 | 2026-12-07 | Status rules tightened: Done only when no stub/mock and verified; every slice re-graded to Built with tags |
+| 2026-12-09 | "Čeka vas" added: firm menu row with badge, figure strip and tabs (to confirm, duplicates, missing) over the firm-wide open lines; held email and other groups to follow (not merged) |
 | 2026-12-09 | Registration with email verification built on `claude/email-registration-verification-795a36` (not merged): migration 0020, 6-digit OTP, branded email, firm wizard; api 429+17 tests, typecheck green |
 | 2026-12-07 | Over-limit slice merged (`52b9a96`); typecheck green, api 256 pass |
 | 2026-12-07 | Status scheme changed: Done = shippable now; Stub and Needs check are separate statuses |
