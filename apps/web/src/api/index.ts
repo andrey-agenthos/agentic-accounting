@@ -41,11 +41,6 @@ export const fetchSendDefaults = (spId: string, id: string, kind: 'INVOICE' | 'R
 export const sendInvoice = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, input: Omit<z.input<typeof InvoiceSendSchema>, 'expected_version'>): Promise<InvoiceDetail> =>
   api.call(invoicesSend, { params: { spId, id: inv.id }, body: { ...input, expected_version: inv.version } });
 
-/** Options of the customer pickers (invoice form, list filter). Archived customers are not offered. */
-export async function fetchCustomerOptions(spId: string): Promise<CustomerRow[]> {
-  return (await api.call(customersList, { params: { spId }, body: { first: 200, sort: [{ field: 'name', direction: 'asc' }] } })).items;
-}
-
 export * from './team';
 export * from './sps';
 export * from './statements';
