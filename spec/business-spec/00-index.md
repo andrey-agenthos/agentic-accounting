@@ -42,11 +42,12 @@
 | 22 | [⚠ Placeholder: SPs over 100,000 BAM](22-over-100k-placeholder.md) | 02 |
 | 23 | [Non-functional: security, audit, performance, migration](23-non-functional-security-audit.md) | all |
 | 24 | [Automation flow end to end](24-automation-flow-end-to-end.md) | overview |
+| 25 | [Importing statements and invoices by email](25-email-import.md) | 05, 09, 11, 17, 18 |
 | 90 | [Open questions](90-open-questions.md) | |
 | 91 | [Warnings, gaps, and current-app traps](91-warnings-gaps-and-forgotten-items.md) | |
 
 ## Out of scope (MVP)
-Time tracking, benefits, news/content, feature voting, help/guides, Google Calendar, Gmail statement import, freelancers and FBiH/BD, SP self-registration (SP login by accountant invitation **is** in the MVP, see 01.4-01.5 and 05.2a), over-100k processing (placeholder only), credit notes, e-banking batch export.
+Time tracking, benefits, news/content, feature voting, help/guides, Google Calendar, reading a user's own Gmail/Outlook mailbox (documents arrive by forwarding to the firm address instead, slice 25), per-SP email addresses, freelancers and FBiH/BD, SP self-registration (SP login by accountant invitation **is** in the MVP, see 01.4-01.5 and 05.2a), over-100k processing (placeholder only), credit notes, e-banking batch export.
 
 ## Conventions
 - IDs: rules `R-x.y`, acceptance `AC-x.y`, questions `Q-AREA-n`, config keys `dotted.names`.

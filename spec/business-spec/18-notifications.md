@@ -41,6 +41,8 @@ Recipients: **A** = the SP's assigned accountant(s); **O** = firm OWNERs; **S** 
 | `payment_failed` / `subscription_renewal` / `subscription_cancelled` | Billing events | email (+ in-app) | O | CRITICAL / INFO |
 | `security_*` | New login from a new device, password changed, 2FA disabled | email | the user | WARNING |
 
+Email import types (`email_held`, `email_unassigned`, `email_imported`, `email_no_credits`, `email_paused`, `email_settings_changed`) are listed in slice 25.10.
+
 ## 18.3 Preferences
 - Per user: a matrix type × channel (in-app always on for CRITICAL; email toggleable) + digest time (default 08:00) + "samo moji preduzetnici" vs "svi" (OWNER).
 - Per firm (OWNER): which types are sent to SPs, the SP email templates, and the reminder days.

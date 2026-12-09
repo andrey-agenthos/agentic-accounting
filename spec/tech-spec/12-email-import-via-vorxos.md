@@ -1,0 +1,93 @@
+# 12 · Email import through VorxOS
+
+**Business rules:** [business 25](../business-spec/25-email-import.md). This file says how it is built and what VorxOS must add.
+
+## 12.1 Decision: VorxOS receives, the app consumes
+| Piece | Owner | Why |
+|---|---|---|
+| Inbound domain, MX, provider webhook, raw message handling | **VorxOS** | Built in VorxOS R22 (`apps/api/src/email-intake`, `apps/worker/src/email-intake`, merged to `main`), behind an `InboundEmailProvider` port. |
+| Approved + proven sender check (DMARC / aligned DKIM), hold / discard, limits, auto-pause | **VorxOS** | R22 §6, §11. Same rules as business 25.3-25.4. |
+| File checks, ClamAV, repeat detection | **VorxOS** | R22 §7. |
+| Parsing (statements, invoices, bills) | **VorxOS** | It is already our parser (business 11.1, 09). Parsing happens where the file lands, so there is no second upload. |
+| First SP attribution (account number, tax id) | **VorxOS** | R21 §3.1 (client companies with accounts and tax ids, "No client"). |
+| Firms, SPs, senders UI, held / unassigned screens, bookkeeping, credits ledger, copy of record | **The app** | The app's users never sign in to VorxOS. |
+
+Rejected alternatives:
+- **Build intake in the app** (own Cloudflare Email Routing or Resend inbound, own ClamAV, own DMARC check). This duplicates R22, a second DNS domain and a second scanner, and the app would upload every file to VorxOS anyway.
+- **A mailbox (Zoho Mail Lite with aliases or a catch-all, IMAP polling).** Polling instead of push, alias caps, a credential to keep, a mailbox to clean, no DMARC verdict in a usable form. An address is a database row; no mailbox is needed.
+
+## 12.2 Mapping between the two systems
+The app keeps using **one VorxOS account and one platform API key** (business 11.1). Inside it:
+
+| App | VorxOS | Created |
+|---|---|---|
+| firm | **client group** (new, V-1) with one group inbox (the firm address) | At firm registration, by the `vorxos-sync` job |
+| SP | client company in that group (name, JIB as tax id, notes = app SP id) | At SP onboarding |
+| SP bank account (business 11.7) | client company account (`account_key`, currencies) | On every create / edit / deactivate |
+| verified sender (business 25.3) | `email_senders` row on the group inbox, optionally bound to a client company (V-3) | From the app's settings screen |
+| firm block list | sender rule of kind `BLOCK` (V-9) | Same |
+
+- `vorxos_link(firm_id, entity_type, entity_id, vorxos_id, synced_at, sync_error)`, firm-scoped with RLS. Every sync is an outbox event (`sp.created`, `sp.bank_account.changed`, `firm.created`, `email_sender.changed`) consumed by a `vorxos-sync` queue job, idempotent on the app entity id (VorxOS create calls carry an idempotency key `app:{entity}:{id}`).
+- A sync failure never blocks the user's action. It retries with backoff, shows a small "Sinhronizacija u toku" marker on the SP's bank accounts card, and alerts Sentry after the last retry. While an account is not synced, its statements simply fall to Unassigned, which is the safe outcome.
+- A nightly `vorxos-reconcile` job compares SPs and accounts on both sides per firm and repairs drift.
+
+## 12.3 Flow
+```
+sender ──SMTP──▶ VorxOS inbound (in.<domain>)
+                   │ R22: address → group inbox · sender approved+proven · files · ClamAV
+                   ├─ held ───────────────▶ webhook EMAIL_HELD ──▶ app mirror: Na čekanju
+                   ▼
+                 VorxOS job (one per email) → classify → extract → R21 assign within the group
+                   │
+                   ▼ webhook DOCUMENT_COMPLETED { group, client_company|null, kind, source: email{message_id, from, received_at} }
+app api /webhooks/vorxos (signature, dedupe on event id) ──▶ outbox `vorxos.document_ready`
+                   ▼ worker `vorxos` queue
+  1 ownership: group ↔ firm via vorxos_link; client_company ↔ SP of that firm (else treat as unassigned)
+  2 download the original file (signed URL) ──▶ R2 copy of record, sha256, sniff
+  3 provider_upload_log row (sp_id or null, document id, source EMAIL)
+  4 credits ledger: SCAN (source EMAIL) / statement quota unit, refund on FAILED (business 9.2, 11.3)
+  5 create: statement (business 11) | invoice/bill "Za potvrdu" (business 25.5 R-25.5.4) | inbound_document UNASSIGNED
+  6 outbox `email_document.imported` → notifications, SSE
+```
+- Manual assignment (business 25.5a) calls VorxOS: set the document's client company (V-5), and for statements add the account to that client company (R21 `/client-companies/:id/accounts`). Then the app runs step 5 for the chosen SP.
+- When an SP gets a bank account or JIB, VorxOS's R21 backfill re-assigns open "No client" documents. It must emit `DOCUMENT_CLIENT_CHANGED` (V-6) so the app moves the matching `inbound_document` rows out of Unassigned.
+
+## 12.4 App data
+| Table | Columns | Notes |
+|---|---|---|
+| `email_message` | id, firm_id, vorxos_message_id (unique), from_address, from_domain, subject (≤ 200), received_at, status (`HELD`, `IMPORTED`, `REJECTED`, `DECLINED`, `EXPIRED`), reason, attachments jsonb (`filename, size, outcome`), decided_by, decided_at, expires_at | Mirror of the VorxOS row for lists, filters and RLS. Deleted at `email.log_retention_days`. |
+| `inbound_document` | id, firm_id, sp_id (nullable), email_message_id, vorxos_document_id, kind (`STATEMENT`, `ISSUED_INVOICE`, `SUPPLIER_BILL`, `OTHER`), status (`PROCESSING`, `AWAITING_SCAN`, `UNASSIGNED`, `IMPORTED`, `DISMISSED`, `FAILED`), read_summary jsonb (account, bank, period / party, number, total), unassigned_reason, target_type, target_id, r2_key, sha256 | Firm-owned. `sp_id` is null while unassigned, so this table is an explicit exception in the "every SP-owned table has `sp_id NOT NULL`" catalog test; RLS hides rows with `sp_id IS NULL` from `sp_user` sessions. |
+| `email_sender` | id, firm_id, kind (`EMAIL`, `DOMAIN`, `BLOCK`), value, sp_id (nullable), vorxos_sender_id, created_by, created_at | The app is the source of truth; VorxOS gets a copy. |
+- Statements, invoices and bills get `source_channel` (`UPLOAD`, `EMAIL`, `MANUAL`) and `inbound_document_id` for the history line.
+
+## 12.5 Operations (contracts registry)
+`emailIntake.getAddress`, `emailIntake.replaceAddress` (OWNER), `emailIntake.setAutoScan` (OWNER), `emailIntake.pause|resume` (OWNER), `emailSenders.list|add|remove`, `emailMessages.list` (list definition, filters), `emailMessages.approveOnce|approveAndAdd|decline|declineAndBlock|importNow`, `inboundDocuments.list`, `inboundDocuments.assign` (SP id, `saveJib`), `inboundDocuments.dismiss`, `inboundDocuments.scan` (auto-scan off; same confirmation as 09). Each one writes to the app and calls VorxOS in the same job flow (outbox → `vorxos-sync`). The UI shows the optimistic state and reverts on failure.
+
+## 12.6 VorxOS changes required
+Specified in VorxOS `docs/roadmap/R25-partner-email-intake.md` (plan, 2026-12-07): data model, API, assignment SQL, tests and releases. The SP app can integrate after R25 release A (V-1, V-2, V-4, V-5).
+
+| # | Change | Size |
+|---|---|---|
+| V-1 | **Client groups.** `client_groups` (tenant-scoped); `client_companies.group_id`; uniqueness of `account_key` and tax id **per group**, not per tenant; R21 assignment searches only the group of the inbox or job; one group-level inbox ("no client, work it out") per group, in place of today's one per account; "No client" lists filterable by group. | M |
+| V-2 | Email intake and client endpoints usable with an **integrator API key** (today only a person signed in to the VorxOS website can use `email-inboxes` and `email-messages`; the SP app's API key is refused), documented in OpenAPI. | S |
+| V-3 | `email_senders.client_company_id` (nullable). When it is set, it is the first assignment rule, ahead of R21 §3.1 step 2. | S |
+| V-4 | Webhook events `EMAIL_HELD`, `EMAIL_IMPORTED`, `EMAIL_REJECTED`, `EMAIL_DISCARDED`, `DOCUMENT_CLIENT_CHANGED`; `DOCUMENT_*` and `JOB_*` payloads carry `client_group`, `client_company | null`, `source: { kind: 'email', email_message_id, from, received_at }`. Endpoints are not scoped by group; the payload carries it (R25-D5). | S |
+| V-5 | Set or clear a document's client company through the API (manual assignment), emitting `DOCUMENT_CLIENT_CHANGED`. | S |
+| V-6 | R21 backfill emits `DOCUMENT_CLIENT_CHANGED` for every document it re-assigns. | XS |
+| V-7 | Inbox setting `extract: ALL | STATEMENTS_ONLY`. With `STATEMENTS_ONLY`, invoices are stored and classified but not extracted (no credits) until `POST /documents/:id/extract`. | S |
+| V-8 | Retention per group: email-sourced files and documents are deleted `email_retention_days` (default 90) after receipt; held files after 30 days (exists). | S |
+| V-9 | Sender rule kind `BLOCK` (today "Block" only marks one message). | XS |
+| V-10 | Optional: a second inbound domain for this partner, so addresses read `…@in.<app-domain>` instead of `in.vorxos.com` (Q-EM-03). | S |
+
+R22 decisions stay as they are (receive-only, body never read, PDF/PNG/JPEG, ClamAV mandatory, owners notified). The app shows the R22 reasons in Bosnian through its own message keys.
+
+## 12.7 Inbound provider and cost (VorxOS side)
+- **Now:** Resend inbound (R22 adapter, built). Received mail counts against the Resend quota, so the Resend Pro plan is needed before production (R22 §13). Cost per firm is negligible: a firm with 100 SPs receives roughly 200-400 emails a month.
+- **Cheaper later:** a **Cloudflare Email Routing** adapter. A catch-all on the inbound subdomain hands the raw MIME to an Email Worker (25 MiB message limit), which writes it to R2 and calls the R22 webhook. It costs nothing beyond Workers usage and gives full control of retention. It needs VorxOS's own DMARC/DKIM check (`mailauth`), which R22-D14 dropped because Resend reports it.
+- **SES** stays outlined in R22 §5.2 (about $0.10 per 1,000 received).
+- **Zoho is not used** (12.1).
+
+## 12.8 Testing
+- Contract tests for the VorxOS webhook payloads (V-4) with recorded fixtures; `DocumentParser` fake extended with email-sourced documents.
+- Integration (Testcontainers): held → approve once / approve and add / decline / block; document with a matching account → statement for the right SP; unknown account → Unassigned → assign → account added and next statement auto-routed; a document carrying another firm's SP JIB stays Unassigned (business AC-25.6); a webhook replay imports once; RLS: an `sp_user` sees no unassigned rows and no other SP's email documents; retention purge.
+- Staging release test with real email (business AC-25.1-25.11): verified Gmail sender, unverified sender, spoofed From, EICAR, a 30 MB attachment, the same invoice forwarded twice.

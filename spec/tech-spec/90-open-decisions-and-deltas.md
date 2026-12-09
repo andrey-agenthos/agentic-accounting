@@ -36,6 +36,7 @@
 | 02 / platform admin | Config managed by a platform admin | No admin UI; config via versioned seed files (02 §2.9). Platform-admin capability in 01.4 is delivered as seed PRs and a CLI |
 | 21.1 | Typeface decided | Unchanged. Visual language is a separate, fresh design (09) |
 | 23 / 12.4 | Matching in-house | Unchanged for the MVP; additionally the engine sits behind a `MatchingEngine` port so VorxOS can host it later |
+| 11, 09 (new 25) | Documents arrive only by upload | Also by email through VorxOS R22/R21. VorxOS assigns the SP within the firm's client group; the app copies the file to R2 as the copy of record after parsing (12 §12.3), not before as in 05 §5.4 |
 | 23.6 | "ba" locale | UI key `ba` maps to BCP 47 `bs-Latn-BA`; `ba` itself is Bashkir |
 
 ## 90.3 Questions still open (build with the stated default)
