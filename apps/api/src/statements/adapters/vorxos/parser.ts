@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ProviderRejectedError, type DocumentParser, type ParserJob, type Storage } from '../../ports';
 import type { VorxosClient } from './client';
 import { toParserJob } from './contract';
-import { VorxosHttpError } from './client';
+import { VorxosHttpError, isLocalUrl } from './client';
 
 const SIGNED_URL_TTL_S = 3600;
 
@@ -18,7 +18,7 @@ export class VorxosParser implements DocumentParser {
 
   async createJob(input: { fileName: string; bytes: Uint8Array; idempotencyKey: string; storageKey?: string }): Promise<{ jobId: string }> {
     try {
-      const source = input.storageKey
+      const source = input.storageKey && !(isLocalUrl(this.publicBaseUrl) && this.isRelative(await this.storage.signGet(input.storageKey, SIGNED_URL_TTL_S)))
         ? { source_url: this.absolute(await this.storage.signGet(input.storageKey, SIGNED_URL_TTL_S)) }
         : { file_base64: Buffer.from(input.bytes).toString('base64') };
       const { id } = await this.client.createJob({ document_type: 'BANK_STATEMENT', file_name: input.fileName, webhook_url: this.client.webhookUrl, language: 'bs', ...source }, input.idempotencyKey);
@@ -38,6 +38,9 @@ export class VorxosParser implements DocumentParser {
       throw e;
     }
   }
+
+  /** Local storage hands out a path on our own API; VorxOS cannot fetch it from a dev machine, so the bytes are sent inline instead. */
+  private isRelative(url: string): boolean { return !/^https?:\/\//.test(url); }
 
   private absolute(url: string): string {
     return /^https?:\/\//.test(url) ? url : `${this.publicBaseUrl.replace(/\/$/, '')}${url}`;

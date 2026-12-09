@@ -18,6 +18,14 @@ export type VorxosClientConfig = {
 };
 
 export const VORXOS_CLIENT = Symbol('VORXOS_CLIENT');
+
+/** True for localhost, loopback and `.local`/`.localhost` hosts: nothing outside this machine can reach them. */
+export function isLocalUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname;
+    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost') || h.endsWith('.local');
+  } catch { return false; }
+}
 const WEBHOOK_TOLERANCE_S = 300;
 const RETRY_AFTER_CAP_MS = 30_000;
 const CACHE_TTL_MS = 60 * 60_000;
@@ -34,7 +42,8 @@ export class VorxosClient {
     this.sleep = cfg.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
-  get webhookUrl(): string { return this.cfg.webhookUrl; }
+  /** Undefined when our API is only reachable locally (VorxOS cannot call it): results are then polled, never pushed. */
+  get webhookUrl(): string | undefined { return isLocalUrl(this.cfg.webhookUrl) ? undefined : this.cfg.webhookUrl; }
 
   async createJob(req: VorxosCreateRequest, idempotencyKey: string): Promise<{ id: string }> {
     const res = await this.call('POST', '/v1/jobs', req, { 'Idempotency-Key': idempotencyKey });
