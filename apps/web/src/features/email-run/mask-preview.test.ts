@@ -19,5 +19,6 @@ describe('masked bulk preview', () => {
 
   it('hides the SP name in the slip file name', () => {
     expect(maskFileName('Uplatnice_AutoServis_Macak_2026-11.pdf')).toBe('Uplatnice_***_2026-11.pdf');
+    expect(maskFileName('Obrazac_1002_2026-11.xml')).toBe('Obrazac_1002_2026-11.xml');
   });
 });

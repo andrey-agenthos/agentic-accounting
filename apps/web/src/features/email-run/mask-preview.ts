@@ -24,8 +24,9 @@ export function maskBlocks(blocks: readonly EmailBodyBlock[]): EmailBodyBlock[] 
   });
 }
 
-/** `Uplatnice_AutoServis_Macak_2026-11.pdf` → `Uplatnice_***_2026-11.pdf`. */
-export const maskFileName = (name: string): string => name.replace(/^([^_]+_).+(_\d{4}-\d{2}\.[a-z]+)$/i, '$1***$2');
+/** `Uplatnice_AutoServis_Macak_2026-11.pdf` → `Uplatnice_***_2026-11.pdf`; a form number (`Obrazac_1002_…`) stays. */
+export const maskFileName = (name: string): string =>
+  name.replace(/^([^_]+_)(.+)(_\d{4}-\d{2}\.[a-z]+)$/i, (m, a: string, mid: string, b: string) => (/^\d+$/.test(mid) ? m : `${a}***${b}`));
 
 export function maskPreview(p: EmailPreview): { subject: string; blocks: EmailBodyBlock[]; attachments: { name: string; size: number; contentType: string }[] } {
   return {

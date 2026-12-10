@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql, type Tx } from '@sp/db';
 import { TaxesService } from '../taxes/service/taxes.service';
 import { FormsService } from '../taxes/service/forms.service';
-import { DEFAULT_OBLIGATION_SETTINGS, type ObligationAttachments, type ObligationAttachment, type ObligationSettings, type ObligationSettingsProvider, type TaxCalculator, type TaxFigures } from './ports';
+import { DEFAULT_OBLIGATION_SETTINGS, OBLIGATION_SETTINGS, type ObligationAttachments, type ObligationAttachment, type ObligationSettings, type ObligationSettingsProvider, type TaxCalculator, type TaxFigures } from './ports';
 
 /**
  * Real tax figures for the monthly run (business 15): syncs the SP's year in the taxes slice, then reads the month's
@@ -33,20 +33,30 @@ export class FirmObligationSettings implements ObligationSettingsProvider {
   }
 }
 
-/** `Uplatnice_{SP}_{YYYY-MM}.pdf` (business 8.3): the SP name without diacritics or spaces, so every mail client shows it. */
-export const slipsFileName = (spName: string, month: string): string =>
-  `Uplatnice_${spName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, (c) => (c === 'đ' ? 'dj' : 'Dj')).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')}_${month}.pdf`;
+/** A file name every mail client shows: no diacritics, no spaces. */
+const fileSafe = (s: string): string =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, (c) => (c === 'đ' ? 'dj' : 'Dj')).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-/** The month's payment slips from the taxes slice, as the obligations email attachment. */
+/** `Uplatnice_{SP}_{YYYY-MM}.pdf` (business 8.3). */
+export const slipsFileName = (spName: string, month: string): string => `Uplatnice_${fileSafe(spName)}_${month}.pdf`;
+/** `Obrazac_1002_{YYYY-MM}.pdf` / `.xml` (business 8.3). */
+export const formFileName = (form: string, month: string, format: 'PDF' | 'XML'): string => `Obrazac_${form}_${month}.${format === 'XML' ? 'xml' : 'pdf'}`;
+
+/** The month's slips and forms from the taxes slice, as the obligations email attachments (business 8.3). */
 @Injectable()
 export class TaxSlipAttachments implements ObligationAttachments {
-  constructor(@Inject(FormsService) private readonly forms: FormsService) {}
+  constructor(
+    @Inject(FormsService) private readonly forms: FormsService,
+    @Inject(OBLIGATION_SETTINGS) private readonly settings: ObligationSettingsProvider,
+  ) {}
 
   async forEmail(tx: Tx, i: { firmId: string; spId: string; spName: string; month: string }): Promise<{ files: ObligationAttachment[]; missing: string[] }> {
     const [y, m] = i.month.split('-').map(Number) as [number, number];
-    const r = await this.forms.slipsForMonth({ tx, firmId: i.firmId, actor: { type: 'system', id: null }, requestId: 'obligations-email' }, i.spId, y, m);
-    if (!r) return { files: [], missing: [] };
-    if ('missing' in r) return { files: [], missing: r.missing };
-    return { files: [{ filename: slipsFileName(i.spName, i.month), contentType: 'application/pdf', content: r.bytes }], missing: [] };
+    const { attachXml } = await this.settings.forFirm(tx, i.firmId);
+    const r = await this.forms.emailFilesForMonth({ tx, firmId: i.firmId, actor: { type: 'system', id: null }, requestId: 'obligations-email' }, i.spId, y, m, { xml: attachXml });
+    const files: ObligationAttachment[] = [];
+    if (r.slips) files.push({ filename: slipsFileName(i.spName, i.month), contentType: 'application/pdf', content: r.slips });
+    for (const f of r.forms) files.push({ filename: formFileName(f.form, i.month, f.format), contentType: f.format === 'XML' ? 'application/xml' : 'application/pdf', content: f.bytes });
+    return { files, missing: r.missing };
   }
 }

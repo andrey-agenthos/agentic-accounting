@@ -33,12 +33,14 @@ export type ObligationSettings = {
   allowOpenMonth: boolean;
   includeArrears: boolean;
   includeSummary: boolean;
+  /** `email.attach_xml` (business 8.3, Q-FO-01): the 1002 XML goes with the forms in the SP email. */
+  attachXml: boolean;
 };
 export interface ObligationSettingsProvider {
   forFirm(tx: Tx, firmId: string): Promise<ObligationSettings>;
 }
 export const DEFAULT_OBLIGATION_SETTINGS: ObligationSettings = {
-  feeDueDay: 20, taxDueDay: 10, contributionsDueDay: 20, allowOpenMonth: false, includeArrears: true, includeSummary: true,
+  feeDueDay: 20, taxDueDay: 10, contributionsDueDay: 20, allowOpenMonth: false, includeArrears: true, includeSummary: true, attachXml: true,
 };
 
 /**

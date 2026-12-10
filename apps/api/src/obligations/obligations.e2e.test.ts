@@ -301,7 +301,7 @@ describe('the email run', () => {
     h.mail.send = original;
   });
 
-  it('attaches the month\'s payment slips once the SP data is complete (business 8.3)', async () => {
+  it('attaches the month\'s slips and forms once the SP data is complete (business 8.3)', async () => {
     const fresh = (globalThis as { __fresh?: string }).__fresh!;
     await h.t.db.runCrossFirm('test fixture', async (tx) => {
       await tx.update(schema.sp).set({ jib: '4400000000004', jmbg: '0101990710008', address: 'Ulica 1', city: 'Banja Luka', municipality: '014 Banja Luka' }).where(eq(schema.sp.id, fresh));
@@ -310,14 +310,20 @@ describe('the email run', () => {
     });
     const p = await owner.call('POST', `/sp/${fresh}/email-run/preview`, { month: M });
     expect(p.body.attachments_missing).toEqual([]);
-    expect(p.body.attachments).toHaveLength(1);
-    expect(p.body.attachments[0]).toMatchObject({ filename: `Uplatnice_SP_A4_${M}.pdf`, content_type: 'application/pdf' });
-    expect(Buffer.from(p.body.attachments[0].data_base64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+    // Slips, the 1002 (contributions) as PDF and XML, the 1007 (income tax) as PDF.
+    const names = [`Uplatnice_SP_A4_${M}.pdf`, `Obrazac_1002_${M}.pdf`, `Obrazac_1002_${M}.xml`, `Obrazac_1007_${M}.pdf`];
+    expect(p.body.attachments.map((a: { filename: string }) => a.filename)).toEqual(names);
+    for (const a of p.body.attachments as { content_type: string; data_base64: string }[]) {
+      const head = Buffer.from(a.data_base64, 'base64').subarray(0, 5).toString();
+      expect(head).toBe(a.content_type === 'application/xml' ? '<?xml' : '%PDF-');
+    }
+    // A preview is not a filed form: nothing is recorded as generated.
+    expect(await h.t.db.runCrossFirm('test fixture', (tx) => tx.select().from(schema.generatedDocument).where(eq(schema.generatedDocument.spId, fresh)))).toHaveLength(0);
     // The email itself carries the same file.
     h.mail.outbox.length = 0;
     expect((await start({ sp_ids: [fresh], resend: true })).body.queued).toBe(1);
     await jobs.idle();
-    expect(h.mail.outbox[0]!.attachments?.map((a) => a.filename)).toEqual([`Uplatnice_SP_A4_${M}.pdf`]);
+    expect(h.mail.outbox[0]!.attachments?.map((a) => a.filename)).toEqual(names);
   });
 });
 

@@ -105,33 +105,49 @@ export class FormsService {
   }
 
   /**
-   * Every slip of a month in one PDF, for the obligations email (business 8.3, `Uplatnice_{SP}_{YYYY-MM}.pdf`):
-   * contributions and income tax of that month that are still open. `missing` lists the SP data the slips need, so the
-   * caller can say why there is no attachment instead of sending an incomplete slip; `undefined` when nothing is owed.
+   * The tax files of a month for the obligations email (business 8.3), for the contributions and income tax of that
+   * month that are still open: every slip in one PDF, and per obligation its form (1002 for contributions, 1007 for
+   * income tax) as a PDF, plus the XML when `xml` is set. The forms are for the SP's information: nothing is recorded as
+   * a generated document, so an amended return (10.4) still keys off what the firm itself downloaded and filed.
+   * `missing` lists the SP data a file needs: the forms go without the slips when only the treasury account is missing.
    */
-  async slipsForMonth(ctx: TaxContext, spId: string, year: number, month: number): Promise<{ bytes: Buffer; count: number } | { missing: string[] } | undefined> {
+  async emailFilesForMonth(ctx: TaxContext, spId: string, year: number, month: number, opts: { xml: boolean }): Promise<{ slips?: Buffer; forms: { form: '1002' | '1007'; format: 'PDF' | 'XML'; bytes: Buffer }[]; missing: string[] }> {
     const sp = await this.repo.sp(ctx.tx, spId);
-    if (!sp) return undefined;
+    if (!sp) return { forms: [], missing: [] };
     const open: TaxDetail[] = [];
     for (const kind of ['CONTRIBUTIONS', 'INCOME_TAX'] as const) {
       const found = await this.taxes.findForPeriod(ctx, spId, kind, year, month);
       if (found && Number(found.remaining) > 0) open.push(await this.taxes.get(ctx, spId, found.id));
     }
-    if (open.length === 0) return undefined;
+    if (open.length === 0) return { forms: [], missing: [] };
     const missing = missingFormFields(sp);
-    const account = await this.repo.treasuryAccount(ctx.tx, spId);
-    if ((account ?? '').replace(/\D/g, '').length !== 16) missing.push('treasury_account');
-    if (missing.length > 0) return { missing };
-    const cfg = this.cfg(monthStart(year, month));
+    if (missing.length > 0) return { forms: [], missing: [...missing, ...(await this.treasuryMissing(ctx.tx, spId))] };
+
+    const forms: { form: '1002' | '1007'; format: 'PDF' | 'XML'; bytes: Buffer }[] = [];
+    const today = this.taxes.clockNow().today;
+    for (const ob of open) {
+      const form = FORM_OF_KIND[ob.kind] as '1002' | '1007';
+      const built = form === '1002' ? this.forms.build1002(this.data1002(sp, ob, 'O', today)) : this.forms.build1007(this.data1007(sp, ob, 'O'));
+      forms.push({ form, format: 'PDF', bytes: await this.forms.renderPdf(built.model) });
+      if (opts.xml && form === '1002') forms.push({ form, format: 'XML', bytes: Buffer.from(built.xml, 'utf8') });
+    }
+
+    const noAccount = await this.treasuryMissing(ctx.tx, spId);
+    if (noAccount.length > 0) return { forms, missing: noAccount };
+    const account = (await this.repo.treasuryAccount(ctx.tx, spId))!;
     let slips: Slip[];
     try {
-      slips = open.flatMap((ob) => this.buildSlips(sp, ob, account!, cfg));
+      slips = open.flatMap((ob) => this.buildSlips(sp, ob, account, this.cfg(monthStart(year, month))));
     } catch (e) {
-      if (e instanceof SlipAccountMissingError) return { missing: ['treasury_account'] };
+      if (e instanceof SlipAccountMissingError) return { forms, missing: ['treasury_account'] };
       throw e;
     }
-    if (slips.length === 0) return undefined;
-    return { bytes: await this.forms.renderSlips(slips), count: slips.length };
+    return { ...(slips.length > 0 ? { slips: await this.forms.renderSlips(slips) } : {}), forms, missing: [] };
+  }
+
+  private async treasuryMissing(tx: Tx, spId: string): Promise<string[]> {
+    const account = await this.repo.treasuryAccount(tx, spId);
+    return (account ?? '').replace(/\D/g, '').length === 16 ? [] : ['treasury_account'];
   }
 
   /** Business 02.6.2: one slip per revenue code for contributions (PRIMARY and other activity differ), one for income tax. */
