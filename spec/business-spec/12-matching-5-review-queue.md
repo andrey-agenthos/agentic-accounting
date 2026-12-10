@@ -21,7 +21,7 @@
 | `RATE_MISSING` | "Nema kursa USD za 03.11.2026" | "Koristi kurs od 02.11." | enter a rate manually |
 
 - "Zapamti za slične" is ticked by default on every answer that can produce a rule.
-- After answering, the item disappears with an "Poništi" (undo) toast for 10 s, and the next item gets focus.
+- After answering, the item disappears with a "Odluka je sačuvana · Poništi" toast for `review.undo_toast_seconds` (seed 7 s; the toast button reverses the decision with everything it created), and the next item gets focus.
 - **Keyboard flow:** `Enter` accepts, `1-9` picks an option, `J/K` move, `U` undoes. This is required for the 1-minute target.
 - **Bulk:** "Prihvati sve predložene (N)" accepts every HIGH item of the current filter in one action (with a confirmation that lists counts by type). Selecting several similar items (same vendor key) and answering once applies to all.
 - **Grouping:** items with the same counterparty key and the same suggestion are collapsed ("M:TEL · 3 stavke").

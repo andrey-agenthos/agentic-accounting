@@ -40,7 +40,7 @@ export function Toaster() {
   return (
     <Sonner
       position="bottom-right"
-      toastOptions={{ classNames: { toast: '!rounded-md !border !border-line !bg-surface !text-fg !shadow-pop !text-[13px]' } }}
+      toastOptions={{ classNames: { toast: '!rounded-md !border !border-line !bg-surface !text-fg !shadow-pop !text-[13px]', actionButton: '!rounded-sm !bg-accent !text-accent-fg !text-[12px] !font-medium' } }}
     />
   );
 }

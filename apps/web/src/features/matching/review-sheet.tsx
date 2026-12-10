@@ -12,6 +12,7 @@ import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from './cred
 import { REVIEW_TYPE_STATUS } from './definition';
 import { useCan } from '../statements/use-role';
 import { errorText } from '@/shared/error-text';
+import { UNDO_TOAST_MS } from '@/shared/config';
 
 const IN_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'] as const;
 const OUT_CLASSES = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'] as const;
@@ -100,6 +101,16 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, spName, notice,
   const notes = useRefundableCreditNotes(spId, !!id && reviewer && pickClass === 'REFUND_OUT');
   const reset = () => { setPickClass(undefined); setPickCustomer(undefined); setPickInvoice(undefined); setPickNote(undefined); setPartAmount(''); setWriteOff(false); };
   const fail = (e: unknown) => toast.error(errorText(t, e));
+  /** Rolls a decision back from its toast, after the sheet has moved on: the row carries the line id and its new version. */
+  const undoDecision = async (row: TransactionDetail) => {
+    try {
+      const back = await decideTransaction(spId, row.id, { expected_version: row.version, action: 'UNDO' });
+      qc.setQueryData(['sp', spId, 'line', row.id], back);
+      void qc.invalidateQueries({ queryKey: ['sp', spId] });
+      void qc.invalidateQueries({ queryKey: ['firm'] });
+      toast.success(t('review.undone'));
+    } catch (e) { fail(e); }
+  };
   const decide = useMutation({
     mutationFn: (d: Parameters<typeof decideTransaction>[2]) => decideTransaction(spId, id!, d),
     onSuccess: (row: TransactionDetail, d) => {
@@ -108,7 +119,7 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, spName, notice,
       void qc.invalidateQueries({ queryKey: ['firm'] });
       reset();
       if (d.action === 'UNDO') { toast.success(t('review.undone')); qc.setQueryData(['sp', spId, 'line', id], row); return; }
-      toast.success(t('review.undo_toast'));
+      toast.success(t('review.undo_toast'), { duration: UNDO_TOAST_MS, action: { label: t('review.undo'), onClick: () => void undoDecision(row) } });
       if (onNext) onNext(); else onClose();
     },
     onError: fail,
