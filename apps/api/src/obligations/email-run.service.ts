@@ -14,7 +14,7 @@ import { previousMonth } from './months';
 import { ObligationsService } from './obligations.service';
 import { OverviewRepository, type OverviewRaw } from './overview.repository';
 import { OverviewService } from './overview.service';
-import { JOBS, OBLIGATION_SETTINGS, type Jobs, type ObligationSettingsProvider } from './ports';
+import { JOBS, OBLIGATION_ATTACHMENTS, OBLIGATION_SETTINGS, type Jobs, type ObligationAttachment, type ObligationAttachments, type ObligationSettingsProvider } from './ports';
 
 export const EMAIL_JOB = 'obligation-email';
 /** Retry with backoff, 60 s … 12 h, at most 8 attempts (business 8.2). */
@@ -23,6 +23,13 @@ const MAX_ATTEMPTS = 8;
 const LEASE_MINUTES = 5;
 type Payload = { firmId: string; emailId: string };
 type Raw = Record<string, unknown>;
+
+/** Subject, text and the bytes of every attachment (business 8.3 keeps the attachments' hashes with the sent email). */
+const contentHash = (text: string, files: readonly ObligationAttachment[]): string => {
+  const h = createHash('sha256').update(text);
+  for (const f of files) h.update(f.filename).update(f.content);
+  return h.digest('hex');
+};
 
 /** The monthly obligations email run (business 8.2–8.4): readiness, preview, a durable queue, retries, results. */
 @Injectable()
@@ -39,6 +46,7 @@ export class EmailRunService {
     @Inject(EMAIL) private readonly mail: EmailTransport,
     @Inject(ENV) private readonly env: Env,
     @Inject(JOBS) private readonly jobs: Jobs,
+    @Inject(OBLIGATION_ATTACHMENTS) private readonly attachments: ObligationAttachments,
   ) {}
 
   readiness(ctx: ScopedContext, input: OverviewListInput): Promise<ListOutput<OverviewRow>> {
@@ -68,8 +76,11 @@ export class EmailRunService {
     const c = await this.content(ctx.tx, ctx.firmId, row, month, row.changed_after_send);
     const lines = (await ctx.tx.execute(sql`SELECT kind, period, (amount - paid_amount)::text AS amount, due_date::text AS due_date, (period < ${month}) AS arrears
       FROM obligation WHERE sp_id = ${spId} AND status IN ('OPEN','PAID_PARTLY') AND period <= ${month} ORDER BY (period < ${month}), period, kind`)).rows as Raw[];
+    const files = await this.attachments.forEmail(ctx.tx, { firmId: ctx.firmId, spId, spName: row.name, month });
     return {
-      to: [row.contact_email, row.second_email].filter((x): x is string => !!x), subject: c.subject, text: c.text,
+      to: [row.contact_email, row.second_email].filter((x): x is string => !!x), subject: c.subject, text: c.text, blocks: c.blocks,
+      attachments: files.files.map((f) => ({ filename: f.filename, content_type: f.contentType, size: f.content.length, data_base64: f.content.toString('base64') })),
+      attachments_missing: files.missing,
       lines: lines.map((l) => ({ kind: l['kind'] as never, period: String(l['period']), amount: String(l['amount']), due_date: String(l['due_date']), arrears: Boolean(l['arrears']) })),
       month_amount: c.monthAmount, total: c.total,
     };
@@ -156,7 +167,8 @@ export class EmailRunService {
       const [row] = await this.overviewRepo.rows(tx, { month, allowOpenMonth: true, spIds: [String(e['sp_id'])] });
       if (!row) return null;
       const content = await this.content(tx, firmId, row, month, Number(e['correction']) > 0);
-      return { spId: String(e['sp_id']), spName: row.name, month, attempts: Number(e['attempts']), recipients: (e['recipients'] as string[]) ?? [], content };
+      const files = (await this.attachments.forEmail(tx, { firmId, spId: String(e['sp_id']), spName: row.name, month })).files;
+      return { spId: String(e['sp_id']), spName: row.name, month, attempts: Number(e['attempts']), recipients: (e['recipients'] as string[]) ?? [], content, files };
     });
     if (!claimed) return;
     try {
@@ -164,11 +176,11 @@ export class EmailRunService {
       let providerId: string | null = null;
       // The key is per queued email and address: a retry after a failure on a later address does not mail the earlier ones twice.
       for (const to of claimed.recipients) {
-        const r = await deliverMail(this.mail, { to, subject: claimed.content.subject, text: claimed.content.text, html, category: 'obligations', idempotencyKey: `obligation_email:${emailId}:${to}` });
+        const r = await deliverMail(this.mail, { to, subject: claimed.content.subject, text: claimed.content.text, html, attachments: claimed.files.map((f) => ({ filename: f.filename, content: f.content, contentType: f.contentType })), category: 'obligations', idempotencyKey: `obligation_email:${emailId}:${to}` });
         providerId ??= r.id ?? null;
       }
       await this.db.runInScope(scope, (tx) => tx.execute(sql`UPDATE obligation_email SET status = 'SENT', provider_message_id = ${providerId}, bounced_at = NULL, attempts = ${claimed.attempts + 1}, sent_at = now(), last_error = NULL, next_attempt_at = NULL,
-        total = ${claimed.content.total}, month_amount = ${claimed.content.monthAmount}, content_hash = ${createHash('sha256').update(claimed.content.subject + claimed.content.text).digest('hex')},
+        total = ${claimed.content.total}, month_amount = ${claimed.content.monthAmount}, content_hash = ${contentHash(claimed.content.subject + claimed.content.text, claimed.files)},
         version = version + 1, updated_at = now() WHERE id = ${emailId}`));
     } catch (err) {
       const attempts = claimed.attempts + 1;

@@ -140,10 +140,23 @@ export const OVERVIEW_LIST_FIELDS = {
 /* ---------------- email run ---------------- */
 
 export const EmailPreviewLineSchema = z.object({ kind: z.enum(OBLIGATION_KINDS), period: MonthSchema, amount: MoneyStringSchema, due_date: DateSchema, arrears: z.boolean() });
+/** The email body exactly as sent: paragraphs of lines and tables (business 8.3: the obligations are a table). */
+export const EmailBodyBlockSchema = z.union([
+  z.object({ lines: z.array(z.string()) }),
+  z.object({ table: z.object({ head: z.array(z.string()), rows: z.array(z.array(z.string())), foot: z.array(z.string()).optional(), align: z.array(z.enum(['left', 'right'])) }) }),
+]);
+export type EmailBodyBlock = z.infer<typeof EmailBodyBlockSchema>;
+/** A file that goes with the email; `data_base64` lets the preview open it. */
+export const EmailFileSchema = z.object({ filename: z.string(), content_type: z.string(), size: z.number().int().nonnegative(), data_base64: z.string() });
+export type EmailFile = z.infer<typeof EmailFileSchema>;
 export const EmailPreviewSchema = z.object({
   to: z.array(z.string()),
   subject: z.string(),
   text: z.string(),
+  blocks: z.array(EmailBodyBlockSchema),
+  attachments: z.array(EmailFileSchema),
+  /** SP data the payment slips need and that is not filled in: the email goes without the slips until it is. */
+  attachments_missing: z.array(z.string()),
   lines: z.array(EmailPreviewLineSchema),
   month_amount: MoneyStringSchema,
   total: MoneyStringSchema,

@@ -10,7 +10,7 @@ import type { ScopedContext } from '../../platform/operations';
 import { asAppError, RsConfig } from '../config/rs-config';
 import { OFFICIAL_FORMS, type Dl6Row, type Form1002Data, type Form1007Data, type OfficialFormsPort } from '../forms/ports';
 import { TaxesRepository } from '../repository/taxes.repository';
-import { TaxesService } from './taxes.service';
+import { TaxesService, type TaxContext } from './taxes.service';
 
 type SpRow = typeof schema.sp.$inferSelect;
 const digits = (v: string | null | undefined): string => (v ?? '').replace(/\D/g, '');
@@ -102,6 +102,36 @@ export class FormsService {
     const id = digits(sp.jib) || digits(sp.jmbg);
     await recordAudit(ctx.tx, ctx, { action: 'slips.downloaded', entity: 'tax_obligation', entityId: ob.id, spId, after: { slips: slips.length } });
     return { filename: `uplatnice_${id}_${ob.period_year}-${String(ob.period_month).padStart(2, '0')}.pdf`, content_type: 'application/pdf', data_base64: bytes.toString('base64'), return_type: 'O' };
+  }
+
+  /**
+   * Every slip of a month in one PDF, for the obligations email (business 8.3, `Uplatnice_{SP}_{YYYY-MM}.pdf`):
+   * contributions and income tax of that month that are still open. `missing` lists the SP data the slips need, so the
+   * caller can say why there is no attachment instead of sending an incomplete slip; `undefined` when nothing is owed.
+   */
+  async slipsForMonth(ctx: TaxContext, spId: string, year: number, month: number): Promise<{ bytes: Buffer; count: number } | { missing: string[] } | undefined> {
+    const sp = await this.repo.sp(ctx.tx, spId);
+    if (!sp) return undefined;
+    const open: TaxDetail[] = [];
+    for (const kind of ['CONTRIBUTIONS', 'INCOME_TAX'] as const) {
+      const found = await this.taxes.findForPeriod(ctx, spId, kind, year, month);
+      if (found && Number(found.remaining) > 0) open.push(await this.taxes.get(ctx, spId, found.id));
+    }
+    if (open.length === 0) return undefined;
+    const missing = missingFormFields(sp);
+    const account = await this.repo.treasuryAccount(ctx.tx, spId);
+    if ((account ?? '').replace(/\D/g, '').length !== 16) missing.push('treasury_account');
+    if (missing.length > 0) return { missing };
+    const cfg = this.cfg(monthStart(year, month));
+    let slips: Slip[];
+    try {
+      slips = open.flatMap((ob) => this.buildSlips(sp, ob, account!, cfg));
+    } catch (e) {
+      if (e instanceof SlipAccountMissingError) return { missing: ['treasury_account'] };
+      throw e;
+    }
+    if (slips.length === 0) return undefined;
+    return { bytes: await this.forms.renderSlips(slips), count: slips.length };
   }
 
   /** Business 02.6.2: one slip per revenue code for contributions (PRIMARY and other activity differ), one for income tax. */

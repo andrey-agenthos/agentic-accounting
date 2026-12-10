@@ -14,6 +14,16 @@ export interface TaxCalculator {
   calculate(tx: Tx, input: { spId: string; month: string }): Promise<TaxFigures>;
 }
 
+/**
+ * Files that go with the obligations email (business 8.3): today the month's payment slips, built by the taxes slice.
+ * `missing` names the SP data that keeps a file from being made (shown in the preview, the email goes without it).
+ */
+export const OBLIGATION_ATTACHMENTS = Symbol('OBLIGATION_ATTACHMENTS');
+export type ObligationAttachment = { filename: string; contentType: string; content: Buffer };
+export interface ObligationAttachments {
+  forEmail(tx: Tx, input: { firmId: string; spId: string; spName: string; month: string }): Promise<{ files: ObligationAttachment[]; missing: string[] }>;
+}
+
 /** Firm settings of business 8 (`fee.due_day`, `email.allow_open_month`, `email.include_arrears`); the settings slice supplies them later. */
 export const OBLIGATION_SETTINGS = Symbol('OBLIGATION_SETTINGS');
 export type ObligationSettings = {

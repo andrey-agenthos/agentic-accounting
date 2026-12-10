@@ -8,8 +8,8 @@ import { ObligationsRepository } from './obligations.repository';
 import { ObligationsService } from './obligations.service';
 import { OverviewRepository } from './overview.repository';
 import { OverviewService } from './overview.service';
-import { FirmObligationSettings, TaxesTaxCalculator } from './adapters';
-import { JOBS, OBLIGATION_SETTINGS, TAX_CALCULATOR, type Jobs } from './ports';
+import { FirmObligationSettings, TaxesTaxCalculator, TaxSlipAttachments } from './adapters';
+import { JOBS, OBLIGATION_ATTACHMENTS, OBLIGATION_SETTINGS, TAX_CALCULATOR, type Jobs } from './ports';
 import { TaxesModule } from '../taxes/taxes.module';
 
 const TZ = 'Europe/Sarajevo';
@@ -25,6 +25,7 @@ const TZ = 'Europe/Sarajevo';
     ObligationsRepository, ObligationsService, OverviewRepository, OverviewService, EmailRunService, DashboardService, ObligationsOperations,
     { provide: TAX_CALCULATOR, useClass: TaxesTaxCalculator },
     { provide: OBLIGATION_SETTINGS, useClass: FirmObligationSettings },
+    { provide: OBLIGATION_ATTACHMENTS, useClass: TaxSlipAttachments },
   ],
   exports: [ObligationsService, EmailRunService, TAX_CALCULATOR, OBLIGATION_SETTINGS],
 })

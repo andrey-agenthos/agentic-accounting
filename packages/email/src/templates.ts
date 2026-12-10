@@ -1,7 +1,7 @@
 import { formatDate, formatMoney, formatMonth, formatPercent } from '@sp/domain';
 import { translate, type Locale, type MessageKey } from '@sp/messages';
 import type { ObligationKind } from '@sp/contracts';
-import { blocksToText, para, userBlocks, type Block, type Composed } from './blocks';
+import { blocksToText, para, table, userBlocks, type Block, type Composed } from './blocks';
 
 const make = (subject: string, blocks: Block[]): Composed => ({ subject, blocks, text: blocksToText(blocks) });
 const tr = (locale: Locale, key: string, params?: Record<string, string | number>) => translate(locale, key as MessageKey, params);
@@ -54,15 +54,22 @@ export function obligationsEmail(i: ObligationsEmailInput, locale: Locale = 'ba'
   const own = i.lines.filter((l) => !l.arrears);
   const arrears = i.lines.filter((l) => l.arrears);
   const total = sum(i.lines.map((l) => l.amount));
-  const fmt = (l: EmailLine) =>
-    tr(locale, 'email.obligations.line', { label: tr(locale, `obligation.kind.${l.kind}`), period: l.period, amount: formatMoney(l.amount), due: formatDate(l.due) });
+  const period = (p: string) => { const [py, pm] = p.split('-').map(Number) as [number, number]; return formatMonth(py, pm, locale); };
+  const row = (l: EmailLine) => [
+    l.arrears ? tr(locale, 'email.obligations.arrears_row', { label: tr(locale, `obligation.kind.${l.kind}`) }) : tr(locale, `obligation.kind.${l.kind}`),
+    period(l.period), formatDate(l.due), formatMoney(l.amount),
+  ];
   const blocks: Block[] = [
     para(tr(locale, 'email.obligations.greeting', { name: i.ownerFirstName })),
     para(tr(locale, i.correction ? 'email.obligations.intro_correction' : 'email.obligations.intro', { month: monthLabel })),
-    para(...own.map(fmt)),
+    // This month first, then what is still unpaid from earlier months; the total row is what to pay now.
+    table({
+      head: ['col_kind', 'col_period', 'col_due', 'col_amount'].map((k) => tr(locale, `email.obligations.${k}`)),
+      rows: [...own, ...arrears].map(row),
+      foot: [tr(locale, 'email.obligations.total_label'), '', '', formatMoney(total)],
+      align: ['left', 'left', 'left', 'right'],
+    }),
   ];
-  if (arrears.length > 0) blocks.push(para(tr(locale, 'email.obligations.arrears'), ...arrears.map(fmt)));
-  blocks.push(para(tr(locale, 'email.obligations.total', { amount: formatMoney(total) })));
   if (i.summary) {
     blocks.push(para(tr(locale, 'email.obligations.summary', { income: formatMoney(i.summary.income), expenses: formatMoney(i.summary.expenses), ytd: formatMoney(i.summary.ytd), percent: formatPercent(i.summary.percent) })));
   }

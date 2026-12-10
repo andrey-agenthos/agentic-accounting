@@ -2,7 +2,7 @@ import { ApiError } from '@sp/api-client';
 import type { OverviewRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Money, Sheet, SheetContent, toast } from '@sp/ui';
+import { AttachmentList, Button, MessageBody, Money, Sheet, SheetContent, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchEmailPreview, fetchOverviewRow, startEmailRun } from '@/api';
 import { Link } from '@tanstack/react-router';
@@ -62,12 +62,28 @@ export function PreviewSheet({ id, month, onClose, onBack }: { id: string | unde
                 </dl>
               </DetailSection>
               <DetailSection>
-                <pre className="whitespace-pre-wrap break-words font-sans text-[13px] leading-relaxed text-fg">{p.text}</pre>
+                <MessageBody blocks={p.blocks} />
               </DetailSection>
+              {p.attachments.length > 0 || p.attachments_missing.length > 0 ? (
+                <DetailSection title={t('email_run.preview_attachments')}>
+                  {p.attachments_missing.length > 0 ? (
+                    <p className="mb-2.5 text-[13px] text-st-warning">{t('email_run.attachments_missing', { fields: p.attachments_missing.map((f) => t(`forms.field.${f}` as MessageKey)).join(', ') })}</p>
+                  ) : null}
+                  <AttachmentList items={p.attachments.map((a) => ({ name: a.filename, size: a.size, contentType: a.content_type, onOpen: () => openFile(a.data_base64, a.content_type) }))} />
+                </DetailSection>
+              ) : null}
             </>
           ) : null}
         </SheetContent>
       ) : null}
     </Sheet>
   );
+}
+
+/** Opens an attached file in a new tab (the browser shows a PDF inline). */
+function openFile(base64: string, contentType: string): void {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: contentType }));
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

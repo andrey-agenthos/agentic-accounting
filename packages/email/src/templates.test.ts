@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '@sp/messages';
-import { renderVerificationHtml, verificationCodeEmail, blocksToText, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
+import { renderVerificationHtml, verificationCodeEmail, blocksToText, isTable, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
 
 const lines = [
   { kind: 'CONTRIBUTIONS' as const, period: '2026-11', amount: '120.50', due: '2026-12-15', arrears: false },
@@ -17,13 +17,13 @@ describe('plain text keeps today\'s wording', () => {
 
       u nastavku su Vaše obaveze za Novembar 2026.
 
-      Doprinosi (2026-11): 120,50 KM, rok za uplatu 15.12.2026
-      Porez na dohodak (2026-11): 80,00 KM, rok za uplatu 15.12.2026
-
-      Ranije neplaćeno:
-      Doprinosi (2026-10): 120,50 KM, rok za uplatu 15.11.2026
-
-      Ukupno za uplatu: 321,00 KM
+      Obaveza                       Period         Rok za uplatu      Iznos
+      ---------------------------------------------------------------------
+      Doprinosi                     Novembar 2026  15.12.2026     120,50 KM
+      Porez na dohodak              Novembar 2026  15.12.2026      80,00 KM
+      Doprinosi (ranije neplaćeno)  Oktobar 2026   15.11.2026     120,50 KM
+      ---------------------------------------------------------------------
+      Ukupno za uplatu                                            321,00 KM
 
       Prihod u mjesecu: 5.000,00 KM, rashod: 1.200,00 KM. Ukupni prihod od početka godine: 40.000,00 KM (33% limita).
 
@@ -42,10 +42,12 @@ describe('plain text keeps today\'s wording', () => {
 
       obaveze za Novembar 2026 su se promijenile nakon prethodne poruke. Ovo su ispravljeni iznosi.
 
-      Doprinosi (2026-11): 120,50 KM, rok za uplatu 15.12.2026
-      Porez na dohodak (2026-11): 80,00 KM, rok za uplatu 15.12.2026
-
-      Ukupno za uplatu: 200,50 KM
+      Obaveza           Period         Rok za uplatu      Iznos
+      ---------------------------------------------------------
+      Doprinosi         Novembar 2026  15.12.2026     120,50 KM
+      Porez na dohodak  Novembar 2026  15.12.2026      80,00 KM
+      ---------------------------------------------------------
+      Ukupno za uplatu                                200,50 KM
 
       Biro A
       Ovo je automatska poruka."
@@ -89,10 +91,14 @@ describe('html', () => {
     expect(html).toContain('<br');
   });
 
-  it('obligations html carries every line of the text', async () => {
+  it('obligations html carries every paragraph line and every table cell', async () => {
     const e = obligationsEmail({ firm: 'Biro A', ownerFirstName: 'Marko', month: '2026-11', lines, correction: false });
     const html = (await renderHtml(e, 'ba')).replace(/<!-- -->/g, '');
-    for (const l of e.text.split('\n').filter(Boolean)) expect(html).toContain(l.replace(/&/g, '&amp;'));
+    const texts = e.blocks.flatMap((b) => (isTable(b) ? [...b.table.head, ...b.table.rows.flat(), ...(b.table.foot ?? [])] : b.lines)).filter(Boolean);
+    for (const t of texts) expect(html).toContain(t.replace(/&/g, '&amp;'));
+    // The obligations are a real table: one row per obligation plus the total row.
+    expect(html.match(/<tr/g)?.length).toBeGreaterThanOrEqual(lines.length + 2);
+    expect(html).toContain('<tfoot');
   });
 });
 

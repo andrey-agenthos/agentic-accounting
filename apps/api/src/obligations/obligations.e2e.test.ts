@@ -214,6 +214,13 @@ describe('the email run', () => {
     expect(p.body.text).toContain('Naknada biroa');
     expect(p.body.text).toContain('Doprinosi');
     expect(p.body.lines).toHaveLength(3);
+    // The obligations are a table (one row each, a total row), as in the HTML email.
+    const tbl = p.body.blocks.find((b: { table?: unknown }) => 'table' in b).table;
+    expect(tbl.rows).toHaveLength(3);
+    expect(tbl.foot.at(-1)).toBe('544,74 KM');
+    // No slips without the SP's tax data: the preview names what is missing instead of attaching an incomplete file.
+    expect(p.body.attachments).toEqual([]);
+    expect(p.body.attachments_missing.length).toBeGreaterThan(0);
     expect((await other.call('POST', `/sp/${fresh}/email-run/preview`, { month: M })).status).toBe(404);
     (globalThis as { __fresh?: string }).__fresh = fresh;
   });
@@ -229,7 +236,8 @@ describe('the email run', () => {
     expect(res.body.skipped).toBeGreaterThanOrEqual(2);
     await jobs.idle();
     expect(h.mail.outbox.map((m) => m.to).sort()).toEqual(['sp1@x.test', 'sp4@x.test']);
-    expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.text).toContain('Ukupno za uplatu: 544,74 KM');
+    expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.text).toMatch(/Ukupno za uplatu\s+544,74 KM/);
+    expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.html).toContain('<tfoot');
     const s = await status();
     expect(s).toMatchObject({ queued: 0, sent: 2, failed: 0 });
     expect(s.items.find((i: { sp_id: string }) => i.sp_id === fresh)).toMatchObject({ status: 'SENT', attempts: 1 });
@@ -291,6 +299,25 @@ describe('the email run', () => {
     expect(h.mail.outbox).toHaveLength(1);
     expect(await status()).toMatchObject({ sent: 2, failed: 0 });
     h.mail.send = original;
+  });
+
+  it('attaches the month\'s payment slips once the SP data is complete (business 8.3)', async () => {
+    const fresh = (globalThis as { __fresh?: string }).__fresh!;
+    await h.t.db.runCrossFirm('test fixture', async (tx) => {
+      await tx.update(schema.sp).set({ jib: '4400000000004', jmbg: '0101990710008', address: 'Ulica 1', city: 'Banja Luka', municipality: '014 Banja Luka' }).where(eq(schema.sp.id, fresh));
+      await tx.insert(schema.spSettings).values({ firmId: firmA, spId: fresh, treasuryAccount: '555-000-08053684-17' })
+        .onConflictDoUpdate({ target: schema.spSettings.spId, set: { treasuryAccount: '555-000-08053684-17' } });
+    });
+    const p = await owner.call('POST', `/sp/${fresh}/email-run/preview`, { month: M });
+    expect(p.body.attachments_missing).toEqual([]);
+    expect(p.body.attachments).toHaveLength(1);
+    expect(p.body.attachments[0]).toMatchObject({ filename: `Uplatnice_SP_A4_${M}.pdf`, content_type: 'application/pdf' });
+    expect(Buffer.from(p.body.attachments[0].data_base64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+    // The email itself carries the same file.
+    h.mail.outbox.length = 0;
+    expect((await start({ sp_ids: [fresh], resend: true })).body.queued).toBe(1);
+    await jobs.idle();
+    expect(h.mail.outbox[0]!.attachments?.map((a) => a.filename)).toEqual([`Uplatnice_SP_A4_${M}.pdf`]);
   });
 });
 

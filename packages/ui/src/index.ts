@@ -6,6 +6,7 @@ export * from './primitives/overlay';
 export * from './primitives/command';
 export * from './primitives/status';
 export * from './primitives/icon-chip';
+export * from './primitives/message';
 export * from './primitives/banner';
 export * from './primitives/figures';
 export * from './primitives/stat-strip';

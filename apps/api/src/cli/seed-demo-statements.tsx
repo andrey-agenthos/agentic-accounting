@@ -25,7 +25,7 @@ import type { Suggestion } from '@sp/domain';
  * entry through the same seam "add to book" uses, so the overview's income, limit bar and dashboards have data.
  * Finally, for the last month: the review queue of the first READY_COUNT SPs is worked through as an accountant would
  * (suggestions accepted, unknown inflows as income without an invoice, tax payments as expenses), their contact data is
- * filled, and the month's obligations are generated for every SP, so the overview shows READY_COUNT SPs "Spremno" for the
+ * filled (with the address, municipality code and public-revenue account the payment slips need), and the month's obligations are generated for every SP, so the overview shows READY_COUNT SPs "Spremno" for the
  * obligations email and the rest "Za pregled". Contact addresses are on example.com, never a real mailbox.
  * Idempotent: an SP and currency that already has demo statements is skipped; rules are inserted once.
  */
@@ -186,9 +186,18 @@ async function makeReady(tx: Tx, sp: Sp): Promise<number> {
   const jmbg = `${String(101 + (sp.idx % 27)).padStart(2, '0').slice(-2)}0${String(1 + (sp.idx % 12)).padStart(2, '0')}98${String(1_000_000 + sp.idx * 3_761).slice(-6)}`.slice(0, 13).padEnd(13, '0');
   await tx.execute(sql`UPDATE sp SET
       contact_email = coalesce(nullif(contact_email, ''), ${`${slug(sp.name)}@example.com`}),
-      jmbg = coalesce(jmbg, ${jmbg}), municipality = coalesce(municipality, ${CITIES[sp.idx % CITIES.length]!}),
+      jmbg = coalesce(jmbg, ${jmbg}), address = coalesce(address, ${`${STREETS[sp.idx % STREETS.length]!} ${3 + ((sp.idx * 7) % 60)}`}),
+      phone = coalesce(phone, ${`051 ${String(200_000 + sp.idx * 4_217).slice(-6).replace(/(\d{3})(\d{3})/, '$1-$2')}`}),
+      -- Slips need a 3-digit municipality code; the only code this seed knows for sure is Banja Luka's, so an SP without
+      -- one is seated there (no code is invented).
+      city = CASE WHEN municipality ~ '\d{3}' THEN city ELSE 'Banja Luka' END,
+      municipality = CASE WHEN municipality ~ '\d{3}' THEN municipality ELSE '014 Banja Luka' END,
       monthly_fee = coalesce(monthly_fee, ${(60 + (sp.idx % 5) * 10).toFixed(2)}::numeric), updated_at = now()
     WHERE id = ${sp.id}`);
+  // Public-revenue account for the slips (business 2.6.1): Nova banka, where the demo statements come from.
+  await tx.insert(schema.spSettings).values({ firmId: DEV_FIRM_ID, spId: sp.id, treasuryAccount: '555-000-08053684-17' })
+    .onConflictDoNothing();
+  await tx.execute(sql`UPDATE sp_settings SET treasury_account = '555-000-08053684-17' WHERE sp_id = ${sp.id} AND coalesce(treasury_account, '') = ''`);
   const ctx = {
     tx, firmId: DEV_FIRM_ID, role: 'ACCOUNTANT', actor: { type: 'member', id: acc.id }, spId: sp.id, user: acc,
     requestId: 'seed:demo-ready', afterCommit: () => undefined,
@@ -216,6 +225,7 @@ const ACTIVITY: Record<string, string> = {
   'Trener Fit': '93.13', 'Zidar Milan': '43.99', 'Slikar Boško': '90.03', 'Vrtlarstvo Zelenić': '81.30', 'Taxi Ćevap': '49.32',
   'Edukator Mina': '85.59', 'Stakloresac Branko': '43.34',
 };
+const STREETS = ['Kralja Petra I Karađorđevića', 'Bulevar cara Dušana', 'Jovana Dučića', 'Vidovdanska', 'Gundulićeva', 'Svetog Save'];
 const CITIES = ['Banja Luka', 'Bijeljina', 'Prijedor', 'Doboj', 'Trebinje', 'Gradiška', 'Laktaši', 'Istočno Sarajevo'];
 
 /** Only empty fields are filled, so anything typed in the app is kept. */

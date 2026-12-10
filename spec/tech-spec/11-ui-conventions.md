@@ -88,6 +88,7 @@ Opened from the gear. A centered dialog titled "Postavke tabele" with the descri
 - A **right drawer**, 460 px (`md` width; `sm` 360, `lg` 600), opened by `?item=<id>`; **bottom sheet** on phones. Header: title (record number or name) + description line + optional icon actions + ×. Body scrolls, sections separated by lines (`DetailSection`, `DetailRow`). Optional fixed footer with the primary actions (`flex-1` buttons).
 - Content order: **hero** (the key amount at 26–28 px with the status badge), key facts, then sections (lines, payments, contact...). Mono for figures.
 - The sheet reads its record through Query; closing removes `?item`.
+- **An email shown in a sheet** (preview before sending) uses `MessageBody` from `@sp/ui`: the same blocks the HTML email is built from, paragraphs and tables (labels left, figures right with tabular digits, a bold total row). Never a `<pre>` of the plain-text part. Its files follow in a section with `AttachmentList`: a document-type icon chip (PDF red, image blue, spreadsheet green, XML/JSON purple, archive amber, other grey), the file name, type and size; a click opens the file.
 
 ## 11.9 Dialogs and forms
 - Dialog (`DialogContent`): centered, `md` width 512 (`lg` 672), title + optional description, scrolling body, footer with actions right-aligned (**Cancel secondary, primary action last**); on phones it becomes a near-full-screen bottom sheet. Opened by `?new` / `?edit`.
