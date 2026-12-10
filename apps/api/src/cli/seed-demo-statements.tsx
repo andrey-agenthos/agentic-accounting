@@ -9,6 +9,9 @@ import { DATABASE } from '../platform/tokens';
 import { MATCHING_ENGINE, STORAGE, type MatchingEngine, type ParsedLine, type ParsedStatement, type Storage } from '../statements/ports';
 import { StatementProcessor } from '../statements/processing/statement-processor';
 import { IncomeBookService } from '../income-book/service/income-book.service';
+import { ReviewService } from '../matching/review.service';
+import { ObligationsService } from '../obligations/obligations.service';
+import type { Suggestion } from '@sp/domain';
 
 /**
  * Demo bank statements for the dev firm (owner@demo.ba): for every SP, one statement per month for the last three full
@@ -20,6 +23,10 @@ import { IncomeBookService } from '../income-book/service/income-book.service';
  * so they match by themselves; tax payments, unknown payers and name-only payments stay in review for the demo.
  * Before that, each SP gets a filled profile (JIB, activity, city) and every recorded invoice payment gets its income book
  * entry through the same seam "add to book" uses, so the overview's income, limit bar and dashboards have data.
+ * Finally, for the last month: the review queue of the first READY_COUNT SPs is worked through as an accountant would
+ * (suggestions accepted, unknown inflows as income without an invoice, tax payments as expenses), their contact data is
+ * filled, and the month's obligations are generated for every SP, so the overview shows READY_COUNT SPs "Spremno" for the
+ * obligations email and the rest "Za pregled". Contact addresses are on example.com, never a real mailbox.
  * Idempotent: an SP and currency that already has demo statements is skipped; rules are inserted once.
  */
 process.env.PARSER_DRIVER = 'fake';
@@ -31,6 +38,8 @@ const db = app.get<Database>(DATABASE, { strict: false });
 const storage = app.get<Storage>(STORAGE, { strict: false });
 const engine = app.get<MatchingEngine>(MATCHING_ENGINE, { strict: false });
 const incomeBook = app.get(IncomeBookService, { strict: false });
+const review = app.get(ReviewService, { strict: false });
+const obligations = app.get(ObligationsService, { strict: false });
 const processor = app.get(StatementProcessor, { strict: false }) as unknown as {
   importResult(u: { id: string; firmId: string; spId: string; providerJobId: string | null; startedAt: Date }, parsed: ParsedStatement[]): Promise<boolean>;
 };
@@ -150,11 +159,52 @@ for (const [idx, row] of sps.entries()) {
     }
   }
   const summary = await scoped((tx) => engine.match({ tx, firmId: DEV_FIRM_ID, spId: sp.id }, { spPending: true }));
-  console.log(`${sp.name}: done (income entries +${booked}, rematched ${summary.processed}, auto ${summary.auto})`);
+  const decided = idx < READY_COUNT ? await scoped((tx) => makeReady(tx, sp)) : 0;
+  console.log(`${sp.name}: done (income entries +${booked}, rematched ${summary.processed}, auto ${summary.auto}, decided ${decided})`);
 }
+
+const month = months[months.length - 1]!;
+const period = `${month.y}-${month.mm}`;
+const generated = await scoped((tx) => obligations.generate(tx, { firmId: DEV_FIRM_ID, actorId: null }, period, sps.map((s) => s.id)));
+console.log(`Obligations ${period}: ${generated.created} created, ${generated.updated} updated`);
 
 await app.close();
 console.log(`Imported ${made} demo statements.`);
+}
+
+/** How many SPs (in id order) end up ready to send; the rest keep open review items. */
+const READY_COUNT = 20;
+const slug = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'dj').replace(/Đ/g, 'Dj').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/**
+ * Works through the SP's review queue with the accountant's own decisions (business 12.5) and fills what the obligations
+ * email needs: a contact address, JMBG and municipality (data for the tax figures), and a monthly service fee.
+ */
+async function makeReady(tx: Tx, sp: Sp): Promise<number> {
+  const [acc] = (await tx.execute(sql`SELECT id, email, name FROM "user" WHERE email = 'racunovodja@demo.ba'`)).rows as { id: string; email: string; name: string }[];
+  if (!acc) throw new Error('dev accountant missing: run db:seed:dev first');
+  const jmbg = `${String(101 + (sp.idx % 27)).padStart(2, '0').slice(-2)}0${String(1 + (sp.idx % 12)).padStart(2, '0')}98${String(1_000_000 + sp.idx * 3_761).slice(-6)}`.slice(0, 13).padEnd(13, '0');
+  await tx.execute(sql`UPDATE sp SET
+      contact_email = coalesce(nullif(contact_email, ''), ${`${slug(sp.name)}@example.com`}),
+      jmbg = coalesce(jmbg, ${jmbg}), municipality = coalesce(municipality, ${CITIES[sp.idx % CITIES.length]!}),
+      monthly_fee = coalesce(monthly_fee, ${(60 + (sp.idx % 5) * 10).toFixed(2)}::numeric), updated_at = now()
+    WHERE id = ${sp.id}`);
+  const ctx = {
+    tx, firmId: DEV_FIRM_ID, role: 'ACCOUNTANT', actor: { type: 'member', id: acc.id }, spId: sp.id, user: acc,
+    requestId: 'seed:demo-ready', afterCommit: () => undefined,
+  } as unknown as Parameters<ReviewService['decide']>[0];
+  const r = await tx.execute(sql`SELECT l.id, l.version, l.resolution, l.direction, l.suggestions FROM statement_line l JOIN statement s ON s.id = l.statement_id
+    WHERE l.sp_id = ${sp.id} AND s.status <> 'DELETED' AND l.resolution IN ('REVIEW','REVIEW_NO_SUGGESTION') ORDER BY l.posted_at, l.id`);
+  let n = 0;
+  for (const l of r.rows as { id: string; version: number; resolution: string; direction: 'IN' | 'OUT'; suggestions: Suggestion[] }[]) {
+    if (l.resolution === 'REVIEW' && l.suggestions.length > 0) {
+      await review.decide(ctx, sp.id, l.id, { action: 'ACCEPT', expected_version: l.version, remember: false, suggestion_index: 0 });
+    } else {
+      await review.decide(ctx, sp.id, l.id, { action: 'CHOOSE', expected_version: l.version, remember: false, class: l.direction === 'IN' ? 'INCOME_NO_INVOICE' : 'EXPENSE' });
+    }
+    n++;
+  }
+  return n;
 }
 
 /** Plausible KD RS activity codes for the dev SP names; anything unknown gets a generic service code. */
