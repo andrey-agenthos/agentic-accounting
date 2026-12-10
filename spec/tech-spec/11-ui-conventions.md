@@ -57,7 +57,7 @@ Toolbar 1 wraps only when the window is too narrow; the tab strip then scrolls h
 - **Footer:** left: the list's count label (ICU plural, e.g. "76 faktura") plus "· N označen" when rows are selected. Right: `from–to od total` in mono, then **previous / next** icon buttons.
 - **Pagination:** cursor based, **50 rows per page**, previous/next only (no page-size picker, no infinite scroll on desktop). Changing search, sort, filter or tab returns to page 1.
 - **No footer totals.** Per-column aggregates are not shown on desktop. (`aggregate` stays in the definition for a later summary row; do not render it in the footer.)
-- **Empty and loading:** skeleton rows while loading; an empty state with an icon, a title, a hint and, when filtered, a "Očisti sve" button.
+- **Empty and loading:** skeleton rows while loading; an empty state with an icon, a title, a hint and, when filtered, a "Očisti sve" button. The header row stays; the empty (or load-error) state is centred on the visible part of the table below it, not on the full column width, so it stays in view when the columns scroll horizontally.
 
 ## 11.5 Toolbar 2: search, filters, views, settings
 - **Search:** left, 256 px (`md:w-64`), `h-8`, magnifier prefix, **clear (X) button as suffix** whenever there is text (`Button ghost icon`, labelled), 300 ms debounce, Esc clears. State is `?q=`.

@@ -399,9 +399,7 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
                   </div>
                 ))}
               </div>
-            ) : tableRows.length === 0 ? (
-              <div className="sticky left-0 flex w-[min(100%,var(--grid-w))] items-center justify-center py-16">{props.empty}</div>
-            ) : (
+            ) : tableRows.length === 0 ? null : (
               items.map((vi) => {
                 const row = tableRows[vi.index]!.original;
                 const isSelected = selected.has(row.id);
@@ -462,6 +460,12 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
 
         </div>
       </div>
+      {/* empty state: an overlay on the visible viewport (below the header), so it stays centred however wide the columns scroll */}
+      {!props.loading && tableRows.length === 0 ? (
+        <div style={{ top: HEADER_H }} className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center overflow-hidden px-4 py-16">
+          <div className="pointer-events-auto">{props.empty}</div>
+        </div>
+      ) : null}
       </div>
       <div className="flex h-10 flex-none items-center justify-between gap-3 border-t border-line-strong bg-[var(--grid-footer-bg)] px-3.5 text-[12.5px] text-fg-muted">
         {props.footer}
