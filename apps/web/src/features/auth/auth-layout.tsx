@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
 import { useT } from '@sp/messages/react';
 import appPreview from '@/assets/app-preview.png';
+import { TabulaLogo } from '@/app/logo';
 
-/** The split screen of every signed-out page: the form on the left, the marketing panel (desktop only) on the right. */
+/** The split screen of every signed-out page: the logo and the form on the left, the marketing panel (desktop only) on the right. */
 export function AuthLayout({ children }: { children: ReactNode }) {
   const t = useT();
   return (
     <main className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(420px,38%)_1fr]">
-      <section className="flex min-w-0 items-center justify-center p-6 sm:p-10">{children}</section>
+      <section className="flex min-w-0 flex-col p-6 sm:p-10">
+        <TabulaLogo className="h-8 w-auto self-start text-fg" label={t('app.name')} />
+        <div className="flex flex-1 items-center justify-center py-8">{children}</div>
+      </section>
 
       {/* Marketing panel: desktop only. The screenshot is tilted in 3D and bleeds off the bottom-right edge. */}
       <aside aria-hidden="true" className="relative hidden overflow-hidden bg-chrome text-chrome-fg lg:block">

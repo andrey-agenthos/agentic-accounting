@@ -15,7 +15,7 @@ import { useAttentionBadge } from '@/features/attention/attention-page';
 import { useCan } from '@/features/statements/use-role';
 import { SpTaskHost } from '@/features/sp-panel/sp-task-host';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
-import { TabulaMark } from './logo';
+import { TabulaLogo } from './logo';
 import { useTheme } from './theme';
 
 const LAST_SP = 'sp.lastSp';
@@ -163,7 +163,7 @@ function Brand() {
   const t = useT();
   return (
     <div className="flex items-center px-1.5">
-      <TabulaMark className="h-6 w-auto text-fg" label={t('app.name')} />
+      <TabulaLogo className="h-7 w-auto text-fg" label={t('app.name')} />
     </div>
   );
 }

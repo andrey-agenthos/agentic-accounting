@@ -10,13 +10,16 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { acceptInvitation, acceptInvitationSignedIn, previewInvitation } from '@/api';
 import { fetchMe, signIn } from '@/api/auth';
+import { TabulaLogo } from '@/app/logo';
 
 const NewAccountSchema = InvitationAcceptSchema.omit({ token: true });
 type NewAccount = z.infer<typeof NewAccountSchema>;
 
 function Card({ children }: { children: React.ReactNode }) {
+  const t = useT();
   return (
-    <main className="grid min-h-dvh place-items-center bg-bg p-4">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-bg p-4">
+      <TabulaLogo className="h-8 w-auto text-fg" label={t('app.name')} />
       <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-pop">{children}</div>
     </main>
   );

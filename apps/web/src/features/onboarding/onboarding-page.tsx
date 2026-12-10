@@ -12,6 +12,7 @@ import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { fetchEmailIntake, fetchFirmSettings, inviteMember, saveFirmSettings, setEmailAlias } from '@/api';
 import { createFirm, fetchMe, finishOnboarding, signOut } from '@/api/auth';
+import { TabulaLogo } from '@/app/logo';
 import { errorText } from '@/shared/error-text';
 
 export const STEPS = ['firm', 'email', 'team'] as const;
@@ -227,7 +228,7 @@ export function OnboardingPage({ step }: { step: number }) {
   return (
     <main className="min-h-dvh bg-bg">
       <header className="flex items-center justify-between border-b border-line bg-surface px-6 py-3">
-        <span className="text-[14px] font-semibold">{t('app.name')}</span>
+        <TabulaLogo className="h-7 w-auto text-fg" label={t('app.name')} />
         <Button variant="ghost" size="sm" onClick={() => void signOut().then(() => { qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' }); qc.setQueryData(['me'], null); })}>{t('login.sign_out')}</Button>
       </header>
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10">
