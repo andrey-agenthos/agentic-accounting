@@ -132,7 +132,7 @@ export function SheetContent({
 }) {
   const mobile = useIsMobile();
   const side = forceSide ?? (mobile ? 'bottom' : 'right');
-  const widths = { sm: 'w-[360px]', md: 'w-[460px]', lg: 'w-[600px]' };
+  const widths = { sm: 'w-[440px]', md: 'w-[560px]', lg: 'w-[720px]' };
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlayClass} />

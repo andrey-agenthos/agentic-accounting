@@ -360,7 +360,7 @@ export function Shell() {
         </button>
       </nav>
       <Sheet open={drawer} onOpenChange={setDrawer}>
-        <SheetContent forceSide="left" title={<Brand />} width="sm" className="bg-sidebar">
+        <SheetContent forceSide="left" title={<Brand />} width="sm" className="w-[360px] bg-sidebar">
           <div className="flex h-full flex-col">
             <NavBody sp={sp} onNavigate={() => setDrawer(false)} />
             <UserRow />
