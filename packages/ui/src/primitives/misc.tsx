@@ -36,11 +36,12 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cn('animate-pulse rounded-sm bg-line', className)} />;
 }
 
+/** Inverted like `Tooltip`: dark on the light theme, light on the dark theme. */
 export function Toaster() {
   return (
     <Sonner
       position="bottom-right"
-      toastOptions={{ classNames: { toast: '!rounded-md !border !border-line !bg-surface !text-fg !shadow-pop !text-[13px]', actionButton: '!rounded-sm !bg-accent !text-accent-fg !text-[12px] !font-medium' } }}
+      toastOptions={{ classNames: { toast: '!rounded-md !border !border-transparent !bg-fg !text-bg !shadow-pop !text-[13px]', actionButton: '!rounded-sm !bg-accent !text-accent-fg !text-[12px] !font-medium' } }}
     />
   );
 }
