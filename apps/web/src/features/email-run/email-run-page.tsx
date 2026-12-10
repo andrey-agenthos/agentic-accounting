@@ -1,18 +1,20 @@
 import { ApiError } from '@sp/api-client';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, ConfirmDialog, Money, ListView, toast } from '@sp/ui';
+import { AttachmentList, Button, ConfirmDialog, MessageBody, Money, ListView, Skeleton, toast } from '@sp/ui';
+import { formatMoney } from '@sp/domain';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
-import { fetchEmailRunStatus, listReadiness, retryFailedEmails, startEmailRun } from '@/api';
+import { fetchEmailPreview, fetchEmailRunStatus, listReadiness, retryFailedEmails, startEmailRun } from '@/api';
 import { previousMonth } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { MonthSelect, useMonthLabel } from '@/shared/month-select';
 import { emailRunList } from './definition';
 import { PreviewSheet } from './preview-sheet';
 import { errorText } from '@/shared/error-text';
+import { maskPreview } from './mask-preview';
 
 export type EmailRunSearch = ListSearch & { month?: string | undefined };
 
@@ -33,7 +35,18 @@ export function EmailRunPage({ search, onSearch }: { search: EmailRunSearch; onS
     queryFn: () => listReadiness(month, { first: 1, include_total: true, filter: { and: [{ readiness: { eq: 'READY' } }] }, aggregates: { total_due: 'sum' } }),
   });
   const readyCount = ready.data?.total ?? 0;
-  const readyAmount = (ready.data?.aggregates?.['total_due'] as string | undefined) ?? '0.00';
+  // Money aggregates come per currency; obligations are in KM.
+  const totalDue = ready.data?.aggregates?.['total_due'];
+  const readyAmount = (typeof totalDue === 'string' ? totalDue : totalDue?.['BAM']) ?? '0.00';
+  // One ready SP's email, masked, as the sample of what everyone receives.
+  const sampleId = ready.data?.items[0]?.id;
+  const sample = useQuery({
+    queryKey: ['firm', 'email-run', month, 'preview', sampleId],
+    queryFn: () => fetchEmailPreview(sampleId!, month),
+    enabled: confirm && !!sampleId,
+    select: maskPreview,
+    retry: false,
+  });
   const s = status.data;
 
   const onDone = (queued: number) => {
@@ -79,12 +92,28 @@ export function EmailRunPage({ search, onSearch }: { search: EmailRunSearch; onS
         open={confirm}
         onOpenChange={setConfirm}
         title={t('email_run.send_confirm_title')}
-        description={t('email_run.send_confirm_body', { count: readyCount, amount: readyAmount })}
+        description={t('email_run.send_confirm_body', { count: readyCount, amount: formatMoney(readyAmount) })}
+        width="lg"
         confirmLabel={t('email_run.send_confirm_action')}
         cancelLabel={t('common.cancel')}
         pending={sendAll.isPending}
         onConfirm={() => sendAll.mutate()}
-      />
+      >
+        <section className="mt-4 overflow-hidden rounded-lg border border-line" aria-label={t('email_run.sample_title')}>
+          <header className="border-b border-line bg-subtle px-4 py-2.5">
+            <div className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-faint">{t('email_run.sample_title')}</div>
+            {sample.data ? <div className="mt-0.5 text-[13px] font-medium text-fg">{sample.data.subject}</div> : null}
+          </header>
+          <div className="max-h-[50vh] overflow-y-auto px-4 py-3">
+            {sample.data ? (
+              <>
+                <MessageBody blocks={sample.data.blocks} />
+                {sample.data.attachments.length > 0 ? <AttachmentList className="mt-4" items={sample.data.attachments} /> : null}
+              </>
+            ) : sample.isError ? null : <Skeleton className="h-40 w-full" />}
+          </div>
+        </section>
+      </ConfirmDialog>
     </>
   );
 }

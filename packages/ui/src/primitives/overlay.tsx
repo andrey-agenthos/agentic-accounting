@@ -68,7 +68,7 @@ export function DialogContent({
 
 /** Confirm a consequential action (delete, archive). Cancel is the default focus: the safe choice. */
 export function ConfirmDialog({
-  open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, pending, destructive,
+  open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, pending, destructive, width = 'sm', children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -79,11 +79,15 @@ export function ConfirmDialog({
   onConfirm: () => void;
   pending?: boolean;
   destructive?: boolean;
+  /** Wider for a confirmation that shows what will happen (the masked sample email of a bulk send). */
+  width?: 'sm' | 'md' | 'lg';
+  /** Shown under the description: a sample of what the action produces. */
+  children?: ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        width="sm"
+        width={width}
         title={title}
         footer={
           <>
@@ -93,6 +97,7 @@ export function ConfirmDialog({
         }
       >
         <p className="text-[14px] text-fg-muted">{description}</p>
+        {children}
       </DialogContent>
     </Dialog>
   );

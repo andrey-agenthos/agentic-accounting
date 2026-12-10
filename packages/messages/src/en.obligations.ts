@@ -75,6 +75,7 @@ export const enObligations = {
   "email_run.preview_to": "To",
   "email_run.preview_subject": "Subject",
   "email_run.preview_total": "Total",
+  "email_run.sample_title": "Sample email (amounts differ per entrepreneur)",
   "email_run.preview_attachments": "Attachments",
   "email_run.attachments_missing": "Payment slips are not attached. Missing: {fields}",
   "email_run.resend": "Send again",

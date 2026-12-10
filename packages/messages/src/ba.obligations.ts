@@ -75,6 +75,7 @@ export const baObligations = {
   "email_run.preview_to": "Prima",
   "email_run.preview_subject": "Naslov",
   "email_run.preview_total": "Ukupno",
+  "email_run.sample_title": "Primjer poruke (iznosi se razlikuju po preduzetniku)",
   "email_run.preview_attachments": "Prilozi",
   "email_run.attachments_missing": "Uplatnice nisu priložene. Nedostaje: {fields}",
   "email_run.resend": "Pošalji ponovo",
