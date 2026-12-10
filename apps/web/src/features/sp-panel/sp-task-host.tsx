@@ -14,7 +14,7 @@ import { ReviewSheet } from '../matching/review-sheet';
 import { SpWizard } from '../sps/wizard';
 import { UploadDialog as StatementUploadDialog } from '../statements/upload-dialog';
 import { useCan } from '../statements/use-role';
-import { LineContext } from './line-context';
+import { LineAlternatives, LineNotice } from './line-context';
 import { SpPanel } from './sp-panel';
 import { useFirmLayer } from './use-firm-layer';
 
@@ -89,10 +89,13 @@ export function SpTaskHost() {
           onClose={L.close}
           onBack={L.back}
           onNext={task?.kind === 'lines' ? () => void open.refetch() : undefined}
-          context={(line) => (
-            <LineContext
-              spId={spId} spName={name} line={line} canAsk={can('review:decide')}
+          spName={name}
+          notice={(line) => <LineNotice line={line} />}
+          alternatives={(line) => (
+            <LineAlternatives
+              spId={spId} line={line} canAsk={can('review:decide')}
               onCreateInvoice={() => openTask('invoice.new', undefined, line.id)}
+              onUploadInvoice={() => openTask('document.upload', undefined, line.id)}
               onCreateExpense={() => openTask('expense.new', undefined, line.id)}
             />
           )}
@@ -120,7 +123,7 @@ export function SpTaskHost() {
         />
       ) : null}
       {task?.kind === 'statement.upload' ? <StatementUploadDialog spId={spId} open onClose={L.back} /> : null}
-      {task?.kind === 'document.upload' ? <DocumentUploadDialog spId={spId} open onClose={L.back} onOpenDocument={L.back} /> : null}
+      {task?.kind === 'document.upload' ? <DocumentUploadDialog spId={spId} open onClose={() => (L.line ? L.openTask(spId, 'line', L.line) : L.back())} onOpenDocument={L.back} {...(L.line ? { initialKind: 'ISSUED_INVOICE' as const } : {})} /> : null}
       {task?.kind === 'sp.edit' ? <SpWizard open id={spId} step={L.step ?? 1} onStep={(step) => L.setStep(step)} onClose={L.back} /> : null}
     </>
   );

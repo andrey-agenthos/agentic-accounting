@@ -18,3 +18,14 @@ export function Banner({ tone, children, action, className }: { tone: keyof type
     </div>
   );
 }
+
+/** A boxed notice inside a sheet or card: the standard warning panel (icon + text, never colour alone). */
+export function Callout({ tone, children, className }: { tone: keyof typeof tones; children: ReactNode; className?: string }) {
+  const Icon = tone === 'danger' ? AlertCircle : AlertTriangle;
+  return (
+    <div role="note" className={cn('flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-[13px]', tones[tone], className)}>
+      <Icon className="mt-px size-4 flex-none" strokeWidth={2.25} aria-hidden />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}

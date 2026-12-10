@@ -30,8 +30,6 @@ export const enTransactions: Record<keyof typeof baTransactions, string> = {
   "firm_tx.summary_other": "Other",
   "firm_tx.sheet_sp": "Entrepreneur",
   "firm_tx.open_statements": "Entrepreneur's statements",
-  "firm_tx.create_invoice": "Create the missing invoice",
-  "firm_tx.create_invoice_hint": "Once the invoice exists, pick it here under “Invoice payment”.",
   "firm_tx.add_expense": "Add expense",
   "firm_tx.ask_sp_one": "Ask the entrepreneur",
   "firm_tx.unask_sp": "Withdraw question",

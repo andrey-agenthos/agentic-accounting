@@ -28,8 +28,6 @@ export const baTransactions = {
   "firm_tx.summary_other": "Ostalo",
   "firm_tx.sheet_sp": "Preduzetnik",
   "firm_tx.open_statements": "Izvodi preduzetnika",
-  "firm_tx.create_invoice": "Napravi fakturu koja nedostaje",
-  "firm_tx.create_invoice_hint": "Nakon što napravite fakturu, izaberite je ovdje pod „Uplata po fakturi“.",
   "firm_tx.add_expense": "Unesi trošak",
   "firm_tx.ask_sp_one": "Pitaj preduzetnika",
   "firm_tx.unask_sp": "Povuci pitanje",

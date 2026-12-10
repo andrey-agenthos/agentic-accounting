@@ -2,9 +2,9 @@ import { ApiError } from '@sp/api-client';
 import type { Suggestion, TransactionDetail } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Checkbox, Code, Combobox, DateText, Field, Input, Money, Percent, Select, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
+import { Button, Checkbox, Code, Combobox, DateText, Disclosure, Field, InfoTip, Input, Money, Percent, Select, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, EyeOff, Undo2 } from 'lucide-react';
+import { AlertCircle, Check, EyeOff, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { decideTransaction, fetchCustomerOptions, fetchTransaction, listInvoices } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -20,32 +20,48 @@ const DONE = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
 
 const classLabel = (c: string) => `line_class.${c}` as MessageKey;
 
-export function SuggestionCard({ s, index, onAccept, disabled }: { s: Suggestion; index: number; onAccept?: (i: number) => void; disabled?: boolean }) {
+/** Evidence that lowers the confidence: shown with a warning mark instead of a check, so the reason for a score below 100% is visible. */
+const CAUTION_EVIDENCE = new Set([
+  'AMOUNT_LESS_THAN_OPEN', 'AMOUNT_MORE_THAN_OPEN', 'DIFFERENCE_PCT', 'AMOUNT_UNUSUAL', 'PAYER_SHARED',
+  'RULE_TARGET_MISSING', 'SPLIT_AMBIGUOUS', 'NO_CANDIDATE', 'RULE_SUGGEST', 'CUSTOMER_NAME_MATCH',
+]);
+
+export function SuggestionCard({ s, index, onAccept, disabled, acceptLabel }: { s: Suggestion; index: number; onAccept?: (i: number) => void; disabled?: boolean; acceptLabel?: string }) {
   const t = useT();
   return (
-    <div className="rounded-md border border-line bg-subtle p-3">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[14px] font-semibold">{t(classLabel(s.class))}</span>
-        <div className="flex items-center gap-2">
-          <span className="text-[11.5px] text-fg-faint">{t(`matching.source.${s.source}` as MessageKey)}</span>
-          <Percent value={s.score} />
+    <div className={index === 0 ? 'rounded-lg border-2 border-accent p-3.5' : 'rounded-lg border border-line bg-subtle p-3.5'}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[14px] font-semibold">{t(classLabel(s.class))}</div>
+          {s.customer_name || s.invoice_number ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
+              <span>{s.customer_name}</span>
+              {s.invoice_number ? <Code>{s.invoice_number}</Code> : null}
+            </div>
+          ) : null}
+        </div>
+        <div className="flex flex-none items-center gap-1.5 text-[12.5px] text-fg-muted">
+          <span>{t(`matching.source.${s.source}` as MessageKey)}</span>
+          <Percent value={s.score} className="text-[13px] font-medium text-fg" />
+          <InfoTip label={t('matching.source_info_label')} content={t(`matching.source_info.${s.source}` as MessageKey)} />
         </div>
       </div>
-      {s.customer_name || s.invoice_number ? (
-        <div className="mt-0.5 flex items-center justify-between text-[13px] text-fg-muted">
-          <span>{s.customer_name}</span>
-          {s.invoice_number ? <Code>{s.invoice_number}</Code> : null}
-        </div>
-      ) : null}
       {s.write_off ? <p className="mt-1 text-[12.5px] text-fg-muted">{t('review.writes_off')}</p> : null}
-      <ul className="mt-2 space-y-0.5 text-[12.5px] text-fg-muted">
-        {s.evidence.map((e, i) => (
-          <li key={i}>• {t(`matching.evidence.${e.code}` as MessageKey, e.params ?? {})}</li>
-        ))}
+      <ul className="mt-2.5 space-y-1 text-[12.5px] text-fg-muted">
+        {s.evidence.map((e, i) => {
+          const caution = CAUTION_EVIDENCE.has(e.code);
+          const Icon = caution ? AlertCircle : Check;
+          return (
+            <li key={i} className="flex items-start gap-1.5">
+              <Icon className={caution ? 'mt-0.5 size-3.5 flex-none text-st-warning' : 'mt-0.5 size-3.5 flex-none text-st-success'} aria-hidden />
+              <span>{t(`matching.evidence.${e.code}` as MessageKey, e.params ?? {})}</span>
+            </li>
+          );
+        })}
       </ul>
       {onAccept ? (
-        <Button size="sm" variant={index === 0 ? 'primary' : 'secondary'} className="mt-2.5" disabled={disabled} onClick={() => onAccept(index)}>
-          <Check />{t('review.accept_n', { n: index + 1 })}
+        <Button size="sm" variant={index === 0 ? 'primary' : 'secondary'} className="mt-3 w-full" disabled={disabled} onClick={() => onAccept(index)}>
+          <Check />{index === 0 && acceptLabel ? acceptLabel : t('review.accept_n', { n: index + 1 })}
         </Button>
       ) : null}
     </div>
@@ -53,10 +69,14 @@ export function SuggestionCard({ s, index, onAccept, disabled }: { s: Suggestion
 }
 
 /** The review item: one-click answers first, any other answer below (business 12.5.2). */
-export function ReviewSheet({ spId, id, onClose, onNext, onBack, context }: {
+export function ReviewSheet({ spId, id, onClose, onNext, onBack, spName, notice, alternatives }: {
   spId: string; id: string | undefined; onClose: () => void; onNext?: () => void; onBack?: (() => void) | undefined;
-  /** Shown above the line: whose line it is and shortcuts to fix it elsewhere (the firm-wide transactions screen). */
-  context?: (line: TransactionDetail) => ReactNode;
+  /** The entrepreneur the line belongs to (firm-wide screens): shown under the title. */
+  spName?: string | undefined;
+  /** A warning panel under the amount (an open line blocks the obligations email). */
+  notice?: (line: TransactionDetail) => ReactNode;
+  /** Shown right after the suggestions: what to do when the suggestion is not right (make or upload the document, ask the entrepreneur). */
+  alternatives?: (line: TransactionDetail) => ReactNode;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -117,25 +137,23 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, context }: {
       ...(allocations ? { allocations, write_off: writeOff } : {}),
     });
   };
-  const top = line.suggestions[0];
+  const primaryLabel = t(`review.primary.${line.review_type && ['IN_MATCH', 'IN_DIFF', 'IN_UNKNOWN', 'OUT_CATEGORY'].includes(line.review_type) ? line.review_type : 'generic'}` as MessageKey);
+  const hasSuggestions = line.suggestions.length > 0;
+  const altNode = reviewer && open && alternatives ? alternatives(line) : null;
   return (
     <Sheet open={!!id} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
       <SheetContent
         onBack={onBack} backLabel={onBack ? t('common.back') : undefined}
         title={line.counterparty}
-        description={<DateText value={line.posted_at} />}
+        description={<><DateText value={line.posted_at} />{spName ? ` · ${spName}` : ''}</>}
         footer={
           reviewer && open ? (
-            <>
-              <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => decide.mutate({ ...base, action: 'IGNORE', remember })}><EyeOff />{t('review.ignore')}</Button>
-              <Button className="flex-1" disabled={decide.isPending || !top} onClick={() => decide.mutate({ ...base, action: 'ACCEPT', remember, suggestion_index: 0 })}><Check />{t(`review.primary.${line.review_type && ['IN_MATCH', 'IN_DIFF', 'IN_UNKNOWN', 'OUT_CATEGORY'].includes(line.review_type) ? line.review_type : 'generic'}` as MessageKey)}</Button>
-            </>
+            <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => decide.mutate({ ...base, action: 'IGNORE', remember })}><EyeOff />{t('review.ignore')}</Button>
           ) : reviewer && decided ? (
             <Button variant="secondary" className="flex-1" disabled={decide.isPending} onClick={() => decide.mutate({ ...base, action: 'UNDO' })}><Undo2 />{t('review.undo')}</Button>
           ) : undefined
         }
       >
-        {context ? context(line) : null}
         <DetailSection>
           <div className="flex items-end justify-between gap-3">
             <div className="text-[28px] font-semibold leading-none tracking-tight"><Money amount={line.amount} currency={line.currency} tone="auto" /></div>
@@ -144,25 +162,20 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, context }: {
           <p className="mt-2 text-[13px] text-fg-muted">{line.description || '—'}</p>
           {line.ask_sp ? <p className="mt-1 text-[12.5px] text-fg-faint">{t('review.asked_badge')}</p> : null}
         </DetailSection>
-        <DetailSection>
-          <dl>
-            <DetailRow label={t('statements.col.reference')}><Code>{line.reference || '—'}</Code></DetailRow>
-            <DetailRow label={t('statements.detail_account')}><Code>{line.counterparty_account || '—'}</Code></DetailRow>
-            {decided && line.matched ? <DetailRow label={t('statements.col.matched')}>{line.matched}</DetailRow> : null}
-          </dl>
-        </DetailSection>
+        {open && notice ? <DetailSection>{notice(line)}</DetailSection> : null}
         {reviewer ? (
-          <DetailSection title={t('review.suggestions')}>
+          <DetailSection title={hasSuggestions && altNode ? t('review.step_suggestions') : t('review.suggestions')}>
             {line.suggestions.length > 0 ? (
-              <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} s={s} index={i} {...(open ? { onAccept: (n: number) => decide.mutate({ ...base, action: 'ACCEPT', remember, suggestion_index: n }), disabled: decide.isPending } : {})} />)}</div>
+              <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} s={s} index={i} acceptLabel={primaryLabel} {...(open ? { onAccept: (n: number) => decide.mutate({ ...base, action: 'ACCEPT', remember, suggestion_index: n }), disabled: decide.isPending } : {})} />)}</div>
             ) : (
               <p className="text-[13px] text-fg-muted">{t('review.no_suggestion')}</p>
             )}
-            <p className="mt-2 text-[11.5px] text-fg-faint">{t('review.keys')}</p>
           </DetailSection>
         ) : null}
+        {altNode ? <DetailSection title={hasSuggestions ? t('review.step_alternatives') : t('review.resolve_title')}>{altNode}</DetailSection> : null}
         {reviewer && open ? (
-          <DetailSection title={t('review.other_options')}>
+          <DetailSection>
+            <Disclosure title={t('review.other_options')}>
             <div className="space-y-3">
               <Field label={t('review.pick_type')}>
                 <Select value={pickClass} onValueChange={(v) => { setPickClass(v); setPickInvoice(undefined); }} placeholder={t('statements.detail_pick_class')} options={classes.map((c) => ({ value: c, label: t(classLabel(c)) }))} />
@@ -194,8 +207,18 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, context }: {
               <label className="flex items-start gap-2.5 text-[13.5px]"><Checkbox checked={remember} onCheckedChange={(c) => setRemember(c === true)} className="mt-0.5" />{t('review.remember')}</label>
               <Button variant="soft" disabled={decide.isPending || !pickClass || (pickClass === 'CUSTOMER_PAYMENT' && !pickCustomer) || (pickClass === 'REFUND_OUT' && !pickNote)} onClick={choose}>{t('review.apply')}</Button>
             </div>
+            </Disclosure>
           </DetailSection>
         ) : null}
+        <DetailSection>
+          <Disclosure title={t('review.details')} aside={line.reference ? <Code>{line.reference}</Code> : undefined} defaultOpen={decided}>
+            <dl>
+              <DetailRow label={t('statements.col.reference')}><Code>{line.reference || '—'}</Code></DetailRow>
+              <DetailRow label={t('statements.detail_account')}><Code>{line.counterparty_account || '—'}</Code></DetailRow>
+              {decided && line.matched ? <DetailRow label={t('statements.col.matched')}>{line.matched}</DetailRow> : null}
+            </dl>
+          </Disclosure>
+        </DetailSection>
       </SheetContent>
     </Sheet>
   );

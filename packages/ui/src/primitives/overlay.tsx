@@ -2,7 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import { ArrowLeft, Check, X } from 'lucide-react';
+import { ArrowLeft, Check, Info, X } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../cn';
 import { useIsMobile } from '../use-media-query';
@@ -257,11 +257,22 @@ export function Tooltip({ content, children, side = 'top' }: { content: ReactNod
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-[80] rounded-sm bg-fg px-2 py-1 text-[12px] text-bg shadow-pop animate-fade-in"
+          className="z-[80] max-w-[18rem] rounded-sm bg-fg px-2.5 py-1.5 text-[12px] leading-snug text-bg shadow-pop animate-fade-in"
         >
           {content}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>
+  );
+}
+
+/** A small info icon that explains a figure or label on hover, focus or tap. `label` is its accessible name. */
+export function InfoTip({ content, label, side = 'top' }: { content: ReactNode; label: string; side?: 'top' | 'bottom' | 'right' | 'left' }) {
+  return (
+    <Tooltip content={content} side={side}>
+      <button type="button" aria-label={label} className="inline-flex size-4 flex-none items-center justify-center rounded-full text-fg-faint transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+        <Info className="size-3.5" aria-hidden />
+      </button>
+    </Tooltip>
   );
 }
