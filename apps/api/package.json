@@ -10,6 +10,7 @@
     "test": "vitest run",
     "db:migrate": "pnpm --filter @sp/db db:migrate",
     "db:seed:dev": "tsx --env-file-if-exists=.env src/cli/seed-dev.ts",
+    "db:seed:demo-statements": "tsx --env-file-if-exists=.env src/cli/seed-demo-statements.tsx",
     "worker": "tsx --env-file-if-exists=.env src/worker.ts",
     "dev:worker": "tsx watch --env-file-if-exists=.env src/worker.ts"
   },
