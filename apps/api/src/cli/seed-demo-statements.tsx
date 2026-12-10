@@ -8,6 +8,7 @@ import { loadEnv } from '../env';
 import { DATABASE } from '../platform/tokens';
 import { MATCHING_ENGINE, STORAGE, type MatchingEngine, type ParsedLine, type ParsedStatement, type Storage } from '../statements/ports';
 import { StatementProcessor } from '../statements/processing/statement-processor';
+import { IncomeBookService } from '../income-book/service/income-book.service';
 
 /**
  * Demo bank statements for the dev firm (owner@demo.ba): for every SP, one statement per month for the last three full
@@ -17,6 +18,8 @@ import { StatementProcessor } from '../statements/processing/statement-processor
  * the real import and matching engine (the parser step is skipped), with a rendered PDF in storage.
  * Recurring suppliers (phone, power, fuel, rent) get the SP rule an accountant would have taught after the first month,
  * so they match by themselves; tax payments, unknown payers and name-only payments stay in review for the demo.
+ * Before that, each SP gets a filled profile (JIB, activity, city) and every recorded invoice payment gets its income book
+ * entry through the same seam "add to book" uses, so the overview's income, limit bar and dashboards have data.
  * Idempotent: an SP and currency that already has demo statements is skipped; rules are inserted once.
  */
 process.env.PARSER_DRIVER = 'fake';
@@ -27,6 +30,7 @@ await app.init();
 const db = app.get<Database>(DATABASE, { strict: false });
 const storage = app.get<Storage>(STORAGE, { strict: false });
 const engine = app.get<MatchingEngine>(MATCHING_ENGINE, { strict: false });
+const incomeBook = app.get(IncomeBookService, { strict: false });
 const processor = app.get(StatementProcessor, { strict: false }) as unknown as {
   importResult(u: { id: string; firmId: string; spId: string; providerJobId: string | null; startedAt: Date }, parsed: ParsedStatement[]): Promise<boolean>;
 };
@@ -67,6 +71,8 @@ for (const [idx, row] of sps.entries()) {
   const eurIban = `BA39${eurAccount}`;
   let balance = { BAM: (3_000 + ((idx * 1_337) % 9_000)).toFixed(2), EUR: (1_200 + ((idx * 977) % 4_000)).toFixed(2) } as Record<'BAM' | 'EUR', string>;
   const used = new Set<string>();
+  await scoped((tx) => fillProfile(tx, sp));
+  const booked = await scoped((tx) => bookPayments(tx, sp.id));
   await scoped((tx) => teachRules(tx, sp.id));
 
   for (const [mi, month] of months.entries()) {
@@ -144,11 +150,45 @@ for (const [idx, row] of sps.entries()) {
     }
   }
   const summary = await scoped((tx) => engine.match({ tx, firmId: DEV_FIRM_ID, spId: sp.id }, { spPending: true }));
-  console.log(`${sp.name}: done (rematched ${summary.processed}, auto ${summary.auto})`);
+  console.log(`${sp.name}: done (income entries +${booked}, rematched ${summary.processed}, auto ${summary.auto})`);
 }
 
 await app.close();
 console.log(`Imported ${made} demo statements.`);
+}
+
+/** Plausible KD RS activity codes for the dev SP names; anything unknown gets a generic service code. */
+const ACTIVITY: Record<string, string> = {
+  'Stolarija Jovanović': '16.23', 'Pixel Atelje': '74.10', 'Krajina Prevoz': '49.41', 'Kafe Bastion': '56.30', 'Una Soft': '62.01',
+  'Frizerski salon Lana': '96.02', 'Vodoinstalater Pero': '43.22', 'Foto Studio Sunce': '74.20', 'AutoServis Mačak': '45.20',
+  'Prevodilac Bojana': '74.30', 'Pekara Zlatni klas': '10.71', 'Web razvoj Vuković': '62.01', 'Cvjećara Ruža': '47.76',
+  'Fizioterapija Vita': '86.90', 'Bager usluge Tadić': '43.12', 'Knjigovodstvo Plus': '69.20', 'Maslinova grana': '56.10',
+  'Trener Fit': '93.13', 'Zidar Milan': '43.99', 'Slikar Boško': '90.03', 'Vrtlarstvo Zelenić': '81.30', 'Taxi Ćevap': '49.32',
+  'Edukator Mina': '85.59', 'Stakloresac Branko': '43.34',
+};
+const CITIES = ['Banja Luka', 'Bijeljina', 'Prijedor', 'Doboj', 'Trebinje', 'Gradiška', 'Laktaši', 'Istočno Sarajevo'];
+
+/** Only empty fields are filled, so anything typed in the app is kept. */
+async function fillProfile(tx: Tx, sp: Sp): Promise<void> {
+  const type = sp.idx % 6 === 4 ? 'SUPPLEMENTARY' : sp.idx % 6 === 5 ? 'ADDITIONAL' : 'PRIMARY';
+  const jib = `45${String(1_000_000_000 + sp.idx * 37_123_457).slice(-10)}${sp.idx % 10}`;
+  const registered = `${2016 + (sp.idx % 9)}-${String(1 + (sp.idx % 12)).padStart(2, '0')}-${String(1 + ((sp.idx * 7) % 27)).padStart(2, '0')}`;
+  await tx.execute(sql`UPDATE sp SET
+      activity_type = coalesce(activity_type, ${type}), activity_code = coalesce(activity_code, ${ACTIVITY[sp.name] ?? '74.90'}),
+      jib = coalesce(jib, ${jib}), city = coalesce(city, ${CITIES[sp.idx % CITIES.length]!}), registration_date = coalesce(registration_date, ${registered}::date),
+      updated_at = now()
+    WHERE id = ${sp.id}`);
+}
+
+/** One income book entry per recorded payment, oldest first so entry numbers follow the dates. Returns how many were added. */
+async function bookPayments(tx: Tx, spId: string): Promise<number> {
+  const r = await tx.execute(sql`SELECT p.id FROM invoice_payment p
+    WHERE p.sp_id = ${spId} AND NOT EXISTS (SELECT 1 FROM income_entry e WHERE e.invoice_payment_id = p.id AND e.status = 'ACTIVE')
+    ORDER BY p.paid_on, p.id`);
+  let added = 0;
+  const ctx = { tx, firmId: DEV_FIRM_ID, actor: { type: 'system', id: null }, requestId: 'seed:demo-income' } as unknown as Parameters<IncomeBookService['createFromPayment']>[0];
+  for (const { id } of r.rows as { id: string }[]) if (await incomeBook.createFromPayment(ctx, spId, id, { optional: true })) added++;
+  return added;
 }
 
 const TAUGHT = ['Mtel a.d. Banja Luka', 'Elektrokrajina a.d. Banja Luka', 'Nestro Petrol a.d.', 'Kuća Nekretnine d.o.o.'];
