@@ -203,7 +203,7 @@ function SpMenu({ sp, role, visible, onNavigate }: { sp: SwitcherSp | undefined;
   const t = useT();
   const me = useMe();
   const spId = sp?.id ?? '';
-  const items = SP_NAV.filter((i) => visible(i) && (i.needs !== 'pdv' || sp?.pdv_status === 'IN_PDV'));
+  const items = SP_NAV.filter((i) => visible(i) && (!i.needs || (i.needs === 'pdv' ? sp?.pdv_status === 'IN_PDV' : !!sp?.books.includes(i.needs))));
   return (
     <>
       <div className="rounded-lg border border-accent-line bg-accent-soft p-1.5">

@@ -131,7 +131,7 @@ export const FixedAssetInputSchema = z.object({
   document_date: DateSchema.or(z.literal('')).optional(),
   value: AmountInputSchema,
   opening_depreciation: AmountInputSchema.or(z.literal('')).optional(),
-  useful_life_years: z.coerce.number().int().min(1, msg('kss.err_life')).max(100, msg('kss.err_life')),
+  useful_life_years: z.number({ message: 'kss.err_life' }).int().min(1, msg('kss.err_life')).max(100, msg('kss.err_life')),
   /** Empty = 100 / life. */
   rate: z.string().trim().regex(/^(\d{1,3}([.,]\d{1,2})?)?$/, msg('kss.err_rate')).optional(),
   note: z.string().trim().max(500).optional(),

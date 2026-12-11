@@ -49,6 +49,7 @@ export * from './settings';
 export * from './matching';
 export * from './ledger';
 export * from './pdv';
+export * from './books';
 export * from './taxes';
 export * from './documents';
 export * from './email-intake';

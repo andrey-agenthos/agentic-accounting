@@ -34,11 +34,13 @@ import { Route as SettingsFirmRouteImport } from './routes/settings.firm'
 import { Route as SettingsSubscriptionRouteImport } from './routes/settings.subscription'
 import { Route as SettingsTeamRouteImport } from './routes/settings.team'
 import { Route as SpSpIdSectionRouteImport } from './routes/sp.$spId.$section'
+import { Route as SpSpIdAssetsBookRouteImport } from './routes/sp.$spId.assets-book'
 import { Route as SpSpIdCalculatorsRouteImport } from './routes/sp.$spId.calculators'
 import { Route as SpSpIdContributionsRouteImport } from './routes/sp.$spId.contributions'
 import { Route as SpSpIdCustomersRouteImport } from './routes/sp.$spId.customers'
 import { Route as SpSpIdDashboardRouteImport } from './routes/sp.$spId.dashboard'
 import { Route as SpSpIdDocumentsRouteImport } from './routes/sp.$spId.documents'
+import { Route as SpSpIdExpenseBookRouteImport } from './routes/sp.$spId.expense-book'
 import { Route as SpSpIdExpensesRouteImport } from './routes/sp.$spId.expenses'
 import { Route as SpSpIdFormsRouteImport } from './routes/sp.$spId.forms'
 import { Route as SpSpIdIncomeBookRouteImport } from './routes/sp.$spId.income-book'
@@ -46,6 +48,7 @@ import { Route as SpSpIdIncomeTaxRouteImport } from './routes/sp.$spId.income-ta
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
 import { Route as SpSpIdOverLimitRouteImport } from './routes/sp.$spId.over-limit'
 import { Route as SpSpIdPdvRouteImport } from './routes/sp.$spId.pdv'
+import { Route as SpSpIdReceivablesBookRouteImport } from './routes/sp.$spId.receivables-book'
 import { Route as SpSpIdReviewRouteImport } from './routes/sp.$spId.review'
 import { Route as SpSpIdRulesRouteImport } from './routes/sp.$spId.rules'
 import { Route as SpSpIdSettingsRouteImport } from './routes/sp.$spId.settings'
@@ -178,6 +181,11 @@ const SpSpIdSectionRoute = SpSpIdSectionRouteImport.update({
   path: '/sp/$spId/$section',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdAssetsBookRoute = SpSpIdAssetsBookRouteImport.update({
+  id: '/sp/$spId/assets-book',
+  path: '/sp/$spId/assets-book',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdCalculatorsRoute = SpSpIdCalculatorsRouteImport.update({
   id: '/sp/$spId/calculators',
   path: '/sp/$spId/calculators',
@@ -201,6 +209,11 @@ const SpSpIdDashboardRoute = SpSpIdDashboardRouteImport.update({
 const SpSpIdDocumentsRoute = SpSpIdDocumentsRouteImport.update({
   id: '/sp/$spId/documents',
   path: '/sp/$spId/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpSpIdExpenseBookRoute = SpSpIdExpenseBookRouteImport.update({
+  id: '/sp/$spId/expense-book',
+  path: '/sp/$spId/expense-book',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpSpIdExpensesRoute = SpSpIdExpensesRouteImport.update({
@@ -236,6 +249,11 @@ const SpSpIdOverLimitRoute = SpSpIdOverLimitRouteImport.update({
 const SpSpIdPdvRoute = SpSpIdPdvRouteImport.update({
   id: '/sp/$spId/pdv',
   path: '/sp/$spId/pdv',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpSpIdReceivablesBookRoute = SpSpIdReceivablesBookRouteImport.update({
+  id: '/sp/$spId/receivables-book',
+  path: '/sp/$spId/receivables-book',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpSpIdReviewRoute = SpSpIdReviewRouteImport.update({
@@ -295,11 +313,13 @@ export interface FileRoutesByFullPath {
   '/settings/team': typeof SettingsTeamRoute
   '/settings/': typeof SettingsIndexRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
+  '/sp/$spId/assets-book': typeof SpSpIdAssetsBookRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
+  '/sp/$spId/expense-book': typeof SpSpIdExpenseBookRoute
   '/sp/$spId/expenses': typeof SpSpIdExpensesRoute
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
@@ -307,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/pdv': typeof SpSpIdPdvRoute
+  '/sp/$spId/receivables-book': typeof SpSpIdReceivablesBookRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -339,11 +360,13 @@ export interface FileRoutesByTo {
   '/settings/team': typeof SettingsTeamRoute
   '/settings': typeof SettingsIndexRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
+  '/sp/$spId/assets-book': typeof SpSpIdAssetsBookRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
+  '/sp/$spId/expense-book': typeof SpSpIdExpenseBookRoute
   '/sp/$spId/expenses': typeof SpSpIdExpensesRoute
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
@@ -351,6 +374,7 @@ export interface FileRoutesByTo {
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/pdv': typeof SpSpIdPdvRoute
+  '/sp/$spId/receivables-book': typeof SpSpIdReceivablesBookRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -385,11 +409,13 @@ export interface FileRoutesById {
   '/settings/team': typeof SettingsTeamRoute
   '/settings/': typeof SettingsIndexRoute
   '/sp/$spId/$section': typeof SpSpIdSectionRoute
+  '/sp/$spId/assets-book': typeof SpSpIdAssetsBookRoute
   '/sp/$spId/calculators': typeof SpSpIdCalculatorsRoute
   '/sp/$spId/contributions': typeof SpSpIdContributionsRoute
   '/sp/$spId/customers': typeof SpSpIdCustomersRoute
   '/sp/$spId/dashboard': typeof SpSpIdDashboardRoute
   '/sp/$spId/documents': typeof SpSpIdDocumentsRoute
+  '/sp/$spId/expense-book': typeof SpSpIdExpenseBookRoute
   '/sp/$spId/expenses': typeof SpSpIdExpensesRoute
   '/sp/$spId/forms': typeof SpSpIdFormsRoute
   '/sp/$spId/income-book': typeof SpSpIdIncomeBookRoute
@@ -397,6 +423,7 @@ export interface FileRoutesById {
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
   '/sp/$spId/pdv': typeof SpSpIdPdvRoute
+  '/sp/$spId/receivables-book': typeof SpSpIdReceivablesBookRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -432,11 +459,13 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/settings/'
     | '/sp/$spId/$section'
+    | '/sp/$spId/assets-book'
     | '/sp/$spId/calculators'
     | '/sp/$spId/contributions'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/documents'
+    | '/sp/$spId/expense-book'
     | '/sp/$spId/expenses'
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
@@ -444,6 +473,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
     | '/sp/$spId/pdv'
+    | '/sp/$spId/receivables-book'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -476,11 +506,13 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/settings'
     | '/sp/$spId/$section'
+    | '/sp/$spId/assets-book'
     | '/sp/$spId/calculators'
     | '/sp/$spId/contributions'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/documents'
+    | '/sp/$spId/expense-book'
     | '/sp/$spId/expenses'
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
@@ -488,6 +520,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
     | '/sp/$spId/pdv'
+    | '/sp/$spId/receivables-book'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -521,11 +554,13 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/settings/'
     | '/sp/$spId/$section'
+    | '/sp/$spId/assets-book'
     | '/sp/$spId/calculators'
     | '/sp/$spId/contributions'
     | '/sp/$spId/customers'
     | '/sp/$spId/dashboard'
     | '/sp/$spId/documents'
+    | '/sp/$spId/expense-book'
     | '/sp/$spId/expenses'
     | '/sp/$spId/forms'
     | '/sp/$spId/income-book'
@@ -533,6 +568,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
     | '/sp/$spId/pdv'
+    | '/sp/$spId/receivables-book'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -559,11 +595,13 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   VerifyRoute: typeof VerifyRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
+  SpSpIdAssetsBookRoute: typeof SpSpIdAssetsBookRoute
   SpSpIdCalculatorsRoute: typeof SpSpIdCalculatorsRoute
   SpSpIdContributionsRoute: typeof SpSpIdContributionsRoute
   SpSpIdCustomersRoute: typeof SpSpIdCustomersRoute
   SpSpIdDashboardRoute: typeof SpSpIdDashboardRoute
   SpSpIdDocumentsRoute: typeof SpSpIdDocumentsRoute
+  SpSpIdExpenseBookRoute: typeof SpSpIdExpenseBookRoute
   SpSpIdExpensesRoute: typeof SpSpIdExpensesRoute
   SpSpIdFormsRoute: typeof SpSpIdFormsRoute
   SpSpIdIncomeBookRoute: typeof SpSpIdIncomeBookRoute
@@ -571,6 +609,7 @@ export interface RootRouteChildren {
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
   SpSpIdOverLimitRoute: typeof SpSpIdOverLimitRoute
   SpSpIdPdvRoute: typeof SpSpIdPdvRoute
+  SpSpIdReceivablesBookRoute: typeof SpSpIdReceivablesBookRoute
   SpSpIdReviewRoute: typeof SpSpIdReviewRoute
   SpSpIdRulesRoute: typeof SpSpIdRulesRoute
   SpSpIdSettingsRoute: typeof SpSpIdSettingsRoute
@@ -756,6 +795,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdSectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/assets-book': {
+      id: '/sp/$spId/assets-book'
+      path: '/sp/$spId/assets-book'
+      fullPath: '/sp/$spId/assets-book'
+      preLoaderRoute: typeof SpSpIdAssetsBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/calculators': {
       id: '/sp/$spId/calculators'
       path: '/sp/$spId/calculators'
@@ -789,6 +835,13 @@ declare module '@tanstack/react-router' {
       path: '/sp/$spId/documents'
       fullPath: '/sp/$spId/documents'
       preLoaderRoute: typeof SpSpIdDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sp/$spId/expense-book': {
+      id: '/sp/$spId/expense-book'
+      path: '/sp/$spId/expense-book'
+      fullPath: '/sp/$spId/expense-book'
+      preLoaderRoute: typeof SpSpIdExpenseBookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sp/$spId/expenses': {
@@ -838,6 +891,13 @@ declare module '@tanstack/react-router' {
       path: '/sp/$spId/pdv'
       fullPath: '/sp/$spId/pdv'
       preLoaderRoute: typeof SpSpIdPdvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sp/$spId/receivables-book': {
+      id: '/sp/$spId/receivables-book'
+      path: '/sp/$spId/receivables-book'
+      fullPath: '/sp/$spId/receivables-book'
+      preLoaderRoute: typeof SpSpIdReceivablesBookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sp/$spId/review': {
@@ -929,11 +989,13 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   VerifyRoute: VerifyRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
+  SpSpIdAssetsBookRoute: SpSpIdAssetsBookRoute,
   SpSpIdCalculatorsRoute: SpSpIdCalculatorsRoute,
   SpSpIdContributionsRoute: SpSpIdContributionsRoute,
   SpSpIdCustomersRoute: SpSpIdCustomersRoute,
   SpSpIdDashboardRoute: SpSpIdDashboardRoute,
   SpSpIdDocumentsRoute: SpSpIdDocumentsRoute,
+  SpSpIdExpenseBookRoute: SpSpIdExpenseBookRoute,
   SpSpIdExpensesRoute: SpSpIdExpensesRoute,
   SpSpIdFormsRoute: SpSpIdFormsRoute,
   SpSpIdIncomeBookRoute: SpSpIdIncomeBookRoute,
@@ -941,6 +1003,7 @@ const rootRouteChildren: RootRouteChildren = {
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
   SpSpIdOverLimitRoute: SpSpIdOverLimitRoute,
   SpSpIdPdvRoute: SpSpIdPdvRoute,
+  SpSpIdReceivablesBookRoute: SpSpIdReceivablesBookRoute,
   SpSpIdReviewRoute: SpSpIdReviewRoute,
   SpSpIdRulesRoute: SpSpIdRulesRoute,
   SpSpIdSettingsRoute: SpSpIdSettingsRoute,

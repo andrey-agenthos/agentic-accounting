@@ -14,7 +14,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 "Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Every screen was opened in a browser once (`docs/ui-verification.md`), but create/save flows and several phone layouts were not exercised, a second pass (see `docs/ui-verification.md`) submitted most create/save flows on desktop and several on phone, but none is fully exercised on both widths and in both languages, so every screen stays `/UI-partial`; what remains per screen is listed there under "Still unverified".
 
-- Last updated: 2026-12-08
+- Last updated: 2026-12-11
 - Integration branch: `claude/parallel-session-workflow-a06a9c`, pushed to `origin/main` at `49aa89f` (`git@github.com:andrey-agenthos/agentic-accounting.git`, GitHub user `andrey-agenthos`). The local `main` branch is old and not in sync.
 - Health of the integration branch: typecheck 9/9 packages green. `pnpm test` passes across the workspace (api 378, plus domain, contracts, db, email, api-client, messages, ui and web suites). Web now has a small test setup. Nothing has been run against a real third-party service.
 
@@ -43,6 +43,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 19 | Read-only MCP server | tech T-03/T-04 | Needs check | tools generated from `mcp: { expose: true }` reads; per-tool output not tested |
 | 20 | Email import setup (firm address, verified senders, status) | business 25.2, 25.3, 25.7, 25.9; tech 12 | Stub | Settings → Email uvoz (OWNER and ACCOUNTANT; switches and change-alias OWNER only); address is `{alias}@{inbound domain}`, alias chosen by the owner plus an overview banner while not ready; migrations 0018, 0019 (alias); api e2e 9 pass. `/stub` fake `EmailIntakeProvider` (no VorxOS R25 yet); held mail "Na čekanju" built (see row 20b); not built: Unassigned screen, test-email helper, owner emails on sender changes, real push of senders to VorxOS; `/UI-partial` (desktop and phone opened in `ba`; `en` and the accountant role not opened) |
 | 20b | Held email approval, Pristigla pošta (`/email-inbox`) | business 25.4, 25.9, 25.10, AC-25.2; tech 12.3-12.5, 12.8 | Stub | `email_message` mirror (migration 0022, forced RLS); webhook `POST /api/webhooks/vorxos/email` (signed, idempotent, drops unknown inboxes); operations `email_messages.list|waiting|approve_once|approve_and_add|decline|decline_and_block` (OWNER and ACCOUNTANT, audited; accountant binds only to assigned SPs); list screen with tabs (`emailMessagesListDef`, self-contained and reusable) and detail dialog with the four actions, reached from its own firm menu row (under Čeka vas) and a card in Settings → Email uvoz; held mail is also the Čeka vas email tab (`email_messages.waiting` is its count), overview notice, `email_held` notification (max one per hour); api e2e 15 pass. `/stub` fake `EmailIntakeProvider.decide|syncSender`: VorxOS has no approve/decline endpoint or webhook payload yet (needs V-2, V-4, V-9); `/UI-partial` (desktop, phone and ba opened with the owner; `en` and the accountant role not opened); not built: expiry job (`EXPIRED` after 30 days), `email.max_held` cap, importNow |
+| 21 | Bigger SPs (four books) and PDV | business 26; tech 14 | Needs check | branch `claude/bigger-sp-books-pdv-8a488e`, not merged. Kategorija (Mali / Vodi poslovne knjige) and PDV status flags with dated history; KPR V1/V2 firm switch; PDV (invoice VAT, supplier invoices, monthly calc with credit carry, adjustment, `VAT` obligation due on the 10th, `vat_unpaid` before "Ukupno" on `/monthly-obligations`, email line, filing mark); Knjiga rashoda, Knjiga potraživanja i obaveza, Knjiga stalnih sredstava with depreciation run. `/draft-config` (Q-BK-01..13 open, defaults in 26.10); `/UI-partial` (desktop and phone opened in `ba`; `en` not opened). Missing: book PDFs, PDV payment slip (no UIO account/code/reference yet), storno for `STANDARD` expenses, expense drawer fields for book column / input PDV / supplier invoice link, akontacija schedule for `STANDARD` SPs. Forms 1002/1007 unchanged by decision |
 
 ## 2. Platform, quality and operations
 
@@ -87,6 +88,9 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | 0022 | email_message (mail that arrived on the firm address and held mail; forced RLS) | on branch claude/clever-sammet-0ab2fb (0020, 0021 are on the registration branch; the number is taken here so both can merge in order) |
 | 0024 | month_filing (tax and contributions returns marked filed per SP and month; forced RLS) | on `main`, not committed |
 | 0025 | locations (self-referencing `location` tree via `parent_id`, `municipality` with 3-digit codes, `sp.municipality_id`; seeded from spec/resources, only Republika Srpska live and default, rest soft-deleted; no RLS, read-only for the app role) | on `main`, not committed |
+| 0026 | bigger_sps (`sp.pdv_status`, `pdv_number`, `sp_regime_period`, `firm_settings.income_book_version`, `VAT` kinds) | on branch `claude/bigger-sp-books-pdv-8a488e` |
+| 0027 | pdv (invoice/line VAT, `supplier_invoice`, `vat_adjustment`; forced RLS) | on branch `claude/bigger-sp-books-pdv-8a488e` |
+| 0028 | books (expense book column, input PDV, book numbers by trigger + `book_counter`, `supplier_invoice_id`; `fixed_asset`, `fixed_asset_entry`; forced RLS) | on branch `claude/bigger-sp-books-pdv-8a488e` |
 
 ## 4. Work in flight
 
@@ -95,6 +99,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | `invoices2-slice` | `claude/invoices2-slice-a31133` | Invoices part 2 | merged |
 | `overlimit-slice` | `claude/overlimit-slice-e23bdd` | Over-limit handling | merged |
 | `secops-slice` | `claude/secops-slice-2b0d21` | Security, observability, deploy baseline | merged |
+| bigger SPs, books and PDV | `claude/bigger-sp-books-pdv-8a488e` | business 26 / tech 14, phases 1-7 | built and committed, not pushed or merged |
 
 Finished branches are merged into the integration branch only after the user agrees. Merge order and conflict notes go in the log below.
 
@@ -158,3 +163,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-11 | Locations and municipalities as reference tables; SP form picks the municipality from the list (sets the slip code); preview sheet gets an "Edit details" action that refreshes the table and sheet on save |
 | 2026-12-11 | Čeka vas, Rokovi tab: bulk actions on selection (tax filed, contributions filed, mark paid), each with an icon, a confirm dialog and an undo toast; `ListView` bulk actions gained `icon`, `confirm`, `appliesTo` and an undo result. Not opened in a browser |
 | 2026-12-11 | Commit note: `aafce85` ("Monthly overview: month states and filing marks; compact entrepreneur panel with switches") actually contains the locations and municipalities work (migration 0025, `apps/api/src/locations`, SP wizard and settings), swept in from another session's uncommitted tree. The month states, filing marks, compact panel and `obligations.unmark_paid` are in `19b48be`. Left as is on `main` (no revert, no force push) |
+| 2026-12-11 | Bigger SPs, four books and PDV (business 26, tech 14) on `claude/bigger-sp-books-pdv-8a488e`, rebased on `origin/main` `c82dbff`, migrations 0026-0028. Phases 1-7 built and committed per phase; not pushed or merged. Typecheck 9/9; api 475 tests (39 files) and web 108 tests pass; new e2e `pdv.e2e` (6) and `books.e2e` (3). Browser check on a private stack (DB `sp_pdv`, api 3007, web 5177), `ba`, desktop and phone: category/PDV dialog, PDV screen, VAT obligation 200.00 on `/monthly-obligations` and in the email preview, KPR V2 switch, Knjiga rashoda with depreciation row, KPO tabs reconcile (brought + documents − paid = carried), asset create and depreciation run. Forms 1002/1007 untouched (product owner). Follow-ups in tech 14.8 |

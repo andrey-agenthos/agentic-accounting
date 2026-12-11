@@ -1,7 +1,7 @@
 import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BookOpen, Calculator, Percent, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Mail, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
+  BookOpen, Calculator, NotebookText, Percent, Warehouse, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Mail, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
 } from 'lucide-react';
 
 type NavBase = {
@@ -12,7 +12,7 @@ type NavBase = {
   /** Heading the row sits under in the entrepreneur menu; rows without one are listed first or last. */
   group?: 'documents' | 'books' | 'taxes';
   /** Shown only for an SP in the PDV system (business 26.1); the SP's books gate the book rows the same way. */
-  needs?: 'pdv';
+  needs?: 'pdv' | 'KR' | 'KPO' | 'KSS';
   /** Roles that see the item; all firm roles when omitted. */
   roles?: readonly Role[];
 };
@@ -53,6 +53,9 @@ export const SP_NAV: NavItem[] = [
   { key: 'customers', label: 'nav.customers', icon: Users, to: 'sp', segment: 'customers', group: 'documents' },
   { key: 'income-book', label: 'nav.income_book', icon: BookOpen, to: 'sp', segment: 'income-book', group: 'books' },
   { key: 'expenses', label: 'nav.expenses', icon: Wallet, to: 'sp', segment: 'expenses', group: 'books' },
+  { key: 'expense-book', label: 'nav.expense_book', icon: NotebookText, to: 'sp', segment: 'expense-book', group: 'books', needs: 'KR' },
+  { key: 'receivables-book', label: 'nav.receivables_book', icon: Scale, to: 'sp', segment: 'receivables-book', group: 'books', needs: 'KPO' },
+  { key: 'assets-book', label: 'nav.assets_book', icon: Warehouse, to: 'sp', segment: 'assets-book', group: 'books', needs: 'KSS' },
   { key: 'rules', label: 'nav.rules', icon: Scale, to: 'sp', segment: 'rules', roles: ['OWNER', 'ACCOUNTANT'], group: 'books' },
   { key: 'pdv', label: 'nav.pdv', icon: Percent, to: 'sp', segment: 'pdv', group: 'taxes', needs: 'pdv' },
   { key: 'contributions', label: 'nav.contributions', icon: HandCoins, to: 'sp', segment: 'contributions', group: 'taxes' },

@@ -14,7 +14,7 @@ The send-run move to `/monthly-obligations`, the per-item unpaid columns and mig
 - `expenses.ts`: `book_column`, `vat_amount`, `deductible_share`, `book_number`, `supplier_invoice_id`; category `book_column`, `deductible_share`.
 - `settings.ts`: firm settings `income_book_version`; SP settings `pdv_status` is no longer the literal `NOT_IN_PDV`.
 
-## 14.3 Database (`0025_bigger_sps`)
+## 14.3 Database (`0026_bigger_sps`, `0027_pdv`, `0028_books`)
 | Table | Change |
 |---|---|
 | `sp` | `pdv_status text NOT NULL DEFAULT 'NOT_IN_PDV'`, `pdv_number text`, check `NOT (tax_regime = 'SMALL_LUMP_SUM' AND pdv_status = 'IN_PDV')`. |
@@ -62,3 +62,21 @@ Every new table: `firm_id`, `sp_id`, standard columns, composite FK to `sp(id, f
 5. Knjiga potraživanja i obaveza.
 6. Knjiga stalnih sredstava.
 7. Browser check (desktop + phone), `STATUS.md`.
+
+## 14.8 As built (2026-12-11) and follow-ups
+Built on `claude/bigger-sp-books-pdv-8a488e` in phases 1-7. Where the build differs from 14.3-14.5:
+- **Migrations** are 0026-0028 (0025 was taken by locations). Book numbers of the KR come from a `BEFORE INSERT` trigger on `expense` and `next_book_number(firm, sp, book, year)` over `book_counter` (`KR`, `KSS`), so every insert path numbers the row and a number is never reused; existing expenses were backfilled by `(date, created_at, id)`. `expense.status`/storno and `fixed_asset_id` on the expense are not built: an asset bought through an expense is linked from `fixed_asset.expense_id`, and that expense leaves the KR.
+- **API:** one module `apps/api/src/pdv` (PDV year, adjustment, supplier invoices) and one `apps/api/src/books` (`books.kr.query|summary`, `books.kpo.query|summary`, `books.kss.query`, `books.kss.assets.*`, `books.kss.depreciate`). KR, KPO and KSS lists are SQL sources run through `queryList`, never stored. Permissions reuse `expenses:*`, `income_book:read` and `taxes:*` instead of new `books:*`.
+- **Web:** `features/pdv` and `features/books` (`kr-page`, `kpo-page`, `kss-page`, shared year/month selects and the carry table); routes `expense-book`, `receivables-book`, `assets-book`, `pdv`. Nav rows carry `needs: 'pdv' | 'KR' | 'KPO' | 'KSS'`, filtered by `sp.books` and `pdv_status`.
+
+**Follow-ups (not built):**
+1. Book PDFs in the official layouts (KR, KPO, KSS; KPR V2 PDF if not yet in the official kit).
+2. PDV payment slip and payment block in the email: blocked until the UIO account, revenue code and reference are configured (Q-BK-09).
+3. Storno instead of delete for manual expenses of `STANDARD` SPs (26.6).
+4. Expense drawer: book column, input PDV, "Poveži s ulaznom fakturom", "Evidentiraj kao stalno sredstvo"; category dialog: default book column and share.
+5. Akontacija schedule for `STANDARD` SPs (Q-BK-02); today the accountant types the advance.
+6. Invoice form: per-line PDV rate and exempt reason in the UI (API accepts them).
+7. KPO: written-off invoices and the onboarding opening state in "Doneseno stanje".
+8. Supplier invoices from a confirmed SUPPLIER_BILL document (09.3) and bank outflow matching to open supplier invoices (12.3).
+9. Dev seed: SPs have no `sp_regime_period` rows (the seed runs after the backfill), and the first settings read creates `firm_settings` with `onboarding_completed_at` empty, which sends the owner to `/onboarding` (pre-existing on `main`).
+
