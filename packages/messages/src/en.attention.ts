@@ -37,4 +37,10 @@ export const enAttention = {
   "attention.item.month.contributions_unfiled": "Contributions for {period} not filed",
   "attention.empty_title": "Nothing waiting",
   "attention.empty_body": "When something needs your decision it shows up here.",
+  "attention.bulk.tax_filed_title": "Mark tax as filed?",
+  "attention.bulk.tax_filed_body": "{count, plural, one {The month's tax will be marked as filed for # entrepreneur.} other {The month's tax will be marked as filed for # entrepreneurs.}} Only do this if the return was actually submitted.",
+  "attention.bulk.contributions_filed_title": "Mark contributions as filed?",
+  "attention.bulk.contributions_filed_body": "{count, plural, one {The month's contributions will be marked as filed for # entrepreneur.} other {The month's contributions will be marked as filed for # entrepreneurs.}} Only do this if the return was actually submitted.",
+  "attention.bulk.paid_title": "Record the payment?",
+  "attention.bulk.paid_body": "{count, plural, one {All obligations that are overdue or due within 5 days will be marked as paid today, in full, for # entrepreneur.} other {All obligations that are overdue or due within 5 days will be marked as paid today, in full, for # entrepreneurs.}} Only do this if the payment was actually made.",
 } as const;

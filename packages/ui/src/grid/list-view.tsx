@@ -8,12 +8,13 @@ import { FilterBar } from '../filters/filter-bar';
 import type { EntityOptions } from '../filters/editors';
 import { useIsMobile } from '../use-media-query';
 import { Button } from '../primitives/button';
+import { ConfirmDialog } from '../primitives/overlay';
 import { CountBadge, type StatusTone } from '../primitives/status';
 import { Tabs, TabsList, TabsTrigger, toast } from '../primitives/misc';
 import { Select } from '../primitives/form';
 import { CardList } from './card-list';
 import { DataGrid } from './data-grid';
-import type { GridRow, ListDefinition, ListState } from './definition';
+import type { BulkActionDef, GridRow, ListDefinition, ListState } from './definition';
 import { LocalSavedViewsStore, type SavedView, type SavedViewsStore } from './saved-views';
 import { useTableSettings } from './settings';
 import { DisplayMenu, SearchBox, SortSheet, ViewsMenu } from './toolbar';
@@ -64,6 +65,8 @@ export type ListViewProps<Row extends GridRow> = {
   /** Counts shown as coloured badges (the status's tone) on the definition's status tabs, keyed by tab value. */
   tabCounts?: Readonly<Record<string, number>>;
   viewsStore?: SavedViewsStore;
+  /** How long the "Poništi" toast of a bulk action stays (seconds are the app's setting); default 7 s. */
+  undoToastMs?: number;
 };
 
 export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
@@ -73,6 +76,8 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   const store = props.viewsStore ?? defaultStore;
   const settings = useTableSettings(definition.tableKey, definition.columns);
   const [saved, setSaved] = useState<SavedView[]>(() => store.list(definition.tableKey));
+  const [pendingBulk, setPendingBulk] = useState<{ action: BulkActionDef; ids: readonly string[] } | undefined>(undefined);
+  const [bulkRunning, setBulkRunning] = useState(false);
   const [selection, setSelection] = useState<{ sig: string; ids: ReadonlySet<string> }>({ sig: '', ids: new Set() });
 
   const sort = state.sort.length > 0 ? state.sort : definition.defaultSort;
@@ -116,6 +121,19 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   };
   const first = query.data?.pages[0];
   const selected = selection.sig === signature ? selection.ids : new Set<string>();
+  const runBulk = async (a: BulkActionDef, ids: readonly string[], count: number) => {
+    setBulkRunning(true);
+    try {
+      const undo = await a.run(ids);
+      if (typeof undo === 'function') {
+        toast(t('bulk.done', { count }), {
+          duration: props.undoToastMs ?? 7000,
+          action: { label: t('bulk.undo'), onClick: () => { void undo().then(() => toast(t('bulk.undone'))).catch(() => toast.error(t('bulk.undo_failed'))); } },
+        });
+      } else toast(t('bulk.done', { count }));
+      setSelection({ sig: signature, ids: new Set() });
+    } finally { setBulkRunning(false); setPendingBulk(undefined); }
+  };
   const filtered = state.chips.length > 0 || !!state.q;
   // Tabs of one status each replace that field's filter; phase tabs (`values`) do not, so an exact state stays filterable.
   const hiddenFields = definition.statusTabs && !definition.statusTabs.options.some((o) => o.values) ? [definition.statusTabs.field] : [];
@@ -237,17 +255,23 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
         {!mobile && selected.size > 0 ? (
           <div className="flex h-8 items-center gap-2">
             <span className="mr-1 text-[13px] font-medium">{t('grid.selected_count', { count: selected.size })}</span>
-            {(definition.bulkActions ?? []).map((a) => (
-              <Button
-                key={a.key}
-                size="sm"
-                variant="secondary"
-                className={a.destructive ? 'text-danger' : undefined}
-                onClick={async () => { await a.run([...selected]); toast(t('bulk.done', { count: selected.size })); setSelection({ sig: signature, ids: new Set() }); }}
-              >
-                {t(a.label)}
-              </Button>
-            ))}
+            {(definition.bulkActions ?? []).map((a) => {
+              const applies = a.appliesTo ? a.appliesTo([...selected]) : selected.size;
+              const Icon = a.icon;
+              return (
+                <Button
+                  key={a.key}
+                  size="sm"
+                  variant="secondary"
+                  className={a.destructive ? 'text-danger' : undefined}
+                  disabled={applies === 0}
+                  onClick={() => (a.confirm ? setPendingBulk({ action: a, ids: [...selected] }) : void runBulk(a, [...selected], selected.size))}
+                >
+                  {Icon ? <Icon /> : null}
+                  {t(a.label)}
+                </Button>
+              );
+            })}
             <button type="button" className="ml-1 text-[13px] text-fg-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => setSelection({ sig: signature, ids: new Set() })}>
               {t('grid.clear_selection')}
             </button>
@@ -324,6 +348,23 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
           />
         )}
       </div>
+      {pendingBulk ? (() => {
+        const { action, ids } = pendingBulk;
+        const count = action.appliesTo ? action.appliesTo(ids) : ids.length;
+        return (
+          <ConfirmDialog
+            open
+            onOpenChange={(o) => { if (!o && !bulkRunning) setPendingBulk(undefined); }}
+            title={t(action.confirm!.title)}
+            description={t(action.confirm!.body, { count })}
+            confirmLabel={t(action.label)}
+            cancelLabel={t('common.cancel')}
+            destructive={action.destructive}
+            pending={bulkRunning}
+            onConfirm={() => void runBulk(action, ids, count)}
+          />
+        );
+      })() : null}
     </div>
   );
 }

@@ -11,6 +11,9 @@ export type ActionGroup = (typeof ACTION_GROUPS)[number];
 export const ACTION_SEVERITIES = ['danger', 'warning', 'info'] as const;
 export type ActionSeverity = (typeof ACTION_SEVERITIES)[number];
 
+/** Unpaid obligations due within this many days (or already late) are in "Čeka vas" (business 15). */
+export const DUE_SOON_DAYS = 5;
+
 /** The groups made of open statement lines, and the review types each one covers (business 12.5.2). */
 export const LINE_GROUP_TYPES = {
   confirm: ['IN_MATCH', 'IN_UNKNOWN', 'IN_DIFF', 'OUT_CATEGORY', 'OUT_OBLIGATION', 'OUT_OBLIGATION_DIFF', 'OUT_DOCUMENT'],

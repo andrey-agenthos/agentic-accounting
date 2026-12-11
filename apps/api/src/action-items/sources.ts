@@ -1,6 +1,6 @@
 import { sql } from '@sp/db';
 import type { ActionGroup, ActionItemRow, ActionSeverity, LineGroup, OverviewIssueCode, Permission } from '@sp/contracts';
-import { LINE_GROUP_TYPES } from '@sp/contracts';
+import { DUE_SOON_DAYS, LINE_GROUP_TYPES } from '@sp/contracts';
 import type { ScopedContext } from '../platform/operations';
 import type { EmailIntakeService } from '../email-intake/email-intake.service';
 import type { TransactionsService } from '../statements/transactions.service';
@@ -112,7 +112,7 @@ export const failedSendSource = (): ActionSource => ({
  * Obligations unpaid and due within `DUE_SOON_DAYS` or already late (business 15, 18 `obligation_due_soon` and
  * `obligation_late`), one row per SP. The `obligation` table is the one the overview counts and the panel pays (tech 13.8).
  */
-export const DUE_SOON_DAYS = 5;
+export { DUE_SOON_DAYS };
 export const dueObligationsSource = (): ActionSource => ({
   key: 'obligations_due',
   groups: ['deadlines'],

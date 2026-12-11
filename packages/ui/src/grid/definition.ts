@@ -75,7 +75,14 @@ export type BulkActionDef = {
   key: string;
   label: MessageKey;
   destructive?: boolean;
-  run: (ids: readonly string[]) => Promise<void> | void;
+  /** Icon before the label, so neighbouring actions can be told apart at a glance. */
+  icon?: LucideIcon;
+  /** A risky action asks first (tech 11.5). Both messages get `{count}`: the rows the action applies to. */
+  confirm?: { title: MessageKey; body: MessageKey };
+  /** How many of the selected rows the action applies to (default: all of them). At 0 the button is disabled. */
+  appliesTo?: (ids: readonly string[]) => number;
+  /** May return a function that reverts what it did; the toast then offers "Poništi" for a while. */
+  run: (ids: readonly string[]) => Promise<(() => Promise<void>) | void> | (() => Promise<void>) | void;
 };
 
 export type ListDefinition<Row extends GridRow = GridRow> = {

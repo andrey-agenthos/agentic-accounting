@@ -37,4 +37,10 @@ export const baAttention = {
   "attention.item.month.contributions_unfiled": "Doprinosi za {period} nisu prijavljeni",
   "attention.empty_title": "Ništa ne čeka",
   "attention.empty_body": "Kad nešto zatraži vašu odluku, pojaviće se ovdje.",
+  "attention.bulk.tax_filed_title": "Označiti porez kao prijavljen?",
+  "attention.bulk.tax_filed_body": "{count, plural, one {Porez za mjesec bit će označen kao prijavljen za # preduzetnika.} other {Porez za mjesec bit će označen kao prijavljen za # preduzetnika.}} Označite samo ako je prijava stvarno predana.",
+  "attention.bulk.contributions_filed_title": "Označiti doprinose kao prijavljene?",
+  "attention.bulk.contributions_filed_body": "{count, plural, one {Doprinosi za mjesec bit će označeni kao prijavljeni za # preduzetnika.} other {Doprinosi za mjesec bit će označeni kao prijavljeni za # preduzetnika.}} Označite samo ako je prijava stvarno predana.",
+  "attention.bulk.paid_title": "Evidentirati uplatu?",
+  "attention.bulk.paid_body": "{count, plural, one {Sve obaveze koje kasne ili dospijevaju u narednih 5 dana bit će označene kao plaćene danas, u punom iznosu, za # preduzetnika.} other {Sve obaveze koje kasne ili dospijevaju u narednih 5 dana bit će označene kao plaćene danas, u punom iznosu, za # preduzetnika.}} Označite samo ako je uplata stvarno izvršena.",
 } as const;
