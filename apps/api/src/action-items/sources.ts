@@ -143,6 +143,7 @@ const MONTH_ITEMS = {
   no_contact: { group: 'send', search: { tab: 'send', task: 'sp.edit' } },
   tax_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
   contributions_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
+  vat_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
 } as const satisfies Partial<Record<OverviewIssueCode, { group: ActionGroup; search: Record<string, string> }>>;
 export const MONTH_ITEM_CODES = Object.keys(MONTH_ITEMS) as (keyof typeof MONTH_ITEMS)[];
 

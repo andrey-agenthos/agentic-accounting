@@ -14,7 +14,7 @@ Month selector (default: **the previous month** until its obligations email is s
 **Table, one row per SP:**
 | Column | Definition |
 |---|---|
-| Preduzetnik | Name, JIB (muted), assignee avatar, status flags (small/over-limit, paused) |
+| Preduzetnik | Name, JIB (muted), assignee avatar, status flags (Mali / Veći preduzetnik, U PDV-u, over-limit, paused; 26.1) |
 | Prihodi | Collected income of the month (income book), BAM |
 | Rashodi | Expenses of the month (all classes except transfers and owner withdrawals) |
 | Razlika | Prihodi − Rashodi |
@@ -22,11 +22,12 @@ Month selector (default: **the previous month** until its obligations email is s
 | Limit | YTD % of 100k (mini bar; amber ≥ 80%, red ≥ 90%) |
 | Porez | Income tax for the month, status chip |
 | Doprinosi | Contributions for the month, status chip |
+| PDV | PDV owed for the month (26.5.5), status chip; empty for an SP not in PDV |
 | Naknada | Service fee for the month, status chip |
-| Ukupno za uplatu | Unpaid tax + contributions + fee (this month + earlier unpaid, shown as "+ 120,00 ranije") |
+| Ukupno za uplatu | Unpaid tax + contributions + PDV + fee (this month + earlier unpaid, shown as "+ 120,00 ranije") |
 | Izvodi | Coverage: "Do 31.10. ✓" or "Nedostaje" |
 | Otvoreno | What is open for the SP and month (6.2.1): units, worst tone, the list on hover. Replaces "Pitanja" |
-| Porez prij. · Dopr. prij. | The month's returns marked filed (6.2.1), checkboxes |
+| Porez prij. · Dopr. prij. · PDV prij. | The month's returns marked filed (6.2.1), checkboxes; "PDV prij." only for an SP in PDV (26.5.6) |
 | Email | Obligations email status for the month: not sent / queued / sent (date) / failed / opened (if tracked) |
 | Mjesec | Close checklist progress "3/4", or ✓ closed |
 | ⋯ | Open SP · Slip PDF · 1002 PDF · **XML 1002** · 1007 PDF · Send email to this SP only · Mark fee paid |
@@ -53,6 +54,8 @@ The overview and "Čeka vas" show the **same facts**. Every check that can stop 
 | Promijenjeno nakon slanja | The month's obligations changed after the entrepreneur was notified | warning | no | Send again |
 | Kasni uplata (N) | Obligations of this or an earlier month unpaid after their due date | danger | no | Mark paid |
 | Porez nije prijavljen / Doprinosi nisu prijavljeni | The month is over, the obligation exists, and the return (1007 / 1002) is not marked filed | warning; danger after the due date | no | Mark filed |
+| PDV prijava nije predata | The SP is in PDV, the month is over, PDV is owed, and the PDV return is not marked filed (26.5.6) | warning; danger after the due date | no | Mark filed |
+| Nedostaju podaci (PDV) | The SP is in PDV and has no PDV number | danger | yes | Category and PDV (19) |
 | Preko limita | Over the small-business limit (22) | danger | no | Talk to the entrepreneur (the panel shows the limit) |
 
 **State of the month ("Stanje")**, the first step that is not done, in this order. It never names a channel: being notified is not the end of a month.
@@ -60,14 +63,14 @@ The overview and "Čeka vas" show the **same facts**. Every check that can stop 
 2. **Spremno za slanje** (`ready`): nothing blocks, there is something to pay, and the entrepreneur has not been notified of the current figures (not sent, failed, or changed after sending).
 3. **Kasni uplata** (`late`): notified, and an obligation is past its due date and unpaid.
 4. **Obaviješten** (`notified`): notified, waiting for payment. The notification may be email today and SMS or a link tomorrow; the state does not care how.
-5. **Nije prijavljeno** (`unfiled`): everything is paid (or there was nothing to pay), but the tax or contributions return is not marked filed.
+5. **Nije prijavljeno** (`unfiled`): everything is paid (or there was nothing to pay), but the tax, contributions or (in PDV) PDV return is not marked filed.
 6. **Završeno** (`done`): paid and filed.
 
 **Column "Otvoreno"** replaces "Pitanja": the number of units open (forwarded lines excluded), coloured by the worst severity; hovering lists every item with its count. Filter and sort on it. **Tabs** are the phases, not the six states: Sve · **Treba akcija** (Treba riješiti, Spremno za slanje, Kasni uplata, Nije prijavljeno) · **Čeka uplatu** (Obaviješten) · **Završeno**. The exact state stays in the "Stanje" column.
 
-**Filing ("Prijavljeno"):** for every entrepreneur and month the member marks that the tax return (1007) and the contributions return (1002) were filed, two checkboxes in the row (columns "Porez prij." and "Dopr. prij."), two switches in the entrepreneur panel (6.7.2), and in bulk. A filing is stored with who marked it and when, can be unmarked, and is audited. Marking filed does not touch payments.
+**Filing ("Prijavljeno"):** for every entrepreneur and month the member marks that the tax return (1007) and the contributions return (1002) were filed, two checkboxes in the row (columns "Porez prij." and "Dopr. prij."), two switches in the entrepreneur panel (6.7.2), and in bulk. An SP in PDV has a third, the PDV return ("PDV prij.", 26.5.6); the forms 1007 and 1002 themselves do not change. A filing is stored with who marked it and when, can be unmarked, and is audited. Marking filed does not touch payments.
 
-**Bulk:** selecting rows shows, in the toolbar, "Porez prijavljen" and "Doprinosi prijavljeni" (marks the selected entrepreneurs' month filed; already filed ones are left as they are), next to the existing bulk actions.
+**Bulk:** selecting rows shows, in the toolbar, "Porez prijavljen", "Doprinosi prijavljeni" and "PDV prijavljen" (marks the selected entrepreneurs' month filed; already filed ones are left as they are), next to the existing bulk actions.
 
 ## 6.3 Waiting for you ("Čeka vas", decided 2026-12-09, reworked the same day)
 **The one place for everything that needs a person to do something.** First row of the firm menu, with a badge. Scope: the SPs the member can see, and only what the member's role may resolve. SP users do not see it (they keep "Za potvrdu" with their own questions).
