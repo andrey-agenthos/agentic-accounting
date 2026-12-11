@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { MessageKey } from '@sp/messages';
 import { IdSchema, MoneyStringSchema, SpParamsSchema } from './common';
+import { PDV_STATUSES, TAX_REGIMES } from './books';
 import { ListInputSchema, listOutputSchema, type ListFieldSpec } from './list';
 import { defineOperation } from './operation';
 
@@ -104,6 +105,8 @@ export const OverviewRowSchema = z.object({
   jib: z.string().nullable(),
   owner: z.string(),
   activity_type: z.enum(['PRIMARY', 'SUPPLEMENTARY', 'ADDITIONAL']).nullable(),
+  tax_regime: z.enum(TAX_REGIMES),
+  pdv_status: z.enum(PDV_STATUSES),
   sp_status: z.string(),
   income: MoneyStringSchema,
   expenses: MoneyStringSchema,
@@ -159,6 +162,8 @@ export const OverviewGetSchema = z.object({ month: MonthSchema });
 export const OVERVIEW_LIST_FIELDS = {
   name: { type: 'text', sortable: true, filterable: true },
   activity_type: { type: 'enum', sortable: true, filterable: true },
+  tax_regime: { type: 'enum', sortable: true, filterable: true },
+  pdv_status: { type: 'enum', sortable: true, filterable: true },
   state: { type: 'enum', sortable: true, filterable: true },
   readiness: { type: 'enum', sortable: true, filterable: true },
   email_status: { type: 'enum', sortable: true, filterable: true },
@@ -249,7 +254,7 @@ export const DashboardInputSchema = z.object({ month: MonthSchema.optional() });
 export const DashboardSchema = z.object({
   today: DateSchema,
   month: MonthSchema,
-  sp: z.object({ name: z.string(), owner_name: z.string(), activity_code: z.string().nullable(), municipality: z.string().nullable(), small_entrepreneur: z.boolean() }),
+  sp: z.object({ name: z.string(), owner_name: z.string(), activity_code: z.string().nullable(), municipality: z.string().nullable(), small_entrepreneur: z.boolean(), tax_regime: z.enum(TAX_REGIMES), pdv_status: z.enum(PDV_STATUSES) }),
   hero: z.object({ income: MoneyStringSchema, expenses: MoneyStringSchema, difference: MoneyStringSchema }),
   limit: z.object({
     ytd: MoneyStringSchema, limit: MoneyStringSchema, percent: z.number(), remaining: MoneyStringSchema,

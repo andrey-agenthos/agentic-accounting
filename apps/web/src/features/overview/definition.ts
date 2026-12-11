@@ -4,6 +4,7 @@ import type { ListDefinition } from '@sp/ui';
 import { OVERVIEW_STATES, type OverviewRow } from '@sp/contracts';
 import { LimitBar } from './limit-bar';
 import { OverLimitBadge } from './over-limit-badge';
+import { CATEGORY_STATUSES, PDV_STATUS_TONES } from '../sps/definition';
 import { FilingCheck, IssueCount, STATE_TONE } from './issues';
 
 const stateLabel = (s: (typeof OVERVIEW_STATES)[number]) => `overview_state.${s}` as 'overview_state.ready';
@@ -22,6 +23,8 @@ export const overviewList: ListDefinition<OverviewRow> = {
     { key: 'name', header: 'overview.col.name', type: 'text', width: { default: 250, min: 160 }, sortable: true, pinned: 'left' },
     { key: 'over_limit', header: 'over_limit.badge', type: 'custom', width: { default: 130, min: 110 }, render: (r) => createElement(OverLimitBadge, { over: r.over_limit }), text: (r) => String(r.over_limit) },
     { key: 'owner', header: 'overview.col.name', type: 'text', width: { default: 180, min: 120 }, hidden: true },
+    { key: 'tax_regime', header: 'sps.col.category', type: 'status', width: { default: 110, min: 90 }, sortable: true, statuses: CATEGORY_STATUSES },
+    { key: 'pdv_status', header: 'sps.col.pdv', type: 'status', width: { default: 100, min: 80 }, sortable: true, statuses: PDV_STATUS_TONES },
     {
       key: 'activity_type', header: 'overview.col.activity', type: 'status', width: { default: 130, min: 100 }, sortable: true,
       statuses: { PRIMARY: { label: 'activity.PRIMARY', tone: 'neutral' }, SUPPLEMENTARY: { label: 'activity.SUPPLEMENTARY', tone: 'info' }, ADDITIONAL: { label: 'activity.ADDITIONAL', tone: 'progress' } },
@@ -65,6 +68,8 @@ export const overviewList: ListDefinition<OverviewRow> = {
   ],
   filterFields: [
     { key: 'state', label: 'overview.col.state', editor: 'multi_select', options: stateOpts },
+    { key: 'tax_regime', label: 'sps.col.category', editor: 'multi_select', options: [{ value: 'SMALL_LUMP_SUM', label: 'sp_flag.small' }, { value: 'STANDARD', label: 'sp_flag.standard' }] },
+    { key: 'pdv_status', label: 'sps.col.pdv', editor: 'multi_select', options: [{ value: 'NOT_IN_PDV', label: 'pdv_status.NOT_IN_PDV' }, { value: 'IN_PDV', label: 'sp_flag.pdv' }] },
     { key: 'activity_type', label: 'overview.col.activity', editor: 'multi_select', options: [{ value: 'PRIMARY', label: 'activity.PRIMARY' }, { value: 'SUPPLEMENTARY', label: 'activity.SUPPLEMENTARY' }, { value: 'ADDITIONAL', label: 'activity.ADDITIONAL' }] },
     { key: 'income', label: 'overview.col.income', editor: 'number_range' },
     { key: 'total_due', label: 'overview.col.total', editor: 'number_range' },

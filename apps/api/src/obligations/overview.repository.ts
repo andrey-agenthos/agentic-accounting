@@ -16,7 +16,7 @@ export const OVERVIEW_LIST: ListSpec = {
   defaultSort: [{ field: 'name', direction: 'asc' }],
   fields: {
     name: f({ type: 'text', pgType: 'text', expr: sql`o.name`, sortExpr: sql`lower(o.name) COLLATE sp_text`, sortable: true }),
-    activity_type: en('activity_type'), state: en('state'), readiness: en('readiness'), email_status: en('email_status'),
+    activity_type: en('activity_type'), tax_regime: en('tax_regime'), pdv_status: en('pdv_status'), state: en('state'), readiness: en('readiness'), email_status: en('email_status'),
     income: money('income'), expenses: money('expenses'), difference: money('difference'),
     invoices_issued: num('invoices_issued'), invoices_paid: num('invoices_paid'),
     income_tax: money('income_tax'), contributions: money('contributions'), service_fee: money('service_fee'),
@@ -79,7 +79,7 @@ export function overviewFrom(p: OverviewParams): SQL {
            WHEN b.review_count > 0 AND NOT ${p.allowOpenMonth} THEN 'OPEN_QUESTIONS'
            ELSE 'READY' END AS readiness
     FROM (
-      SELECT sp.id, sp.name, sp.jib, sp.owner_name AS owner, sp.activity_type, sp.status AS sp_status, sp.contact_email, sp.second_email,
+      SELECT sp.id, sp.name, sp.jib, sp.owner_name AS owner, sp.activity_type, sp.tax_regime, sp.pdv_status, sp.status AS sp_status, sp.contact_email, sp.second_email,
         (sp.over_limit_since IS NOT NULL AND extract(year FROM sp.over_limit_since) = extract(year FROM ${to}::date) AND sp.over_limit_since <= ${to}::date) AS over_limit,
         (sp.jmbg IS NOT NULL AND sp.municipality IS NOT NULL) AS data_ok,
         inc.income, exp.expenses, (inc.income - exp.expenses)::numeric(14,2) AS difference,
@@ -138,7 +138,7 @@ export function overviewFrom(p: OverviewParams): SQL {
   ) o`;
 }
 
-const SELECT = sql`o.id, o.name, o.jib, o.owner, o.activity_type, o.sp_status, o.income, o.expenses, o.difference,
+const SELECT = sql`o.id, o.name, o.jib, o.owner, o.activity_type, o.tax_regime, o.pdv_status, o.sp_status, o.income, o.expenses, o.difference,
   o.invoices_issued, o.invoices_issued_amount, o.invoices_paid, o.invoices_paid_amount, o.limit_ytd, o.limit_percent,
   o.income_tax, o.income_tax_status, o.contributions, o.contributions_status, o.service_fee, o.service_fee_status, o.income_tax_unpaid, o.contributions_unpaid, o.service_fee_unpaid, o.arrears, o.total_due,
   o.statements_through::text AS statements_through, o.statements_ok, o.review_count, o.waiting_sp_count, o.late_count, o.tax_filed, o.contributions_filed,
@@ -179,6 +179,7 @@ export function toOverviewRow(r: Raw, allowOpenMonth: boolean): OverviewRaw {
   const sent = r['email_sent_at'];
   return {
     id: String(r['id']), name: String(r['name']), jib: str(r['jib']), owner: String(r['owner']), activity_type: str(r['activity_type']) as OverviewRow['activity_type'],
+    tax_regime: String(r['tax_regime']) as OverviewRow['tax_regime'], pdv_status: String(r['pdv_status']) as OverviewRow['pdv_status'],
     sp_status: String(r['sp_status']), income: String(r['income']), expenses: String(r['expenses']), difference: String(r['difference']),
     invoices_issued: Number(r['invoices_issued']), invoices_issued_amount: String(r['invoices_issued_amount']),
     invoices_paid: Number(r['invoices_paid']), invoices_paid_amount: String(r['invoices_paid_amount']),

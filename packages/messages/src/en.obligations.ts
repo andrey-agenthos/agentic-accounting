@@ -88,7 +88,7 @@ export const enObligations = {
   "dash.greeting_morning": "Good morning, {name}",
   "dash.greeting_day": "Good afternoon, {name}",
   "dash.greeting_evening": "Good evening, {name}",
-  "dash.status_small": "Small entrepreneur · {code} · {municipality}",
+  "dash.status_small": "{code} · {municipality}",
   "dash.status_small_plain": "Small entrepreneur",
   "dash.status_projected": "Small entrepreneur · projected to exceed the limit",
   "dash.status_over": "No longer a small entrepreneur",

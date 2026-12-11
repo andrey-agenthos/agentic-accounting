@@ -131,7 +131,7 @@ export class DashboardService {
 
     return {
       today, month,
-      sp: { name: String(spRow['name']), owner_name: String(spRow['owner_name']), activity_code: spRow['activity_code'] as string | null, municipality: spRow['municipality'] as string | null, small_entrepreneur: Boolean(spRow['small_entrepreneur']) },
+      sp: { name: String(spRow['name']), owner_name: String(spRow['owner_name']), activity_code: spRow['activity_code'] as string | null, municipality: spRow['municipality'] as string | null, small_entrepreneur: spRow['tax_regime'] === 'SMALL_LUMP_SUM', tax_regime: spRow['tax_regime'] as 'SMALL_LUMP_SUM' | 'STANDARD', pdv_status: spRow['pdv_status'] as 'NOT_IN_PDV' | 'IN_PDV' },
       hero: { income, expenses, difference: n2(Number(income) - Number(expenses)) },
       limit, attention, receivables,
       monthly: series.map((r) => ({ month: String(r['month']), income: n2(r['income']), expenses: n2(r['expenses']), ytd: n2(r['ytd']) })),

@@ -174,7 +174,7 @@ describe('team', () => {
 const sp = (c: typeof owner, body: Record<string, unknown>) => c.call('POST', '/firm/sps', body);
 const complete = (jib: string) => ({
   name: 'Obrt Test', jib, activity_code: '62.01', activity_type: 'PRIMARY', registration_date: '2026-03-15', municipality: 'Banja Luka',
-  address: 'Ulica 1', city: 'Banja Luka', small_entrepreneur: true, pdv_status: 'NOT_IN_PDV', owner_name: 'Marko Marković', jmbg,
+  address: 'Ulica 1', city: 'Banja Luka', tax_regime: 'SMALL_LUMP_SUM', pdv_status: 'NOT_IN_PDV', owner_name: 'Marko Marković', jmbg,
   contact_email: 'Marko@Test.ba', monthly_fee: '120,5',
 });
 
@@ -198,12 +198,26 @@ describe('SP onboarding', () => {
     expect((await accountant.call('PATCH', `/sp/${spId}`, { expected_version: 1, phone: '1' })).body.error.code).toBe('VERSION_CONFLICT');
   });
 
-  it('blocks PDV SPs, bad JMBG and future registration dates with message keys', async () => {
-    const res = await accountant.call('PATCH', `/sp/${spId}`, { expected_version: 2, pdv_status: 'IN_PDV', jmbg: '1234567890123', registration_date: '2999-01-01' });
+  it('refuses a small SP in PDV, a PDV SP without number, bad JMBG and future dates with message keys (R-26.1.1)', async () => {
+    const res = await accountant.call('PATCH', `/sp/${spId}`, {
+      expected_version: 2, tax_regime: 'SMALL_LUMP_SUM', pdv_status: 'IN_PDV', jmbg: '1234567890123', registration_date: '2999-01-01',
+    });
     expect(res.status).toBe(400);
     expect(res.body.error.field_errors).toMatchObject({
-      pdv_status: 'sp_form.err_pdv_unsupported', jmbg: 'sp_form.err_jmbg', registration_date: 'sp_form.err_date_future',
+      pdv_status: 'sp_form.err_pdv_small', pdv_number: 'customer_form.err_pdv', jmbg: 'sp_form.err_jmbg', registration_date: 'sp_form.err_date_future',
     });
+  });
+
+  it('gives a bigger SP four books and a small SP one (R-26.2.1)', async () => {
+    const big = await sp(accountant, { name: 'Veći obrt', tax_regime: 'STANDARD', pdv_status: 'IN_PDV', pdv_number: '400000000011', pdv_from: '2026-05-01', registration_date: '2026-03-15' });
+    expect(big.status).toBe(201);
+    expect(big.body).toMatchObject({ tax_regime: 'STANDARD', small_entrepreneur: false, pdv_status: 'IN_PDV', pdv_number: '400000000011', pdv_from: '2026-05-01', books: ['KPR', 'KR', 'KPO', 'KSS'] });
+    const history = await accountant.call('GET', `/sp/${big.body.id}/category`);
+    expect(history.body.items.map((p: any) => [p.tax_regime, p.pdv_status, p.valid_from, p.valid_to])).toEqual([
+      ['STANDARD', 'NOT_IN_PDV', '2026-03-15', '2026-04-30'], ['STANDARD', 'IN_PDV', '2026-05-01', null],
+    ]);
+    expect((await accountant.call('GET', `/sp/${spId}`)).body.books).toEqual(['KPR']);
+    await accountant.call('DELETE', `/sp/${big.body.id}`);
   });
 
   it('refuses a JIB that exists in the firm (AC-5.3) and names the SP only to those who may open it', async () => {
@@ -233,6 +247,26 @@ describe('SP onboarding', () => {
     // Drafts can be dropped, active SPs cannot.
     expect((await accountant.call('DELETE', `/sp/${draft.body.id}`)).status).toBe(200);
     expect((await accountant.call('DELETE', `/sp/${spId}`)).body.error.code).toBe('INVALID_STATE');
+  });
+
+  it('changes the category of an active SP only with a date, keeping the history (R-26.1.2)', async () => {
+    const before = (await accountant.call('GET', `/sp/${spId}`)).body;
+    // A plain edit may not flip the flags once the SP is active.
+    const plain = await accountant.call('PATCH', `/sp/${spId}`, { expected_version: before.version, tax_regime: 'STANDARD' });
+    expect(plain.body.error.code).toBe('INVALID_STATE');
+    const early = await accountant.call('POST', `/sp/${spId}/category`, { tax_regime: 'STANDARD', pdv_status: 'NOT_IN_PDV', valid_from: '2020-01-01', expected_version: before.version });
+    expect(early.status).toBe(400);
+    const small = await accountant.call('POST', `/sp/${spId}/category`, { tax_regime: 'SMALL_LUMP_SUM', pdv_status: 'IN_PDV', pdv_number: '400000000011', valid_from: '2026-07-01', expected_version: before.version });
+    expect(small.body.error.field_errors).toMatchObject({ pdv_status: 'sp_form.err_pdv_small' });
+    const ok = await accountant.call('POST', `/sp/${spId}/category`, { tax_regime: 'STANDARD', pdv_status: 'IN_PDV', pdv_number: '400000000011', valid_from: '2026-07-01', expected_version: before.version });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ tax_regime: 'STANDARD', pdv_status: 'IN_PDV', pdv_from: '2026-07-01', books: ['KPR', 'KR', 'KPO', 'KSS'] });
+    const history = (await accountant.call('GET', `/sp/${spId}/category`)).body.items;
+    expect(history.map((p: any) => [p.tax_regime, p.pdv_status, p.valid_from, p.valid_to])).toEqual([
+      ['SMALL_LUMP_SUM', 'NOT_IN_PDV', '2026-03-15', '2026-06-30'], ['STANDARD', 'IN_PDV', '2026-07-01', null],
+    ]);
+    const settings = (await accountant.call('GET', `/sp/${spId}/settings`)).body;
+    expect(settings).toMatchObject({ tax_regime: 'STANDARD', pdv_status: 'IN_PDV' });
   });
 });
 

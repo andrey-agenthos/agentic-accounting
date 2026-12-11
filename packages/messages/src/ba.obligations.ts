@@ -88,7 +88,7 @@ export const baObligations = {
   "dash.greeting_morning": "Dobro jutro, {name}",
   "dash.greeting_day": "Dobar dan, {name}",
   "dash.greeting_evening": "Dobro veče, {name}",
-  "dash.status_small": "Mali preduzetnik · {code} · {municipality}",
+  "dash.status_small": "{code} · {municipality}",
   "dash.status_small_plain": "Mali preduzetnik",
   "dash.status_projected": "Mali preduzetnik · prema procjeni prelazi limit",
   "dash.status_over": "Nije više mali preduzetnik",

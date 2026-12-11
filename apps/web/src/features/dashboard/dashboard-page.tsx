@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { fetchDashboard } from '@/api';
 import { MonthSelect, useMonthLabel } from '@/shared/month-select';
+import { SpFlags } from '@/shared/sp-flags';
 import { LimitBar } from '../overview/limit-bar';
 
 export type DashboardSearch = { month?: string | undefined };
@@ -152,7 +153,7 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
     d.limit.state === 'OVER' ? t('dash.status_over')
     : d.limit.state === 'PROJECTED_OVER' ? t('dash.status_projected')
     : d.sp.activity_code && d.sp.municipality ? t('dash.status_small', { code: d.sp.activity_code, municipality: d.sp.municipality })
-    : t('dash.status_small_plain');
+    : null;
   const statusTone: StatusTone = d.limit.state === 'OVER' ? 'danger' : d.limit.state === 'SAFE' ? 'success' : 'warning';
   const empty = Number(d.year.income) === 0 && Number(d.year.expenses) === 0 && d.year.invoices_issued === 0;
   const income = Number(d.hero.income);
@@ -168,7 +169,7 @@ export function DashboardPage({ spId, search, onSearch }: { spId: string; search
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-[20px] font-semibold tracking-tight md:text-[22px]">{t(greeting, { name: firstName })}</h1>
-            <div className="mt-1.5"><StatusBadge tone={statusTone}>{status}</StatusBadge></div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><SpFlags sp={d.sp} />{status ? <StatusBadge tone={statusTone}>{status}</StatusBadge> : null}</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <MonthSelect value={d.month} onChange={(month) => onSearch({ month })} />
