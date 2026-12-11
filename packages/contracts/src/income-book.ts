@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { MessageKey } from '@sp/messages';
 import { IdSchema, MoneyStringSchema, SpParamsSchema } from './common';
 import { ListInputSchema, listOutputSchema, type ListFieldSpec } from './list';
+import { INCOME_BOOK_VERSIONS } from './books';
 import { defineOperation } from './operation';
 
 const msg = (k: MessageKey) => ({ message: k });
@@ -51,6 +52,8 @@ export const IncomeEntryRowSchema = z.object({
   financial: MoneyStringSchema,
   pdv: MoneyStringSchema,
   total: MoneyStringSchema,
+  /** Column 10 of the official form (business 26.3): columns 5-9, without PDV. */
+  total_net: MoneyStringSchema,
   source: z.enum(INCOME_SOURCES),
   status: z.enum(INCOME_STATUSES),
   invoice_id: IdSchema.nullable(),
@@ -70,7 +73,7 @@ export const IncomeEntryDetailSchema = IncomeEntryRowSchema.extend({
 });
 export type IncomeEntryDetail = z.infer<typeof IncomeEntryDetailSchema>;
 
-const ColumnTotalsSchema = z.object({ products: MoneyStringSchema, goods: MoneyStringSchema, services: MoneyStringSchema, other: MoneyStringSchema, financial: MoneyStringSchema, total: MoneyStringSchema });
+const ColumnTotalsSchema = z.object({ products: MoneyStringSchema, goods: MoneyStringSchema, services: MoneyStringSchema, other: MoneyStringSchema, financial: MoneyStringSchema, pdv: MoneyStringSchema, total: MoneyStringSchema, total_net: MoneyStringSchema });
 export const IncomeSummarySchema = z.object({
   year: z.number().int(),
   /** Years that have entries, newest first; the current year is always offered. */
@@ -80,6 +83,8 @@ export const IncomeSummarySchema = z.object({
   count: z.number().int(),
   /** Reconciliation widget (business 13.5): paid invoices whose payments have no live entry. */
   payments_without_entry: z.number().int(),
+  /** The firm's income book layout (business 26.3): the one setting the screen, PDF and export follow. */
+  income_book_version: z.enum(INCOME_BOOK_VERSIONS),
 });
 export type IncomeSummary = z.infer<typeof IncomeSummarySchema>;
 
@@ -97,7 +102,9 @@ export const INCOME_LIST_FIELDS = {
   services: { type: 'money', sortable: true, filterable: true },
   other: { type: 'money', sortable: true, filterable: true },
   financial: { type: 'money', sortable: true, filterable: true },
+  pdv: { type: 'money', sortable: true, filterable: true },
   total: { type: 'money', sortable: true, filterable: true },
+  total_net: { type: 'money', sortable: true, filterable: true },
   source: { type: 'enum', filterable: true },
   status: { type: 'enum', filterable: true },
   customer_id: { type: 'enum', filterable: true },

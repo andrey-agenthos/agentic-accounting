@@ -5,7 +5,12 @@ import { validateListSearch } from '@/shared/list-search';
 export const Route = createFileRoute('/sp/$spId/income-book')({
   validateSearch: (raw: Record<string, unknown>): IncomeSearch => {
     const year = Number(raw['year']);
-    return { ...validateListSearch(raw), year: Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : undefined };
+    const month = Number(raw['month']);
+    return {
+      ...validateListSearch(raw),
+      year: Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : undefined,
+      month: Number.isInteger(month) && month >= 1 && month <= 12 ? month : undefined,
+    };
   },
   component: function Page() {
     const { spId } = Route.useParams();

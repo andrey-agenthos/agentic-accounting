@@ -172,6 +172,24 @@ describe('summary', () => {
     expect(s.years).toContain(2026);
     expect((await summary(spId, 2030)).body.totals.total).toBe('0.00');
   });
+
+  it('carries the firm\'s income book layout and the V2 columns over the same data (business 26.3)', async () => {
+    const spId = await h.fixtures.sp(firmA, 'SP v2');
+    await create(owner, spId, entryBody({ posted_at: '2026-04-15', amount: '80.00', column: 'services' }));
+    expect((await summary(spId, 2026)).body).toMatchObject({ income_book_version: 'V1', totals: { pdv: '0.00', total_net: '80.00', total: '80.00' } });
+    const firm = (await owner.call('GET', '/firm/settings')).body;
+    const { closed_at: _c, purge_after: _p, version, ...fields } = firm;
+    const nulls = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === null ? '' : v]));
+    const put = await owner.call('PUT', '/firm/settings', { ...nulls, income_book_version: 'V2', expected_version: version });
+    expect(put.status).toBe(200);
+    expect(put.body.income_book_version).toBe('V2');
+    expect((await summary(spId, 2026)).body.income_book_version).toBe('V2');
+    const rows = (await list(owner, spId, { filter: { and: [{ year: { eq: 2026 } }] } })).body.items;
+    expect(rows[0]).toMatchObject({ services: '80.00', pdv: '0.00', total_net: '80.00' });
+    // Back to V1: nothing in the data changed.
+    await owner.call('PUT', '/firm/settings', { ...nulls, income_book_version: 'V1', expected_version: put.body.version });
+    expect((await summary(spId, 2026)).body.income_book_version).toBe('V1');
+  });
 });
 
 describe('seam for matching', () => {

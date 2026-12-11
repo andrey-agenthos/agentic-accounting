@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, sql, queryList, schema, type FieldDef, type ListSpec, type Tx } from '@sp/db';
+import { subMoney } from '@sp/domain';
 import type { IncomeBookColumn, IncomeEntryDetail, IncomeEntryRow, IncomeSource, IncomeStatus, IncomeSummary, ListInput, ListOutput } from '@sp/contracts';
 
 const e = schema.incomeEntry;
@@ -23,7 +24,9 @@ export const INCOME_LIST: ListSpec = {
     services: money('services'),
     other: money('other'),
     financial: money('financial'),
+    pdv: money('pdv'),
     total: money('total'),
+    total_net: f({ type: 'money', pgType: 'numeric', expr: sql.raw(`(CASE WHEN income_entry.status = 'ACTIVE' THEN income_entry.total - income_entry.pdv ELSE 0::numeric END)`), currency: sql`'BAM'::text`, sortable: true }),
     source: f({ type: 'enum', pgType: 'text', expr: sql`income_entry.source` }),
     status: f({ type: 'enum', pgType: 'text', expr: sql`income_entry.status` }),
     customer_id: f({ type: 'enum', pgType: 'text', expr: sql`income_entry.customer_id::text` }),
@@ -56,6 +59,7 @@ export function toRow(r: Raw): IncomeEntryRow {
     financial: String(r['financial']),
     pdv: String(r['pdv']),
     total: String(r['total']),
+    total_net: subMoney(String(r['total']), String(r['pdv'])),
     source: r['source'] as IncomeSource,
     status: r['status'] as IncomeStatus,
     invoice_id: str(r['invoice_id']),
@@ -146,20 +150,21 @@ export class IncomeBookRepository {
     return rows.length === 1;
   }
 
-  async summary(tx: Tx, spId: string, year: number, currentYear: number): Promise<Omit<IncomeSummary, 'payments_without_entry'>> {
-    const sums = COLS.map((c) => sql`coalesce(sum(${sql.raw(c)}), 0)::numeric(14,2) AS ${sql.identifier(c)}`);
+  async summary(tx: Tx, spId: string, year: number, currentYear: number): Promise<Omit<IncomeSummary, 'payments_without_entry' | 'income_book_version'>> {
+    const sums = [...COLS, 'pdv'].map((c) => sql`coalesce(sum(${sql.raw(c)}), 0)::numeric(14,2) AS ${sql.identifier(c)}`)
+      .concat(sql`coalesce(sum(total - pdv), 0)::numeric(14,2) AS total_net`);
     const monthly = await tx.execute(sql`
       SELECT extract(month FROM posted_at)::int AS month, count(*)::int AS count, ${sql.join(sums, sql`, `)}, coalesce(sum(total), 0)::numeric(14,2) AS total
       FROM income_entry WHERE sp_id = ${spId} AND year = ${year} AND status = 'ACTIVE' GROUP BY 1 ORDER BY 1`);
     const years = await tx.execute(sql`SELECT DISTINCT year FROM income_entry WHERE sp_id = ${spId} ORDER BY year DESC`);
     const zero = '0.00';
-    const totals = { products: zero, goods: zero, services: zero, other: zero, financial: zero, total: zero };
+    const totals = { products: zero, goods: zero, services: zero, other: zero, financial: zero, pdv: zero, total: zero, total_net: zero };
     let running = 0;
     const months = (monthly.rows as Raw[]).map((m) => {
       running += Number(m['total']) * 100;
       return {
         month: Number(m['month']), count: Number(m['count']), ytd: (Math.round(running) / 100).toFixed(2),
-        products: String(m['products']), goods: String(m['goods']), services: String(m['services']), other: String(m['other']), financial: String(m['financial']), total: String(m['total']),
+        products: String(m['products']), goods: String(m['goods']), services: String(m['services']), other: String(m['other']), financial: String(m['financial']), pdv: String(m['pdv']), total: String(m['total']), total_net: String(m['total_net']),
       };
     });
     const count = months.reduce((n, m) => n + m.count, 0);
@@ -170,6 +175,12 @@ export class IncomeBookRepository {
     }
     const found = (years.rows as { year: number }[]).map((r) => Number(r.year));
     return { year, years: [...new Set([currentYear, ...found])].sort((a, b) => b - a), months, totals, count };
+  }
+
+  /** The firm's one income book setting (business 26.3); V1 until the firm chooses. */
+  async bookVersion(tx: Tx, firmId: string): Promise<'V1' | 'V2'> {
+    const r = await tx.execute(sql`SELECT income_book_version FROM firm_settings WHERE firm_id = ${firmId}`);
+    return ((r.rows[0] as Raw | undefined)?.['income_book_version'] as 'V1' | 'V2' | undefined) ?? 'V1';
   }
 
   /** Reconciliation (business 13.5): payments of invoices of the year that have no live entry. */

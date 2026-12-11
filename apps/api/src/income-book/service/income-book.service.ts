@@ -51,7 +51,7 @@ export class IncomeBookService {
 
   async summary(ctx: ScopedContext, spId: string, year: number): Promise<IncomeSummary> {
     const base = await this.repo.summary(ctx.tx, spId, year, Number(today().slice(0, 4)));
-    return { ...base, payments_without_entry: await this.repo.paymentsWithoutEntry(ctx.tx, spId, year) };
+    return { ...base, payments_without_entry: await this.repo.paymentsWithoutEntry(ctx.tx, spId, year), income_book_version: await this.repo.bookVersion(ctx.tx, ctx.firmId) };
   }
 
   async get(ctx: ScopedContext, spId: string, id: string): Promise<IncomeEntryDetail> {

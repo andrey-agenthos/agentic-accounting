@@ -16,6 +16,8 @@ export type CellContext = { currency: string };
 export type GridColumn<Row extends GridRow = GridRow> = {
   key: string;
   header: MessageKey;
+  /** Header group (11.4.1): adjacent columns with the same group get one label above their titles, as in an official book form. */
+  group?: MessageKey;
   type: ColumnType;
   width: { default: number; min: number; max?: number };
   sortable?: boolean;

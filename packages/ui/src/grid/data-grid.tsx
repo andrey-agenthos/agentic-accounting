@@ -27,7 +27,9 @@ import type { Density, GridRow, ListDefinition } from './definition';
 import type { ResolvedColumn } from './settings';
 
 export const ROW_HEIGHT: Record<Density, number> = { compact: 36, comfortable: 40, spacious: 52 };
-const HEADER_H = 36;
+const HEADER_H_PLAIN = 36;
+/** With column groups (11.4.1) the header carries the group label above the column title. */
+const HEADER_H_GROUPED = 52;
 const FOOTER_H = 0;
 const GUTTER_W = 44;
 
@@ -80,6 +82,8 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
   const right = useMemo(() => visible.filter((c) => c.pinned === 'right'), [visible]);
   const center = useMemo(() => visible.filter((c) => !c.pinned), [visible]);
   const ordered = useMemo(() => [...left, ...center, ...right], [left, center, right]);
+  const grouped = ordered.some((c) => c.def.group);
+  const HEADER_H = grouped ? HEADER_H_GROUPED : HEADER_H_PLAIN;
 
   /* TanStack Table is the headless column/row/selection model; sort, filter, paging are server-driven (manual). */
   const tanColumns = useMemo<ColumnDef<Row>[]>(
@@ -315,7 +319,7 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
                 aria-label={t('grid.select_all')}
               />
             </div>
-            {ordered.map((c) => {
+            {ordered.map((c, i) => {
               const sortIndex = sort.findIndex((s) => s.field === c.def.key);
               const sortKey = sort[sortIndex];
               return (
@@ -329,8 +333,14 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
                   onDragLeave={() => setDragOver(null)}
                   onDrop={(e) => onDrop(e, c.def.key)}
                   style={cellStyle(c)}
-                  className={cn('group/h relative flex items-center bg-[var(--grid-header-bg)]', pinClass(c), dragOver === c.def.key && 'shadow-[inset_2px_0_0_var(--accent)]')}
+                  className={cn('group/h relative flex items-center bg-[var(--grid-header-bg)]', grouped && 'items-end pb-2', pinClass(c), dragOver === c.def.key && 'shadow-[inset_2px_0_0_var(--accent)]')}
                 >
+                  {c.def.group ? (
+                    // A run of columns with the same group shares one label, written once on its first column and underlined across the run.
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-5 border-b border-line">
+                      {ordered[i - 1]?.def.group !== c.def.group ? <span className="absolute left-3 top-1 whitespace-nowrap text-[11px] text-fg-faint">{t(c.def.group)}</span> : null}
+                    </div>
+                  ) : null}
                   <button
                     type="button"
                     disabled={!c.def.sortable}

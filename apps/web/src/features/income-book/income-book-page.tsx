@@ -9,14 +9,18 @@ import { fetchIncomeSummary, listIncome } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { incomeList } from './definition';
+import { CarryStrip } from './v2/carry-strip';
+import { incomeListV2 } from './v2/definition';
 import { EntryDialog } from './entry-dialog';
 import { EntrySheet } from './entry-sheet';
 
-export type IncomeSearch = ListSearch & { year?: number | undefined };
+export type IncomeSearch = ListSearch & { year?: number | undefined; month?: number | undefined };
 
 /** The list is always one year of the book; the year is part of the URL and of the query key. */
-const forYear = (input: ListInput, year: number): ListInput => {
-  const filter: FilterAst = { and: [{ year: { eq: year } }, ...(input.filter?.and ?? [])] };
+const forYear = (input: ListInput, year: number, month?: number): ListInput => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const range = month ? [{ posted_at: { between: [`${year}-${pad(month)}-01`, `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}`] } }] : [];
+  const filter: FilterAst = { and: [{ year: { eq: year } }, ...range, ...(input.filter?.and ?? [])] } as FilterAst;
   return { ...input, filter };
 };
 
@@ -59,19 +63,27 @@ export function IncomeBookPage({ spId, search, onSearch }: { spId: string; searc
     const used = summary ? INCOME_BOOK_COLUMNS.filter((c) => Number(summary.totals[c]) > 0) : [];
     return new Set<IncomeBookColumn>(used.length ? used : ['services']);
   }, [summary]);
-  const definition = useMemo(() => incomeList(visible), [visible]);
+  // One firm setting picks the layout (business 26.3); both read the same entries and keep every action.
+  const v2 = summary?.income_book_version === 'V2';
+  const month = v2 ? search.month : undefined;
+  const definition = useMemo(() => (v2 ? incomeListV2() : incomeList(visible)), [v2, visible]);
+  const { locale } = useI18n();
+  const monthOptions = [
+    { value: 'all', label: t('kpr2.all_year') },
+    ...Array.from({ length: 12 }, (_, k) => ({ value: String(k + 1), label: new Date(2000, k, 1).toLocaleString(BCP47[locale], { month: 'long' }) })),
+  ];
   const years = (summary?.years ?? [year]).map((y) => ({ value: String(y), label: String(y) }));
   return (
     <>
       <ListView
-        summary={summary ? <SummaryStrip summary={summary} /> : null}
+        summary={summary ? (v2 ? <CarryStrip summary={summary} month={month} /> : <SummaryStrip summary={summary} />) : null}
         // The visible columns change with the data of the year, so the table remounts to apply the new defaults.
-        key={`${year}:${[...visible].join(',')}`}
+        key={v2 ? `v2:${year}:${month ?? ''}` : `${year}:${[...visible].join(',')}`}
         definition={definition}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
-        fetchPage={(input) => listIncome(spId, forYear(input, year))}
-        queryScope={['sp', spId, 'income', year]}
+        fetchPage={(input) => listIncome(spId, forYear(input, year, month))}
+        queryScope={['sp', spId, 'income', year, month ?? 0]}
         onOpenRow={(r) => onSearch({ item: r.id })}
         actions={
           <>
@@ -82,6 +94,9 @@ export function IncomeBookPage({ spId, search, onSearch }: { spId: string; searc
               onValueChange={(v) => onSearch({ year: Number(v), item: undefined })}
               options={years}
             />
+            {v2 ? (
+              <Select size="sm" className="w-36" value={month ? String(month) : 'all'} onValueChange={(v) => onSearch({ month: v === 'all' ? undefined : Number(v) })} options={monthOptions} />
+            ) : null}
             <Button variant="primary" onClick={() => onSearch({ new: true })}><Plus />{t('income_book.new')}</Button>
           </>
         }

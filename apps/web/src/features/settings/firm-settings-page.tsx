@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FEE_CHARGE_MODES, FirmSettingsFormSchema, type FirmSettings } from '@sp/contracts';
+import { FEE_CHARGE_MODES, FirmSettingsFormSchema, INCOME_BOOK_VERSIONS, type FirmSettings } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Field, Input, Select, toast } from '@sp/ui';
+import { Button, Field, Input, RadioCard, RadioGroup, Select, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -19,6 +19,7 @@ type Form = z.input<typeof FirmSettingsFormSchema>;
 const toForm = (s: FirmSettings): Form => ({
   name: s.name, jib: s.jib ?? '', address: s.address ?? '', city: s.city ?? '', municipality: s.municipality ?? '', email: s.email ?? '', phone: s.phone ?? '',
   license_number: s.license_number ?? '', default_fee: s.default_fee ?? '', fee_due_day: s.fee_due_day, fee_charge_mode: s.fee_charge_mode, fee_slip_purpose: s.fee_slip_purpose ?? '',
+  income_book_version: s.income_book_version,
 });
 
 function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly: boolean }) {
@@ -28,7 +29,12 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
   const { control, register, handleSubmit, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(FirmSettingsFormSchema), defaultValues: toForm(settings) });
   const save = useMutation({
     mutationFn: (f: Form) => saveFirmSettings({ ...f, expected_version: settings.version }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['firm', 'settings'] }); toast.success(t('common.saved')); },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['firm', 'settings'] });
+      // The income book layout travels with each SP's income summary.
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'sp' && q.queryKey[2] === 'income-summary' });
+      toast.success(t('common.saved'));
+    },
     onError,
   });
   const text = (name: keyof Form, label: MessageKey) => (
@@ -61,6 +67,21 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
           </Field>
           {text('fee_slip_purpose', 'settings.fee_slip_purpose')}
         </div>
+      </Card>
+      {/* Business 26.3: the one switch between the two income book layouts; the data never changes. */}
+      <Card title={t('books.title')} hint={t('books.hint')}>
+        <Field label={t('books.income_version')}>
+          <Controller control={control} name="income_book_version" render={({ field }) => (
+            <RadioGroup value={field.value} onValueChange={field.onChange} disabled={readOnly} aria-label={t('books.income_version')} className="grid gap-3 sm:grid-cols-2">
+              {INCOME_BOOK_VERSIONS.map((v) => (
+                <RadioCard key={v} value={v} className="p-3">
+                  <span className="text-[13.5px] font-semibold">{t(v === 'V1' ? 'books.income_v1' : 'books.income_v2')}</span>
+                  <span className="text-[12.5px] text-fg-muted">{t(v === 'V1' ? 'books.income_v1_hint' : 'books.income_v2_hint')}</span>
+                </RadioCard>
+              ))}
+            </RadioGroup>
+          )} />
+        </Field>
       </Card>
       {readOnly ? <p className="text-[13px] text-fg-muted">{t('settings.owner_only')}</p> : <div><Button type="submit" variant="primary" disabled={!isDirty || save.isPending}>{t('common.save')}</Button></div>}
     </form>
