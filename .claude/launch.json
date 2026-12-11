@@ -50,6 +50,35 @@
         "--bypass-lock"
       ],
       "port": 5175
+    },
+    {
+      "name": "api-3002",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PORT=3002",
+        "pnpm",
+        "--filter",
+        "@sp/api",
+        "start"
+      ],
+      "port": 3002
+    },
+    {
+      "name": "web-5175-api3002",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "API_PROXY=http://localhost:3002",
+        "pnpm",
+        "--filter",
+        "@sp/web",
+        "exec",
+        "vite",
+        "--port",
+        "5175",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5175
     }
   ]
 }

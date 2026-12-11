@@ -21,7 +21,7 @@ const STEP_LABELS = ['sp_wizard.step_basic', 'sp_wizard.step_owner', 'sp_wizard.
 const resolver: Resolver<SpForm> = (values, context, options) =>
   zodResolver(SpCreateSchema as never)(toSpFields(values) as never, context, options as never) as never;
 
-function Body({ row, step, onStep, onClose }: { row: SpRow | undefined; step: number; onStep: (step: number, id?: string) => void; onClose: () => void }) {
+function Body({ row, step, onStep, onClose, onSaved }: { row: SpRow | undefined; step: number; onStep: (step: number, id?: string) => void; onClose: () => void; onSaved?: (() => void) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const [duplicate, setDuplicate] = useState<{ id: string; name: string } | null>(null);
@@ -33,7 +33,7 @@ function Body({ row, step, onStep, onClose }: { row: SpRow | undefined; step: nu
   // A message key, or (for a type error the schema has no key for) the generic "required" text; never raw schema text.
   const err = (m: string | undefined) => (m ? t(/\s/.test(m) ? 'common.required' : (m as MessageKey)) : undefined);
 
-  const remember = (saved: SpRow) => { qc.setQueryData(['firm', 'sp', saved.id], saved); void qc.invalidateQueries({ queryKey: ['firm'], refetchType: 'inactive' }); void qc.invalidateQueries({ queryKey: ['firm', 'sps'] }); return saved; };
+  const remember = (saved: SpRow) => { qc.setQueryData(['firm', 'sp', saved.id], saved); void qc.invalidateQueries({ queryKey: ['firm'], refetchType: 'inactive' }); void qc.invalidateQueries({ queryKey: ['firm', 'sps'] }); onSaved?.(); return saved; };
   const onFail = (e: unknown) => {
     if (!(e instanceof ApiError)) return void toast.error(t('errors.INTERNAL'));
     if (e.code === 'SP_JIB_DUPLICATE') {
@@ -196,9 +196,9 @@ function Body({ row, step, onStep, onClose }: { row: SpRow | undefined; step: nu
  * `?new` starts a draft (the first "Next" creates it and moves to `?edit=<id>`); `?edit=<id>` resumes or edits one.
  * The step is `?step=` so a reload or a shared link lands on the same page of the wizard.
  */
-export function SpWizard({ open, id, step, onStep, onClose }: { open: boolean; id: string | undefined; step: number; onStep: (step: number, id?: string) => void; onClose: () => void }) {
+export function SpWizard({ open, id, step, onStep, onClose, onSaved }: { open: boolean; id: string | undefined; step: number; onStep: (step: number, id?: string) => void; onClose: () => void; onSaved?: (() => void) | undefined }) {
   const { data } = useQuery({ queryKey: ['firm', 'sp', id], queryFn: () => fetchSp(id!), enabled: open && !!id });
   if (!open) return null;
   if (id && !data) return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent title="…" footer={null}><Skeleton className="h-40 w-full" /></DialogContent></Dialog>;
-  return <Body key="wizard" row={data} step={Math.min(step, !data || data.status === 'DRAFT' ? 4 : 3)} onStep={onStep} onClose={onClose} />;
+  return <Body key="wizard" row={data} step={Math.min(step, !data || data.status === 'DRAFT' ? 4 : 3)} onStep={onStep} onClose={onClose} onSaved={onSaved} />;
 }

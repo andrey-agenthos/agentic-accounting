@@ -6,6 +6,7 @@ import { sarajevoToday } from '../config/today';
 import { EmailIntakeService } from '../email-intake/email-intake.service';
 import type { ScopedContext } from '../platform/operations';
 import { TransactionsService } from '../statements/transactions.service';
+import { OverviewService } from '../obligations/overview.service';
 import { buildSources, type ActionContext, type ActionSource } from './sources';
 
 const SEVERITY_RANK: Record<ActionSeverity, number> = { danger: 3, warning: 2, info: 1 };
@@ -21,8 +22,9 @@ export class ActionItemsService {
   constructor(
     @Inject(TransactionsService) private readonly transactions: TransactionsService,
     @Inject(EmailIntakeService) intake: EmailIntakeService,
+    @Inject(OverviewService) overview: OverviewService,
   ) {
-    this.sources = buildSources({ transactions, intake });
+    this.sources = buildSources({ transactions, intake, overview });
   }
 
   /** Every row the caller may resolve (sources they lack the permission for are not even read). */

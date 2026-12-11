@@ -18,6 +18,7 @@ import { Route as EmailInboxRouteImport } from './routes/email-inbox'
 import { Route as EmailRunRouteImport } from './routes/email-run'
 import { Route as EntrepreneursRouteImport } from './routes/entrepreneurs'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as MonthlyObligationsRouteImport } from './routes/monthly-obligations'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OverviewRouteImport } from './routes/overview'
@@ -94,6 +95,11 @@ const EntrepreneursRoute = EntrepreneursRouteImport.update({
 const InviteRoute = InviteRouteImport.update({
   id: '/invite',
   path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MonthlyObligationsRoute = MonthlyObligationsRouteImport.update({
+  id: '/monthly-obligations',
+  path: '/monthly-obligations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -267,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
+  '/monthly-obligations': typeof MonthlyObligationsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
@@ -310,6 +317,7 @@ export interface FileRoutesByTo {
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
+  '/monthly-obligations': typeof MonthlyObligationsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
@@ -353,6 +361,7 @@ export interface FileRoutesById {
   '/email-run': typeof EmailRunRoute
   '/entrepreneurs': typeof EntrepreneursRoute
   '/invite': typeof InviteRoute
+  '/monthly-obligations': typeof MonthlyObligationsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
@@ -398,6 +407,7 @@ export interface FileRouteTypes {
     | '/email-run'
     | '/entrepreneurs'
     | '/invite'
+    | '/monthly-obligations'
     | '/notifications'
     | '/onboarding'
     | '/overview'
@@ -441,6 +451,7 @@ export interface FileRouteTypes {
     | '/email-run'
     | '/entrepreneurs'
     | '/invite'
+    | '/monthly-obligations'
     | '/notifications'
     | '/onboarding'
     | '/overview'
@@ -483,6 +494,7 @@ export interface FileRouteTypes {
     | '/email-run'
     | '/entrepreneurs'
     | '/invite'
+    | '/monthly-obligations'
     | '/notifications'
     | '/onboarding'
     | '/overview'
@@ -527,6 +539,7 @@ export interface RootRouteChildren {
   EmailRunRoute: typeof EmailRunRoute
   EntrepreneursRoute: typeof EntrepreneursRoute
   InviteRoute: typeof InviteRoute
+  MonthlyObligationsRoute: typeof MonthlyObligationsRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   OverviewRoute: typeof OverviewRoute
@@ -616,6 +629,13 @@ declare module '@tanstack/react-router' {
       path: '/invite'
       fullPath: '/invite'
       preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/monthly-obligations': {
+      id: '/monthly-obligations'
+      path: '/monthly-obligations'
+      fullPath: '/monthly-obligations'
+      preLoaderRoute: typeof MonthlyObligationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -881,6 +901,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmailRunRoute: EmailRunRoute,
   EntrepreneursRoute: EntrepreneursRoute,
   InviteRoute: InviteRoute,
+  MonthlyObligationsRoute: MonthlyObligationsRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   OverviewRoute: OverviewRoute,

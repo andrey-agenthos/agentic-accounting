@@ -98,3 +98,26 @@ export const obligationEmail = pgTable(
     check('obligation_email_period_chk', sql`period ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
   ],
 );
+
+/**
+ * The month's returns marked filed by the firm (business 6.2.1): Obrazac 1007 (`INCOME_TAX`) and Obrazac 1002
+ * (`CONTRIBUTIONS`). A row means filed; unmarking deletes it. SP-owned, RLS as `obligation`.
+ */
+export const monthFiling = pgTable(
+  'month_filing',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    period: text('period').notNull(),
+    kind: text('kind').notNull(),
+    filedOn: date('filed_on', { mode: 'string' }).notNull(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    uniqueIndex('month_filing_sp_period_kind_uq').on(t.spId, t.period, t.kind),
+    index('month_filing_firm_period_idx').on(t.firmId, t.period),
+    check('month_filing_kind_chk', sql`kind IN ('INCOME_TAX','CONTRIBUTIONS')`),
+    check('month_filing_period_chk', sql`period ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);

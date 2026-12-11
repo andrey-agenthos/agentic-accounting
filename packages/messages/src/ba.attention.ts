@@ -30,6 +30,11 @@ export const baAttention = {
   "attention.item.obligations_due": "{count, plural, one {# obaveza dospijeva uskoro} other {# obaveza dospijeva uskoro}}",
   "attention.item.obligations_late": "{count, plural, one {# obaveza kasni s plaćanjem} other {# obaveza kasni s plaćanjem}}",
   "attention.item.over_limit": "Preduzetnik je prešao limit",
+  "attention.item.month.missing_statement": "Nedostaje izvod za {period}",
+  "attention.item.month.missing_data": "Nedostaju podaci za uplatnice i obrasce ({period})",
+  "attention.item.month.no_contact": "Nema kontakta za obavještenje ({period})",
+  "attention.item.month.tax_unfiled": "Porez za {period} nije prijavljen",
+  "attention.item.month.contributions_unfiled": "Doprinosi za {period} nisu prijavljeni",
   "attention.empty_title": "Ništa ne čeka",
   "attention.empty_body": "Kad nešto zatraži vašu odluku, pojaviće se ovdje.",
 } as const;

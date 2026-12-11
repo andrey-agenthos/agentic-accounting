@@ -25,7 +25,8 @@ Month selector (default: **the previous month** until its obligations email is s
 | Naknada | Service fee for the month, status chip |
 | Ukupno za uplatu | Unpaid tax + contributions + fee (this month + earlier unpaid, shown as "+ 120,00 ranije") |
 | Izvodi | Coverage: "Do 31.10. ✓" or "Nedostaje" |
-| Pitanja | Count of open review items (click → that SP's queue) |
+| Otvoreno | What is open for the SP and month (6.2.1): units, worst tone, the list on hover. Replaces "Pitanja" |
+| Porez prij. · Dopr. prij. | The month's returns marked filed (6.2.1), checkboxes |
 | Email | Obligations email status for the month: not sent / queued / sent (date) / failed / opened (if tracked) |
 | Mjesec | Close checklist progress "3/4", or ✓ closed |
 | ⋯ | Open SP · Slip PDF · 1002 PDF · **XML 1002** · 1007 PDF · Send email to this SP only · Mark fee paid |
@@ -35,6 +36,38 @@ Month selector (default: **the previous month** until its obligations email is s
 - Bulk selection → Send email (slice 08), XML ZIP, PDF ZIP (slips + forms), Mark fee paid.
 - Export CSV/XLSX of the table.
 - Row click → expands an inline detail: obligations breakdown, last statement, top 3 questions with one-click answers (the same as 12.5). *Approved 2026-12-09 (6.7.2): the row opens the entrepreneur panel instead, where every action for that entrepreneur is done without leaving Pregled; "Open SP" in the ⋯ menu stays as the one deliberate way into the SP workspace.*
+
+### 6.2.1 The state of the month and what is open (decided 2026-12-10)
+The overview and "Čeka vas" show the **same facts**. Every check that can stop an entrepreneur's month (figures that cannot be trusted, obligations that cannot be calculated, sent or paid, returns not filed) is computed **once**, in the overview's month query (tech 13.8). The overview reads it for its row; the "Čeka vas" sources that are about one entrepreneur read the same predicates. Nothing is counted twice in two ways.
+
+**Open items of the month ("Otvoreno"):** each row carries the list of what is open for that entrepreneur and month. Each item has a severity (danger, warning, info) and says whether it **blocks** sending the obligations.
+
+| Item | When | Severity | Blocks sending | Fixed by (in place, 6.7) |
+|---|---|---|---|---|
+| Nedostaje izvod | No statement covers the month to its last day | danger | yes | Upload the statement |
+| Stavke za pregled (N) | Open statement lines the member has to answer (forwarded ones excluded) | warning | yes, unless the firm allows sending with open questions | Answer the lines |
+| Čeka preduzetnika (N) | Lines forwarded to the entrepreneur | info | as above | (the entrepreneur answers) |
+| Nedostaju podaci | Tax or contributions are due and JMBG or municipality is missing | danger | yes | SP data dialog |
+| Nema kontakta | Something to pay and no contact address to notify | danger | yes | SP data dialog |
+| Slanje nije uspjelo | The latest notification of the month failed | danger | no | Send again |
+| Promijenjeno nakon slanja | The month's obligations changed after the entrepreneur was notified | warning | no | Send again |
+| Kasni uplata (N) | Obligations of this or an earlier month unpaid after their due date | danger | no | Mark paid |
+| Porez nije prijavljen / Doprinosi nisu prijavljeni | The month is over, the obligation exists, and the return (1007 / 1002) is not marked filed | warning; danger after the due date | no | Mark filed |
+| Preko limita | Over the small-business limit (22) | danger | no | Talk to the entrepreneur (the panel shows the limit) |
+
+**State of the month ("Stanje")**, the first step that is not done, in this order. It never names a channel: being notified is not the end of a month.
+1. **Treba riješiti** (`blocked`): an item that blocks sending is open.
+2. **Spremno za slanje** (`ready`): nothing blocks, there is something to pay, and the entrepreneur has not been notified of the current figures (not sent, failed, or changed after sending).
+3. **Kasni uplata** (`late`): notified, and an obligation is past its due date and unpaid.
+4. **Obaviješten** (`notified`): notified, waiting for payment. The notification may be email today and SMS or a link tomorrow; the state does not care how.
+5. **Nije prijavljeno** (`unfiled`): everything is paid (or there was nothing to pay), but the tax or contributions return is not marked filed.
+6. **Završeno** (`done`): paid and filed.
+
+**Column "Otvoreno"** replaces "Pitanja": the number of units open (forwarded lines excluded), coloured by the worst severity; hovering lists every item with its count. Filter and sort on it. **Tabs** are the phases, not the six states: Sve · **Treba akcija** (Treba riješiti, Spremno za slanje, Kasni uplata, Nije prijavljeno) · **Čeka uplatu** (Obaviješten) · **Završeno**. The exact state stays in the "Stanje" column.
+
+**Filing ("Prijavljeno"):** for every entrepreneur and month the member marks that the tax return (1007) and the contributions return (1002) were filed, two checkboxes in the row (columns "Porez prij." and "Dopr. prij."), two switches in the entrepreneur panel (6.7.2), and in bulk. A filing is stored with who marked it and when, can be unmarked, and is audited. Marking filed does not touch payments.
+
+**Bulk:** selecting rows shows, in the toolbar, "Porez prijavljen" and "Doprinosi prijavljeni" (marks the selected entrepreneurs' month filed; already filed ones are left as they are), next to the existing bulk actions.
 
 ## 6.3 Waiting for you ("Čeka vas", decided 2026-12-09, reworked the same day)
 **The one place for everything that needs a person to do something.** First row of the firm menu, with a badge. Scope: the SPs the member can see, and only what the member's role may resolve. SP users do not see it (they keep "Za potvrdu" with their own questions).
@@ -52,10 +85,10 @@ Groups are gathered into **modules**, and each module is one tab (`?tab=statemen
 |---|---|---|---|
 | **Za potvrdu** (`confirm`) | Matching questions `IN_MATCH`, `IN_UNKNOWN`, `IN_DIFF`, `OUT_CATEGORY`, `OUT_OBLIGATION`, `OUT_OBLIGATION_DIFF`, `OUT_DOCUMENT` that are open and not forwarded (12.5) | OWNER, ACCOUNTANT | Answering the line in the review sheet |
 | **Duplikati** (`duplicates`) | `OUT_DUPLICATE` | same | same |
-| **Nedostaje** (`missing`) | `STMT_GAP`, `RATE_MISSING`; a month with no statement covering it by `notify.stmt_missing_day`; an SP missing data the slips or forms need (JMBG, municipality, treasury account, contact email) | same; SP data: whoever may edit the SP | Uploading the statement, entering the rate or the data |
+| **Nedostaje** (`missing`) | `STMT_GAP`, `RATE_MISSING` | same | Entering the rate, uploading the statement that closes the gap |
 | **Pošta** (`email`) | Held email ("Na čekanju", 25.4), documents that could not be attributed (Unassigned, 25.6), emailed bills "Čeka skeniranje" (auto-scan off, AC-25.12), email held for lack of credits or quota | OWNER, ACCOUNTANT (credits: OWNER) | Approve or decline, assign to an SP, confirm the scan cost, add credits |
-| **Slanje** (`send`) | The obligations email run for month M not done by `notify.email_run_reminder_day`; a send that failed after retries; an obligation that changed after its email was sent | OWNER, ACCOUNTANT | Running or retrying the send (08) |
-| **Rokovi** (`deadlines`) | An obligation due within `notify.due_days_before` or late and unpaid; Obrazac 1011 (January) and the annual return (by 31 March) not yet filed ("Predato", 91.1 #5) | OWNER, ACCOUNTANT | Marking paid, filing, marking submitted |
+| **Slanje** (`send`) | What stops the working month's send (6.2.1, decided 2026-12-10): no statement covering the month, SP data the slips or forms need (JMBG, municipality), no contact to notify; the obligations email run for month M not done by `notify.email_run_reminder_day`; a send that failed after retries; an obligation that changed after its email was sent | OWNER, ACCOUNTANT | Running or retrying the send (08) |
+| **Rokovi** (`deadlines`) | An obligation due within `notify.due_days_before` or late and unpaid; the month's tax or contributions return not marked filed (6.2.1); Obrazac 1011 (January) and the annual return (by 31 March) not yet filed ("Predato", 91.1 #5) | OWNER, ACCOUNTANT | Marking paid, filing, marking submitted |
 | **Limit** (`limit`) | An SP at 80 or 90 percent of the limit, projected over it, or over it (22) | OWNER, ACCOUNTANT | Leaves when the year ends or the SP is closed; the item is a prompt to talk to the SP, so it clears only when the cause does (Q-CV-03) |
 | **Biro** (`account`) | Email import not set up to the end (replaces the monthly-overview banner), OCR credits low or empty, statement quota low, trial ending, payment failed, salary average missing for the new year | OWNER only | Fixing it in Postavke, buying credits, paying |
 
@@ -96,6 +129,10 @@ Per firm and per SP: who did what and when (including `system`). Filters by memb
 - AC-6.2 The totals row equals the sum of the visible rows under any filter.
 - AC-6.3 An ACCOUNTANT sees only assigned SPs. The totals reflect only them.
 - AC-6.4 The XML 1002 action is disabled with a tooltip listing the missing data when the SP has no JMBG.
+- AC-6.22 An SP with no statement for the month and 4 open lines shows the state "Treba riješiti" and "Otvoreno" 5 (danger), and the hover lists both items; the panel shows both with "Učitaj izvod" and "Riješi stavke (4)".
+- AC-6.23 An SP notified of the month whose contributions are past due and unpaid shows "Kasni uplata", never "Obaviješten"; marking them paid moves it to "Nije prijavljeno" (returns not marked) or "Završeno".
+- AC-6.24 Selecting 10 rows and "Doprinosi prijavljeni" marks the 10 months filed; the column shows them ticked and the "Doprinosi nisu prijavljeni" items leave the rows, the panel and "Čeka vas" at once.
+- AC-6.25 For the same SP and month, the number of open units in "Otvoreno" equals the sum of the SP's "Čeka vas" rows for that month (same fixture, tech 13.8).
 
 ## 6.7 Working in place ("Rad na mjestu")
 > **Status: approved 2026-12-09 (all defaults of Q-WP-01 to Q-WP-06 accepted, see 90). Not built yet.** Build notes: tech 11.15.
@@ -108,11 +145,11 @@ Per firm and per SP: who did what and when (including `system`). Filters by memb
 ### 6.7.2 The entrepreneur panel
 One drawer for one entrepreneur, the same on every firm screen. It opens from a row click on Pregled (it replaces the inline detail of 6.2) and from the entrepreneur's name anywhere else on a firm screen (a line on Izvodi, a row of Čeka vas, Slanje obaveza, Pristigla pošta). Top to bottom:
 1. **Header:** name, JIB, flags (paused, over the limit), and the month (the page's month where the page has one, otherwise the default of Q-AW-01).
-2. **Total for payment** and the state of the month (ready, to review, statement missing, emailed).
-3. **Čeka vas, for this entrepreneur:** their open action items (the rows of 6.3, narrowed to this SP), each with its one-step fix. The first three open lines show their one-click answers right here (12.5.2); "Sve stavke (N)" steps through all of them without leaving the panel.
-4. **Radnje** (shown by permission): Nova faktura · Novi trošak · Učitaj izvod · Učitaj dokument · Pošalji obaveze ovom preduzetniku · Obrasci (uplatnice PDF, 1002 PDF, XML 1002, 1007 PDF).
-5. Month figures, obligations with "Označi plaćeno", statement coverage, email status, limit bar.
-6. **Footer:** the link "Otvori preduzetnika".
+2. **Total for payment**, the income limit bar and the state of the month (6.2.1), on one line.
+3. **Otvoreno, for this entrepreneur and month:** the open items of 6.2.1 for the panel's month, worst first, each with its one-step fix as a button (upload the statement, answer the lines, fill in the data, send again); the items that block sending say so. Then, as plain rows with an arrow, the entrepreneur's other "Čeka vas" rows that are not about this month (held mail does not belong to an SP and is not shown). When nothing is open the block says what comes next ("Spremno za slanje", "Čeka uplatu", "Završeno"). An unfiled tax or contribution return is not listed as an open item: its switch below is the fix. The first three open lines show their one-click answers right here (12.5.2); "Sve stavke (N)" steps through all of them without leaving the panel.
+4. **Prijave za mjesec** and, right under it, **Obaveze za mjesec**, in one layout: one line per item and a switch in a column on the right ("Prijavljeno" for the tax and contributions returns, "Plaćeno" for each obligation, with its amount and due date). A switch saves at once, with no confirmation, and switches back the same way (a payment is undone with `obligations.unmark_paid`). A payment matched from a statement and a waived charge are locked: they are undone where they were made.
+5. **Month figures** as six small tiles, three to a row: income, expenses, earlier unpaid, invoices issued / paid, statements up to, email status.
+6. **Footer:** "Otvori preduzetnika" and the **Opcije** menu (shown by permission): Nova faktura · Novi trošak · Učitaj izvod · Učitaj dokument · Pošalji obaveze. "Podaci o preduzetniku" is the pencil in the header. The panel is laid out to fit a laptop screen without scrolling.
 
 ### 6.7.3 Tasks that run in place
 | Task | Opens as | Started from | When done |

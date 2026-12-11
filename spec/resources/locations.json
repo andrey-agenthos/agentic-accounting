@@ -1,0 +1,142 @@
+[
+    {
+      "id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "name": "Unsko-sanski kanton",
+      "tax_account": "338-000-22100058-77",
+      "health_insurance_account": "338-500-22751661-53",
+      "created_at": "2024-12-30 23:18:51.729782+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "name": "Srednjobosanski kanton",
+      "tax_account": "134-113-0360000-194",
+      "health_insurance_account": "134-481-10082431-53",
+      "created_at": "2024-12-30 23:18:52.331891+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "name": "Hercegovačko-neretvanski kanton",
+      "tax_account": "134-209-0360000-146",
+      "health_insurance_account": "306-000-3214623-620",
+      "created_at": "2024-12-30 23:18:52.465748+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "2bd07d20-865b-4b4c-8d1a-d0c2bd9a8f02",
+      "name": "Bosansko-podrinjski kanton",
+      "tax_account": "101-140-0078226-394",
+      "health_insurance_account": "134-620-10082668-97",
+      "created_at": "2024-12-30 23:18:52.194548+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "39ce77eb-132f-4801-bce2-485dc9fc7799",
+      "name": "Posavski kanton",
+      "tax_account": "338-000-22104571-21",
+      "health_insurance_account": "161-080-00026400-20",
+      "created_at": "2024-12-30 23:18:51.571679+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "5554f0c0-6feb-483c-b79c-b810dde24085",
+      "name": "Zapadno-hercegovački kanton",
+      "tax_account": "338-000-22000040-13",
+      "health_insurance_account": "134-001-1110009-197",
+      "created_at": "2024-12-30 23:18:52.610638+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "name": "Tuzlanski kanton",
+      "tax_account": "132-100-02560000-80",
+      "health_insurance_account": "338-440-22124691-66",
+      "created_at": "2024-12-30 23:18:51.903046+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "name": "Zeničko-dobojski kanton",
+      "tax_account": "134-010-00000016-72",
+      "health_insurance_account": "134-010-00000021-57",
+      "created_at": "2024-12-30 23:18:52.042567+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "name": "Kanton Sarajevo",
+      "tax_account": "141-196-53200084-75",
+      "health_insurance_account": "154-921-20146172-45",
+      "created_at": "2024-12-30 23:18:51.358657+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "d0699dea-b255-4893-8855-139c40276e49",
+      "name": "Kanton 10",
+      "tax_account": "161-020-00335600-61",
+      "health_insurance_account": "154-921-20048246-10",
+      "created_at": "2024-12-30 23:18:52.74354+00",
+      "entity": "FBIH",
+      "rs_bank_accounts": null
+    },
+    {
+      "id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "name": "Republika Srpska",
+      "tax_account": null,
+      "health_insurance_account": null,
+      "created_at": "2026-03-24 10:30:09.559816+00",
+      "entity": "RS",
+      "rs_bank_accounts": [
+        {
+          "order": 1,
+          "bankName": "„ATOS BANK“ a.d. Banja Luka",
+          "accountNumber": "567-241-82000004-96"
+        },
+        {
+          "order": 2,
+          "bankName": "„NLB Banka“ a.d. Banja Luka",
+          "accountNumber": "562-099-00000556-87"
+        },
+        {
+          "order": 3,
+          "bankName": "Uni Credit Bank a.d. Banja Luka",
+          "accountNumber": "551-001-00008915-56"
+        },
+        {
+          "order": 4,
+          "bankName": "Banka Poštanska štedionica, a.d. Banja Luka",
+          "accountNumber": "571-010-00002020-18"
+        },
+        {
+          "order": 5,
+          "bankName": "Addiko Bank a.d. Banja Luka",
+          "accountNumber": "552-000-00026269-20"
+        },
+        {
+          "order": 6,
+          "bankName": "Naša banka a.d. Bijeljina, Filijala Banja Luka",
+          "accountNumber": "554-004-00000192-37"
+        },
+        {
+          "order": 7,
+          "bankName": "„NOVA BANKA“ a.d. Banja Luka",
+          "accountNumber": "555-000-08053684-17"
+        },
+        {
+          "order": 8,
+          "bankName": "MF banka a.d. Banjaluka",
+          "accountNumber": "572-103-00000090-72"
+        }
+      ]
+    }
+  ]

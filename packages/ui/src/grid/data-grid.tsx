@@ -335,7 +335,7 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
                     type="button"
                     disabled={!c.def.sortable}
                     onClick={(e) => toggleSort(c.def.key, e.shiftKey)}
-                    className={cn('flex min-w-0 flex-1 items-center gap-1 px-3 text-left', c.def.align === 'end' && 'flex-row-reverse text-right', c.def.sortable && 'hover:text-fg')}
+                    className={cn('flex min-w-0 flex-1 items-center gap-1 px-3 text-left', c.def.align === 'end' && 'flex-row-reverse text-right', c.def.align === 'center' && 'justify-center text-center', c.def.sortable && 'hover:text-fg')}
                   >
                     <span className="truncate">{t(c.def.header)}</span>
                     {sortKey ? (
@@ -437,6 +437,7 @@ export function DataGrid<Row extends GridRow>(props: DataGridProps<Row>) {
                           className={cn(
                             'flex items-center overflow-hidden px-3',
                             c.def.align === 'end' && 'justify-end text-right',
+                            c.def.align === 'center' && 'justify-center text-center',
                             pinClass(c),
                             isActive && 'outline outline-2 -outline-offset-2 outline-[var(--grid-cell-focus)]',
                           )}

@@ -19,7 +19,7 @@ export function useFirmLayer() {
     month: search.month,
     step: search.step,
     openPanel: (spId: string) => go({ sp: spId, task: undefined, line: undefined }),
-    openTask: (spId: string, kind: TaskKind, id?: string, line?: string) => go({ sp: spId, task: taskParam(kind, id), line }),
+    openTask: (spId: string, kind: TaskKind, id?: string, line?: string, step?: number) => go({ sp: spId, task: taskParam(kind, id), line, step }),
     setStep: (step: number) => go({ step }),
     /** Back to the panel. */
     back: () => go({ task: undefined, line: undefined }),

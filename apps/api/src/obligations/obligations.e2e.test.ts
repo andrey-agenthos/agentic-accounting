@@ -111,8 +111,12 @@ describe('obligations generation and the overview', () => {
       limit_ytd: expect.any(String), income_tax_status: 'OPEN',
     });
     const a2 = await rowOf(spA2);
-    expect(a2).toMatchObject({ review_count: 1, state: 'review', total_due: '30.00', readiness: 'NO_EMAIL' });
-    expect(await rowOf(spA3)).toMatchObject({ total_due: '0.00', state: 'missing_statement', readiness: 'NOTHING_TO_PAY' });
+    expect(a2).toMatchObject({ review_count: 1, state: 'blocked', total_due: '30.00', readiness: 'NO_EMAIL' });
+    // Business 6.2.1: every reason is listed, not only the first; no contact blocks, the open line too (unless allowed).
+    expect(a2.issues.map((i: { code: string }) => i.code)).toEqual(expect.arrayContaining(['no_contact', 'open_lines']));
+    expect(a2.open_count).toBe(a2.issues.filter((i: { code: string }) => i.code !== 'waiting_sp').reduce((n: number, i: { count: number }) => n + i.count, 0));
+    expect(await rowOf(spA3)).toMatchObject({ total_due: '0.00', state: 'blocked', readiness: 'NOTHING_TO_PAY' });
+    expect((await rowOf(spA3)).issues[0]).toMatchObject({ code: 'missing_statement', severity: 'danger', blocks: true });
     const all = await rows(owner, M, { aggregates: { total_due: 'sum', income: 'sum' }, include_total: true });
     expect(all.total).toBe(3);
     expect(all.aggregates.total_due.BAM).toBe('609.74');
@@ -158,6 +162,17 @@ describe('payment and waiving', () => {
     const r = await rowOf(spA1);
     // What remains: this month's contributions and last month's fee and contributions (arrears 50.00 + 509.74).
     expect(r).toMatchObject({ service_fee_status: 'PAID', income_tax_status: 'PAID', total_due: '1069.48', arrears: '559.74', readiness: 'READY' });
+  });
+
+  it('undoes a manual payment back to OPEN, and refuses an open or waived charge', async () => {
+    const tax = (await oblOf(spA1)).find((o) => o.kind === 'CONTRIBUTIONS' && o.status === 'OPEN')!;
+    expect((await accountant.call('POST', `/sp/${spA1}/obligations/${tax.id}/unpay`, { expected_version: tax.version })).status).toBe(409);
+    const paid = await accountant.call('POST', `/sp/${spA1}/obligations/${tax.id}/pay`, { paid_on: today, expected_version: tax.version });
+    expect(paid.body.status).toBe('PAID');
+    expect((await accountant.call('POST', `/sp/${spA1}/obligations/${tax.id}/unpay`, { expected_version: tax.version })).status).toBe(409);
+    const back = await accountant.call('POST', `/sp/${spA1}/obligations/${tax.id}/unpay`, { expected_version: paid.body.version });
+    expect(back.body).toMatchObject({ status: 'OPEN', paid_amount: '0.00', remaining: tax.amount, paid_on: null, paid_via: null });
+    expect((await spUser.call('POST', `/sp/${spA1}/obligations/${tax.id}/unpay`, { expected_version: back.body.version })).status).toBe(403);
   });
 
   it('only an owner waives, with a reason; an SP user cannot change anything', async () => {
@@ -241,7 +256,9 @@ describe('the email run', () => {
     const s = await status();
     expect(s).toMatchObject({ queued: 0, sent: 2, failed: 0 });
     expect(s.items.find((i: { sp_id: string }) => i.sp_id === fresh)).toMatchObject({ status: 'SENT', attempts: 1 });
-    expect(await rowOf(fresh)).toMatchObject({ email_status: 'SENT', state: 'emailed', readiness: 'ALREADY_SENT' });
+    const sent = await rowOf(fresh);
+    // Notified is not the end of a month (business 6.2.1): it waits for payment, or is late.
+    expect(sent).toMatchObject({ email_status: 'SENT', readiness: 'ALREADY_SENT', state: sent.late_count > 0 ? 'late' : 'notified' });
     // AC-8.4: nothing goes out twice without "pošalji ponovo".
     h.mail.outbox.length = 0;
     expect((await start()).body.queued).toBe(0);

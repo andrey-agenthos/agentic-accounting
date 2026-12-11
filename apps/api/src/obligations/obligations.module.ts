@@ -27,7 +27,7 @@ const TZ = 'Europe/Sarajevo';
     { provide: OBLIGATION_SETTINGS, useClass: FirmObligationSettings },
     { provide: OBLIGATION_ATTACHMENTS, useClass: TaxSlipAttachments },
   ],
-  exports: [ObligationsService, EmailRunService, TAX_CALCULATOR, OBLIGATION_SETTINGS],
+  exports: [ObligationsService, EmailRunService, OverviewService, TAX_CALCULATOR, OBLIGATION_SETTINGS],
 })
 export class ObligationsModule implements OnModuleInit {
   constructor(

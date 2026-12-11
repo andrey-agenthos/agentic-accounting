@@ -49,7 +49,7 @@ import {
 import { notificationsList, notificationsMark, notificationsPreferences, notificationsSetPreferences, notificationsUnread } from './notifications';
 import {
   dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, feeReport, feeSchedule, feeSetSchedule,
-  obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsWaive, overviewGet, overviewList,
+  obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, overviewGet, overviewList, overviewSetFiling,
 } from './obligations';
 import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from './email-intake';
 import { actionItemsList, actionItemsSummary } from './action-items';
@@ -83,7 +83,7 @@ export const operations: readonly AnyOperation[] = [
   documentsUploadUrls, documentsRegister, documentsQuote, documentsScan, documentsManual, documentsList, documentsGet, documentsConfirm, documentsDiscard,
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
-  overviewList, overviewGet, obligationsList, obligationsMarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
+  overviewList, overviewGet, overviewSetFiling, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
   emailIntakeGet, emailIntakeUpdate, emailIntakeSetAlias, emailSendersAdd, emailSendersRemove,
   actionItemsSummary, actionItemsList,
   emailMessagesList, emailMessagesWaiting, emailMessagesApproveOnce, emailMessagesApproveAndAdd, emailMessagesDecline, emailMessagesDeclineAndBlock,

@@ -6,7 +6,7 @@ import type { TaskKind } from '@/shared/firm-search';
 import { UploadDialog as DocumentUploadDialog } from '../documents/upload-dialog';
 import { ExpenseDialog } from '../expenses/expense-dialog';
 import { ExpenseSheet } from '../expenses/expense-sheet';
-import { PreviewSheet } from '../email-run/preview-sheet';
+import { PreviewSheet } from '../monthly-obligations/preview-sheet';
 import { BLOCKING_CHIP } from '../firm-transactions/definition';
 import { InvoiceDetailSheet } from '../invoices/detail-sheet';
 import { InvoiceDialog } from '../invoices/invoice-dialog';
@@ -51,7 +51,7 @@ export function SpTaskHost() {
     enabled: task?.kind === 'lines' && !!spId,
   });
   if (!spId) return null;
-  const openTask = (kind: TaskKind, id?: string, line?: string) => L.openTask(spId, kind, id, line);
+  const openTask = (kind: TaskKind, id?: string, line?: string, step?: number) => L.openTask(spId, kind, id, line, step);
   const lineId = task?.kind === 'line' ? task.id : task?.kind === 'lines' ? open.data?.items[0]?.id : undefined;
   const name = row.data?.name;
 
@@ -74,14 +74,12 @@ export function SpTaskHost() {
       <SpPanel
         spId={isSheet ? undefined : spId}
         month={month}
-        payId={task?.kind === 'obligation' ? task.id : undefined}
         onOpenTask={(kind, id) => openTask(kind, id)}
-        onPayId={(id) => (id ? openTask('obligation', id) : L.back())}
         onClose={L.close}
       />
       {task?.kind === 'invoice' ? <InvoiceDetailSheet spId={spId} id={task.id} onClose={L.close} onBack={L.back} onEdit={(id) => openTask('invoice.edit', id)} onOpen={(id) => openTask('invoice', id)} /> : null}
       {task?.kind === 'expense' ? <ExpenseSheet spId={spId} id={task.id} onClose={L.close} onBack={L.back} onEdit={(id) => openTask('expense.edit', id)} /> : null}
-      {task?.kind === 'send' ? <PreviewSheet id={spId} month={month} onClose={L.close} onBack={L.back} /> : null}
+      {task?.kind === 'send' ? <PreviewSheet id={spId} month={month} onClose={L.close} onBack={L.back} onEdit={(step) => openTask('sp.edit', undefined, undefined, step)} /> : null}
       {lineId ? (
         <ReviewSheet
           spId={spId}
@@ -124,7 +122,7 @@ export function SpTaskHost() {
       ) : null}
       {task?.kind === 'statement.upload' ? <StatementUploadDialog spId={spId} open onClose={L.back} /> : null}
       {task?.kind === 'document.upload' ? <DocumentUploadDialog spId={spId} open onClose={() => (L.line ? L.openTask(spId, 'line', L.line) : L.back())} onOpenDocument={L.back} {...(L.line ? { initialKind: 'ISSUED_INVOICE' as const } : {})} /> : null}
-      {task?.kind === 'sp.edit' ? <SpWizard open id={spId} step={L.step ?? 1} onStep={(step) => L.setStep(step)} onClose={L.back} /> : null}
+      {task?.kind === 'sp.edit' ? <SpWizard open id={spId} step={L.step ?? 1} onStep={(step) => L.setStep(step)} onClose={L.back} onSaved={() => void qc.invalidateQueries({ queryKey: ['firm'] })} /> : null}
     </>
   );
 }

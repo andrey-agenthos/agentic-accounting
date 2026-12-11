@@ -19,7 +19,7 @@ export type GridColumn<Row extends GridRow = GridRow> = {
   type: ColumnType;
   width: { default: number; min: number; max?: number };
   sortable?: boolean;
-  align?: 'end';
+  align?: 'end' | 'center';
   /** Shown until the user chooses columns. Default true. */
   hidden?: boolean;
   pinned?: 'left' | 'right';
@@ -96,8 +96,11 @@ export type ListDefinition<Row extends GridRow = GridRow> = {
    */
   statusTabs?: {
     field: string;
-    /** `values` lets one tab cover several values of the field (default: just `value`). */
-    options: readonly { value: string; label: MessageKey; values?: readonly string[] }[];
+    /**
+     * `values` lets one tab cover several values of the field (default: just `value`): a phase of a lifecycle rather
+     * than one status per tab. `tone` colours a grouped tab's dot (default: the tone of the status `value`).
+     */
+    options: readonly { value: string; label: MessageKey; values?: readonly string[]; tone?: StatusTone }[];
     display?: 'tabs' | 'select';
     allLabel?: MessageKey;
   };

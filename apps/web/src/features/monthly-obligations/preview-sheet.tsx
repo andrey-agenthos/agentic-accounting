@@ -11,7 +11,7 @@ import { openLinesSearch } from '../firm-transactions/definition';
 import { errorText } from '@/shared/error-text';
 
 /** What the entrepreneur would receive, with a send / resend action for this one entrepreneur. */
-export function PreviewSheet({ id, month, onClose, onBack }: { id: string | undefined; month: string; onClose: () => void; onBack?: (() => void) | undefined }) {
+export function PreviewSheet({ id, month, onClose, onBack, onEdit }: { id: string | undefined; month: string; onClose: () => void; onBack?: (() => void) | undefined; onEdit?: ((step: number) => void) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
   const row = useQuery({ queryKey: ['firm', 'overview', month, 'row', id], queryFn: () => fetchOverviewRow(id!, month), enabled: !!id });
@@ -43,6 +43,9 @@ export function PreviewSheet({ id, month, onClose, onBack }: { id: string | unde
             ) : (
               <>
                 <p className="flex-1 text-[13px] text-fg-muted">{t('email_run.not_ready_hint', { reason: t(`readiness.${r.readiness}`) })}</p>
+                {onEdit && (r.readiness === 'NO_EMAIL' || r.readiness === 'MISSING_DATA') ? (
+                  <Button variant="secondary" className="flex-none" onClick={() => onEdit(r.readiness === 'NO_EMAIL' ? 2 : 1)}>{t('email_run.fix_data')}</Button>
+                ) : null}
                 {r.readiness === 'OPEN_QUESTIONS' ? (
                   <Button asChild variant="secondary" className="flex-none">
                     <Link to="/all-statements" search={openLinesSearch(r.id)}>{t('email_run.resolve_open')}</Link>

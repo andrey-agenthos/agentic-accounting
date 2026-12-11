@@ -49,7 +49,10 @@ afterAll(async () => { await h?.stop(); });
 describe('the hub', () => {
   it('is empty when nothing is open, and closed to SP users', async () => {
     const s = await summary();
-    expect(s.groups.filter((g) => g.group !== 'account')).toEqual([]);
+    // The only open work of two fresh SPs: last month's statement (the overview's month check, tech 13.8).
+    expect(s.groups.filter((g) => g.group !== 'account')).toEqual([{ group: 'send', count: 2, severity: 'danger' }]);
+    const missing = await items(owner, 'send');
+    expect(missing.map((r) => [r.source, r.sp_id, r.link.search['task']]).sort()).toEqual([['month', sp1, 'statement.upload'], ['month', sp2, 'statement.upload']].sort());
     expect(s.waiting_others).toBe(0);
     expect(await items(owner, 'email')).toEqual([]);
     expect((await spUser.call('GET', '/firm/action-items/summary')).status).toBe(403);
@@ -84,10 +87,8 @@ describe('the hub', () => {
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await sys(async (tx) => {
       for (const spId of [sp1, sp2]) {
-        await tx.insert(schema.taxObligation).values({
-          id: newId(), firmId: firm, spId, kind: 'CONTRIBUTIONS', periodYear: 2026, periodMonth: 10, amount: '509.74', calculatedAmount: '509.74', dueDate: yesterday,
-          breakdown: {}, calculationSnapshot: {},
-        });
+        // The `obligation` table: the one the overview counts and the panel pays (tech 13.8).
+        await tx.insert(schema.obligation).values({ id: newId(), firmId: firm, spId, kind: 'CONTRIBUTIONS', period: '2026-10', amount: '509.74', dueDate: yesterday });
       }
       await tx.execute(sql`UPDATE sp SET over_limit_since = '2026-11-02' WHERE id = ${sp2}`);
     });
@@ -103,7 +104,7 @@ describe('the hub', () => {
   });
 
   it('removes an obligation item once it is paid (AC-6.12)', async () => {
-    await sys((tx) => tx.execute(sql`UPDATE tax_obligation SET paid_amount = amount WHERE sp_id = ${sp1}`));
+    await sys((tx) => tx.execute(sql`UPDATE obligation SET paid_amount = amount, status = 'PAID' WHERE sp_id = ${sp1}`));
     expect((await items(owner)).filter((r) => r.source === 'obligations_due').map((r) => r.sp_id)).toEqual([sp2]);
   });
 

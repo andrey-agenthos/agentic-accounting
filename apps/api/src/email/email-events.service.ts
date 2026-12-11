@@ -66,7 +66,7 @@ export class EmailEventsService {
     for (const o of outcome.bouncedObligations) {
       await this.notifications.emit({
         firmId: String(o['firm_id']), spId: String(o['sp_id']), type: 'obligations_email_failed', dedupeKey: `obl_email_bounced:${String(o['id'])}`,
-        params: { sp: String(o['sp_name'] ?? ''), month: String(o['period']) }, actionUrl: `/email-run?month=${String(o['period'])}`,
+        params: { sp: String(o['sp_name'] ?? ''), month: String(o['period']) }, actionUrl: `/monthly-obligations?month=${String(o['period'])}`,
       });
     }
     return outcome.status;

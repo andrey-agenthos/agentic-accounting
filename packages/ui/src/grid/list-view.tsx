@@ -117,7 +117,8 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   const first = query.data?.pages[0];
   const selected = selection.sig === signature ? selection.ids : new Set<string>();
   const filtered = state.chips.length > 0 || !!state.q;
-  const hiddenFields = definition.statusTabs ? [definition.statusTabs.field] : [];
+  // Tabs of one status each replace that field's filter; phase tabs (`values`) do not, so an exact state stays filterable.
+  const hiddenFields = definition.statusTabs && !definition.statusTabs.options.some((o) => o.values) ? [definition.statusTabs.field] : [];
 
   const empty = query.isError ? (
     <div className="flex max-w-xs flex-col items-center gap-2 px-6 text-center" role="alert">
@@ -165,7 +166,8 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   );
 
   const statusTabs = definition.statusTabs;
-  const toneOf = (value: string) => definition.columns.find((c) => c.key === statusTabs?.field)?.statuses?.[value]?.tone;
+  const toneOf = (value: string) =>
+    statusTabs?.options.find((o) => o.value === value)?.tone ?? definition.columns.find((c) => c.key === statusTabs?.field)?.statuses?.[value]?.tone;
   const dot = (tone: StatusTone | undefined) => (tone ? <span className={cn('size-1.5 flex-none rounded-full', DOT[tone])} aria-hidden /> : null);
   const allLabel = t(statusTabs?.allLabel ?? 'common.all');
   const onTab = (v: string) => props.onStateChange({ tab: v === 'all' ? undefined : v });

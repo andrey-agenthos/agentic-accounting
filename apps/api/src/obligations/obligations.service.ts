@@ -87,7 +87,7 @@ export class ObligationsService {
       try {
         const r = await this.db.runInScope({ firmId: f.id, actor: { type: 'system', id: null } }, (tx) => this.generate(tx, { firmId: f.id, actorId: null }, month));
         await this.notifyChanged(f.id, month, r);
-        if (r.sps > 0) await this.notifications.emit({ firmId: f.id, type: 'obligations_ready', dedupeKey: `obligations_ready:${month}`, params: { month }, actionUrl: `/email-run?month=${month}` });
+        if (r.sps > 0) await this.notifications.emit({ firmId: f.id, type: 'obligations_ready', dedupeKey: `obligations_ready:${month}`, params: { month }, actionUrl: `/monthly-obligations?month=${month}` });
         n += r.created;
       } catch (err) {
         this.log.error(`obligations for firm ${f.id} failed: ${err instanceof Error ? err.stack : String(err)}`);
@@ -98,7 +98,7 @@ export class ObligationsService {
 
   private async notifyChanged(firmId: string, month: string, r: GenerateResult): Promise<void> {
     for (const c of r.changedAfterEmail) {
-      await this.notifications.emit({ firmId, spId: c.spId, type: 'obligation_changed_after_email', dedupeKey: `obl_changed:${c.spId}:${month}`, params: { obligation: `${c.spName} · ${month}` }, actionUrl: `/email-run?month=${month}` });
+      await this.notifications.emit({ firmId, spId: c.spId, type: 'obligation_changed_after_email', dedupeKey: `obl_changed:${c.spId}:${month}`, params: { obligation: `${c.spName} · ${month}` }, actionUrl: `/monthly-obligations?month=${month}` });
     }
   }
 
@@ -114,6 +114,17 @@ export class ObligationsService {
     const ok = await this.repo.pay(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, spId, id, input.expected_version, { paidAmount: paid, status, paidOn: input.paid_on, via: 'MANUAL' });
     if (!ok) throw new AppError('VERSION_CONFLICT');
     await recordAudit(ctx.tx, ctx, { action: 'obligation.paid', entity: 'obligation', entityId: id, spId, before: { status: row.status, paid_amount: row.paid_amount }, after: { status, paid_amount: paid, via: 'MANUAL' } });
+    return (await this.repo.find(ctx.tx, spId, id, today))!;
+  }
+
+  /** Undoes a manual payment (paid or partly paid); the charge is OPEN again. A statement-matched payment is refused. */
+  async unmarkPaid(ctx: ScopedContext, spId: string, id: string, expectedVersion: number): Promise<ObligationRow> {
+    const today = todayIso();
+    const row = await this.repo.find(ctx.tx, spId, id, today);
+    if (!row) throw new AppError('NOT_FOUND');
+    if ((row.status !== 'PAID' && row.status !== 'PAID_PARTLY') || row.paid_via !== 'MANUAL') throw new AppError('INVALID_STATE');
+    if (!(await this.repo.unpay(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, spId, id, expectedVersion))) throw new AppError('VERSION_CONFLICT');
+    await recordAudit(ctx.tx, ctx, { action: 'obligation.unpaid', entity: 'obligation', entityId: id, spId, before: { status: row.status, paid_amount: row.paid_amount, paid_on: row.paid_on }, after: { status: 'OPEN', paid_amount: '0.00' } });
     return (await this.repo.find(ctx.tx, spId, id, today))!;
   }
 

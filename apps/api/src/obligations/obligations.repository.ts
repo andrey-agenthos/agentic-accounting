@@ -66,6 +66,15 @@ export class ObligationsRepository {
     return rows.length === 1;
   }
 
+  /** Back to OPEN with nothing paid; only a manual payment (`paid_via = MANUAL`) is undone here. */
+  async unpay(tx: Tx, scope: Scope, spId: string, id: string, expectedVersion: number): Promise<boolean> {
+    const rows = await tx.update(schema.obligation)
+      .set({ paidAmount: '0.00', status: 'OPEN', paidOn: null, paidVia: null, statementLineId: null, version: sql`${schema.obligation.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId })
+      .where(and(eq(schema.obligation.id, id), eq(schema.obligation.spId, spId), eq(schema.obligation.version, expectedVersion), eq(schema.obligation.paidVia, 'MANUAL')))
+      .returning({ id: schema.obligation.id });
+    return rows.length === 1;
+  }
+
   async waive(tx: Tx, scope: Scope, spId: string, id: string, expectedVersion: number, reason: string): Promise<boolean> {
     const rows = await tx.update(schema.obligation)
       .set({ status: 'WAIVED', waivedReason: reason, version: sql`${schema.obligation.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId })

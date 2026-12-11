@@ -1,12 +1,13 @@
 import { CalendarCheck } from 'lucide-react';
 import { createElement } from 'react';
 import type { ListDefinition } from '@sp/ui';
-import type { OverviewRow } from '@sp/contracts';
+import { OVERVIEW_STATES, type OverviewRow } from '@sp/contracts';
 import { LimitBar } from './limit-bar';
 import { OverLimitBadge } from './over-limit-badge';
+import { FilingCheck, IssueCount, STATE_TONE } from './issues';
 
-const states = ['ready', 'review', 'missing_statement', 'emailed'] as const;
-const stateOpts = states.map((s) => ({ value: s, label: `overview_state.${s}` as 'overview_state.ready' }));
+const stateLabel = (s: (typeof OVERVIEW_STATES)[number]) => `overview_state.${s}` as 'overview_state.ready';
+const stateOpts = OVERVIEW_STATES.map((s) => ({ value: s, label: stateLabel(s) }));
 
 export const overviewList: ListDefinition<OverviewRow> = {
   tableKey: 'monthly-overview',
@@ -27,10 +28,12 @@ export const overviewList: ListDefinition<OverviewRow> = {
     },
     {
       key: 'state', header: 'overview.col.state', type: 'status', width: { default: 190, min: 140 }, sortable: true,
-      statuses: {
-        ready: { label: 'overview_state.ready', tone: 'success' }, review: { label: 'overview_state.review', tone: 'warning' },
-        missing_statement: { label: 'overview_state.missing_statement', tone: 'danger' }, emailed: { label: 'overview_state.emailed', tone: 'sent' },
-      },
+      // The state of the month (business 6.2.1): the first step not done; never a channel.
+      statuses: Object.fromEntries(OVERVIEW_STATES.map((s) => [s, { label: stateLabel(s), tone: STATE_TONE[s] }])),
+    },
+    {
+      key: 'open_count', header: 'overview.col.open', type: 'custom', width: { default: 110, min: 80 }, sortable: true, align: 'end',
+      render: (r) => createElement(IssueCount, { row: r }), text: (r) => String(r.open_count),
     },
     { key: 'income', header: 'overview.col.income', type: 'money', width: { default: 140, min: 110 }, sortable: true, align: 'end', aggregate: 'sum', moneyTone: 'in' },
     { key: 'expenses', header: 'overview.col.expenses', type: 'money', width: { default: 140, min: 110 }, sortable: true, align: 'end', aggregate: 'sum' },
@@ -42,28 +45,45 @@ export const overviewList: ListDefinition<OverviewRow> = {
         SENT: { label: 'email_status.SENT', tone: 'sent' }, FAILED: { label: 'email_status.FAILED', tone: 'danger' },
       },
     },
-    { key: 'invoices_issued', header: 'overview.col.issued', type: 'number', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
-    { key: 'invoices_paid', header: 'overview.col.paid', type: 'number', width: { default: 100, min: 80 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'contributions', header: 'overview.col.contributions', type: 'money', width: { default: 140, min: 110 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'income_tax', header: 'overview.col.tax', type: 'money', width: { default: 130, min: 100 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'service_fee', header: 'overview.col.fee', type: 'money', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'arrears', header: 'overview.col.arrears', type: 'money', width: { default: 130, min: 100 }, align: 'end', hidden: true },
     { key: 'total_due', header: 'overview.col.total', type: 'money', width: { default: 160, min: 120 }, sortable: true, align: 'end', aggregate: 'sum' },
+    {
+      key: 'tax_filed', header: 'overview.col.tax_filed', type: 'custom', width: { default: 110, min: 90 }, sortable: true, align: 'center',
+      render: (r) => createElement(FilingCheck, { row: r, kind: 'INCOME_TAX' }), text: (r) => String(r.tax_filed),
+    },
+    {
+      key: 'contributions_filed', header: 'overview.col.contributions_filed', type: 'custom', width: { default: 110, min: 90 }, sortable: true, align: 'center',
+      render: (r) => createElement(FilingCheck, { row: r, kind: 'CONTRIBUTIONS' }), text: (r) => String(r.contributions_filed),
+    },
     { key: 'limit_percent', header: 'overview.col.limit', type: 'custom', width: { default: 160, min: 110 }, sortable: true, render: (r) => LimitBar({ value: r.limit_percent }), text: (r) => `${r.limit_percent}%` },
-    { key: 'review_count', header: 'overview.col.review', type: 'number', width: { default: 110, min: 80 }, sortable: true, align: 'end', aggregate: 'sum' },
+    { key: 'review_count', header: 'overview.col.review', type: 'number', width: { default: 110, min: 80 }, sortable: true, align: 'end', aggregate: 'sum', hidden: true },
+    { key: 'invoices_issued', header: 'overview.col.issued', type: 'number', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
+    { key: 'invoices_paid', header: 'overview.col.paid', type: 'number', width: { default: 100, min: 80 }, sortable: true, align: 'end', aggregate: 'sum' },
   ],
   filterFields: [
     { key: 'state', label: 'overview.col.state', editor: 'multi_select', options: stateOpts },
     { key: 'activity_type', label: 'overview.col.activity', editor: 'multi_select', options: [{ value: 'PRIMARY', label: 'activity.PRIMARY' }, { value: 'SUPPLEMENTARY', label: 'activity.SUPPLEMENTARY' }, { value: 'ADDITIONAL', label: 'activity.ADDITIONAL' }] },
     { key: 'income', label: 'overview.col.income', editor: 'number_range' },
     { key: 'total_due', label: 'overview.col.total', editor: 'number_range' },
-    { key: 'review_count', label: 'overview.col.review', editor: 'number_range' },
+    { key: 'open_count', label: 'overview.col.open', editor: 'number_range' },
+    { key: 'tax_filed', label: 'overview.col.tax_filed', editor: 'boolean' },
+    { key: 'contributions_filed', label: 'overview.col.contributions_filed', editor: 'boolean' },
     { key: 'email_status', label: 'overview.col.email', editor: 'multi_select', options: ['NOT_SENT', 'QUEUED', 'SENT', 'FAILED'].map((v) => ({ value: v, label: `email_status.${v}` as 'email_status.SENT' })) },
   ],
-  statusTabs: { field: 'state', options: stateOpts },
+  // Phases, not the six states (business 6.2.1): the exact state stays in its column.
+  statusTabs: {
+    field: 'state',
+    options: [
+      { value: 'action', label: 'overview.tab_action', values: ['blocked', 'ready', 'late', 'unfiled'], tone: 'danger' },
+      { value: 'waiting', label: 'overview.tab_waiting', values: ['notified'], tone: 'sent' },
+      { value: 'done', label: 'overview.tab_done', values: ['done'], tone: 'success' },
+    ],
+  },
   builtinViews: [
-    { id: 'attention', label: 'overview.view_attention', chips: [{ field: 'state', op: 'in', value: ['review', 'missing_statement'] }] },
     { id: 'ready', label: 'overview.view_ready', chips: [{ field: 'state', op: 'in', value: ['ready'] }] },
   ],
-  card: { title: 'name', subtitle: 'owner', amount: 'total_due', badge: 'state', meta: ['income', 'review_count'] },
+  card: { title: 'name', subtitle: 'owner', amount: 'total_due', badge: 'state', meta: ['income', 'open_count'] },
 };

@@ -1,9 +1,11 @@
 import { sql } from '@sp/db';
-import type { ActionGroup, ActionItemRow, ActionSeverity, LineGroup, Permission } from '@sp/contracts';
+import type { ActionGroup, ActionItemRow, ActionSeverity, LineGroup, OverviewIssueCode, Permission } from '@sp/contracts';
 import { LINE_GROUP_TYPES } from '@sp/contracts';
 import type { ScopedContext } from '../platform/operations';
 import type { EmailIntakeService } from '../email-intake/email-intake.service';
 import type { TransactionsService } from '../statements/transactions.service';
+import type { OverviewService } from '../obligations/overview.service';
+import { previousMonth } from '../obligations/months';
 
 /**
  * One kind of open work (tech 13.2). `rows` reads the source's own tables inside the caller's scoped transaction and
@@ -20,7 +22,7 @@ export type ActionSource = {
 
 export type ActionContext = ScopedContext & { today: string; assignedTo: string | undefined };
 
-export type SourceDeps = { transactions: TransactionsService; intake: EmailIntakeService };
+export type SourceDeps = { transactions: TransactionsService; intake: EmailIntakeService; overview: OverviewService };
 
 /** The SPs a member sees firm-wide: active and paused ones; an ACCOUNTANT only assigned ones (the overview's rule, business 6.2). */
 const spScope = (ctx: ActionContext, alias = 'sp') => ctx.assignedTo
@@ -101,12 +103,15 @@ export const failedSendSource = (): ActionSource => ({
     return (r.rows as { sp_id: string; sp_name: string; period: string; at: string }[]).map((m) => row({
       id: `send_failed:${m.sp_id}:${m.period}`, source: 'send_failed', group: 'send', severity: 'danger', sp_id: m.sp_id, sp_name: m.sp_name, count: 1, at: m.at,
       title_key: 'attention.item.send_failed', title_params: { period: m.period },
-      link: { to: '/email-run', search: {} },
+      link: { to: '/monthly-obligations', search: {} },
     }));
   },
 });
 
-/** Obligations unpaid and due within `DUE_SOON_DAYS` or already late (business 15, 18 `obligation_due_soon` and `obligation_late`), one row per SP. */
+/**
+ * Obligations unpaid and due within `DUE_SOON_DAYS` or already late (business 15, 18 `obligation_due_soon` and
+ * `obligation_late`), one row per SP. The `obligation` table is the one the overview counts and the panel pays (tech 13.8).
+ */
 export const DUE_SOON_DAYS = 5;
 export const dueObligationsSource = (): ActionSource => ({
   key: 'obligations_due',
@@ -116,13 +121,46 @@ export const dueObligationsSource = (): ActionSource => ({
     const r = await ctx.tx.execute(sql`
       SELECT o.sp_id::text AS sp_id, sp.name AS sp_name, count(*)::int AS n, min(o.due_date)::text AS due,
         bool_or(o.due_date < ${ctx.today}::date) AS late
-      FROM tax_obligation o JOIN sp ON sp.id = o.sp_id
-      WHERE o.paid_amount < o.amount AND o.due_date <= (${ctx.today}::date + ${DUE_SOON_DAYS}::int) AND ${spScope(ctx)}
+      FROM obligation o JOIN sp ON sp.id = o.sp_id
+      WHERE o.status IN ('OPEN','PAID_PARTLY') AND o.due_date <= (${ctx.today}::date + ${DUE_SOON_DAYS}::int) AND ${spScope(ctx)}
       GROUP BY o.sp_id, sp.name ORDER BY min(o.due_date), sp.name`);
     return (r.rows as { sp_id: string; sp_name: string; n: number; due: string; late: boolean }[]).map((m) => row({
       id: `obligations_due:${m.sp_id}`, source: 'obligations_due', group: 'deadlines', severity: m.late ? 'danger' : 'warning', sp_id: m.sp_id, sp_name: m.sp_name, count: m.n, at: m.due,
       title_key: m.late ? 'attention.item.obligations_late' : 'attention.item.obligations_due', title_params: { count: m.n },
       link: { to: '/attention', search: { tab: 'deadlines', sp: m.sp_id } },
+    }));
+  },
+});
+
+/**
+ * The working month's checks that belong to no other source (tech 13.8): read from the overview's own query, so
+ * "Čeka vas" and the overview cannot disagree. The working month is the previous one (business Q-AW-01).
+ */
+const MONTH_ITEMS = {
+  // What stops the month's send lives in Slanje: the Izvodi tab lists statement lines only (business 6.3.2).
+  missing_statement: { group: 'send', search: { tab: 'send', task: 'statement.upload' } },
+  missing_data: { group: 'send', search: { tab: 'send', task: 'sp.edit' } },
+  no_contact: { group: 'send', search: { tab: 'send', task: 'sp.edit' } },
+  tax_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
+  contributions_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
+} as const satisfies Partial<Record<OverviewIssueCode, { group: ActionGroup; search: Record<string, string> }>>;
+export const MONTH_ITEM_CODES = Object.keys(MONTH_ITEMS) as (keyof typeof MONTH_ITEMS)[];
+
+export const monthSource = (deps: SourceDeps): ActionSource => ({
+  key: 'month',
+  groups: ['send', 'deadlines'],
+  permission: 'overview:read',
+  async rows(ctx) {
+    const period = previousMonth(new Date(`${ctx.today}T12:00:00Z`));
+    const sps = await deps.overview.rows(ctx, period);
+    return sps.flatMap((sp) => sp.issues.flatMap((i) => {
+      const def = (MONTH_ITEMS as Partial<Record<OverviewIssueCode, (typeof MONTH_ITEMS)[keyof typeof MONTH_ITEMS]>>)[i.code];
+      if (!def) return [];
+      return [row({
+        id: `month:${i.code}:${sp.id}:${period}`, source: 'month', group: def.group, severity: i.severity, sp_id: sp.id, sp_name: sp.name, count: i.count,
+        title_key: `attention.item.month.${i.code}`, title_params: { period },
+        link: { to: '/attention', search: { ...def.search, sp: sp.id, month: period } },
+      })];
     }));
   },
 });
@@ -144,5 +182,5 @@ export const overLimitSource = (): ActionSource => ({
 });
 
 export const buildSources = (deps: SourceDeps): readonly ActionSource[] => [
-  linesSource(deps), heldEmailSource(), emailImportSource(deps), failedSendSource(), dueObligationsSource(), overLimitSource(),
+  linesSource(deps), heldEmailSource(), emailImportSource(deps), failedSendSource(), dueObligationsSource(), overLimitSource(), monthSource(deps),
 ];

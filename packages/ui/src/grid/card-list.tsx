@@ -64,7 +64,10 @@ export function CardList<Row extends GridRow>({
     if (last && last.index >= rows.length - 8 && hasNext && !fetchingNext) onLoadMore();
   }, [items, rows.length, hasNext, fetchingNext, onLoadMore]);
 
-  const aggCols = definition.columns.filter((c) => c.aggregate && aggregates?.[c.key] !== undefined);
+  const aggAll = definition.columns.filter((c) => c.aggregate && aggregates?.[c.key] !== undefined);
+  // The bar's sums carry no label: when the card's amount has one, show that alone so it reads as the cards' total.
+  const amountAgg = aggAll.find((c) => c.key === card.amount);
+  const aggCols = amountAgg ? [amountAgg] : aggAll.slice(0, 2);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -144,7 +147,7 @@ export function CardList<Row extends GridRow>({
       <div className="flex flex-none items-center justify-between gap-3 border-t border-line-strong bg-subtle px-4 py-2 text-[12.5px] text-fg-muted">
         <span className="whitespace-nowrap">{total !== undefined ? t('grid.loaded', { loaded: rows.length, total }) : ''}</span>
         <span className="flex min-w-0 items-center gap-3 overflow-x-auto no-scrollbar">
-          {aggCols.slice(0, 2).map((c) => (
+          {aggCols.map((c) => (
             <AggregateCell key={c.key} fn={c.aggregate!} value={aggregates![c.key]!} type={c.type} />
           ))}
         </span>

@@ -1,0 +1,996 @@
+[
+    {
+      "id": "8c0d3138-14bf-4637-820e-376715ead449",
+      "code": "033",
+      "name": "Goražde",
+      "canton_id": "2bd07d20-865b-4b4c-8d1a-d0c2bd9a8f02",
+      "created_at": "2024-12-30 23:18:52.266501+00"
+    },
+    {
+      "id": "3531c67e-c57e-4904-a8d9-0d5ca9d5cc09",
+      "code": "134",
+      "name": "Foča",
+      "canton_id": "2bd07d20-865b-4b4c-8d1a-d0c2bd9a8f02",
+      "created_at": "2024-12-30 23:18:52.266501+00"
+    },
+    {
+      "id": "fb4acd8f-99c6-4e10-94c0-ced62f42d473",
+      "code": "136",
+      "name": "Pale",
+      "canton_id": "2bd07d20-865b-4b4c-8d1a-d0c2bd9a8f02",
+      "created_at": "2024-12-30 23:18:52.266501+00"
+    },
+    {
+      "id": "6e6dc531-0871-400c-a3f8-48873f525d8b",
+      "code": "021",
+      "name": "Čapljina",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "e923d46f-0d92-4790-88e0-0025f38367d6",
+      "code": "023",
+      "name": "Čitluk",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "58c17e25-1e44-4e25-a391-9fcb9fed74a3",
+      "code": "180",
+      "name": "Grad Mostar",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "a84ddfdc-5b9b-4182-877d-b40d5f367091",
+      "code": "041",
+      "name": "Jablanica",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "46045ff5-9abd-4c22-ba85-2a4e438e699c",
+      "code": "049",
+      "name": "Konjic",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "3ee74765-66f3-4658-9608-0b1990b5053f",
+      "code": "107",
+      "name": "Neum",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "b396e651-5d91-4dd3-b569-b10ccef8f328",
+      "code": "073",
+      "name": "Prozor-Rama",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "34c6df76-a349-40c4-8796-afebc7c6a666",
+      "code": "207",
+      "name": "Ravno",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "7b17a19f-04be-4fc4-937d-d44062ee669f",
+      "code": "086",
+      "name": "Stolac",
+      "canton_id": "154f1841-36e7-4474-85bd-330eed495ad0",
+      "created_at": "2024-12-30 23:18:52.544325+00"
+    },
+    {
+      "id": "cb725bbd-e9f4-4617-8bdd-e02b568fe935",
+      "code": "055",
+      "name": "Livno",
+      "canton_id": "d0699dea-b255-4893-8855-139c40276e49",
+      "created_at": "2024-12-30 23:18:52.810708+00"
+    },
+    {
+      "id": "45c7009c-2fc9-4f69-a068-7302ab14d2c7",
+      "code": "028",
+      "name": "Tomislavgrad",
+      "canton_id": "d0699dea-b255-4893-8855-139c40276e49",
+      "created_at": "2024-12-30 23:18:52.810708+00"
+    },
+    {
+      "id": "bcb71ad2-a4a6-4e0c-ac2e-6c75454b2ff5",
+      "code": "052",
+      "name": "Kupres",
+      "canton_id": "d0699dea-b255-4893-8855-139c40276e49",
+      "created_at": "2024-12-30 23:18:52.810708+00"
+    },
+    {
+      "id": "f9195fb8-fe42-44a1-979a-8687a7dff84f",
+      "code": "032",
+      "name": "Glamoč",
+      "canton_id": "d0699dea-b255-4893-8855-139c40276e49",
+      "created_at": "2024-12-30 23:18:52.810708+00"
+    },
+    {
+      "id": "5e225c53-a19a-4766-acae-e6bc4cc2ee46",
+      "code": "013",
+      "name": "Bosansko Grahovo",
+      "canton_id": "d0699dea-b255-4893-8855-139c40276e49",
+      "created_at": "2024-12-30 23:18:52.810708+00"
+    },
+    {
+      "id": "616b13f4-3050-4217-82ac-d13cf506f316",
+      "code": "027",
+      "name": "Drvar",
+      "canton_id": "d0699dea-b255-4893-8855-139c40276e49",
+      "created_at": "2024-12-30 23:18:52.810708+00"
+    },
+    {
+      "id": "6f04ba11-c09e-4a54-b1fd-178aa42ad668",
+      "code": "038",
+      "name": "Hadžići",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "3e1aff8d-e1c0-4b9d-a25b-4ccb3dcab49d",
+      "code": "040",
+      "name": "Ilijaš",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "d2ef25f0-3f65-47fb-bc88-54ff1d2ac703",
+      "code": "077",
+      "name": "Centar",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "1b94b23e-e75e-48ef-9240-0b50d825645d",
+      "code": "078",
+      "name": "Ilidža",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "4dea7782-6f8d-454a-96a7-f3bb6d18e1ec",
+      "code": "079",
+      "name": "Novo Sarajevo",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "2bf222c5-c061-4986-8e20-63253a44ca2d",
+      "code": "080",
+      "name": "Vogošća",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "e46181c5-e8e2-442e-a8e0-765ce4c70f05",
+      "code": "108",
+      "name": "Novi Grad",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "a32869c7-75ac-4fc1-9061-10ba5b7f0888",
+      "code": "109",
+      "name": "Stari Grad",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "2c8290e4-47fe-4537-84e8-35c520960a8c",
+      "code": "093",
+      "name": "Trnovo",
+      "canton_id": "bb443816-95c6-41e1-a521-8ad7a8706a60",
+      "created_at": "2024-12-30 23:18:51.50311+00"
+    },
+    {
+      "id": "51a2bcc7-c681-4e44-97ac-d244922c7890",
+      "code": "068",
+      "name": "Orašje",
+      "canton_id": "39ce77eb-132f-4801-bce2-485dc9fc7799",
+      "created_at": "2024-12-30 23:18:51.667348+00"
+    },
+    {
+      "id": "9ec9d2d6-9d00-4c6a-a1ff-2e4e6ddca9a4",
+      "code": "066",
+      "name": "Odžak",
+      "canton_id": "39ce77eb-132f-4801-bce2-485dc9fc7799",
+      "created_at": "2024-12-30 23:18:51.667348+00"
+    },
+    {
+      "id": "83ae2982-6120-4ee6-b995-824475bf7e7e",
+      "code": "012",
+      "name": "Domaljevac-Šamac",
+      "canton_id": "39ce77eb-132f-4801-bce2-485dc9fc7799",
+      "created_at": "2024-12-30 23:18:51.667348+00"
+    },
+    {
+      "id": "663f5b5b-0d60-41bd-9ca1-ebe1deb23b5b",
+      "code": "017",
+      "name": "Bugojno",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "7a359059-a21d-4289-82c9-f7b09a761a31",
+      "code": "018",
+      "name": "Busovača",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "5466ba53-a47e-4780-ba84-2927ac634f4e",
+      "code": "026",
+      "name": "Donji Vakuf",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "e98bb70f-24fd-46c2-8b92-fc3d6b692e31",
+      "code": "050",
+      "name": "Dobrezići",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "fc232c46-6459-4de2-ad89-895839e0bbd7",
+      "code": "030",
+      "name": "Fojnica",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "5310510e-ebaa-4947-a1d4-06ac220c314e",
+      "code": "034",
+      "name": "Gornji Vakuf",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "ac478cb8-db7f-42ee-a655-33cf1672fcdb",
+      "code": "042",
+      "name": "Jajce",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "62cd3d0b-493c-4561-bc03-459fb73c59d6",
+      "code": "046",
+      "name": "Kiseljak",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "a17702d0-c521-42dd-a4bc-f2b5b0713269",
+      "code": "051",
+      "name": "Kreševo",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "78439720-1690-45a7-9d3a-2f61de9cdb49",
+      "code": "065",
+      "name": "Novi Travnik",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "32aaf15f-b2ce-461b-a906-96a22929293b",
+      "code": "091",
+      "name": "Travnik",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "f4ac545d-b69a-49e7-9574-732616aff798",
+      "code": "100",
+      "name": "Vitez",
+      "canton_id": "108f0a84-2a3b-4f23-800b-d3ff9be5c1bd",
+      "created_at": "2024-12-30 23:18:52.400358+00"
+    },
+    {
+      "id": "cdc72d6c-84c9-458a-98e9-10374cfa1650",
+      "code": "001",
+      "name": "Banovići",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "21b76350-1852-44e1-96b3-a486ea1d8b1d",
+      "code": "035",
+      "name": "Gračanica",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "9accab7c-8834-4394-8fb9-ef47fe7b606d",
+      "code": "036",
+      "name": "Gradačac",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "fa8868a7-4242-44dc-a99b-de3ea8171599",
+      "code": "044",
+      "name": "Kalesija",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "87dacd69-9a44-4ec8-b22c-beaede196c6a",
+      "code": "047",
+      "name": "Kladanj",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "98167e0a-6b91-494c-9222-9543547257b4",
+      "code": "056",
+      "name": "Čelić",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "03890990-82a3-4ca3-801c-97ec0c126baa",
+      "code": "057",
+      "name": "Lukavac",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "a059dbfd-0d3e-4434-9739-b8f03497bc6c",
+      "code": "085",
+      "name": "Srebrenik",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "bbf1ed7b-9a18-4b31-b992-bc74d1801b88",
+      "code": "094",
+      "name": "Tuzla",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "54330560-8b55-4ee5-b5c4-f814ef1f7804",
+      "code": "106",
+      "name": "Živinice",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "2f49043d-d5ff-477a-b28f-b2403fdfe95b",
+      "code": "128",
+      "name": "Doboj-Istok",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "7513c183-709b-4725-87c3-778e166e777c",
+      "code": "138",
+      "name": "Sapna",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "b84a6508-40da-4b58-9038-67b31400e9b1",
+      "code": "142",
+      "name": "Teočak",
+      "canton_id": "5bf482f2-3625-4d16-9d16-bea5796eb149",
+      "created_at": "2024-12-30 23:18:51.974131+00"
+    },
+    {
+      "id": "b1104906-4144-4408-b56b-e583facf4777",
+      "code": "003",
+      "name": "Bihać",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "56cd64f1-9d22-4aa5-99b3-a76c60f064f4",
+      "code": "008",
+      "name": "Bosanska Krupa",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "0ffc3c3e-a51a-4733-8d18-6f92ea4cdfa5",
+      "code": "011",
+      "name": "Bosanski Petrovac ",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "9ec0f40c-5076-4f97-b8fc-dc0beb0dff52",
+      "code": "019",
+      "name": "Cazin",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "9ce24b03-9214-4952-94fa-97b5cd190c10",
+      "code": "048",
+      "name": "Ključ ",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "d1efd4f3-0977-4e09-b4a3-88dffc072b7e",
+      "code": "076",
+      "name": "Sanski Most ",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "fc518b26-71d2-4ee0-8abe-0a63c021e18c",
+      "code": "097",
+      "name": "Velika Kladuša ",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "d56b0e41-0979-4708-b12c-35e544280a0b",
+      "code": "124",
+      "name": "Bužim ",
+      "canton_id": "01073149-ffae-4dfe-9c86-0d97d4758967",
+      "created_at": "2024-12-30 23:18:51.832406+00"
+    },
+    {
+      "id": "d67f4bbc-dcd3-4739-87b4-702942a63fe5",
+      "code": "054",
+      "name": "Široki Brijeg",
+      "canton_id": "5554f0c0-6feb-483c-b79c-b810dde24085",
+      "created_at": "2024-12-30 23:18:52.678276+00"
+    },
+    {
+      "id": "39050ef1-031d-4445-8bdc-9f47bf87d2e3",
+      "code": "037",
+      "name": "Grude",
+      "canton_id": "5554f0c0-6feb-483c-b79c-b810dde24085",
+      "created_at": "2024-12-30 23:18:52.678276+00"
+    },
+    {
+      "id": "e68fea95-a3ed-4d95-b13d-e21d9fb25e5e",
+      "code": "059",
+      "name": "Ljubuški",
+      "canton_id": "5554f0c0-6feb-483c-b79c-b810dde24085",
+      "created_at": "2024-12-30 23:18:52.678276+00"
+    },
+    {
+      "id": "53077c4e-1d89-4a5b-bf06-bd97cd3bd3ca",
+      "code": "070",
+      "name": "Posušje",
+      "canton_id": "5554f0c0-6feb-483c-b79c-b810dde24085",
+      "created_at": "2024-12-30 23:18:52.678276+00"
+    },
+    {
+      "id": "813d9fd4-8a28-4a13-b7a7-1b490ef305ad",
+      "code": "016",
+      "name": "Breza",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "582c7b63-7430-4b0e-8dd2-adfb471a6e6c",
+      "code": "043",
+      "name": "Kakanj",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "96b33224-48ba-49a6-b6a4-dc09ef72726f",
+      "code": "060",
+      "name": "Maglaj",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "51225e41-355d-4ec6-8db7-836f9e8991a9",
+      "code": "067",
+      "name": "Olovo",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "ab3f6dd1-f2b9-458e-a8c7-917a9cbe2c70",
+      "code": "090",
+      "name": "Tešanj",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "96c7f061-564f-4629-a0ca-62c4b03b9606",
+      "code": "096",
+      "name": "Vareš",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "731e3f00-f863-42f3-83dd-e7658d9dcbc8",
+      "code": "098",
+      "name": "Visoko",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "e9e05500-ea76-4598-9fd6-637aef5da8db",
+      "code": "102",
+      "name": "Zavidovići",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "2a816852-ce1b-48b5-a932-8e88db5152fa",
+      "code": "103",
+      "name": "Zenica",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "8a3804b9-110c-4053-a10e-19b6d7fe7f45",
+      "code": "105",
+      "name": "Žepče",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "8d51958b-c2cf-40ae-a057-52d209a2a350",
+      "code": "132",
+      "name": "Doboj-Jug",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "ecb1488c-a818-4d13-bca0-6ed651cc19d1",
+      "code": "025",
+      "name": "Usora",
+      "canton_id": "7c5975b7-8453-418d-8b94-16271655fae4",
+      "created_at": "2024-12-30 23:18:52.114268+00"
+    },
+    {
+      "id": "9c89e78f-8400-4ebf-88cd-035fdd873a41",
+      "code": "001",
+      "name": "Milići",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "dff81687-b916-4b0e-8732-edf9258ba2b6",
+      "code": "002",
+      "name": "Banja Luka",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "a68a9137-5d08-4d52-acd6-ebbdac664b8a",
+      "code": "005",
+      "name": "Bijeljina",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "19b41933-7319-4eac-bc3e-7c4b0aad7f22",
+      "code": "006",
+      "name": "Bileća",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "dac0c7f2-6e20-45d8-9101-33b5eb90f7a3",
+      "code": "007",
+      "name": "Kozarska Dubica",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "80cb6456-a5e9-4820-9146-e64d81cc8e3e",
+      "code": "008",
+      "name": "Gradiška",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "98f7aa98-f513-4e86-a2a3-dceecd464f2a",
+      "code": "009",
+      "name": "Krupa na Uni",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "8c479ddc-8eb5-47f1-9121-1cac0ddfa321",
+      "code": "010",
+      "name": "Brod",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "f3daa950-36ce-4989-a4ff-bb10752e59b4",
+      "code": "011",
+      "name": "Novi Grad",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "28144762-3d77-4ff6-b567-e67f784c9093",
+      "code": "012",
+      "name": "Petrovac",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "a81b9215-935c-4d67-9744-44e531fa9940",
+      "code": "013",
+      "name": "Šamac",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "53726f53-8a96-4bd3-9b54-254dc377b445",
+      "code": "015",
+      "name": "Bratunac",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "01e9f2af-94fc-44ab-9614-2821746e4eb3",
+      "code": "023",
+      "name": "Čajniče",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "6552606d-bf98-4961-a8de-1225dc8309ca",
+      "code": "025",
+      "name": "Čelinac",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "23ccbc20-3035-4e11-a84a-2cb4189e7183",
+      "code": "027",
+      "name": "Derventa",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "004ef270-a85b-4500-9a56-3367047633ef",
+      "code": "028",
+      "name": "Doboj",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "7bd779c5-5c67-475c-a58c-03cf80655b09",
+      "code": "031",
+      "name": "Foča",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "0a4c723c-544e-472f-843e-ae513aa192b4",
+      "code": "033",
+      "name": "Gacko",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "3e1d3757-bcd1-42b8-bb98-6297d49b42c3",
+      "code": "034",
+      "name": "Pelagićevo",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "ea98573c-ac38-48c8-9a74-1f66c4c5b724",
+      "code": "036",
+      "name": "Novo Goražde",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "90ba65e2-df39-4777-b559-5c83f7bd9fa9",
+      "code": "038",
+      "name": "Petrovo",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "8cf5c131-4a8c-47b1-a358-a3307843f5bb",
+      "code": "041",
+      "name": "Han Pijesak",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "8f566a6b-2dd0-4a6e-bcc2-dfc238beb34f",
+      "code": "043",
+      "name": "Jezero",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "2d47eb52-39ae-493c-be06-599ade516349",
+      "code": "045",
+      "name": "Osmaci",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "1bc7cb1f-109c-43a9-9bc2-707f9dd1b5a8",
+      "code": "046",
+      "name": "Kalinovik",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "2043b45f-5c7b-4306-8ad9-a6cd6afa1496",
+      "code": "050",
+      "name": "Ribnik",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "f973344e-6824-4ae8-8d19-02b2c7f7f8c7",
+      "code": "053",
+      "name": "Kotor Varoš",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "84cd97b2-edc8-4e4c-ab8b-a76813d13f54",
+      "code": "055",
+      "name": "Kupres",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "b601f874-4f61-4c9b-815c-5fd212ce176d",
+      "code": "056",
+      "name": "Laktaši",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "30be5633-f32e-4518-abf3-46d9f9c68ace",
+      "code": "059",
+      "name": "Lopare",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "f2121013-7233-4236-9537-7b7dacf835d7",
+      "code": "061",
+      "name": "Ljubinje",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "4407dfaf-a477-4987-8b47-4b2dd2c61440",
+      "code": "064",
+      "name": "Modriča",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "9586de46-db4c-4fc5-8a41-6e0b213b05af",
+      "code": "066",
+      "name": "Vukosavlje",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "6705fa93-8d8e-43fa-aa8e-45b27eed8652",
+      "code": "067",
+      "name": "Mrkonjić Grad",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "0930bed5-2f37-4a84-8510-c7413445a7c6",
+      "code": "069",
+      "name": "Nevesinje",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "98399ca9-6417-4ee9-9050-5ffe60538b0e",
+      "code": "072",
+      "name": "Donji Žabar",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "76b208b8-0717-4ce2-8283-7408deaf64b0",
+      "code": "074",
+      "name": "Prijedor",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "850f01f6-f16c-4150-be3a-c1867605db58",
+      "code": "075",
+      "name": "Prnjavor",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "248a73d3-b5ae-429a-b785-62cac2478c76",
+      "code": "078",
+      "name": "Rogatica",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "4d528966-dcfd-4852-9b5b-d79cf66945c6",
+      "code": "080",
+      "name": "Rudo",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "a9a13d96-3da0-4249-9287-4d1d5f96ce13",
+      "code": "081",
+      "name": "Oštra Luka",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "002d6cc5-a94e-48c6-940b-8eae94109b25",
+      "code": "085",
+      "name": "Istočna Ilidža",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "6bfbf8a3-88ad-476b-aa38-20421b366a7f",
+      "code": "088",
+      "name": "Istočno Novo Sarajevo",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "7bd13bb0-bb59-4cce-8a71-59f19539653c",
+      "code": "089",
+      "name": "Pale",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "a08e7b9f-1f45-459e-9e6e-f24f0bb7358d",
+      "code": "090",
+      "name": "Istočni Stari Grad",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "239bc1b6-d959-4d38-8053-9dc908736caa",
+      "code": "091",
+      "name": "Trnovo",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "2393fddf-aacd-4286-8569-3462c8fe477a",
+      "code": "093",
+      "name": "Kneževo",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "f02a70b7-0713-4e2d-81a3-af8a82841e56",
+      "code": "094",
+      "name": "Sokolac",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "d4a8b38f-0b50-478d-bad6-dc57484cdc6b",
+      "code": "095",
+      "name": "Srbac",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "89427bcd-1fdb-4537-ad7c-5dca2bb2a3c8",
+      "code": "097",
+      "name": "Srebrenica",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "89f3a1de-0611-4111-a1c5-18a28ff025e8",
+      "code": "099",
+      "name": "Berkovići",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "adfbd2ad-540d-4377-8729-b8b66318a784",
+      "code": "100",
+      "name": "Šekovići",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "8d652a6c-d2b2-4508-ab15-87f776e9ef79",
+      "code": "102",
+      "name": "Šipovo",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "b4bbd4ff-e1b1-43b0-8109-6059ea873391",
+      "code": "103",
+      "name": "Teslić",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "2a5ea4b0-435f-489c-9f76-1c3a6513d3da",
+      "code": "105",
+      "name": "Istočni Drvar",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "760dbf76-47ac-4920-9075-677cc224ece6",
+      "code": "107",
+      "name": "Trebinje",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "c47b4d44-c4d7-43eb-ad32-0b52c1cb1faf",
+      "code": "109",
+      "name": "Ugljevik",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "1ff0b1e0-b7a6-48d5-8b50-9d959b3a12c0",
+      "code": "113",
+      "name": "Višegrad",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "a774540f-7c79-49fd-a99d-64837d903505",
+      "code": "116",
+      "name": "Vlasenica",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "a71ac9ca-c4be-413f-8acf-4740142dc3ce",
+      "code": "119",
+      "name": "Zvornik",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "9df1dbe1-6617-4358-b9c5-37d27f84f4ac",
+      "code": "135",
+      "name": "Kostajnica",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "39461aa0-434a-45c8-ab67-e6fcc17fc612",
+      "code": "136",
+      "name": "Istočni Mostar",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    },
+    {
+      "id": "11d264b6-0ef2-45f4-9a62-305a895f760c",
+      "code": "138",
+      "name": "Stanari",
+      "canton_id": "3e8e1411-9e58-4afa-add6-93b601eb13d1",
+      "created_at": "2026-03-24 10:35:54.849726+00"
+    }
+  ]

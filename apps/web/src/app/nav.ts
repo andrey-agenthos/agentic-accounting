@@ -25,7 +25,7 @@ export type NavChild = NavBase & { segment: string; icon?: undefined };
 export type NavItem = NavBase & { icon: LucideIcon; segment?: string; also?: readonly string[]; children?: readonly NavChild[] };
 
 export const FIRM_NAV: NavItem[] = [
-  { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['email-run'] },
+  { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['monthly-obligations'] },
   // Everything that needs a person, grouped in tabs; the row carries the count of open items.
   { key: 'attention', label: 'nav.attention', short: 'nav.attention', icon: Inbox, to: 'firm', segment: 'attention' },
   // Everything that reached the firm address, whatever it carries (statements today, invoices and bills next); the held

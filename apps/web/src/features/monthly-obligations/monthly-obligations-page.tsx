@@ -15,10 +15,11 @@ import { emailRunList } from './definition';
 import { PreviewSheet } from './preview-sheet';
 import { errorText } from '@/shared/error-text';
 import { maskPreview } from './mask-preview';
+import { SpWizard } from '../sps/wizard';
 
-export type EmailRunSearch = ListSearch & { month?: string | undefined };
+export type MonthlyObligationsSearch = ListSearch & { month?: string | undefined };
 
-export function EmailRunPage({ search, onSearch }: { search: EmailRunSearch; onSearch: (patch: Partial<EmailRunSearch>) => void }) {
+export function MonthlyObligationsPage({ search, onSearch }: { search: MonthlyObligationsSearch; onSearch: (patch: Partial<MonthlyObligationsSearch>) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const month = search.month ?? previousMonth();
@@ -83,7 +84,16 @@ export function EmailRunPage({ search, onSearch }: { search: EmailRunSearch; onS
           </>
         }
       />
-      <PreviewSheet id={search.item} month={month} onClose={() => onSearch({ item: undefined })} />
+      <PreviewSheet id={search.item} month={month} onClose={() => onSearch({ item: undefined })} onEdit={(step) => onSearch({ edit: search.item, step })} />
+      {/* The data fix opens over the preview; a save refreshes the table and the preview in place. */}
+      <SpWizard
+        open={!!search.edit}
+        id={search.edit}
+        step={search.step ?? 1}
+        onStep={(next) => onSearch({ step: next })}
+        onClose={() => onSearch({ edit: undefined, step: undefined })}
+        onSaved={() => void qc.invalidateQueries({ queryKey: ['firm'] })}
+      />
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}

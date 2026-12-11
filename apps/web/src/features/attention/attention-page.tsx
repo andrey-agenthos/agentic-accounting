@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { listActionItems } from '@/api';
 import { runList } from '@/api/local-list';
 import { toListState, toSearchPatch } from '@/shared/list-search';
+import { useSetFiling } from '../overview/issues';
+import { useCan } from '../statements/use-role';
 import { EmailInboxPage } from '../email-inbox/email-inbox-page';
 import { FirmTransactionsPage, type FirmTransactionsSearch } from '../firm-transactions/firm-transactions-page';
 import { actionItemList, GROUP_LABEL, MODULE_LABEL, moduleTabs, SEVERITY_RANK, SEVERITY_TONE, toModule, type ActionRow, type Module } from './definition';
@@ -32,12 +34,36 @@ function Header({ summary, tab, onTab }: { summary: ActionItemsSummary; tab: Mod
 function ItemList({ group, search, onSearch, tabs }: { group: ActionGroup | undefined; search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; tabs: ReactNode }) {
   const t = useT();
   const navigate = useNavigate();
+  const can = useCan();
+  const filing = useSetFiling();
+  /**
+   * Bulk "filed" for the selected rows (business 6.2.1). Only the month's unfiled-return rows (`month:<code>:<sp>:<period>`)
+   * take part; the other selected rows are left as they are. One call per month, as a row carries the month it is about.
+   */
+  const markFiled = (code: 'tax_unfiled' | 'contributions_unfiled', kind: 'INCOME_TAX' | 'CONTRIBUTIONS') => async (ids: readonly string[]) => {
+    const byMonth = new Map<string, string[]>();
+    for (const id of ids) {
+      const [source, c, spId, month] = id.split(':');
+      if (source !== 'month' || c !== code || !spId || !month) continue;
+      byMonth.set(month, [...(byMonth.get(month) ?? []), spId]);
+    }
+    await Promise.all([...byMonth].map(([month, spIds]) => filing.mutateAsync({ month, spIds, kind, filed: true })));
+  };
+  const definition = group === 'deadlines' && can('obligations:write')
+    ? {
+        ...actionItemList,
+        bulkActions: [
+          { key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, run: markFiled('tax_unfiled', 'INCOME_TAX') },
+          { key: 'contributions_filed', label: 'overview.bulk_contributions_filed' as const, run: markFiled('contributions_unfiled', 'CONTRIBUTIONS') },
+        ],
+      }
+    : actionItemList;
   const toRow = (r: Awaited<ReturnType<typeof listActionItems>>['items'][number]): ActionRow => ({
     ...r, title_text: t(r.title_key as MessageKey, r.title_params), group_text: t(GROUP_LABEL[r.group]), severity_rank: SEVERITY_RANK[r.severity],
   });
   return (
     <ListView
-      definition={actionItemList}
+      definition={definition}
       state={toListState(search)}
       onStateChange={(p) => onSearch(toSearchPatch(p))}
       tabs={tabs}

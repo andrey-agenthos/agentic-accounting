@@ -30,6 +30,11 @@ export const enAttention = {
   "attention.item.obligations_due": "{count, plural, one {# obligation is due soon} other {# obligations are due soon}}",
   "attention.item.obligations_late": "{count, plural, one {# obligation is overdue} other {# obligations are overdue}}",
   "attention.item.over_limit": "The entrepreneur is over the limit",
+  "attention.item.month.missing_statement": "Statement missing for {period}",
+  "attention.item.month.missing_data": "Data for slips and forms missing ({period})",
+  "attention.item.month.no_contact": "No contact to notify ({period})",
+  "attention.item.month.tax_unfiled": "Income tax for {period} not filed",
+  "attention.item.month.contributions_unfiled": "Contributions for {period} not filed",
   "attention.empty_title": "Nothing waiting",
   "attention.empty_body": "When something needs your decision it shows up here.",
 } as const;

@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, feeReport, feeSchedule, feeSetSchedule,
-  obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsWaive, overviewGet, overviewList,
+  obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, overviewGet, overviewList, overviewSetFiling,
 } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
 import { DashboardService } from './dashboard.service';
@@ -24,8 +24,10 @@ export class ObligationsOperations implements OnModuleInit {
     const r = this.registry;
     r.scoped(overviewList, (ctx, { body }) => this.overview.list(ctx, body));
     r.scoped(overviewGet, (ctx, { params, body }) => this.overview.get(ctx, params.spId, body.month));
+    r.scoped(overviewSetFiling, (ctx, { body }) => this.overview.setFiling(ctx, body));
     r.scoped(obligationsList, (ctx, { params, body }) => this.obligations.list(ctx, params.spId, body.month));
     r.scoped(obligationsMarkPaid, (ctx, { params, body }) => this.obligations.markPaid(ctx, params.spId, params.id, body));
+    r.scoped(obligationsUnmarkPaid, (ctx, { params, body }) => this.obligations.unmarkPaid(ctx, params.spId, params.id, body.expected_version));
     r.scoped(obligationsWaive, (ctx, { params, body }) => this.obligations.waive(ctx, params.spId, params.id, body));
     r.scoped(obligationsGenerate, (ctx, { body }) => this.obligations.generateForRequest(ctx, body.month));
     r.scoped(feeSchedule, (ctx, { params }) => this.obligations.schedule(ctx, params.spId));

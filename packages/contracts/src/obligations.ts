@@ -17,7 +17,30 @@ export type EmailStatus = (typeof EMAIL_STATUSES)[number];
 /** Why an SP is or is not in the "Pošalji svima" run (business 8.2). */
 export const READINESS = ['OVER_LIMIT', 'READY', 'ALREADY_SENT', 'NO_EMAIL', 'MISSING_STATEMENT', 'OPEN_QUESTIONS', 'MISSING_DATA', 'NOTHING_TO_PAY'] as const;
 export type Readiness = (typeof READINESS)[number];
-export const OVERVIEW_STATES = ['ready', 'review', 'missing_statement', 'emailed'] as const;
+/**
+ * The state of an entrepreneur's month (business 6.2.1): the first step not done. It never names a channel; being
+ * notified is not the end of a month.
+ */
+export const OVERVIEW_STATES = ['blocked', 'ready', 'late', 'notified', 'unfiled', 'done'] as const;
+export type OverviewState = (typeof OVERVIEW_STATES)[number];
+/** What is open for an entrepreneur and month (business 6.2.1). Built once, in the overview's month query (tech 13.8). */
+export const OVERVIEW_ISSUE_CODES = [
+  'missing_statement', 'open_lines', 'waiting_sp', 'missing_data', 'no_contact', 'send_failed', 'changed_after_send', 'late',
+  'tax_unfiled', 'contributions_unfiled', 'over_limit',
+] as const;
+export type OverviewIssueCode = (typeof OVERVIEW_ISSUE_CODES)[number];
+export const OverviewIssueSchema = z.object({
+  code: z.enum(OVERVIEW_ISSUE_CODES),
+  severity: z.enum(['danger', 'warning', 'info']),
+  /** Units of work (lines, obligations); 1 for a state. */
+  count: z.number().int(),
+  /** Stops the obligations from being sent until fixed. */
+  blocks: z.boolean(),
+});
+export type OverviewIssue = z.infer<typeof OverviewIssueSchema>;
+/** The returns the firm marks filed per month (business 6.2.1): 1007 and 1002. */
+export const FILING_KINDS = ['INCOME_TAX', 'CONTRIBUTIONS'] as const;
+export type FilingKind = (typeof FILING_KINDS)[number];
 
 /** Small-entrepreneur income limit in KM (business 02; read from config once the settings slice exists). */
 export const SMALL_LIMIT = '100000.00';
@@ -57,6 +80,7 @@ export const MarkPaidSchema = z.object({
   amount: MoneyStringSchema.optional(),
   expected_version: z.number().int().min(1),
 });
+export const UnmarkPaidSchema = z.object({ expected_version: z.number().int().min(1) });
 export const WaiveSchema = z.object({ reason: z.string().trim().min(1, msg('common.required')).max(300), expected_version: z.number().int().min(1) });
 
 export const GenerateSchema = z.object({ month: MonthSchema });
@@ -96,6 +120,10 @@ export const OverviewRowSchema = z.object({
   contributions_status: StatusSchema,
   service_fee: MoneyStringSchema,
   service_fee_status: StatusSchema,
+  /** What is still unpaid of this month's tax, contributions and fee: the items of `total_due` with `arrears`. */
+  income_tax_unpaid: MoneyStringSchema,
+  contributions_unpaid: MoneyStringSchema,
+  service_fee_unpaid: MoneyStringSchema,
   /** Unpaid obligations of earlier months. */
   arrears: MoneyStringSchema,
   /** Unpaid tax + contributions + fee of the month plus arrears. */
@@ -103,6 +131,16 @@ export const OverviewRowSchema = z.object({
   statements_through: DateSchema.nullable(),
   statements_ok: z.boolean(),
   review_count: z.number().int(),
+  /** The forwarded subset of `review_count`: waiting on the entrepreneur. */
+  waiting_sp_count: z.number().int(),
+  /** Unpaid obligations of this or an earlier month past their due date. */
+  late_count: z.number().int(),
+  tax_filed: z.boolean(),
+  contributions_filed: z.boolean(),
+  /** Units open for the member (forwarded lines excluded): the "Otvoreno" column. */
+  open_count: z.number().int(),
+  /** Everything open for the month, worst first (business 6.2.1). */
+  issues: z.array(OverviewIssueSchema),
   email_status: z.enum(EMAIL_STATUSES),
   email_sent_at: z.string().nullable(),
   /** The month's obligations changed after the email went out (business 8.4). */
@@ -132,10 +170,25 @@ export const OVERVIEW_LIST_FIELDS = {
   income_tax: { type: 'money', sortable: true, filterable: true },
   contributions: { type: 'money', sortable: true, filterable: true },
   service_fee: { type: 'money', sortable: true, filterable: true },
+  income_tax_unpaid: { type: 'money', sortable: true, filterable: true },
+  contributions_unpaid: { type: 'money', sortable: true, filterable: true },
+  service_fee_unpaid: { type: 'money', sortable: true, filterable: true },
+  arrears: { type: 'money', sortable: true, filterable: true },
   total_due: { type: 'money', sortable: true, filterable: true },
   limit_percent: { type: 'number', sortable: true, filterable: true },
   review_count: { type: 'number', sortable: true, filterable: true },
+  open_count: { type: 'number', sortable: true, filterable: true },
+  tax_filed: { type: 'boolean', sortable: true, filterable: true },
+  contributions_filed: { type: 'boolean', sortable: true, filterable: true },
 } as const satisfies Record<string, ListFieldSpec>;
+
+export const OverviewSetFilingSchema = z.object({
+  month: MonthSchema,
+  sp_ids: z.array(IdSchema).min(1).max(500),
+  kind: z.enum(FILING_KINDS),
+  filed: z.boolean(),
+});
+export type OverviewSetFiling = z.infer<typeof OverviewSetFilingSchema>;
 
 /* ---------------- email run ---------------- */
 
@@ -238,6 +291,12 @@ export const overviewGet = defineOperation({
   name: 'overview.get', method: 'POST', path: '/firm/overview/:spId', scope: 'firm', permission: 'overview:read',
   params: SpParamsSchema, body: OverviewGetSchema, output: OverviewRowSchema, read: true, errors: [...E], mcp: { expose: true },
 });
+/** Marks the month's tax or contributions return filed (or not) for one or many entrepreneurs (business 6.2.1). */
+export const overviewSetFiling = defineOperation({
+  name: 'overview.set_filing', method: 'POST', path: '/firm/overview/filing', scope: 'firm', permission: 'obligations:write',
+  body: OverviewSetFilingSchema, output: z.object({ changed: z.number().int() }), read: false,
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN'], events: ['month.filed', 'month.unfiled'],
+});
 export const obligationsList = defineOperation({
   name: 'obligations.list', method: 'POST', path: '/sp/:spId/obligations/query', scope: 'sp', permission: 'obligations:read',
   params: SpParamsSchema, body: ObligationsInputSchema, output: ObligationsOutputSchema, read: true, errors: [...E], mcp: { expose: true },
@@ -246,6 +305,12 @@ export const obligationsMarkPaid = defineOperation({
   name: 'obligations.mark_paid', method: 'POST', path: '/sp/:spId/obligations/:id/pay', scope: 'sp', permission: 'obligations:write',
   params: ObligationParamsSchema, body: MarkPaidSchema, output: ObligationRowSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', ...E], events: ['obligation.paid'],
+});
+/** Undoes a manual payment: the charge is OPEN again. A payment matched from a bank statement is undone there, not here. */
+export const obligationsUnmarkPaid = defineOperation({
+  name: 'obligations.unmark_paid', method: 'POST', path: '/sp/:spId/obligations/:id/unpay', scope: 'sp', permission: 'obligations:write',
+  params: ObligationParamsSchema, body: UnmarkPaidSchema, output: ObligationRowSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', ...E], events: ['obligation.unpaid'],
 });
 export const obligationsWaive = defineOperation({
   name: 'obligations.waive', method: 'POST', path: '/sp/:spId/obligations/:id/waive', scope: 'sp', permission: 'obligations:manage',
