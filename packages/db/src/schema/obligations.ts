@@ -32,7 +32,7 @@ export const obligation = pgTable(
     uniqueIndex('obligation_sp_period_kind_uq').on(t.spId, t.period, t.kind),
     index('obligation_firm_period_idx').on(t.firmId, t.period),
     index('obligation_due_idx').on(t.firmId, t.status, t.dueDate),
-    check('obligation_kind_chk', sql`kind IN ('INCOME_TAX','CONTRIBUTIONS','SERVICE_FEE')`),
+    check('obligation_kind_chk', sql`kind IN ('INCOME_TAX','CONTRIBUTIONS','VAT','SERVICE_FEE')`),
     check('obligation_status_chk', sql`status IN ('OPEN','PAID','PAID_PARTLY','WAIVED')`),
     check('obligation_period_chk', sql`period ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
     check('obligation_amount_chk', sql`amount > 0 AND paid_amount >= 0`),
@@ -117,7 +117,7 @@ export const monthFiling = pgTable(
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     uniqueIndex('month_filing_sp_period_kind_uq').on(t.spId, t.period, t.kind),
     index('month_filing_firm_period_idx').on(t.firmId, t.period),
-    check('month_filing_kind_chk', sql`kind IN ('INCOME_TAX','CONTRIBUTIONS')`),
+    check('month_filing_kind_chk', sql`kind IN ('INCOME_TAX','CONTRIBUTIONS','VAT')`),
     check('month_filing_period_chk', sql`period ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
   ],
 );

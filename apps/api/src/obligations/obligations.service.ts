@@ -42,6 +42,7 @@ export class ObligationsService {
       const wanted: { kind: ObligationKind; amount: string; due: string }[] = [
         { kind: 'INCOME_TAX', amount: figures.incomeTax, due: dueDate(month, cfg.taxDueDay) },
         { kind: 'CONTRIBUTIONS', amount: figures.contributions, due: dueDate(month, cfg.contributionsDueDay) },
+        { kind: 'VAT', amount: figures.vat, due: dueDate(month, cfg.vatDueDay) },
         { kind: 'SERVICE_FEE', amount: fee ?? '0.00', due: dueDate(month, cfg.feeDueDay) },
       ];
       let changed = false;

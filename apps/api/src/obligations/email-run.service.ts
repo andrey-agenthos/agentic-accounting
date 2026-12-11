@@ -59,7 +59,7 @@ export class EmailRunService {
     const rows = (await tx.execute(sql`
       SELECT kind, period, (amount - paid_amount)::text AS amount, due_date::text AS due, (period < ${month}) AS arrears
       FROM obligation WHERE sp_id = ${row.id} AND status IN ('OPEN','PAID_PARTLY') AND (period = ${month} OR (${cfg.includeArrears} AND period < ${month}))
-      ORDER BY (period < ${month}), period, kind`)).rows as { kind: never; period: string; amount: string; due: string; arrears: boolean }[];
+      ORDER BY (period < ${month}), period, array_position(ARRAY['CONTRIBUTIONS','INCOME_TAX','VAT','SERVICE_FEE']::text[], kind)`)).rows as { kind: never; period: string; amount: string; due: string; arrears: boolean }[];
     const firm = (await tx.execute(sql`SELECT name FROM firm WHERE id = ${firmId}`)).rows[0] as { name: string };
     // The change marker follows the month's charges whatever their status, so a payment never counts as a change.
     const built = buildObligationsEmail({
@@ -75,7 +75,7 @@ export class EmailRunService {
     if (!row) throw new AppError('NOT_FOUND');
     const c = await this.content(ctx.tx, ctx.firmId, row, month, row.changed_after_send);
     const lines = (await ctx.tx.execute(sql`SELECT kind, period, (amount - paid_amount)::text AS amount, due_date::text AS due_date, (period < ${month}) AS arrears
-      FROM obligation WHERE sp_id = ${spId} AND status IN ('OPEN','PAID_PARTLY') AND period <= ${month} ORDER BY (period < ${month}), period, kind`)).rows as Raw[];
+      FROM obligation WHERE sp_id = ${spId} AND status IN ('OPEN','PAID_PARTLY') AND period <= ${month} ORDER BY (period < ${month}), period, array_position(ARRAY['CONTRIBUTIONS','INCOME_TAX','VAT','SERVICE_FEE']::text[], kind)`)).rows as Raw[];
     const files = await this.attachments.forEmail(ctx.tx, { firmId: ctx.firmId, spId, spName: row.name, month });
     return {
       to: [row.contact_email, row.second_email].filter((x): x is string => !!x), subject: c.subject, text: c.text, blocks: c.blocks,

@@ -14,6 +14,8 @@ import { recordAudit } from '../../platform/audit';
 import type { ScopedContext } from '../../platform/operations';
 import { IncomeBookService } from '../../income-book/service/income-book.service';
 import { InvoicesRepository, type InvoiceUpdate, type InvoiceWrite, type LineWrite } from '../repository/invoices.repository';
+import { sql } from '@sp/db';
+import { pdvRatePercent } from '../../taxes/config/rs-config';
 import { formatNumber, parseNumber, seriesYear } from './numbering';
 
 type Fields = z.infer<typeof InvoiceCreateSchema>;
@@ -31,6 +33,18 @@ const addDaysIso = (iso: string, days: number): string => {
 };
 const daysBetweenIso = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 const bamOf = (currency: string, total: string): string | null => (currency === 'BAM' ? total : currency === 'EUR' ? mulMoney(total, EUR_BAM_RATE) : null);
+
+/**
+ * Totals of a document from its net lines (business 26.5.2): for an SP in PDV every line carries the PDV rate and the
+ * total is gross; otherwise the lines have no rate and net = total. PDV is rounded per line.
+ */
+export function vatTotals(lines: LineWrite[], currency: string, rate: string | null): { lines: LineWrite[]; total: string; totalBam: string | null; totalNet: string; totalVat: string; totalVatBam: string | null } {
+  const withRate = lines.map((l) => ({ ...l, vatRate: rate }));
+  const totalNet = addMoney('0.00', ...withRate.map((l) => l.amount));
+  const totalVat = rate ? addMoney('0.00', ...withRate.map((l) => mulMoney(l.amount, Number(rate) / 100))) : '0.00';
+  const total = addMoney(totalNet, totalVat);
+  return { lines: withRate, total, totalBam: bamOf(currency, total), totalNet, totalVat, totalVatBam: bamOf(currency, totalVat) };
+}
 
 @Injectable()
 export class InvoicesService {
@@ -160,16 +174,17 @@ export class InvoicesService {
     const dueAt = input.due_at ?? addDaysIso(issuedAt, Math.max(0, daysBetweenIso(pro.issued_at, pro.due_at)));
     if (dueAt < issuedAt) throw new AppError('VALIDATION_FAILED', undefined, { due_at: 'invoice_form.err_due' });
     const stored = (await this.repo.stored(ctx.tx, spId, id))!;
-    const lines = await this.repo.lines(ctx.tx, id);
+    const copied = vatTotals((await this.repo.lines(ctx.tx, id)).map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })),
+      pro.currency, await this.vatRate(ctx, spId, issuedAt));
+    const { lines: newLines, ...proTotals } = copied;
     const values: InvoiceWrite = {
-      type: 'INVOICE', customerId: pro.customer_id, issueDate: issuedAt, dueDate: dueAt, currency: pro.currency, total: pro.amount, totalBam: bamOf(pro.currency, pro.amount),
+      type: 'INVOICE', customerId: pro.customer_id, issueDate: issuedAt, dueDate: dueAt, currency: pro.currency, ...proTotals,
       incomeColumn: pro.income_column, language: pro.language, notes: pro.notes, fiscalReceiptNumber: pro.fiscal_receipt_number,
       template: pro.template, accentColor: pro.accent_color, paymentAccountId: stored.paymentAccountId, proformaId: id,
     };
     const numbering = await this.withNumber(ctx, spId, values, undefined);
     const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
-    const newId = await this.repo.insert(ctx.tx, scope, { ...values, ...numbering, status: 'ISSUED' },
-      lines.map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })));
+    const newId = await this.repo.insert(ctx.tx, scope, { ...values, ...numbering, status: 'ISSUED' }, newLines);
     await this.write(ctx, spId, id, input.expected_version, { status: 'CONVERTED', convertedInvoiceId: newId });
     const after = await this.get(ctx, spId, newId);
     await recordAudit(ctx.tx, ctx, { action: 'invoice.converted', entity: 'invoice', entityId: id, spId, before: pro, after });
@@ -182,14 +197,15 @@ export class InvoicesService {
     if (src.type === 'CREDIT_NOTE') throw new AppError('INVALID_STATE');
     const stored = (await this.repo.stored(ctx.tx, spId, id))!;
     const today = sarajevoToday();
-    const lines = await this.repo.lines(ctx.tx, id);
+    const { lines: dupLines, ...dupTotals } = vatTotals(
+      (await this.repo.lines(ctx.tx, id)).map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })),
+      src.currency, await this.vatRate(ctx, spId, today));
     const values: InvoiceWrite = {
       type: src.type, customerId: src.customer_id, issueDate: today, dueDate: addDaysIso(today, Math.max(0, daysBetweenIso(src.issued_at, src.due_at))),
-      currency: src.currency, total: src.amount, totalBam: bamOf(src.currency, src.amount), incomeColumn: src.income_column, language: src.language, notes: src.notes,
+      currency: src.currency, ...dupTotals, incomeColumn: src.income_column, language: src.language, notes: src.notes,
       fiscalReceiptNumber: null, template: src.template, accentColor: src.accent_color, paymentAccountId: stored.paymentAccountId,
     };
-    const newId = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, { ...values, status: 'DRAFT' },
-      lines.map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })));
+    const newId = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, { ...values, status: 'DRAFT' }, dupLines);
     const after = await this.get(ctx, spId, newId);
     await recordAudit(ctx.tx, ctx, { action: 'invoice.created', entity: 'invoice', entityId: newId, spId, after });
     return after;
@@ -208,20 +224,26 @@ export class InvoicesService {
     if (!canCredit(orig.status, orig.type)) throw new AppError('INVALID_STATE');
     const creditable = orig.net_amount;
     const stored = (await this.repo.stored(ctx.tx, spId, id))!;
+    const origRate = (await this.repo.lines(ctx.tx, id))[0]?.vatRate ?? null;
     let lines: LineWrite[];
     if (input.lines) {
       lines = input.lines.map((l, k) => ({ position: k + 1, description: l.description.trim(), quantity: l.quantity, unit: blank(l.unit), unitPrice: l.unit_price, amount: mulMoney(l.unit_price, l.quantity) }));
     } else if (Number(orig.credited_amount) === 0) {
       lines = orig.lines.map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unit_price, amount: l.amount }));
     } else {
-      lines = [{ position: 1, description: translate(orig.language, 'credit_note.rest_line', { number: orig.number ?? '' }), quantity: '1', unit: null, unitPrice: creditable, amount: creditable }];
+      // The rest is gross; the line is net of the invoice's PDV.
+      const restNet = origRate ? mulMoney(creditable, 100 / (100 + Number(origRate))) : creditable;
+      lines = [{ position: 1, description: translate(orig.language, 'credit_note.rest_line', { number: orig.number ?? '' }), quantity: '1', unit: null, unitPrice: restNet, amount: restNet }];
     }
-    const total = addMoney(...lines.map((l) => l.amount));
+    // PDV follows the original invoice: a credit note reverses its PDV (business 26.5.2).
+    const credit = vatTotals(lines, orig.currency, origRate);
+    lines = credit.lines;
+    const total = credit.total;
     if (compareMoney(total, '0.00') <= 0 || compareMoney(total, creditable) > 0) {
       throw new AppError('VALIDATION_FAILED', undefined, { lines: 'invoice_credit.err_over' });
     }
     const values: InvoiceWrite = {
-      type: 'CREDIT_NOTE', customerId: orig.customer_id, issueDate: input.issued_at, dueDate: input.issued_at, currency: orig.currency, total, totalBam: bamOf(orig.currency, total),
+      type: 'CREDIT_NOTE', customerId: orig.customer_id, issueDate: input.issued_at, dueDate: input.issued_at, currency: orig.currency, total, totalBam: credit.totalBam, totalNet: credit.totalNet, totalVat: credit.totalVat, totalVatBam: credit.totalVatBam,
       incomeColumn: orig.income_column, language: orig.language, notes: blank(input.reason), fiscalReceiptNumber: null,
       template: orig.template, accentColor: orig.accent_color, paymentAccountId: stored.paymentAccountId, creditOfInvoiceId: id,
     };
@@ -259,11 +281,17 @@ export class InvoicesService {
     return { ...built, number: blank(input.number) ?? next.number };
   }
 
+  /** The PDV rate for a document of the SP issued on `date`: null unless the SP is in PDV that day (business 26.1). */
+  private async vatRate(ctx: ScopedContext, spId: string, date: string): Promise<string | null> {
+    const r = await ctx.tx.execute(sql`SELECT pdv_status FROM sp_regime_period WHERE sp_id = ${spId} AND valid_from <= ${date}::date AND (valid_to IS NULL OR valid_to >= ${date}::date) ORDER BY valid_from DESC LIMIT 1`);
+    return (r.rows[0] as { pdv_status?: string } | undefined)?.pdv_status === 'IN_PDV' ? pdvRatePercent(date) : null;
+  }
+
   /** Input to columns: customer defaults, line amounts rounded per line, total and the display-only BAM figure. */
   private async build(ctx: ScopedContext, spId: string, input: Draft | z.infer<typeof InvoiceUpdateSchema>): Promise<{ values: InvoiceWrite; lines: LineWrite[] }> {
     const customer = await this.repo.customer(ctx.tx, spId, input.customer_id);
     if (!customer) throw new AppError('VALIDATION_FAILED', undefined, { customer_id: 'invoice_form.err_customer' });
-    const lines: LineWrite[] = input.lines.map((l, k) => ({
+    const netLines: LineWrite[] = input.lines.map((l, k) => ({
       position: k + 1,
       description: l.description.trim(),
       quantity: l.quantity,
@@ -271,8 +299,8 @@ export class InvoicesService {
       unitPrice: l.unit_price,
       amount: mulMoney(l.unit_price, l.quantity),
     }));
-    const total = addMoney(...lines.map((l) => l.amount));
     const currency = input.currency ?? (customer.currency?.trim() as 'BAM' | 'EUR' | 'USD' | undefined) ?? 'BAM';
+    const { lines, ...totals } = vatTotals(netLines, currency, await this.vatRate(ctx, spId, input.issued_at));
     let paymentAccountId: string | null;
     if (input.payment_account_id) {
       if (!(await this.repo.account(ctx.tx, spId, input.payment_account_id))) throw new AppError('VALIDATION_FAILED', undefined, { payment_account_id: 'errors.NOT_FOUND' });
@@ -288,8 +316,7 @@ export class InvoicesService {
         issueDate: input.issued_at,
         dueDate: input.due_at,
         currency,
-        total,
-        totalBam: bamOf(currency, total),
+        ...totals,
         incomeColumn: input.income_column ?? (customer.incomeColumn as InvoiceWrite['incomeColumn'] | null) ?? 'services',
         language: input.language ?? (customer.language as 'ba' | 'en'),
         notes: blank(input.notes),

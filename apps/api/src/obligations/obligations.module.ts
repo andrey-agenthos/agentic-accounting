@@ -11,6 +11,7 @@ import { OverviewService } from './overview.service';
 import { FirmObligationSettings, TaxesTaxCalculator, TaxSlipAttachments } from './adapters';
 import { JOBS, OBLIGATION_ATTACHMENTS, OBLIGATION_SETTINGS, TAX_CALCULATOR, type Jobs } from './ports';
 import { TaxesModule } from '../taxes/taxes.module';
+import { PdvModule } from '../pdv/pdv.module';
 
 const TZ = 'Europe/Sarajevo';
 
@@ -20,7 +21,7 @@ const TZ = 'Europe/Sarajevo';
  * platform module: BullMQ when `REDIS_URL` is set, in-process otherwise (tech spec 05 §5.1).
  */
 @Module({
-  imports: [TaxesModule],
+  imports: [TaxesModule, PdvModule],
   providers: [
     ObligationsRepository, ObligationsService, OverviewRepository, OverviewService, EmailRunService, DashboardService, ObligationsOperations,
     { provide: TAX_CALCULATOR, useClass: TaxesTaxCalculator },

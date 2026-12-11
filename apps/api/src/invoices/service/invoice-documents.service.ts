@@ -6,6 +6,7 @@ import type { ScopedContext } from '../../platform/operations';
 import { InvoicesRepository } from '../repository/invoices.repository';
 import { DEFAULT_ACCENT, buildModel, type PdfData } from '../pdf/model';
 import { renderInvoicePdf } from '../pdf/render';
+import { sql } from '@sp/db';
 import { InvoicesService } from './invoices.service';
 
 type Preview = z.infer<typeof InvoicePreviewSchema>;
@@ -46,6 +47,7 @@ export class InvoiceDocumentsService {
         total: built.values.total, totalBam: built.values.totalBam, lines: built.lines, notes: built.values.notes, fiscal: built.values.fiscalReceiptNumber,
         language: built.values.language, customerId: built.values.customerId, accountId: built.values.paymentAccountId ?? null,
         template: built.values.template ?? null, accent: built.values.accentColor ?? null, creditOf: null, refundDue: null,
+        vat: built.lines[0]?.vatRate ? { net: built.values.totalNet ?? built.values.total, vat: built.values.totalVat ?? '0.00', rate: built.lines[0].vatRate } : null,
       });
     } else {
       data = this.sample(issuer, settings, language);
@@ -73,6 +75,7 @@ export class InvoiceDocumentsService {
       lines: lines.map((l) => ({ description: l.description, quantity: String(Number(l.quantity)), unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })),
       notes: inv.notes, fiscal: inv.fiscalReceiptNumber, language: inv.language as 'ba' | 'en', customerId: inv.customerId, accountId: inv.paymentAccountId,
       template: (inv.template as 'classic' | 'modern' | null), accent: inv.accentColor, creditOf, refundDue,
+      vat: lines[0]?.vatRate ? { net: inv.totalNet, vat: inv.totalVat, rate: lines[0].vatRate } : null,
     });
   }
 
@@ -82,6 +85,7 @@ export class InvoiceDocumentsService {
       kind: PdfData['kind']; number: string | null; issueDate: string; dueDate: string; currency: string; total: string; totalBam: string | null; lines: PdfData['lines'];
       notes: string | null; fiscal: string | null; language: 'ba' | 'en'; customerId: string; accountId: string | null; template: 'classic' | 'modern' | null;
       accent: string | null; creditOf: PdfData['creditOf']; refundDue: string | null;
+      vat?: { net: string; vat: string; rate: string } | null;
     },
   ): Promise<PdfData> {
     const { issuer, settings } = await this.repo.documentSettings(ctx.tx, spId);
@@ -99,6 +103,7 @@ export class InvoiceDocumentsService {
         iban: account.iban, swift: account.swift, intermediaryBankName: account.intermediaryBankName, intermediarySwift: account.intermediarySwift, currency: account.currency.trim(),
       } : null,
       showPaymentReference: settings?.showPaymentReference ?? false,
+      vat: v.vat ? { ...v.vat, issuerPdvNumber: await this.issuerPdvNumber(ctx, spId) } : null,
       nonVatNote: settings?.nonVatNote ?? '{business} nije u sistemu PDV-a.',
       validWithoutStamp: settings?.validWithoutStamp ?? true, footer: settings?.footer ?? null, logo: settings?.logo ?? null,
       template: v.template ?? (settings?.template === 'modern' ? 'modern' : 'classic'), accent: v.accent ?? settings?.accentColor ?? DEFAULT_ACCENT,
@@ -122,6 +127,11 @@ export class InvoiceDocumentsService {
       nonVatNote: settings?.nonVatNote ?? '{business} nije u sistemu PDV-a.', validWithoutStamp: settings?.validWithoutStamp ?? true, footer: settings?.footer ?? null, logo: settings?.logo ?? null,
       template: settings?.template === 'modern' ? 'modern' : 'classic', accent: settings?.accentColor ?? DEFAULT_ACCENT, creditOf: null, refundDue: null,
     };
+  }
+
+  private async issuerPdvNumber(ctx: ScopedContext, spId: string): Promise<string | null> {
+    const r = await ctx.tx.execute(sql`SELECT pdv_number FROM sp WHERE id = ${spId}`);
+    return (r.rows[0] as { pdv_number: string | null } | undefined)?.pdv_number ?? null;
   }
 }
 

@@ -26,7 +26,7 @@ const COLS = sql`id, period, kind, amount, paid_amount, status, due_date::text A
 export class ObligationsRepository {
   async list(tx: Tx, spId: string, today: string, month?: string): Promise<ObligationRow[]> {
     const where = month ? sql`AND period = ${month}` : sql``;
-    const r = await tx.execute(sql`SELECT ${COLS} FROM obligation WHERE sp_id = ${spId} ${where} ORDER BY period DESC, kind`);
+    const r = await tx.execute(sql`SELECT ${COLS} FROM obligation WHERE sp_id = ${spId} ${where} ORDER BY period DESC, array_position(ARRAY['CONTRIBUTIONS','INCOME_TAX','VAT','SERVICE_FEE']::text[], kind)`);
     return (r.rows as Raw[]).map((x) => toObligationRow(x, today));
   }
 

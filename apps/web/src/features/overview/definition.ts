@@ -61,6 +61,11 @@ export const overviewList: ListDefinition<OverviewRow> = {
       key: 'contributions_filed', header: 'overview.col.contributions_filed', type: 'custom', width: { default: 110, min: 90 }, sortable: true, align: 'center',
       render: (r) => createElement(FilingCheck, { row: r, kind: 'CONTRIBUTIONS' }), text: (r) => String(r.contributions_filed),
     },
+    {
+      // Business 26.5.6: only an SP in PDV files a PDV return.
+      key: 'vat_filed', header: 'overview.col.vat_filed', type: 'custom', width: { default: 100, min: 80 }, sortable: true, align: 'center',
+      render: (r) => (r.pdv_status === 'IN_PDV' ? createElement(FilingCheck, { row: r, kind: 'VAT' }) : null), text: (r) => (r.pdv_status === 'IN_PDV' ? String(r.vat_filed) : ''),
+    },
     { key: 'limit_percent', header: 'overview.col.limit', type: 'custom', width: { default: 160, min: 110 }, sortable: true, render: (r) => LimitBar({ value: r.limit_percent }), text: (r) => `${r.limit_percent}%` },
     { key: 'review_count', header: 'overview.col.review', type: 'number', width: { default: 110, min: 80 }, sortable: true, align: 'end', aggregate: 'sum', hidden: true },
     { key: 'invoices_issued', header: 'overview.col.issued', type: 'number', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
@@ -76,6 +81,7 @@ export const overviewList: ListDefinition<OverviewRow> = {
     { key: 'open_count', label: 'overview.col.open', editor: 'number_range' },
     { key: 'tax_filed', label: 'overview.col.tax_filed', editor: 'boolean' },
     { key: 'contributions_filed', label: 'overview.col.contributions_filed', editor: 'boolean' },
+    { key: 'vat_filed', label: 'overview.col.vat_filed', editor: 'boolean' },
     { key: 'email_status', label: 'overview.col.email', editor: 'multi_select', options: ['NOT_SENT', 'QUEUED', 'SENT', 'FAILED'].map((v) => ({ value: v, label: `email_status.${v}` as 'email_status.SENT' })) },
   ],
   // Phases, not the six states (business 6.2.1): the exact state stays in its column.

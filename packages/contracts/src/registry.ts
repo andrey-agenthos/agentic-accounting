@@ -55,6 +55,7 @@ import {
 import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from './email-intake';
 import { actionItemsList, actionItemsSummary } from './action-items';
 import { emailMessagesApproveAndAdd, emailMessagesApproveOnce, emailMessagesDecline, emailMessagesDeclineAndBlock, emailMessagesList, emailMessagesWaiting } from './email-messages';
+import { pdvSetAdjustment, pdvYear, supplierInvoicesCreate, supplierInvoicesDelete, supplierInvoicesList, supplierInvoicesUpdate } from './pdv';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -64,6 +65,7 @@ export const operations: readonly AnyOperation[] = [
   invoicesList, invoicesGet, invoicesCreate, invoicesUpdate, invoicesSetStatus, invoicesRecordPayment, invoicesDeletePayment, invoicesDelete,
   invoicesNextNumber, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
   spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete, spsSetCategory, spsCategoryHistory,
+  pdvYear, pdvSetAdjustment, supplierInvoicesList, supplierInvoicesCreate, supplierInvoicesUpdate, supplierInvoicesDelete,
   spUsersInvite, spUsersResend, spUsersRevoke, spUsersDisable, spUsersEnable,
   teamList, teamInvite, teamResend, teamRevoke, teamChangeRole, teamDisable, teamEnable, teamRemove, teamAssign,
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,

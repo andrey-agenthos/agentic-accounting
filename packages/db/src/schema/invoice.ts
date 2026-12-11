@@ -24,6 +24,10 @@ export const invoice = pgTable(
     total: numeric('total', { precision: 14, scale: 2 }).notNull(),
     /** Display only, at the issue-date rate; null when no rate is known. */
     totalBam: numeric('total_bam', { precision: 14, scale: 2 }),
+    /** PDV (business 26.5.2): `total` is gross = `total_net` + `total_vat`. For an SP not in PDV, net = total, vat = 0. */
+    totalNet: numeric('total_net', { precision: 14, scale: 2 }).notNull().default('0.00'),
+    totalVat: numeric('total_vat', { precision: 14, scale: 2 }).notNull().default('0.00'),
+    totalVatBam: numeric('total_vat_bam', { precision: 14, scale: 2 }),
     incomeColumn: text('income_column').notNull().default('services'),
     language: text('language').notNull().default('ba'),
     notes: text('notes'),

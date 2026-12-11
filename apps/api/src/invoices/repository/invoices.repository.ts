@@ -90,6 +90,10 @@ export type InvoiceWrite = {
   currency: Currency;
   total: string;
   totalBam: string | null;
+  /** PDV (business 26.5.2); omitted means not in PDV (net = total). */
+  totalNet?: string;
+  totalVat?: string;
+  totalVatBam?: string | null;
   incomeColumn: 'services' | 'goods' | 'products' | 'other';
   language: 'ba' | 'en';
   notes: string | null;
@@ -101,7 +105,7 @@ export type InvoiceWrite = {
   proformaId?: string | null;
   status?: InvoiceStatus;
 };
-export type LineWrite = { position: number; description: string; quantity: string; unit: string | null; unitPrice: string; amount: string };
+export type LineWrite = { position: number; description: string; quantity: string; unit: string | null; unitPrice: string; amount: string; vatRate?: string | null };
 export type InvoiceUpdate = Partial<InvoiceWrite> & {
   statusReason?: string | null; sentAt?: Date | null; paidAt?: string | null; paidAmount?: string; creditedAmount?: string; convertedInvoiceId?: string | null;
 };

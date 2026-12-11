@@ -3,10 +3,16 @@ import { loadSeedConfig } from '@sp/db';
 import { AppError } from '@sp/contracts';
 import { ConfigMissingError, ConfigStore, monthStart, type ConfigReader, type DueShift } from '@sp/domain';
 
+/** One store of the seed rules for the process; `RsConfig` and the PDV helpers read it. */
+export const rsConfigStore = new ConfigStore(loadSeedConfig());
+
+/** `bih.pdv.rate` on `date` as a percent string ("17.00"), the rate printed on an invoice line (business 26.5.2). */
+export const pdvRatePercent = (date: string): string => (Number(rsConfigStore.asOf(date).get<string>('bih.pdv.rate')) * 100).toFixed(2);
+
 /** The rule values of business 02, read from the versioned seed files (tech spec 02 §2.9). */
 @Injectable()
 export class RsConfig {
-  readonly store = new ConfigStore(loadSeedConfig());
+  readonly store = rsConfigStore;
 
   asOf(date: string): ConfigReader {
     return this.store.asOf(date);

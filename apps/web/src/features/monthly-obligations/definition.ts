@@ -34,6 +34,8 @@ export const emailRunList: ListDefinition<OverviewRow> = {
     { key: 'contributions_unpaid', header: 'overview.col.contributions', type: 'money', width: { default: 130, min: 100 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'service_fee_unpaid', header: 'overview.col.fee', type: 'money', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'arrears', header: 'overview.col.arrears', type: 'money', width: { default: 140, min: 100 }, sortable: true, align: 'end', aggregate: 'sum' },
+    // PDV (business 26.5): right before the total; 0,00 for an SP not in PDV.
+    { key: 'vat_unpaid', header: 'overview.col.vat', type: 'money', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'total_due', header: 'email_run.col.total', type: 'money', width: { default: 160, min: 120 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'statements_through', header: 'email_run.col.statements', type: 'date', width: { default: 130, min: 100 } },
     { key: 'review_count', header: 'email_run.col.review', type: 'number', width: { default: 110, min: 80 }, sortable: true, align: 'end' },
@@ -44,5 +46,5 @@ export const emailRunList: ListDefinition<OverviewRow> = {
     { key: 'total_due', label: 'email_run.col.total', editor: 'number_range' },
   ],
   statusTabs: { field: 'readiness', options: readinessOpts, display: 'select', allLabel: 'email_run.all_sps' },
-  card: { title: 'name', amount: 'total_due', badge: 'readiness', meta: ['income_tax_unpaid', 'contributions_unpaid', 'service_fee_unpaid', 'arrears', 'email_status'] },
+  card: { title: 'name', amount: 'total_due', badge: 'readiness', meta: ['income_tax_unpaid', 'contributions_unpaid', 'service_fee_unpaid', 'arrears', 'vat_unpaid', 'email_status'] },
 };

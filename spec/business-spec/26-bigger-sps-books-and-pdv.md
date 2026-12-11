@@ -144,6 +144,7 @@ For month M of an SP that is `IN_PDV` in M:
 - **17:** invoice PDV (26.5.2).
 - **19:** SP settings "Poslovni podaci": Kategorija and PDV status are editable with "Od kog datuma?" (no longer read-only "Nije u PDV"); firm settings "Biro": the `income_book_version` card.
 - **22:** the PDV and Books rows are now this slice; the over-limit detection stays.
+- **Not changed (decided by the product owner, 2026-12-11):** the contribution and income-tax forms **1002 and 1007** (10, their PDF/XML, golden files and slips) stay exactly as they are. What changes for bigger SPs is the **four books** of `spec/resources/` (prihoda, rashoda, potraživanja i obaveza, osnovnih sredstava) and PDV.
 
 ## 26.10 Questions for the accountant (also in 90 as Q-BK-*)
 | ID | Question | Default until answered |

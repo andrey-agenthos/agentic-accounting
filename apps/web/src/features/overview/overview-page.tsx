@@ -19,7 +19,7 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
   const filing = useSetFiling();
   const can = useCan();
   /** Bulk "filed" for the selected entrepreneurs' month (business 6.2.1); already filed ones are left as they are. */
-  const markFiled = (kind: 'INCOME_TAX' | 'CONTRIBUTIONS') => async (ids: readonly string[]) => {
+  const markFiled = (kind: 'INCOME_TAX' | 'CONTRIBUTIONS' | 'VAT') => async (ids: readonly string[]) => {
     await filing.mutateAsync({ month, spIds: [...ids], kind, filed: true });
   };
   const definition = {
@@ -27,6 +27,7 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
     bulkActions: !can('obligations:write') ? [] : [
       { key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, run: markFiled('INCOME_TAX') },
       { key: 'contributions_filed', label: 'overview.bulk_contributions_filed' as const, run: markFiled('CONTRIBUTIONS') },
+      { key: 'vat_filed', label: 'overview.bulk_vat_filed' as const, run: markFiled('VAT') },
     ],
   };
   return (

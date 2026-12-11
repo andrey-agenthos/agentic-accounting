@@ -9,7 +9,8 @@ const msg = (k: MessageKey) => ({ message: k });
 
 /** Obligations, service fee, monthly overview and email run (business 06, 08) and the SP dashboard (07). */
 
-export const OBLIGATION_KINDS = ['INCOME_TAX', 'CONTRIBUTIONS', 'SERVICE_FEE'] as const;
+/** Order everywhere (business 26.5.6): tax, contributions, PDV, fee. */
+export const OBLIGATION_KINDS = ['INCOME_TAX', 'CONTRIBUTIONS', 'VAT', 'SERVICE_FEE'] as const;
 export type ObligationKind = (typeof OBLIGATION_KINDS)[number];
 export const OBLIGATION_STATUSES = ['OPEN', 'PAID', 'PAID_PARTLY', 'WAIVED'] as const;
 export type ObligationStatus = (typeof OBLIGATION_STATUSES)[number];
@@ -27,7 +28,7 @@ export type OverviewState = (typeof OVERVIEW_STATES)[number];
 /** What is open for an entrepreneur and month (business 6.2.1). Built once, in the overview's month query (tech 13.8). */
 export const OVERVIEW_ISSUE_CODES = [
   'missing_statement', 'open_lines', 'waiting_sp', 'missing_data', 'no_contact', 'send_failed', 'changed_after_send', 'late',
-  'tax_unfiled', 'contributions_unfiled', 'over_limit',
+  'tax_unfiled', 'contributions_unfiled', 'vat_unfiled', 'over_limit',
 ] as const;
 export type OverviewIssueCode = (typeof OVERVIEW_ISSUE_CODES)[number];
 export const OverviewIssueSchema = z.object({
@@ -40,7 +41,7 @@ export const OverviewIssueSchema = z.object({
 });
 export type OverviewIssue = z.infer<typeof OverviewIssueSchema>;
 /** The returns the firm marks filed per month (business 6.2.1): 1007 and 1002. */
-export const FILING_KINDS = ['INCOME_TAX', 'CONTRIBUTIONS'] as const;
+export const FILING_KINDS = ['INCOME_TAX', 'CONTRIBUTIONS', 'VAT'] as const;
 export type FilingKind = (typeof FILING_KINDS)[number];
 
 /** Small-entrepreneur income limit in KM (business 02; read from config once the settings slice exists). */
@@ -121,11 +122,15 @@ export const OverviewRowSchema = z.object({
   income_tax_status: StatusSchema,
   contributions: MoneyStringSchema,
   contributions_status: StatusSchema,
+  /** PDV of the month (business 26.5); 0.00 for an SP not in PDV. */
+  vat: MoneyStringSchema,
+  vat_status: StatusSchema,
   service_fee: MoneyStringSchema,
   service_fee_status: StatusSchema,
   /** What is still unpaid of this month's tax, contributions and fee: the items of `total_due` with `arrears`. */
   income_tax_unpaid: MoneyStringSchema,
   contributions_unpaid: MoneyStringSchema,
+  vat_unpaid: MoneyStringSchema,
   service_fee_unpaid: MoneyStringSchema,
   /** Unpaid obligations of earlier months. */
   arrears: MoneyStringSchema,
@@ -140,6 +145,8 @@ export const OverviewRowSchema = z.object({
   late_count: z.number().int(),
   tax_filed: z.boolean(),
   contributions_filed: z.boolean(),
+  /** "PDV prijava predata" (26.5.6); meaningful only for an SP in PDV. */
+  vat_filed: z.boolean(),
   /** Units open for the member (forwarded lines excluded): the "Otvoreno" column. */
   open_count: z.number().int(),
   /** Everything open for the month, worst first (business 6.2.1). */
@@ -174,9 +181,11 @@ export const OVERVIEW_LIST_FIELDS = {
   invoices_paid: { type: 'number', sortable: true, filterable: true },
   income_tax: { type: 'money', sortable: true, filterable: true },
   contributions: { type: 'money', sortable: true, filterable: true },
+  vat: { type: 'money', sortable: true, filterable: true },
   service_fee: { type: 'money', sortable: true, filterable: true },
   income_tax_unpaid: { type: 'money', sortable: true, filterable: true },
   contributions_unpaid: { type: 'money', sortable: true, filterable: true },
+  vat_unpaid: { type: 'money', sortable: true, filterable: true },
   service_fee_unpaid: { type: 'money', sortable: true, filterable: true },
   arrears: { type: 'money', sortable: true, filterable: true },
   total_due: { type: 'money', sortable: true, filterable: true },
@@ -185,6 +194,7 @@ export const OVERVIEW_LIST_FIELDS = {
   open_count: { type: 'number', sortable: true, filterable: true },
   tax_filed: { type: 'boolean', sortable: true, filterable: true },
   contributions_filed: { type: 'boolean', sortable: true, filterable: true },
+  vat_filed: { type: 'boolean', sortable: true, filterable: true },
 } as const satisfies Record<string, ListFieldSpec>;
 
 export const OverviewSetFilingSchema = z.object({

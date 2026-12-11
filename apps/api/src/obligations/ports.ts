@@ -9,6 +9,8 @@ export type TaxFigures = {
   /** Decimal strings, `0.00` when nothing is owed. */
   incomeTax: string;
   contributions: string;
+  /** PDV owed for the month (business 26.5.5); `0.00` for an SP not in PDV. */
+  vat: string;
 };
 export interface TaxCalculator {
   calculate(tx: Tx, input: { spId: string; month: string }): Promise<TaxFigures>;
@@ -30,6 +32,8 @@ export type ObligationSettings = {
   feeDueDay: number;
   taxDueDay: number;
   contributionsDueDay: number;
+  /** `bih.pdv.due_day` (business 26.5.1). */
+  vatDueDay: number;
   allowOpenMonth: boolean;
   includeArrears: boolean;
   includeSummary: boolean;
@@ -40,7 +44,7 @@ export interface ObligationSettingsProvider {
   forFirm(tx: Tx, firmId: string): Promise<ObligationSettings>;
 }
 export const DEFAULT_OBLIGATION_SETTINGS: ObligationSettings = {
-  feeDueDay: 20, taxDueDay: 10, contributionsDueDay: 20, allowOpenMonth: false, includeArrears: true, includeSummary: true, attachXml: true,
+  feeDueDay: 20, taxDueDay: 10, contributionsDueDay: 20, vatDueDay: 10, allowOpenMonth: false, includeArrears: true, includeSummary: true, attachXml: true,
 };
 
 /**

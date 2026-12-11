@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql, type Tx } from '@sp/db';
 import { TaxesService } from '../taxes/service/taxes.service';
 import { FormsService } from '../taxes/service/forms.service';
+import { PdvService } from '../pdv/pdv.service';
 import { DEFAULT_OBLIGATION_SETTINGS, OBLIGATION_SETTINGS, type ObligationAttachments, type ObligationAttachment, type ObligationSettings, type ObligationSettingsProvider, type TaxCalculator, type TaxFigures } from './ports';
 
 /**
@@ -10,18 +11,21 @@ import { DEFAULT_OBLIGATION_SETTINGS, OBLIGATION_SETTINGS, type ObligationAttach
  */
 @Injectable()
 export class TaxesTaxCalculator implements TaxCalculator {
-  constructor(@Inject(TaxesService) private readonly taxes: TaxesService) {}
+  constructor(
+    @Inject(TaxesService) private readonly taxes: TaxesService,
+    @Inject(PdvService) private readonly pdv: PdvService,
+  ) {}
 
   async calculate(tx: Tx, { spId, month }: { spId: string; month: string }): Promise<TaxFigures> {
     const [y, m] = month.split('-').map(Number) as [number, number];
     const firm = (await tx.execute(sql`SELECT firm_id FROM sp WHERE id = ${spId}`)).rows[0] as { firm_id: string } | undefined;
-    if (!firm) return { incomeTax: '0.00', contributions: '0.00' };
+    if (!firm) return { incomeTax: '0.00', contributions: '0.00', vat: '0.00' };
     await this.taxes.sync({ tx, firmId: firm.firm_id, actor: { type: 'system', id: null }, requestId: 'obligations-run' }, spId, y);
     const rows = (await tx.execute(sql`
       SELECT kind, amount::text AS amount FROM tax_obligation
       WHERE sp_id = ${spId} AND period_year = ${y} AND period_month = ${m}`)).rows as { kind: string; amount: string }[];
     const of = (kind: string) => rows.find((r) => r.kind === kind)?.amount ?? '0.00';
-    return { incomeTax: of('INCOME_TAX'), contributions: of('CONTRIBUTIONS') };
+    return { incomeTax: of('INCOME_TAX'), contributions: of('CONTRIBUTIONS'), vat: await this.pdv.dueFor(tx, spId, month) };
   }
 }
 

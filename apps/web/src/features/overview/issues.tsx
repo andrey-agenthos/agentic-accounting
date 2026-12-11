@@ -56,19 +56,19 @@ export function useSetFiling() {
 }
 
 /** A filing checkbox in a row: toggles that one entrepreneur's month (business 6.2.1). */
-export function FilingCheck({ row, kind }: { row: Pick<OverviewRow, 'id' | 'name' | 'tax_filed' | 'contributions_filed'>; kind: FilingKind }) {
+export function FilingCheck({ row, kind }: { row: Pick<OverviewRow, 'id' | 'name' | 'tax_filed' | 'contributions_filed' | 'vat_filed'>; kind: FilingKind }) {
   const t = useT();
   const month = useContext(OverviewMonth);
   const save = useSetFiling();
   const can = useCan();
-  const filed = kind === 'INCOME_TAX' ? row.tax_filed : row.contributions_filed;
+  const filed = kind === 'INCOME_TAX' ? row.tax_filed : kind === 'VAT' ? row.vat_filed : row.contributions_filed;
   const shown = save.isPending ? save.variables.filed : filed;
   return (
     <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
       <Checkbox
         checked={shown}
         disabled={!month || save.isPending || !can('obligations:write')}
-        aria-label={`${t(kind === 'INCOME_TAX' ? 'overview.filed_tax' : 'overview.filed_contributions')} · ${row.name}`}
+        aria-label={`${t(kind === 'INCOME_TAX' ? 'overview.filed_tax' : kind === 'VAT' ? 'overview.filed_vat' : 'overview.filed_contributions')} · ${row.name}`}
         onCheckedChange={(v) => save.mutate({ month, spIds: [row.id], kind, filed: v === true })}
       />
     </span>
@@ -76,18 +76,18 @@ export function FilingCheck({ row, kind }: { row: Pick<OverviewRow, 'id' | 'name
 }
 
 /** The panel's form of a filing mark (business 6.2.1): a switch in the "Prijavljeno" column, like the obligations' "Plaćeno". */
-export function FilingSwitch({ row, kind }: { row: Pick<OverviewRow, 'id' | 'name' | 'tax_filed' | 'contributions_filed'>; kind: FilingKind }) {
+export function FilingSwitch({ row, kind }: { row: Pick<OverviewRow, 'id' | 'name' | 'tax_filed' | 'contributions_filed' | 'vat_filed'>; kind: FilingKind }) {
   const t = useT();
   const month = useContext(OverviewMonth);
   const save = useSetFiling();
   const can = useCan();
-  const filed = kind === 'INCOME_TAX' ? row.tax_filed : row.contributions_filed;
+  const filed = kind === 'INCOME_TAX' ? row.tax_filed : kind === 'VAT' ? row.vat_filed : row.contributions_filed;
   const shown = save.isPending ? save.variables.filed : filed;
   return (
     <Switch
       checked={shown}
       disabled={!month || save.isPending || !can('obligations:write')}
-      aria-label={`${t(kind === 'INCOME_TAX' ? 'overview.filed_tax' : 'overview.filed_contributions')} · ${row.name}`}
+      aria-label={`${t(kind === 'INCOME_TAX' ? 'overview.filed_tax' : kind === 'VAT' ? 'overview.filed_vat' : 'overview.filed_contributions')} · ${row.name}`}
       onCheckedChange={(v) => save.mutate({ month, spIds: [row.id], kind, filed: v })}
     />
   );

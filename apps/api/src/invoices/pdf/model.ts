@@ -26,6 +26,8 @@ export type PdfData = {
   } | null;
   showPaymentReference: boolean;
   nonVatNote: string | null;
+  /** An SP in PDV (business 26.5.2): the issuer's PDV number and the base / PDV lines above the total; no non-VAT note. */
+  vat?: { net: string; vat: string; rate: string; issuerPdvNumber: string | null } | null;
   validWithoutStamp: boolean;
   footer: string | null;
   logo: string | null;
@@ -94,6 +96,7 @@ export function buildModel(d: PdfData): PdfModel {
     d.issuer.name,
     ...addressLine(d.issuer),
     ...(d.issuer.jib ? [`${t('invoice_pdf.jib')}: ${d.issuer.jib}`] : []),
+    ...(d.vat?.issuerPdvNumber ? [`${t('invoice_pdf.pdv_no')}: ${d.vat.issuerPdvNumber}`] : []),
     ...(d.issuer.activityCode ? [`${t('invoice_pdf.activity')}: ${d.issuer.activityCode}`] : []),
     ...(d.issuer.email ? [d.issuer.email] : []),
     ...(d.issuer.phone ? [d.issuer.phone] : []),
@@ -119,7 +122,13 @@ export function buildModel(d: PdfData): PdfModel {
     price: number2(l.unitPrice, f),
     amount: number2(l.amount, f),
   }));
-  const totals: PdfModel['totals'] = [{ label: t('invoice_pdf.total'), value: money(d.total, d.currency, f), strong: true }];
+  const totals: PdfModel['totals'] = [
+    ...(d.vat ? [
+      { label: t('invoice_pdf.vat_base'), value: money(d.vat.net, d.currency, f) },
+      { label: t('invoice_pdf.vat_amount', { rate: String(Number(d.vat.rate)) }), value: money(d.vat.vat, d.currency, f) },
+    ] : []),
+    { label: t(d.vat ? 'invoice_pdf.total_due' : 'invoice_pdf.total'), value: money(d.total, d.currency, f), strong: true },
+  ];
   if (d.showBamEquivalent && d.currency !== 'BAM' && d.totalBam) totals.push({ label: t('invoice_pdf.total_bam'), value: `≈ ${money(d.totalBam, 'BAM', f)}` });
   if (d.refundDue && Number(d.refundDue) > 0) totals.push({ label: t('invoice_pdf.refund_due', { amount: money(d.refundDue, d.currency, f) }), value: '' });
 
@@ -143,7 +152,7 @@ export function buildModel(d: PdfData): PdfModel {
   }
   const tail = [
     ...(d.creditOf ? [t('invoice_pdf.credit_ref', { number: d.creditOf.number, date: dateText(d.creditOf.date, f) })] : []),
-    ...(d.nonVatNote !== null ? [d.nonVatNote.replaceAll('{business}', d.issuer.name)] : []),
+    ...(d.nonVatNote !== null && !d.vat ? [d.nonVatNote.replaceAll('{business}', d.issuer.name)] : []),
     ...(d.validWithoutStamp ? [t(d.kind === 'CREDIT_NOTE' ? 'invoice_pdf.valid_without_stamp_credit' : 'invoice_pdf.valid_without_stamp')] : []),
   ];
   const prefix = d.kind === 'INVOICE' ? 'Faktura' : d.kind === 'PROFORMA' ? 'Predracun' : 'Knjizno-odobrenje';

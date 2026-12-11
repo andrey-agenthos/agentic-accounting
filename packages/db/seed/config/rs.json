@@ -2,7 +2,8 @@
   "version": 1,
   "changelog": [
     "1: initial seed from business spec 02 (needs accountant sign-off, Q-RS-05)",
-    "2: payment slip values (business 02.6) for the official slips"
+    "2: payment slip values (business 02.6) for the official slips",
+    "3: PDV keys for SPs in the PDV system (business 26.5.1; needs accountant sign-off, Q-BK-09)"
   ],
   "entries": [
     {
@@ -300,6 +301,36 @@
     {
       "key": "rs.slip.purpose.income_tax",
       "value": "Porez za {month} {year}",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.rate",
+      "value": "0.17",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.threshold",
+      "value": "100000.00",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.due_day",
+      "value": 10,
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.slip.recipient_name",
+      "value": "Uprava za indirektno oporezivanje",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.slip.purpose",
+      "value": "PDV za {month} {year}",
       "valid_from": "2020-01-01",
       "valid_to": null
     }
