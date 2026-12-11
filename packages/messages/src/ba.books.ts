@@ -235,4 +235,10 @@ export const baBooks = {
   "kss.run_depreciation_body": "Za svako sredstvo nastaje red amortizacije za {year} i red u knjizi rashoda. Raniji obračun za tu godinu se zamjenjuje.",
   "kss.run": "Obračunaj",
   "kss.depreciation_done": "Amortizacija za {year}: {rows, plural, one{# red} few{# reda} other{# redova}}",
+  "overview.col.vat_step": "PDV",
+  "overview.bulk_vat_filed_title": "Označiti PDV prijavu kao predatu?",
+  "overview.bulk_vat_filed_body": "{count, plural, one {PDV prijava za mjesec bit će označena kao predata za # preduzetnika.} other {PDV prijava za mjesec bit će označena kao predata za # preduzetnika.}} Preduzetnici koji nisu u PDV-u se preskaču. Označite samo ako je prijava stvarno predana.",
+  "overview.bulk_vat_paid": "PDV plaćen",
+  "overview.bulk_vat_paid_title": "Evidentirati uplatu PDV-a?",
+  "overview.bulk_vat_paid_body": "{count, plural, one {PDV za mjesec bit će označen kao plaćen danas, u punom iznosu, i kao prijavljen za # preduzetnika.} other {PDV za mjesec bit će označen kao plaćen danas, u punom iznosu, i kao prijavljen za # preduzetnika.}} Označite samo ako je uplata stvarno izvršena.",
 } as const;

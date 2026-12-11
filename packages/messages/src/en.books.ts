@@ -235,4 +235,10 @@ export const enBooks = {
   "kss.run_depreciation_body": "Each asset gets a depreciation row for {year} and a row in the expense book. An earlier run for that year is replaced.",
   "kss.run": "Run",
   "kss.depreciation_done": "Depreciation for {year}: {rows, plural, one{# row} other{# rows}}",
+  "overview.col.vat_step": "VAT",
+  "overview.bulk_vat_filed_title": "Mark the VAT return as filed?",
+  "overview.bulk_vat_filed_body": "{count, plural, one {The month's VAT return will be marked as filed for # entrepreneur.} other {The month's VAT return will be marked as filed for # entrepreneurs.}} Entrepreneurs not in VAT are skipped. Only do this if the return was actually submitted.",
+  "overview.bulk_vat_paid": "VAT paid",
+  "overview.bulk_vat_paid_title": "Record the VAT payment?",
+  "overview.bulk_vat_paid_body": "{count, plural, one {The month's VAT will be marked paid today, in full, and filed for # entrepreneur.} other {The month's VAT will be marked paid today, in full, and filed for # entrepreneurs.}} Mark only if the payment was actually made.",
 } as const;

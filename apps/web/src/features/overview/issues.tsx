@@ -7,6 +7,7 @@ import { createContext, useContext } from 'react';
 import { setFiling } from '@/api';
 import { errorText } from '@/shared/error-text';
 import { useCan } from '../statements/use-role';
+import { payMonthObligation, unpayMonthObligation } from './payment';
 
 /** The month of the page that shows the overview rows (the overview's month selector, the panel's month). */
 export const OverviewMonth = createContext<string>('');
@@ -55,22 +56,69 @@ export function useSetFiling() {
   });
 }
 
-/** A filing checkbox in a row: toggles that one entrepreneur's month (business 6.2.1). */
-export function FilingCheck({ row, kind }: { row: Pick<OverviewRow, 'id' | 'name' | 'tax_filed' | 'contributions_filed' | 'vat_filed'>; kind: FilingKind }) {
+/** Pays or unpays the month's obligation of one kind; paying also marks the return filed (paid implies filed). */
+export function useSetPaid() {
+  const t = useT();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { month: string; spId: string; kind: FilingKind; paid: boolean; filed: boolean }) => {
+      if (v.paid) {
+        await payMonthObligation(v.spId, v.month, v.kind);
+        if (!v.filed) await setFiling(v.month, [v.spId], v.kind, true);
+      } else await unpayMonthObligation(v.spId, v.month, v.kind);
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['firm'] }),
+    onError: (e) => toast.error(errorText(t, e)),
+  });
+}
+
+/** Whether the month's obligation of a kind is paid; `null` when there is nothing to pay. */
+export const isPaid = (row: Pick<OverviewRow, 'income_tax_status' | 'contributions_status' | 'vat_status'>, kind: FilingKind): boolean | null => {
+  const status = kind === 'INCOME_TAX' ? row.income_tax_status : kind === 'VAT' ? row.vat_status : row.contributions_status;
+  return status === null || status === 'WAIVED' ? null : status === 'PAID';
+};
+
+/**
+ * The "Porez" / "Doprinosi" / "PDV" cell (business 6.2.1): two ticks, filed then paid, joined by a line. Paying implies filing, so
+ * un-filing a paid one is not offered; one click on the second tick does both steps.
+ */
+export function FilingStepper({ row, kind }: { row: OverviewRow; kind: FilingKind }) {
   const t = useT();
   const month = useContext(OverviewMonth);
-  const save = useSetFiling();
+  const filing = useSetFiling();
+  const paying = useSetPaid();
   const can = useCan();
   const filed = kind === 'INCOME_TAX' ? row.tax_filed : kind === 'VAT' ? row.vat_filed : row.contributions_filed;
-  const shown = save.isPending ? save.variables.filed : filed;
+  const paid = isPaid(row, kind);
+  const busy = filing.isPending || paying.isPending;
+  const shownPaid = paying.isPending ? paying.variables.paid : paid === true;
+  const shownFiled = shownPaid || (filing.isPending ? filing.variables.filed : filed);
+  const label = t(kind === 'INCOME_TAX' ? 'overview.col.tax' : kind === 'VAT' ? 'overview.col.vat' : 'overview.col.contributions');
+  const off = !month || busy || !can('obligations:write');
   return (
-    <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
-      <Checkbox
-        checked={shown}
-        disabled={!month || save.isPending || !can('obligations:write')}
-        aria-label={`${t(kind === 'INCOME_TAX' ? 'overview.filed_tax' : kind === 'VAT' ? 'overview.filed_vat' : 'overview.filed_contributions')} · ${row.name}`}
-        onCheckedChange={(v) => save.mutate({ month, spIds: [row.id], kind, filed: v === true })}
-      />
+    <span className="inline-flex items-center" onClick={(e) => e.stopPropagation()}>
+      <Tooltip content={t('overview.step_filed')}>
+        <span className="inline-flex">
+          <Checkbox
+            checked={shownFiled}
+            disabled={off || shownPaid}
+            aria-label={`${t('overview.step_filed')} · ${label} · ${row.name}`}
+            onCheckedChange={(v) => filing.mutate({ month, spIds: [row.id], kind, filed: v === true })}
+          />
+        </span>
+      </Tooltip>
+      <span aria-hidden className={`h-0.5 w-3 ${shownPaid ? 'bg-st-success' : shownFiled ? 'bg-accent' : 'bg-line-strong'}`} />
+      <Tooltip content={paid === null ? t('overview.step_nothing_to_pay') : t('overview.step_paid')}>
+        <span className="inline-flex">
+          <Checkbox
+            className="data-[state=checked]:border-st-success data-[state=checked]:bg-st-success"
+            checked={shownPaid}
+            disabled={off || paid === null}
+            aria-label={`${t('overview.step_paid')} · ${label} · ${row.name}`}
+            onCheckedChange={(v) => paying.mutate({ month, spId: row.id, kind, paid: v === true, filed })}
+          />
+        </span>
+      </Tooltip>
     </span>
   );
 }

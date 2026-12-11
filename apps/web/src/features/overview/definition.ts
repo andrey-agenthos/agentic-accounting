@@ -5,7 +5,7 @@ import { OVERVIEW_STATES, type OverviewRow } from '@sp/contracts';
 import { LimitBar } from './limit-bar';
 import { OverLimitBadge } from './over-limit-badge';
 import { CATEGORY_STATUSES, PDV_STATUS_TONES } from '../sps/definition';
-import { FilingCheck, IssueCount, STATE_TONE } from './issues';
+import { FilingStepper, IssueCount, STATE_TONE } from './issues';
 
 const stateLabel = (s: (typeof OVERVIEW_STATES)[number]) => `overview_state.${s}` as 'overview_state.ready';
 const stateOpts = OVERVIEW_STATES.map((s) => ({ value: s, label: stateLabel(s) }));
@@ -21,7 +21,20 @@ export const overviewList: ListDefinition<OverviewRow> = {
   defaultSort: [{ field: 'name', direction: 'asc' }],
   columns: [
     { key: 'name', header: 'overview.col.name', type: 'text', width: { default: 250, min: 160 }, sortable: true, pinned: 'left' },
-    { key: 'over_limit', header: 'over_limit.badge', type: 'custom', width: { default: 130, min: 110 }, render: (r) => createElement(OverLimitBadge, { over: r.over_limit }), text: (r) => String(r.over_limit) },
+    {
+      key: 'tax_filed', header: 'overview.col.tax_step', type: 'custom', width: { default: 120, min: 100 }, sortable: true, align: 'center',
+      render: (r) => createElement(FilingStepper, { row: r, kind: 'INCOME_TAX' }), text: (r) => `${r.tax_filed} ${r.income_tax_status ?? ''}`,
+    },
+    {
+      key: 'contributions_filed', header: 'overview.col.contributions_step', type: 'custom', width: { default: 120, min: 100 }, sortable: true, align: 'center',
+      render: (r) => createElement(FilingStepper, { row: r, kind: 'CONTRIBUTIONS' }), text: (r) => `${r.contributions_filed} ${r.contributions_status ?? ''}`,
+    },
+    {
+      // Business 26.5.6: only an SP in PDV files and pays PDV.
+      key: 'vat_filed', header: 'overview.col.vat_step', type: 'custom', width: { default: 120, min: 100 }, sortable: true, align: 'center',
+      render: (r) => (r.pdv_status === 'IN_PDV' ? createElement(FilingStepper, { row: r, kind: 'VAT' }) : null),
+      text: (r) => (r.pdv_status === 'IN_PDV' ? `${r.vat_filed} ${r.vat_status ?? ''}` : ''),
+    },
     { key: 'owner', header: 'overview.col.name', type: 'text', width: { default: 180, min: 120 }, hidden: true },
     { key: 'tax_regime', header: 'sps.col.category', type: 'status', width: { default: 110, min: 90 }, sortable: true, statuses: CATEGORY_STATUSES },
     { key: 'pdv_status', header: 'sps.col.pdv', type: 'status', width: { default: 100, min: 80 }, sortable: true, statuses: PDV_STATUS_TONES },
@@ -53,20 +66,8 @@ export const overviewList: ListDefinition<OverviewRow> = {
     { key: 'service_fee', header: 'overview.col.fee', type: 'money', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'arrears', header: 'overview.col.arrears', type: 'money', width: { default: 130, min: 100 }, align: 'end', hidden: true },
     { key: 'total_due', header: 'overview.col.total', type: 'money', width: { default: 160, min: 120 }, sortable: true, align: 'end', aggregate: 'sum' },
-    {
-      key: 'tax_filed', header: 'overview.col.tax_filed', type: 'custom', width: { default: 110, min: 90 }, sortable: true, align: 'center',
-      render: (r) => createElement(FilingCheck, { row: r, kind: 'INCOME_TAX' }), text: (r) => String(r.tax_filed),
-    },
-    {
-      key: 'contributions_filed', header: 'overview.col.contributions_filed', type: 'custom', width: { default: 110, min: 90 }, sortable: true, align: 'center',
-      render: (r) => createElement(FilingCheck, { row: r, kind: 'CONTRIBUTIONS' }), text: (r) => String(r.contributions_filed),
-    },
-    {
-      // Business 26.5.6: only an SP in PDV files a PDV return.
-      key: 'vat_filed', header: 'overview.col.vat_filed', type: 'custom', width: { default: 100, min: 80 }, sortable: true, align: 'center',
-      render: (r) => (r.pdv_status === 'IN_PDV' ? createElement(FilingCheck, { row: r, kind: 'VAT' }) : null), text: (r) => (r.pdv_status === 'IN_PDV' ? String(r.vat_filed) : ''),
-    },
     { key: 'limit_percent', header: 'overview.col.limit', type: 'custom', width: { default: 160, min: 110 }, sortable: true, render: (r) => LimitBar({ value: r.limit_percent }), text: (r) => `${r.limit_percent}%` },
+    { key: 'over_limit', header: 'over_limit.badge', type: 'custom', width: { default: 130, min: 110 }, render: (r) => createElement(OverLimitBadge, { over: r.over_limit }), text: (r) => String(r.over_limit) },
     { key: 'review_count', header: 'overview.col.review', type: 'number', width: { default: 110, min: 80 }, sortable: true, align: 'end', aggregate: 'sum', hidden: true },
     { key: 'invoices_issued', header: 'overview.col.issued', type: 'number', width: { default: 120, min: 90 }, sortable: true, align: 'end', aggregate: 'sum' },
     { key: 'invoices_paid', header: 'overview.col.paid', type: 'number', width: { default: 100, min: 80 }, sortable: true, align: 'end', aggregate: 'sum' },

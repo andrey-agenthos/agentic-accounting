@@ -1,15 +1,21 @@
+import type { FilingKind, OverviewRow } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
 import { Button, ListView } from '@sp/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Mail } from 'lucide-react';
-import { listOverview } from '@/api';
+import { Banknote, Mail, Percent, PiggyBank, ReceiptText, Wallet } from 'lucide-react';
+import { fetchOverviewRow, listOverview } from '@/api';
+import { UNDO_TOAST_MS } from '@/shared/config';
 import { previousMonth } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import type { FirmSearch } from '@/shared/firm-search';
 import { MonthSelect } from '@/shared/month-select';
 import { overviewList } from './definition';
 import { OverviewMonth, useSetFiling } from './issues';
+import { payMonthObligation, undoPayments, type Payment } from './payment';
 import { useCan } from '../statements/use-role';
+
+const filedOf = (r: OverviewRow, kind: FilingKind) => (kind === 'INCOME_TAX' ? r.tax_filed : kind === 'VAT' ? r.vat_filed : r.contributions_filed);
 
 export type OverviewSearch = ListSearch & FirmSearch & { month?: string | undefined };
 
@@ -17,17 +23,69 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
   const t = useT();
   const month = search.month ?? previousMonth();
   const filing = useSetFiling();
+  const qc = useQueryClient();
   const can = useCan();
-  /** Bulk "filed" for the selected entrepreneurs' month (business 6.2.1); already filed ones are left as they are. */
-  const markFiled = (kind: 'INCOME_TAX' | 'CONTRIBUTIONS' | 'VAT') => async (ids: readonly string[]) => {
-    await filing.mutateAsync({ month, spIds: [...ids], kind, filed: true });
+  /**
+   * Bulk "filed" for the selected entrepreneurs' month (business 6.2.1). Already filed ones are left as they are, and
+   * undo clears the mark only on those this action changed.
+   */
+  const markFiled = (kind: FilingKind) => async (ids: readonly string[]) => {
+    const rows = await Promise.all(ids.map((id) => fetchOverviewRow(id, month)));
+    const changed = rows.filter((r) => !filedOf(r, kind) && (kind !== 'VAT' || r.pdv_status === 'IN_PDV')).map((r) => r.id);
+    if (changed.length) await filing.mutateAsync({ month, spIds: changed, kind, filed: true });
+    return async () => { if (changed.length) await filing.mutateAsync({ month, spIds: changed, kind, filed: false }); };
+  };
+  /**
+   * Bulk "paid" for one kind: pays the month's open obligation in full today and marks the return filed (paid implies filed).
+   * Undo reverses exactly what this action changed.
+   */
+  const markPaid = (kind: FilingKind) => async (ids: readonly string[]) => {
+    const rows = await Promise.all(ids.map((id) => fetchOverviewRow(id, month)));
+    const unfiled = rows.filter((r) => !filedOf(r, kind)).map((r) => r.id);
+    const paid: Payment[] = [];
+    try {
+      for (const r of rows) paid.push(...await payMonthObligation(r.id, month, kind));
+      const filedNow = unfiled.filter((id) => paid.some((p) => p.spId === id));
+      if (filedNow.length) await filing.mutateAsync({ month, spIds: filedNow, kind, filed: true });
+      return async () => {
+        await undoPayments(paid);
+        if (filedNow.length) await filing.mutateAsync({ month, spIds: filedNow, kind, filed: false });
+        await qc.invalidateQueries({ queryKey: ['firm'] });
+      };
+    } catch (e) {
+      await undoPayments(paid);
+      throw e;
+    } finally {
+      await qc.invalidateQueries({ queryKey: ['firm'] });
+    }
   };
   const definition = {
     ...overviewList,
     bulkActions: !can('obligations:write') ? [] : [
-      { key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, run: markFiled('INCOME_TAX') },
-      { key: 'contributions_filed', label: 'overview.bulk_contributions_filed' as const, run: markFiled('CONTRIBUTIONS') },
-      { key: 'vat_filed', label: 'overview.bulk_vat_filed' as const, run: markFiled('VAT') },
+      {
+        key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, icon: ReceiptText, run: markFiled('INCOME_TAX'),
+        confirm: { title: 'attention.bulk.tax_filed_title' as const, body: 'attention.bulk.tax_filed_body' as const },
+      },
+      {
+        key: 'contributions_filed', label: 'overview.bulk_contributions_filed' as const, icon: PiggyBank, run: markFiled('CONTRIBUTIONS'),
+        confirm: { title: 'attention.bulk.contributions_filed_title' as const, body: 'attention.bulk.contributions_filed_body' as const },
+      },
+      {
+        key: 'tax_paid', label: 'overview.bulk_tax_paid' as const, icon: Banknote, run: markPaid('INCOME_TAX'),
+        confirm: { title: 'overview.bulk_tax_paid_title' as const, body: 'overview.bulk_tax_paid_body' as const },
+      },
+      {
+        key: 'contributions_paid', label: 'overview.bulk_contributions_paid' as const, icon: Wallet, run: markPaid('CONTRIBUTIONS'),
+        confirm: { title: 'overview.bulk_contributions_paid_title' as const, body: 'overview.bulk_contributions_paid_body' as const },
+      },
+      {
+        key: 'vat_filed', label: 'overview.bulk_vat_filed' as const, icon: Percent, run: markFiled('VAT'),
+        confirm: { title: 'overview.bulk_vat_filed_title' as const, body: 'overview.bulk_vat_filed_body' as const },
+      },
+      {
+        key: 'vat_paid', label: 'overview.bulk_vat_paid' as const, icon: Percent, run: markPaid('VAT'),
+        confirm: { title: 'overview.bulk_vat_paid_title' as const, body: 'overview.bulk_vat_paid_body' as const },
+      },
     ],
   };
   return (
@@ -38,6 +96,7 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={(input) => listOverview(month, input)}
+        undoToastMs={UNDO_TOAST_MS}
         queryScope={['firm', 'overview', month]}
         onOpenRow={(r) => onSearch({ sp: r.id, task: undefined })}
         actions={
