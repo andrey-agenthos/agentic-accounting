@@ -40,7 +40,9 @@ export async function seedDev(db: Database, passwordHash: string): Promise<void>
 
     for (const [i, s] of data.sps.entries()) {
       const spId = devSpId(i + 1);
-      await tx.insert(schema.sp).values({ id: spId, firmId: DEV_FIRM_ID, name: s.name, ownerName: s.owner }).onConflictDoNothing();
+      const created = await tx.insert(schema.sp).values({ id: spId, firmId: DEV_FIRM_ID, name: s.name, ownerName: s.owner }).onConflictDoNothing().returning({ id: schema.sp.id });
+      // Every SP has a dated category period (business 26.1): a seeded SP is small and not in PDV from 1 January 2025.
+      if (created.length > 0) await tx.insert(schema.spRegimePeriod).values({ firmId: DEV_FIRM_ID, spId, taxRegime: 'SMALL_LUMP_SUM', pdvStatus: 'NOT_IN_PDV', validFrom: '2025-01-01' });
       await tx.insert(schema.spAssignment).values({ firmId: DEV_FIRM_ID, spId, userId: accountant }).onConflictDoNothing();
       if (i === 0) await tx.insert(schema.spUser).values({ firmId: DEV_FIRM_ID, spId, userId: spUser }).onConflictDoNothing();
 
@@ -126,7 +128,7 @@ async function seedInvoices(tx: Tx, spId: string, spIndex: number, actor: string
       id, firmId: DEV_FIRM_ID, spId, type: 'INVOICE',
       number: number === null ? null : `${String(number).padStart(3, '0')}/${year}`,
       numberYear: number === null ? null : year, numberSeq: number,
-      customerId: c.id, issueDate: ymd(issued), dueDate: ymd(due), currency, total,
+      customerId: c.id, issueDate: ymd(issued), dueDate: ymd(due), currency, total, totalNet: total,
       totalBam: currency === 'BAM' ? total : currency === 'EUR' ? mulMoney(total, '1.95583') : null,
       incomeColumn: 'services', language: c.documentLanguage as 'ba' | 'en',
       status, statusReason: status === 'CANCELLED' ? 'Fakturisano greškom' : status === 'DECLINED' ? 'Kupac odbio uslugu' : null,
