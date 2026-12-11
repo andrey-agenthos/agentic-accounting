@@ -29,7 +29,7 @@ export class DashboardService {
     const yearStart = `${year}-01-01`;
 
     const spRow = (await tx.execute(sql`SELECT name, owner_name, activity_code, activity_type, registration_date::text AS registration_date, municipality, address, city,
-      small_entrepreneur, jib, (jmbg IS NOT NULL) AS has_jmbg, contact_email FROM sp WHERE id = ${spId}`)).rows[0] as Raw | undefined;
+      small_entrepreneur, tax_regime, pdv_status, jib, (jmbg IS NOT NULL) AS has_jmbg, contact_email FROM sp WHERE id = ${spId}`)).rows[0] as Raw | undefined;
     if (!spRow) throw new AppError('NOT_FOUND');
 
     const sum = async (table: 'income' | 'expenses', from: string, to: string): Promise<string> => {
@@ -92,7 +92,7 @@ export class DashboardService {
     const missing = missingSpFields({
       name: String(spRow['name']), jib: spRow['jib'] as string | null, activity_code: spRow['activity_code'] as string | null, activity_type: spRow['activity_type'] as string | null,
       registration_date: spRow['registration_date'] as string | null, municipality: spRow['municipality'] as string | null, address: spRow['address'] as string | null,
-      city: spRow['city'] as string | null, small_entrepreneur: Boolean(spRow['small_entrepreneur']), owner_name: String(spRow['owner_name']),
+      city: spRow['city'] as string | null, tax_regime: spRow['tax_regime'] as string | null, owner_name: String(spRow['owner_name']),
       has_jmbg: Boolean(spRow['has_jmbg']), contact_email: spRow['contact_email'] as string | null,
     });
     add('SP_DATA_MISSING', missing.length, null, { count: missing.length });

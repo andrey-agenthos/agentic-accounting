@@ -1,3 +1,4 @@
+import { baBooks } from './ba.books';
 import { baOverLimit } from './ba.overlimit';
 import { baSecurity } from './ba.security';
 import { baInvoices2 } from './ba.invoices2';
@@ -1214,4 +1215,5 @@ export const ba = {
   ...baEmailIntake,
   ...baEmailMessages,
   ...baRegistration,
+  ...baBooks,
 } as const;

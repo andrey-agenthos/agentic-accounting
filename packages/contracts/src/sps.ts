@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { MessageKey } from '@sp/messages';
 import { IdSchema, SpParamsSchema } from './common';
+import { isValidPdvNumber, PDV_STATUSES, TAX_REGIMES, type BookKey } from './books';
 import { isValidJib } from './customers';
 import { ListInputSchema, listOutputSchema, type ListFieldSpec } from './list';
 import { defineOperation } from './operation';
@@ -9,9 +10,6 @@ const msg = (k: MessageKey) => ({ message: k });
 
 export const SP_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED', 'ENDED'] as const;
 export type SpStatus = (typeof SP_STATUSES)[number];
-/** How an SP is taxed (business 22.2). `STANDARD` is reserved: nothing sets it in the MVP. */
-export const TAX_REGIMES = ['SMALL_LUMP_SUM', 'STANDARD'] as const;
-export type TaxRegime = (typeof TAX_REGIMES)[number];
 export const ACTIVITY_TYPES = ['PRIMARY', 'SUPPLEMENTARY', 'ADDITIONAL'] as const;
 /** "Pozvan" / "Aktivan" / "Nije pozvan" (+ disabled), business 5.2a. */
 export const SP_USER_STATES = ['NOT_INVITED', 'INVITED', 'ACTIVE', 'DISABLED'] as const;
@@ -47,9 +45,12 @@ export const SpFieldsSchema = z.object({
   address: optional(200),
   city: optional(100),
   postal_code: optional(20),
-  /** Only "not in PDV" is supported (AC-5.4); the value is checked, not stored. */
-  pdv_status: z.enum(['NOT_IN_PDV', 'IN_PDV']).optional(),
-  small_entrepreneur: z.boolean().optional(),
+  /** Kategorija (business 26.1): small (income book only) or bigger (keeps the business books). */
+  tax_regime: z.enum(TAX_REGIMES).optional(),
+  /** PDV status; `IN_PDV` needs the PDV number and the registration date, and a bigger SP (R-26.1.1). */
+  pdv_status: z.enum(PDV_STATUSES).optional(),
+  pdv_number: z.string().trim().refine(isValidPdvNumber, msg('customer_form.err_pdv')).optional(),
+  pdv_from: isoDate.optional(),
   owner_name: z.string().trim().min(1, msg('sp_form.err_owner')).max(200).optional(),
   /** Sent only when entered or changed; the API never returns it whole. */
   jmbg: z.string().trim().refine(isValidJmbg, msg('sp_form.err_jmbg')).optional(),
@@ -62,7 +63,11 @@ export const SpFieldsSchema = z.object({
 export type SpFields = z.infer<typeof SpFieldsSchema>;
 
 function refineSp(v: SpFields, ctx: z.RefinementCtx): void {
-  if (v.pdv_status === 'IN_PDV') ctx.addIssue({ code: 'custom', path: ['pdv_status'], ...msg('sp_form.err_pdv_unsupported') });
+  if (v.pdv_status === 'IN_PDV') {
+    if (v.tax_regime === 'SMALL_LUMP_SUM') ctx.addIssue({ code: 'custom', path: ['pdv_status'], ...msg('sp_form.err_pdv_small') });
+    if (!v.pdv_number) ctx.addIssue({ code: 'custom', path: ['pdv_number'], ...msg('customer_form.err_pdv') });
+    if (!v.pdv_from) ctx.addIssue({ code: 'custom', path: ['pdv_from'], ...msg('sp_form.err_date') });
+  }
   if (v.registration_date && v.registration_date > new Date().toISOString().slice(0, 10)) {
     ctx.addIssue({ code: 'custom', path: ['registration_date'], ...msg('sp_form.err_date_future') });
   }
@@ -77,18 +82,18 @@ export const SpVersionSchema = z.object({ expected_version: z.number().int().min
 /** What must be present before a DRAFT can become ACTIVE. Bank accounts and the opening state join in a later pass. */
 export const SP_REQUIRED_FIELDS = [
   'name', 'jib', 'activity_code', 'activity_type', 'registration_date', 'municipality', 'address', 'city',
-  'small_entrepreneur', 'owner_name', 'jmbg', 'contact_email',
+  'tax_regime', 'owner_name', 'jmbg', 'contact_email',
 ] as const;
 
 export function missingSpFields(sp: {
   name: string; jib: string | null; activity_code: string | null; activity_type: string | null; registration_date: string | null;
-  municipality: string | null; address: string | null; city: string | null; small_entrepreneur: boolean; owner_name: string;
+  municipality: string | null; address: string | null; city: string | null; tax_regime: string | null; owner_name: string;
   has_jmbg: boolean; contact_email: string | null;
 }): string[] {
   const present: Record<(typeof SP_REQUIRED_FIELDS)[number], boolean> = {
     name: !!sp.name, jib: !!sp.jib, activity_code: !!sp.activity_code, activity_type: !!sp.activity_type,
     registration_date: !!sp.registration_date, municipality: !!sp.municipality, address: !!sp.address, city: !!sp.city,
-    small_entrepreneur: sp.small_entrepreneur, owner_name: !!sp.owner_name, jmbg: sp.has_jmbg, contact_email: !!sp.contact_email,
+    tax_regime: !!sp.tax_regime, owner_name: !!sp.owner_name, jmbg: sp.has_jmbg, contact_email: !!sp.contact_email,
   };
   return SP_REQUIRED_FIELDS.filter((f) => !present[f]);
 }
@@ -113,6 +118,7 @@ export const SpRowSchema = z.object({
   address: z.string().nullable(),
   city: z.string().nullable(),
   postal_code: z.string().nullable(),
+  /** Derived: `tax_regime = SMALL_LUMP_SUM` (R-26.1.4); kept for older readers. */
   small_entrepreneur: z.boolean(),
   owner_name: z.string(),
   jmbg_masked: z.string().nullable(),
@@ -122,6 +128,12 @@ export const SpRowSchema = z.object({
   home_address: z.string().nullable(),
   monthly_fee: z.string().nullable(),
   tax_regime: z.enum(TAX_REGIMES),
+  pdv_status: z.enum(PDV_STATUSES),
+  pdv_number: z.string().nullable(),
+  /** The day the current PDV status started (the open regime period). */
+  pdv_from: z.string().nullable(),
+  /** The books this SP keeps (business 26.2), from `booksFor`. */
+  books: z.array(z.enum(['KPR', 'KR', 'KPO', 'KSS'] satisfies readonly BookKey[])),
   /** The day this year's collected income passed the limit; null while the SP is SMALL (business 2.2, `OVER_LIMIT`). */
   over_limit_since: z.string().nullable(),
   user: SpUserInfoSchema,
@@ -139,6 +151,8 @@ export const SP_LIST_FIELDS = {
   municipality: { type: 'text', sortable: true, filterable: true },
   owner_name: { type: 'text', sortable: true, filterable: true },
   user_state: { type: 'enum', sortable: true, filterable: true },
+  tax_regime: { type: 'enum', sortable: true, filterable: true },
+  pdv_status: { type: 'enum', sortable: true, filterable: true },
   unassigned: { type: 'boolean', filterable: true },
 } as const satisfies Record<string, ListFieldSpec>;
 
@@ -170,6 +184,34 @@ export const spsActivate = defineOperation({
 export const spsDelete = defineOperation({
   name: 'sps.delete', method: 'DELETE', path: '/sp/:spId', scope: 'sp', permission: 'sps:write',
   params: SpParamsSchema, output: OkSchema, read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['sp.deleted'],
+});
+
+/** A dated change of the category and/or the PDV status (business 26.1, R-26.1.2): closes the open period, opens a new one. */
+export const SpCategoryChangeSchema = z.object({
+  tax_regime: z.enum(TAX_REGIMES),
+  pdv_status: z.enum(PDV_STATUSES),
+  pdv_number: z.string().trim().refine(isValidPdvNumber, msg('customer_form.err_pdv')).optional(),
+  valid_from: isoDate,
+  expected_version: z.number().int().min(1),
+}).superRefine((v, ctx) => {
+  if (v.pdv_status === 'IN_PDV' && v.tax_regime === 'SMALL_LUMP_SUM') ctx.addIssue({ code: 'custom', path: ['pdv_status'], ...msg('sp_form.err_pdv_small') });
+  if (v.pdv_status === 'IN_PDV' && !v.pdv_number) ctx.addIssue({ code: 'custom', path: ['pdv_number'], ...msg('customer_form.err_pdv') });
+});
+export type SpCategoryChange = z.infer<typeof SpCategoryChangeSchema>;
+
+export const SpRegimePeriodSchema = z.object({
+  tax_regime: z.enum(TAX_REGIMES), pdv_status: z.enum(PDV_STATUSES), pdv_number: z.string().nullable(), valid_from: z.string(), valid_to: z.string().nullable(),
+});
+export type SpRegimePeriod = z.infer<typeof SpRegimePeriodSchema>;
+
+export const spsSetCategory = defineOperation({
+  name: 'sps.set_category', method: 'POST', path: '/sp/:spId/category', scope: 'sp', permission: 'sps:write',
+  params: SpParamsSchema, body: SpCategoryChangeSchema, output: SpRowSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['sp.category_changed'],
+});
+export const spsCategoryHistory = defineOperation({
+  name: 'sps.category_history', method: 'GET', path: '/sp/:spId/category', scope: 'sp', permission: 'sps:read',
+  params: SpParamsSchema, output: z.object({ items: z.array(SpRegimePeriodSchema) }), read: true, errors: ['NOT_FOUND', 'FORBIDDEN'],
 });
 
 // ── The SP's own login (business 5.2a) ─────────────────────────────────────────────────────────

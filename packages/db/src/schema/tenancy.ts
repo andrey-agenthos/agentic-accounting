@@ -59,8 +59,13 @@ export const sp = pgTable(
     homeAddress: text('home_address'),
     // Step 4: Usluga biroa.
     monthlyFee: numeric('monthly_fee', { precision: 14, scale: 2 }),
-    /** How the SP is taxed (business 22.2). `STANDARD` is reserved: nothing sets it in the MVP. */
+    /**
+     * The two flags of business 26.1, mirrored from the open `sp_regime_period` row: the category (small or bigger)
+     * and the PDV status. Every branch reads them through `isSmallSp` / `isInPdv` (R-26.1.0).
+     */
     taxRegime: text('tax_regime').notNull().default('SMALL_LUMP_SUM'),
+    pdvStatus: text('pdv_status').notNull().default('NOT_IN_PDV'),
+    pdvNumber: text('pdv_number'),
     /** The day YTD collected income first passed the limit this year; null while SMALL (business 2.2, `OVER_LIMIT`). */
     overLimitSince: date('over_limit_since', { mode: 'string' }),
   },
@@ -72,6 +77,9 @@ export const sp = pgTable(
     uniqueIndex('sp_firm_jib_uq').on(t.firmId, t.jib).where(sql`jib IS NOT NULL`),
     check('sp_status_chk', sql`status IN ('DRAFT','ACTIVE','PAUSED','CLOSED','ENDED')`),
     check('sp_tax_regime_chk', sql`tax_regime IN ('SMALL_LUMP_SUM','STANDARD')`),
+    check('sp_pdv_status_chk', sql`pdv_status IN ('NOT_IN_PDV','IN_PDV')`),
+    // R-26.1.1: a small entrepreneur is never in PDV.
+    check('sp_category_chk', sql`NOT (tax_regime = 'SMALL_LUMP_SUM' AND pdv_status = 'IN_PDV')`),
     check('sp_activity_type_chk', sql`activity_type IS NULL OR activity_type IN ('PRIMARY','SUPPLEMENTARY','ADDITIONAL')`),
   ],
 );
@@ -84,6 +92,8 @@ export const spRegimePeriod = pgTable(
     firmId: uuid('firm_id').notNull(),
     spId: uuid('sp_id').notNull(),
     taxRegime: text('tax_regime').notNull(),
+    pdvStatus: text('pdv_status').notNull().default('NOT_IN_PDV'),
+    pdvNumber: text('pdv_number'),
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }),
   },
@@ -91,6 +101,7 @@ export const spRegimePeriod = pgTable(
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     uniqueIndex('sp_regime_period_from_uq').on(t.spId, t.validFrom),
     check('sp_regime_period_regime_chk', sql`tax_regime IN ('SMALL_LUMP_SUM','STANDARD')`),
+    check('sp_regime_period_pdv_chk', sql`pdv_status IN ('NOT_IN_PDV','IN_PDV') AND NOT (tax_regime = 'SMALL_LUMP_SUM' AND pdv_status = 'IN_PDV')`),
   ],
 );
 

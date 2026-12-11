@@ -9,7 +9,7 @@ import {
   invoicesNextNumber, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
 } from './invoices';
 import {
-  spsActivate, spsCreate, spsDelete, spsGet, spsList, spsUpdate,
+  spsActivate, spsCategoryHistory, spsCreate, spsDelete, spsGet, spsList, spsSetCategory, spsUpdate,
   spUsersDisable, spUsersEnable, spUsersInvite, spUsersResend, spUsersRevoke,
 } from './sps';
 import {
@@ -63,7 +63,7 @@ export const operations: readonly AnyOperation[] = [
   customersList, customersGet, customersCreate, customersUpdate, customersArchive, customersUnarchive, customersDelete,
   invoicesList, invoicesGet, invoicesCreate, invoicesUpdate, invoicesSetStatus, invoicesRecordPayment, invoicesDeletePayment, invoicesDelete,
   invoicesNextNumber, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
-  spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete,
+  spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete, spsSetCategory, spsCategoryHistory,
   spUsersInvite, spUsersResend, spUsersRevoke, spUsersDisable, spUsersEnable,
   teamList, teamInvite, teamResend, teamRevoke, teamChangeRole, teamDisable, teamEnable, teamRemove, teamAssign,
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,

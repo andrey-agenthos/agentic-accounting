@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, ne, queryList, schema, sql, type FieldDef, type ListSpec, type SQL, type Tx } from '@sp/db';
 import {
-  missingSpFields, type ListInput, type ListOutput, type Role, type SpRow, type SpUserInfo, type SpUserState,
+  booksFor, missingSpFields, type ListInput, type ListOutput, type PdvStatus, type Role, type SpRegimePeriod, type SpRow, type SpUserInfo, type SpUserState, type TaxRegime,
 } from '@sp/contracts';
 
 const sp = schema.sp;
@@ -22,7 +22,8 @@ const FROM = sql`FROM sp
 const COLUMNS = sql`sp.id, sp.name, sp.status, sp.jib, sp.activity_code, sp.activity_type, sp.registration_date::text AS registration_date,
   sp.municipality, sp.municipality_id, sp.address, sp.city, sp.postal_code, sp.small_entrepreneur, sp.owner_name,
   (sp.jmbg IS NOT NULL) AS has_jmbg, right(sp.jmbg, 4) AS jmbg_tail,
-  sp.contact_email, sp.second_email, sp.phone, sp.home_address, sp.monthly_fee::text AS monthly_fee, sp.tax_regime,
+  sp.contact_email, sp.second_email, sp.phone, sp.home_address, sp.monthly_fee::text AS monthly_fee, sp.tax_regime, sp.pdv_status, sp.pdv_number,
+  (SELECT rp.valid_from::text FROM sp_regime_period rp WHERE rp.sp_id = sp.id AND rp.pdv_status = 'IN_PDV' AND sp.pdv_status = 'IN_PDV' ORDER BY rp.valid_from DESC LIMIT 1) AS pdv_from,
   CASE WHEN extract(year FROM sp.over_limit_since) = extract(year FROM (now() AT TIME ZONE 'Europe/Sarajevo')) THEN sp.over_limit_since::text END AS over_limit_since, sp.version,
   ${USER_STATE} AS user_state, coalesce(su_u.email, inv.email) AS user_email, inv.expires_at AS invitation_expires_at,
   coalesce((SELECT json_agg(json_build_object('user_id', a.user_id, 'name', au.name) ORDER BY au.name)
@@ -40,10 +41,13 @@ const SP_LIST: ListSpec = {
     owner_name: f({ type: 'text', pgType: 'text', expr: sql`sp.owner_name`, sortExpr: sql`lower(sp.owner_name) COLLATE sp_text`, sortable: true }),
     user_state: f({ type: 'enum', pgType: 'text', expr: USER_STATE, sortExpr: USER_STATE, sortable: true }),
     unassigned: f({ type: 'boolean', pgType: 'boolean', expr: UNASSIGNED }),
+    tax_regime: f({ type: 'enum', pgType: 'text', expr: sql`sp.tax_regime`, sortExpr: sql`sp.tax_regime`, sortable: true }),
+    pdv_status: f({ type: 'enum', pgType: 'text', expr: sql`sp.pdv_status`, sortExpr: sql`sp.pdv_status`, sortable: true }),
   },
 };
 
 type Raw = Record<string, unknown>;
+const dayBefore = (iso: string): string => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 const str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
 export function toUserInfo(r: Raw): SpUserInfo {
@@ -59,7 +63,7 @@ export function toRow(r: Raw): SpRow {
   const base = {
     name: String(r['name']), jib: str(r['jib']), activity_code: str(r['activity_code']), activity_type: str(r['activity_type']),
     registration_date: str(r['registration_date']), municipality: str(r['municipality']), address: str(r['address']),
-    city: str(r['city']), small_entrepreneur: Boolean(r['small_entrepreneur']), owner_name: String(r['owner_name']),
+    city: str(r['city']), tax_regime: str(r['tax_regime']), owner_name: String(r['owner_name']),
     has_jmbg: Boolean(r['has_jmbg']), contact_email: str(r['contact_email']),
   };
   return {
@@ -75,7 +79,7 @@ export function toRow(r: Raw): SpRow {
     address: base.address,
     city: base.city,
     postal_code: str(r['postal_code']),
-    small_entrepreneur: base.small_entrepreneur,
+    small_entrepreneur: r['tax_regime'] === 'SMALL_LUMP_SUM',
     owner_name: base.owner_name,
     jmbg_masked: base.has_jmbg ? `${'•'.repeat(9)}${String(r['jmbg_tail'])}` : null,
     contact_email: base.contact_email,
@@ -83,7 +87,11 @@ export function toRow(r: Raw): SpRow {
     phone: str(r['phone']),
     home_address: str(r['home_address']),
     monthly_fee: str(r['monthly_fee']),
-    tax_regime: r['tax_regime'] as SpRow['tax_regime'],
+    tax_regime: r['tax_regime'] as TaxRegime,
+    pdv_status: r['pdv_status'] as PdvStatus,
+    pdv_number: str(r['pdv_number']),
+    pdv_from: str(r['pdv_from']),
+    books: [...booksFor({ tax_regime: r['tax_regime'] as TaxRegime })],
     over_limit_since: str(r['over_limit_since']),
     user: toUserInfo(r),
     assignees: r['assignees'] as SpRow['assignees'],
@@ -120,12 +128,42 @@ export class SpsRepository {
       .insert(sp)
       .values({ ownerName: '', ...values, firmId: scope.firmId, status: 'DRAFT', createdBy: scope.actorId, updatedBy: scope.actorId })
       .returning({ id: sp.id });
-    // The regime history starts with the SP (business 22.2): every SP is small lump-sum from the day it exists.
-    await tx.insert(schema.spRegimePeriod).values({
-      firmId: scope.firmId, spId: row!.id, taxRegime: 'SMALL_LUMP_SUM', validFrom: values.registrationDate ?? new Date().toISOString().slice(0, 10),
-      createdBy: scope.actorId, updatedBy: scope.actorId,
-    });
     return row!.id;
+  }
+
+  /** The dated history of the two flags (business 26.1, R-26.1.2), oldest first. */
+  async periods(tx: Tx, spId: string): Promise<SpRegimePeriod[]> {
+    const r = await tx.execute(sql`SELECT tax_regime, pdv_status, pdv_number, valid_from::text AS valid_from, valid_to::text AS valid_to
+      FROM sp_regime_period WHERE sp_id = ${spId} ORDER BY valid_from`);
+    return (r.rows as Raw[]).map((x) => ({
+      tax_regime: x['tax_regime'] as TaxRegime, pdv_status: x['pdv_status'] as PdvStatus, pdv_number: str(x['pdv_number']),
+      valid_from: String(x['valid_from']), valid_to: str(x['valid_to']),
+    }));
+  }
+
+  /** Replaces the whole history: used while the SP is a draft, where the wizard fields are the history. */
+  async replacePeriods(tx: Tx, scope: { firmId: string; actorId: string }, spId: string, rows: Omit<SpRegimePeriod, 'valid_to'>[]): Promise<void> {
+    await tx.delete(schema.spRegimePeriod).where(eq(schema.spRegimePeriod.spId, spId));
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      const next = rows[i + 1];
+      await tx.insert(schema.spRegimePeriod).values({
+        firmId: scope.firmId, spId, taxRegime: row.tax_regime, pdvStatus: row.pdv_status, pdvNumber: row.pdv_number,
+        validFrom: row.valid_from, validTo: next ? dayBefore(next.valid_from) : null, createdBy: scope.actorId, updatedBy: scope.actorId,
+      });
+    }
+  }
+
+  /** A dated change (R-26.1.2): the open row ends the day before; a change on the open row's own first day replaces it. */
+  async addPeriod(tx: Tx, scope: { firmId: string; actorId: string }, spId: string, row: Omit<SpRegimePeriod, 'valid_to'>): Promise<void> {
+    const P = schema.spRegimePeriod;
+    await tx.delete(P).where(and(eq(P.spId, spId), sql`${P.validFrom} >= ${row.valid_from}::date`));
+    await tx.update(P).set({ validTo: dayBefore(row.valid_from), updatedAt: new Date(), updatedBy: scope.actorId })
+      .where(and(eq(P.spId, spId), sql`(${P.validTo} IS NULL OR ${P.validTo} >= ${row.valid_from}::date)`));
+    await tx.insert(P).values({
+      firmId: scope.firmId, spId, taxRegime: row.tax_regime, pdvStatus: row.pdv_status, pdvNumber: row.pdv_number,
+      validFrom: row.valid_from, validTo: null, createdBy: scope.actorId, updatedBy: scope.actorId,
+    });
   }
 
   /** Optimistic concurrency (tech spec 02 §2.5): false when the version no longer matches. */

@@ -1,3 +1,4 @@
+import { enBooks } from './en.books';
 import { enOverLimit } from './en.overlimit';
 import { enSecurity } from './en.security';
 import { enInvoices2 } from './en.invoices2';
@@ -1216,4 +1217,5 @@ export const en: Record<keyof typeof ba, string> = {
   ...enEmailIntake,
   ...enEmailMessages,
   ...enRegistration,
+  ...enBooks,
 };

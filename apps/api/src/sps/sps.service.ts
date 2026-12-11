@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  AppError, type ListInput, type ListOutput, type SpFields, type SpRow, type SpUserInfo,
+  AppError, isValidCategory, type ListInput, type ListOutput, type SpCategoryChange, type SpFields, type SpRegimePeriod, type SpRow, type SpUserInfo,
 } from '@sp/contracts';
 import type { Tx } from '@sp/db';
 import { BillingService } from '../billing/billing.service';
@@ -31,7 +31,12 @@ export function toWrite(input: SpFields): SpWrite {
   put('address', blank(input.address));
   put('city', blank(input.city));
   put('postalCode', blank(input.postal_code));
-  put('smallEntrepreneur', input.small_entrepreneur);
+  // The two flags of business 26.1; `small_entrepreneur` is derived from the category (R-26.1.4).
+  put('taxRegime', input.tax_regime);
+  if (input.tax_regime !== undefined) put('smallEntrepreneur', input.tax_regime === 'SMALL_LUMP_SUM');
+  put('pdvStatus', input.pdv_status);
+  if (input.pdv_status === 'NOT_IN_PDV') put('pdvNumber', null);
+  else put('pdvNumber', blank(input.pdv_number));
   put('ownerName', input.owner_name?.trim());
   put('jmbg', input.jmbg);
   put('contactEmail', input.contact_email?.toLowerCase());
@@ -82,6 +87,7 @@ export class SpsService {
     if (values.jib) await this.assertJibFree(ctx, values.jib);
     const id = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, { ...values, name: input.name.trim() });
     await this.repo.assign(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, id, ctx.user.id);
+    await this.syncDraftPeriods(ctx, await this.get(ctx, id), input.pdv_from);
     const after = await this.get(ctx, id);
     await recordAudit(ctx.tx, ctx, { action: 'sp.created', entity: 'sp', entityId: id, spId: id, after });
     return after;
@@ -92,7 +98,12 @@ export class SpsService {
     if (before.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: before });
     const values = await this.withMunicipality(ctx, input, toWrite(input));
     if (values.jib && values.jib !== before.jib) await this.assertJibFree(ctx, values.jib, id);
+    const flagsChange = (values.taxRegime !== undefined && values.taxRegime !== before.tax_regime) || (values.pdvStatus !== undefined && values.pdvStatus !== before.pdv_status);
+    // After activation the flags change only with a date (`sps.set_category`, R-26.1.2), never by a plain edit.
+    if (flagsChange && before.status !== 'DRAFT') throw new AppError('INVALID_STATE');
+    assertCategory({ tax_regime: input.tax_regime ?? before.tax_regime, pdv_status: input.pdv_status ?? before.pdv_status });
     await this.write(ctx, id, input.expected_version, values);
+    if (before.status === 'DRAFT') await this.syncDraftPeriods(ctx, await this.get(ctx, id), input.pdv_from);
     const after = await this.get(ctx, id);
     await recordAudit(ctx.tx, ctx, { action: 'sp.updated', entity: 'sp', entityId: id, spId: id, before, after });
     return after;
@@ -107,6 +118,42 @@ export class SpsService {
     const after = await this.get(ctx, id);
     await recordAudit(ctx.tx, ctx, { action: 'sp.activated', entity: 'sp', entityId: id, spId: id, before, after });
     return after;
+  }
+
+  /**
+   * A draft's history is what the wizard says: one period from the registration day, or two when the SP entered
+   * PDV later than it registered (business 26.1).
+   */
+  private async syncDraftPeriods(ctx: ScopedContext, sp: SpRow, pdvFrom: string | undefined): Promise<void> {
+    const start = sp.registration_date ?? new Date().toISOString().slice(0, 10);
+    const from = pdvFrom ?? sp.pdv_from ?? start;
+    const base = { tax_regime: sp.tax_regime, pdv_number: null };
+    const rows: Omit<SpRegimePeriod, 'valid_to'>[] = sp.pdv_status === 'IN_PDV' && from > start
+      ? [{ ...base, pdv_status: 'NOT_IN_PDV', valid_from: start }, { ...base, pdv_status: 'IN_PDV', pdv_number: sp.pdv_number, valid_from: from }]
+      : [{ ...base, pdv_status: sp.pdv_status, pdv_number: sp.pdv_number, valid_from: start }];
+    await this.repo.replacePeriods(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, sp.id, rows);
+  }
+
+  /** A dated change of the category or PDV status of an SP (business 26.1, R-26.1.2). */
+  async setCategory(ctx: ScopedContext, id: string, input: SpCategoryChange): Promise<SpRow> {
+    const before = await this.get(ctx, id);
+    if (before.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: before });
+    assertCategory(input);
+    const history = await this.repo.periods(ctx.tx, id);
+    const first = history[0]?.valid_from;
+    if (first && input.valid_from < first) throw new AppError('VALIDATION_FAILED', undefined, { valid_from: 'sp_form.err_date' });
+    const pdvNumber = input.pdv_status === 'IN_PDV' ? (input.pdv_number ?? before.pdv_number) : null;
+    await this.repo.addPeriod(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, id, { tax_regime: input.tax_regime, pdv_status: input.pdv_status, pdv_number: pdvNumber, valid_from: input.valid_from });
+    // The SP row mirrors the latest period: the state the accountant set (calculations read the period of each month).
+    await this.write(ctx, id, input.expected_version, { taxRegime: input.tax_regime, smallEntrepreneur: input.tax_regime === 'SMALL_LUMP_SUM', pdvStatus: input.pdv_status, pdvNumber });
+    const after = await this.get(ctx, id);
+    await recordAudit(ctx.tx, ctx, { action: 'sp.category_changed', entity: 'sp', entityId: id, spId: id, before: { tax_regime: before.tax_regime, pdv_status: before.pdv_status }, after: { ...input } });
+    return after;
+  }
+
+  async categoryHistory(ctx: ScopedContext, id: string): Promise<{ items: SpRegimePeriod[] }> {
+    await this.get(ctx, id);
+    return { items: await this.repo.periods(ctx.tx, id) };
   }
 
   /** Only an unfinished draft goes away; an SP that was ever active is ended, never deleted (business 5.5). */
@@ -181,3 +228,8 @@ export class SpsService {
 }
 
 export type { Tx };
+
+/** R-26.1.1: a small entrepreneur is never in PDV. */
+function assertCategory(v: { tax_regime: SpRow['tax_regime']; pdv_status: SpRow['pdv_status'] }): void {
+  if (!isValidCategory(v)) throw new AppError('VALIDATION_FAILED', undefined, { pdv_status: 'sp_form.err_pdv_small' });
+}

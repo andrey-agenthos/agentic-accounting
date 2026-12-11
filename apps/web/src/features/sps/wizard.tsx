@@ -4,13 +4,15 @@ import { ACTIVITY_TYPES, SpCreateSchema, type SpRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import {
-  Button, Checkbox, Combobox, DatePicker, Dialog, DialogContent, Field, Input, Select, Skeleton, toast,
+  Button, Combobox, DatePicker, Dialog, DialogContent, Field, Input, Select, Skeleton, toast,
 } from '@sp/ui';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { activateSp, createSp, fetchMunicipalities, fetchSp, inviteSpUser, updateSp } from '@/api';
+import { SpFlags } from '@/shared/sp-flags';
+import { CategoryFields } from './category-fields';
 import { emptySpForm, rowToSpForm, STEP_FIELDS, toSpFields, type SpForm } from './form';
 import { errorText } from '@/shared/error-text';
 
@@ -150,14 +152,13 @@ function Body({ row, step, onStep, onClose, onSaved }: { row: SpRow | undefined;
                 <Field label={t('sp_form.address')} error={err(errors.address?.message)}><Input {...register('address')} /></Field>
                 <Field label={t('sp_form.postal_code')}><Input {...register('postal_code')} /></Field>
               </div>
-              <Field label={t('sp_form.pdv_status')} error={err(errors.pdv_status?.message)}>
-                <Controller control={control} name="pdv_status" render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange} options={(['NOT_IN_PDV', 'IN_PDV'] as const).map((v) => ({ value: v, label: t(`pdv_status.${v}` as MessageKey) }))} />
-                )} />
-              </Field>
-              <Controller control={control} name="small_entrepreneur" render={({ field }) => (
-                <label className="flex items-start gap-2.5 text-[13.5px]"><Checkbox checked={field.value} onCheckedChange={(c) => field.onChange(c === true)} className="mt-0.5" />{t('sp_form.small_entrepreneur')}</label>
-              )} />
+              {row && row.status !== 'DRAFT' ? (
+                <Field label={t('category.title')} hint={t('category.hint')}><SpFlags sp={row} /></Field>
+              ) : <CategoryFields
+                value={{ tax_regime: watch('tax_regime'), pdv_status: watch('pdv_status'), pdv_number: watch('pdv_number'), pdv_from: watch('pdv_from') }}
+                onChange={(patch) => { for (const [k, v] of Object.entries(patch)) setValue(k as keyof SpForm, v as never, { shouldDirty: true }); }}
+                errors={{ tax_regime: err(errors.tax_regime?.message), pdv_status: err(errors.pdv_status?.message), pdv_number: err(errors.pdv_number?.message), pdv_from: err(errors.pdv_from?.message) }}
+              />}
             </>
           ) : null}
           {step === 2 ? (

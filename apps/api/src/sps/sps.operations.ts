@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  spsActivate, spsCreate, spsDelete, spsGet, spsList, spsUpdate,
+  spsActivate, spsCategoryHistory, spsCreate, spsDelete, spsGet, spsList, spsSetCategory, spsUpdate,
   spUsersDisable, spUsersEnable, spUsersInvite, spUsersResend, spUsersRevoke,
 } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
@@ -20,6 +20,8 @@ export class SpsOperations implements OnModuleInit {
     r.scoped(spsCreate, (ctx, { body }) => s.create(ctx, body as typeof body & { name: string }));
     r.scoped(spsGet, (ctx, { params }) => s.get(ctx, params.spId));
     r.scoped(spsUpdate, (ctx, { params, body }) => s.update(ctx, params.spId, body));
+    r.scoped(spsSetCategory, (ctx, { params, body }) => s.setCategory(ctx, params.spId, body));
+    r.scoped(spsCategoryHistory, (ctx, { params }) => s.categoryHistory(ctx, params.spId));
     r.scoped(spsActivate, (ctx, { params, body }) => s.activate(ctx, params.spId, body.expected_version));
     r.scoped(spsDelete, async (ctx, { params }) => {
       await s.deleteDraft(ctx, params.spId);

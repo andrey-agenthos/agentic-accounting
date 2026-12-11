@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INCOME_BOOK_VERSIONS, PDV_STATUSES, TAX_REGIMES } from './books';
 import type { MessageKey } from '@sp/messages';
 import { IdSchema, MoneyStringSchema, SpParamsSchema } from './common';
 import { isValidJib } from './customers';
@@ -86,6 +87,8 @@ export const FirmSettingsFieldsSchema = z.object({
   fee_due_day: z.number().int().min(1, msg('settings.err_due_day')).max(28, msg('settings.err_due_day')),
   fee_charge_mode: z.enum(FEE_CHARGE_MODES),
   fee_slip_purpose: optional(200),
+  /** Income book layout for every SP of the firm (business 26.3). */
+  income_book_version: z.enum(INCOME_BOOK_VERSIONS).optional(),
 });
 export const FirmSettingsFormSchema = FirmSettingsFieldsSchema;
 export const FirmSettingsUpdateSchema = FirmSettingsFieldsSchema.extend({ expected_version: z.number().int().min(1) });
@@ -103,6 +106,7 @@ export const FirmSettingsSchema = z.object({
   fee_due_day: z.number().int(),
   fee_charge_mode: z.enum(FEE_CHARGE_MODES),
   fee_slip_purpose: z.string().nullable(),
+  income_book_version: z.enum(INCOME_BOOK_VERSIONS),
   closed_at: z.string().nullable(),
   purge_after: z.string().nullable(),
   version: z.number().int(),
@@ -267,8 +271,9 @@ export const SpSettingsSchema = z.object({
   auto_apply_classes: z.array(z.string()),
   category_extras: z.array(z.string()),
   email_opt_outs: z.array(z.string()),
-  /** Always "not in PDV": the MVP does not onboard PDV payers (business 22). */
-  pdv_status: z.literal('NOT_IN_PDV'),
+  /** The two flags of business 26.1, read-only here: changed by `sps.set_category` with a start date. */
+  tax_regime: z.enum(TAX_REGIMES),
+  pdv_status: z.enum(PDV_STATUSES),
   fee_schedule: z.array(SpFeeEntrySchema),
   /** Restricted rows (bank accounts, treasury account, fee) cannot be changed by the viewer (tech spec 90.2). */
   restricted_read_only: z.boolean(),

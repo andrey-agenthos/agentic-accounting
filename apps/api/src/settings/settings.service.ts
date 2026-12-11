@@ -4,6 +4,7 @@ import {
   type FirmBankAccount, type FirmSettings, type SpBankAccount, type SpSettings,
 } from '@sp/contracts';
 import { parseMoneyInput } from '@sp/domain';
+import { sql } from '@sp/db';
 import type { z } from 'zod';
 import type {
   FeeEntryInputSchema, FirmBankAccountInputSchema, FirmSettingsUpdateSchema, SpBankAccountInputSchema, SpSettingsUpdateSchema,
@@ -70,6 +71,7 @@ export class SettingsService {
       email: blank(input.email)?.toLowerCase() ?? null, phone: blank(input.phone), licenseNumber: blank(input.license_number),
       defaultFee: fee === null ? null : (parseMoneyInput(fee) ?? null), feeDueDay: input.fee_due_day, feeChargeMode: input.fee_charge_mode,
       feeSlipPurpose: blank(input.fee_slip_purpose),
+      ...(input.income_book_version ? { incomeBookVersion: input.income_book_version } : {}),
     }, input.name.trim());
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.getFirm(ctx) });
     const after = await this.getFirm(ctx);
@@ -125,7 +127,8 @@ export class SettingsService {
   async getSp(ctx: ScopedContext, spId: string): Promise<SpSettings> {
     const row = await this.repo.spSettings(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id });
     const fees = await this.repo.feeSchedule(ctx.tx, spId);
-    return toSpSettings(row, fees, !can(ctx.role, 'sp_restricted:write'));
+    const flags = (await ctx.tx.execute(sql`SELECT tax_regime, pdv_status FROM sp WHERE id = ${spId}`)).rows[0] as { tax_regime: SpSettings['tax_regime']; pdv_status: SpSettings['pdv_status'] };
+    return toSpSettings(row, fees, !can(ctx.role, 'sp_restricted:write'), flags);
   }
 
   async updateSp(ctx: ScopedContext, spId: string, input: SpUpdate): Promise<SpSettings> {

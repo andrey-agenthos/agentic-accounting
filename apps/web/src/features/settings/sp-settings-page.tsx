@@ -14,6 +14,7 @@ import { addSpFee, endSp, fetchLocations, fetchSp, fetchSpSettings, fileToBlob, 
 import { useCan } from '../statements/use-role';
 import { BankAccounts } from './bank-accounts';
 import { Card, TabbedPage, fieldError, numberExample, useErrorToast } from './common';
+import { CategoryCard } from './category-card';
 import { DataCard } from './data-card';
 import { TemplateThumb } from './template-thumb';
 
@@ -121,7 +122,6 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
               <Controller control={control} name="valid_without_stamp" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
               {t('settings.valid_without_stamp')}
             </label>
-            <p className="text-[12.5px] text-fg-muted">{t('settings.pdv_status')}</p>
           </Card>
           <Card title={t('settings.numbering_title')} hint={t('settings.numbering_hint')}>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -288,6 +288,7 @@ export function SpSettingsPage({ spId, tab, onTab }: { spId: string; tab: string
   const { data } = useQuery({ queryKey: ['sp', spId, 'settings'], queryFn: () => fetchSpSettings(spId) });
   const form = (part: 'invoicing' | 'automation' | 'notifications') => (data ? <SettingsForm key={`${part}-${data.version}`} spId={spId} settings={data} part={part} /> : null);
   const tabs = [
+    { key: 'category', label: 'category.title' as const, content: <CategoryCard spId={spId} canEdit={can('sps:write')} /> },
     { key: 'invoicing', label: 'settings.tab_invoicing' as const, content: form('invoicing') },
     { key: 'bank', label: 'settings.tab_bank' as const, content: <BankAccounts scope={{ kind: 'sp', spId }} readOnly={!can('sp_restricted:write')} /> },
     { key: 'fee', label: 'settings.tab_fee' as const, content: data ? <FeeCard spId={spId} settings={data} /> : null },

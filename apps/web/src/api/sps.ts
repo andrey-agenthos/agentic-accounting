@@ -1,7 +1,7 @@
 import {
-  spsActivate, spsCreate, spsDelete, spsGet, spsList, spsUpdate,
+  spsActivate, spsCategoryHistory, spsCreate, spsDelete, spsGet, spsList, spsSetCategory, spsUpdate,
   spUsersDisable, spUsersEnable, spUsersInvite, spUsersResend, spUsersRevoke,
-  type ListInput, type ListOutput, type SpFields, type SpRow,
+  type ListInput, type ListOutput, type SpCategoryChange, type SpFields, type SpRegimePeriod, type SpRow,
 } from '@sp/contracts';
 import { api } from './client';
 
@@ -18,6 +18,9 @@ export const createSp = (fields: SpFields & { name: string }): Promise<SpRow> =>
 export const updateSp = (id: string, version: number, fields: SpFields): Promise<SpRow> =>
   api.call(spsUpdate, { params: { spId: id }, body: { ...fields, expected_version: version } });
 export const activateSp = (row: SpRow): Promise<SpRow> => api.call(spsActivate, { params: { spId: row.id }, body: { expected_version: row.version } });
+/** The dated category / PDV change (business 26.1) and its history. */
+export const setSpCategory = (spId: string, input: SpCategoryChange): Promise<SpRow> => api.call(spsSetCategory, { params: { spId }, body: input });
+export const fetchSpCategoryHistory = (spId: string): Promise<{ items: SpRegimePeriod[] }> => api.call(spsCategoryHistory, { params: { spId } });
 export const deleteSpDraft = (id: string) => api.call(spsDelete, { params: { spId: id } });
 
 export const inviteSpUser = (spId: string, email: string) => api.call(spUsersInvite, { params: { spId }, body: { email } });

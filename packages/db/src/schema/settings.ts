@@ -55,6 +55,8 @@ export const firmSettings = pgTable(
     /** Set when the owner finishes (or skips to the end of) the firm wizard; null keeps showing it (business 05 §5.1.3). */
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     marketingConsent: boolean('marketing_consent').notNull().default(false),
+    /** Layout of the income book screen and PDF (business 26.3): `V1` (own layout) or `V2` (the official form). */
+    incomeBookVersion: text('income_book_version').notNull().default('V1'),
     // Zatvaranje biroa (19.6): the firm stays the controller; books are kept read-only.
     closedAt: timestamp('closed_at', { withTimezone: true }),
     closedBy: uuid('closed_by'),
@@ -66,6 +68,7 @@ export const firmSettings = pgTable(
     uniqueIndex('firm_settings_firm_uq').on(t.firmId),
     check('firm_settings_fee_mode_chk', sql`fee_charge_mode IN ('ADVANCE','ARREARS')`),
     check('firm_settings_due_day_chk', sql`fee_due_day BETWEEN 1 AND 28`),
+    check('firm_settings_income_book_version_chk', sql`income_book_version IN ('V1','V2')`),
   ],
 );
 
