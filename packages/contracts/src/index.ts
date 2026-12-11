@@ -20,6 +20,7 @@ export * from './notifications';
 export * from './obligations';
 export * from './books';
 export * from './pdv';
+export * from './business-books';
 export * from './sps';
 export * from './team';
 export * from './auth';

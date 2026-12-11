@@ -86,6 +86,8 @@ export const expenseCategory = pgTable(
     mergedInto: uuid('merged_into'),
     /** Seed key (`OTHER` sorts last in pickers). */
     seedKey: text('seed_key'),
+    /** Default column of the expense book for expenses of this category (business 26.6); null = "Ostalo" (9). */
+    bookColumn: text('book_column'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -122,6 +124,15 @@ export const expense = pgTable(
     notes: text('notes'),
     /** Share of the expense that is tax deductible, 0..1; null for a small SP (business 22.2). */
     deductibleShare: numeric('deductible_share', { precision: 5, scale: 4 }),
+    /** Expense book column (business 26.6); null = the category's default. */
+    bookColumn: text('book_column'),
+    /** Deductible input PDV inside `amount_bam` (PDV payers only). */
+    vatAmount: numeric('vat_amount', { precision: 14, scale: 2 }).notNull().default('0.00'),
+    /** Expense book number, per SP and year, given on insert by the `book_counter` trigger and never reused. */
+    bookYear: integer('book_year'),
+    bookNumber: integer('book_number'),
+    /** The supplier invoice this expense pays (business 26.7 part 2). */
+    supplierInvoiceId: uuid('supplier_invoice_id'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -135,6 +146,8 @@ export const expense = pgTable(
       sql`class IN ('EXPENSE','BANK_FEE','CONTRIBUTION_PAYMENT','INCOME_TAX_PAYMENT','OTHER_PUBLIC_REVENUE','SERVICE_FEE_PAYMENT')`,
     ),
     check('expense_system_category_chk', sql`system_category IS NULL OR system_category IN ('SYS_TAXES','SYS_FEES_PUBLIC','SYS_BANK','SYS_ACCOUNTING')`),
+    check('expense_book_column_chk', sql`book_column IS NULL OR book_column IN ('GOODS','MATERIAL','PERSONAL','PRODUCTION_SERVICES','OTHER','FINANCIAL','DEPRECIATION','INVENTORY_SHORTAGE')`),
+    index('expense_supplier_invoice_idx').on(t.supplierInvoiceId),
     check('expense_one_category_chk', sql`NOT (category_id IS NOT NULL AND system_category IS NOT NULL)`),
     check('expense_amount_chk', sql`amount > 0`),
   ],

@@ -56,6 +56,7 @@ import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd
 import { actionItemsList, actionItemsSummary } from './action-items';
 import { emailMessagesApproveAndAdd, emailMessagesApproveOnce, emailMessagesDecline, emailMessagesDeclineAndBlock, emailMessagesList, emailMessagesWaiting } from './email-messages';
 import { pdvSetAdjustment, pdvYear, supplierInvoicesCreate, supplierInvoicesDelete, supplierInvoicesGet, supplierInvoicesList, supplierInvoicesUpdate } from './pdv';
+import { kpoList, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries } from './business-books';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -66,6 +67,7 @@ export const operations: readonly AnyOperation[] = [
   invoicesNextNumber, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
   spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete, spsSetCategory, spsCategoryHistory,
   pdvYear, pdvSetAdjustment, supplierInvoicesList, supplierInvoicesGet, supplierInvoicesCreate, supplierInvoicesUpdate, supplierInvoicesDelete,
+  krList, krSummary, kpoList, kpoSummary, kssEntries, kssAssets, kssAssetGet, kssAssetCreate, kssAssetDispose, kssAssetDelete, kssDepreciate,
   spUsersInvite, spUsersResend, spUsersRevoke, spUsersDisable, spUsersEnable,
   teamList, teamInvite, teamResend, teamRevoke, teamChangeRole, teamDisable, teamEnable, teamRemove, teamAssign,
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,

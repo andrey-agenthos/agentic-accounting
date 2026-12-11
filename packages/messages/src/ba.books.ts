@@ -125,4 +125,9 @@ export const baBooks = {
   "pdv.adjustment_hint": "Iznos se dodaje (ili oduzima, sa minusom) obračunu mjeseca. 0 uklanja ispravku.",
   "pdv.adjustment_reason": "Razlog",
   "pdv.adjustment_saved": "Ispravka je sačuvana",
+  "kss.err_name": "Unesite naziv sredstva",
+  "kss.err_life": "Vijek trajanja je od 1 do 100 godina",
+  "kss.err_rate": "Unesite stopu u procentima, npr. 20",
+  "kss.err_opening": "Ispravka vrijednosti ne može biti veća od nabavne vrijednosti",
+  "kss.err_disposed": "Datum otuđenja ne može biti prije nabavke",
 } as const;

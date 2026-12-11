@@ -3,7 +3,8 @@
   "changelog": [
     "1: initial seed from business spec 02 (needs accountant sign-off, Q-RS-05)",
     "2: payment slip values (business 02.6) for the official slips",
-    "3: PDV keys for SPs in the PDV system (business 26.5.1; needs accountant sign-off, Q-BK-09)"
+    "3: PDV keys for SPs in the PDV system (business 26.5.1; needs accountant sign-off, Q-BK-09)",
+    "4: expense book defaults and the fixed-asset limit (business 26.6, 26.8; needs accountant sign-off, Q-BK-05, Q-BK-06)"
   ],
   "entries": [
     {
@@ -331,6 +332,26 @@
     {
       "key": "bih.pdv.slip.purpose",
       "value": "PDV za {month} {year}",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "books.kr.system_defaults",
+      "value": {
+        "SYS_BANK": "FINANCIAL",
+        "SYS_FEES_PUBLIC": "OTHER",
+        "SYS_ACCOUNTING": "OTHER",
+        "CONTRIBUTION_PAYMENT": "PERSONAL",
+        "BANK_FEE": "FINANCIAL",
+        "SERVICE_FEE_PAYMENT": "OTHER",
+        "OTHER_PUBLIC_REVENUE": "OTHER"
+      },
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "books.kss.small_value_limit",
+      "value": "1000.00",
       "valid_from": "2020-01-01",
       "valid_to": null
     }

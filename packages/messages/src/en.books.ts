@@ -125,4 +125,9 @@ export const enBooks = {
   "pdv.adjustment_hint": "The amount is added to (or, with a minus, taken from) the month. 0 removes the correction.",
   "pdv.adjustment_reason": "Reason",
   "pdv.adjustment_saved": "Correction saved",
+  "kss.err_name": "Enter the asset name",
+  "kss.err_life": "Useful life is 1 to 100 years",
+  "kss.err_rate": "Enter the rate in percent, e.g. 20",
+  "kss.err_opening": "Opening depreciation cannot exceed the acquisition value",
+  "kss.err_disposed": "The disposal date cannot be before the acquisition",
 } as const;

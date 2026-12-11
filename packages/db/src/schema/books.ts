@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, foreignKey, index, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { standardColumns } from './common';
 import { sp } from './tenancy';
 
@@ -51,5 +51,94 @@ export const vatAdjustment = pgTable(
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     uniqueIndex('vat_adjustment_sp_period_uq').on(t.spId, t.period),
     check('vat_adjustment_period_chk', sql`period ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);
+
+/** Last number given per SP, book and year (business 26.6, 26.8): numbers are never reused, even after a delete. */
+export const bookCounter = pgTable(
+  'book_counter',
+  {
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    book: text('book').notNull(),
+    year: integer('year').notNull(),
+    lastNumber: integer('last_number').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.spId, t.book, t.year] }),
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    check('book_counter_book_chk', sql`book IN ('KR','KSS')`),
+  ],
+);
+
+/** A fixed asset of a bigger SP (business 26.8). */
+export const fixedAsset = pgTable(
+  'fixed_asset',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    name: text('name').notNull(),
+    inventoryNumber: text('inventory_number'),
+    acquiredOn: date('acquired_on', { mode: 'string' }).notNull(),
+    documentNumber: text('document_number'),
+    documentDate: date('document_date', { mode: 'string' }),
+    /** Acquisition value in BAM. */
+    value: numeric('value', { precision: 14, scale: 2 }).notNull(),
+    /** Depreciation already written off before the SP came to the app (an asset brought in at onboarding). */
+    openingDepreciation: numeric('opening_depreciation', { precision: 14, scale: 2 }).notNull().default('0.00'),
+    usefulLifeYears: integer('useful_life_years').notNull(),
+    /** Percent a year, "20.00"; default 100 / life. */
+    rate: numeric('rate', { precision: 6, scale: 2 }).notNull(),
+    status: text('status').notNull().default('ACTIVE'),
+    disposedOn: date('disposed_on', { mode: 'string' }),
+    saleValue: numeric('sale_value', { precision: 14, scale: 2 }),
+    expenseId: uuid('expense_id'),
+    supplierInvoiceId: uuid('supplier_invoice_id'),
+    note: text('note'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    index('fixed_asset_sp_idx').on(t.spId, t.acquiredOn),
+    check('fixed_asset_status_chk', sql`status IN ('ACTIVE','DISPOSED')`),
+    check('fixed_asset_values_chk', sql`value > 0 AND opening_depreciation >= 0 AND opening_depreciation <= value AND useful_life_years > 0 AND rate > 0 AND rate <= 100`),
+    check('fixed_asset_disposal_chk', sql`(status = 'DISPOSED') = (disposed_on IS NOT NULL)`),
+  ],
+);
+
+/**
+ * A row of Knjiga stalnih sredstava (business 26.8): its columns as they were on its date. A `DEPRECIATION` row is
+ * also a row of the expense book (column 11) under `kr_number`.
+ */
+export const fixedAssetEntry = pgTable(
+  'fixed_asset_entry',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    assetId: uuid('asset_id').notNull().references(() => fixedAsset.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    year: integer('year').notNull(),
+    bookNumber: integer('book_number').notNull(),
+    entryDate: date('entry_date', { mode: 'string' }).notNull(),
+    /** Column 7: acquisition value (opening, acquisition). */
+    acquisitionValue: numeric('acquisition_value', { precision: 14, scale: 2 }).notNull().default('0.00'),
+    /** Column 8 (rate) and 9 (depreciation of this row). */
+    rate: numeric('rate', { precision: 6, scale: 2 }),
+    depreciation: numeric('depreciation', { precision: 14, scale: 2 }).notNull().default('0.00'),
+    /** Column 10: accumulated depreciation after this row; 11: written-down value after this row. */
+    accumulated: numeric('accumulated', { precision: 14, scale: 2 }).notNull(),
+    writtenDown: numeric('written_down', { precision: 14, scale: 2 }).notNull(),
+    /** Columns 12 and 13 (disposal): sale value and gain (+) or loss (−). */
+    saleValue: numeric('sale_value', { precision: 14, scale: 2 }),
+    gain: numeric('gain', { precision: 14, scale: 2 }),
+    /** Column 14: the expense book number of a depreciation row. */
+    krNumber: integer('kr_number'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    index('fixed_asset_entry_sp_year_idx').on(t.spId, t.year, t.bookNumber),
+    index('fixed_asset_entry_asset_idx').on(t.assetId),
+    check('fixed_asset_entry_kind_chk', sql`kind IN ('OPENING','ACQUISITION','DEPRECIATION','DISPOSAL')`),
   ],
 );
