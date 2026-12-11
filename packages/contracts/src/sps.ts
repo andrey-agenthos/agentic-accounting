@@ -42,6 +42,8 @@ export const SpFieldsSchema = z.object({
   activity_type: z.enum(ACTIVITY_TYPES).optional(),
   registration_date: isoDate.optional(),
   municipality: optional(100),
+  /** A municipality picked from the list; the API then writes `municipality` as "code name". */
+  municipality_id: IdSchema.optional(),
   address: optional(200),
   city: optional(100),
   postal_code: optional(20),
@@ -107,6 +109,7 @@ export const SpRowSchema = z.object({
   activity_type: z.enum(ACTIVITY_TYPES).nullable(),
   registration_date: z.string().nullable(),
   municipality: z.string().nullable(),
+  municipality_id: IdSchema.nullable(),
   address: z.string().nullable(),
   city: z.string().nullable(),
   postal_code: z.string().nullable(),

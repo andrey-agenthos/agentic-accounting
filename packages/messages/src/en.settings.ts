@@ -116,6 +116,8 @@ export const enSettings = {
   "settings.treasury_title": "Treasury account",
   "settings.treasury_hint": "Used for tax and contribution payment slips.",
   "settings.treasury_account": "Account number",
+  "settings.treasury_pick": "Or pick a bank from the list",
+  "settings.treasury_pick_ph": "Public revenue account bank",
   "settings.auto_apply_title": "Automatic booking",
   "settings.auto_apply_hint": "Items of these kinds are confirmed without manual review.",
   "settings.auto_class.INVOICE_PAYMENT": "Invoice payments",

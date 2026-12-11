@@ -14,3 +14,4 @@ export * from './notifications';
 export * from './obligations';
 export * from './email';
 export * from './email-intake';
+export * from './locations';

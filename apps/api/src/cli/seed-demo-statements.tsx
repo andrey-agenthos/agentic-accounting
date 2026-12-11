@@ -188,10 +188,11 @@ async function makeReady(tx: Tx, sp: Sp): Promise<number> {
       contact_email = coalesce(nullif(contact_email, ''), ${`${slug(sp.name)}@example.com`}),
       jmbg = coalesce(jmbg, ${jmbg}), address = coalesce(address, ${`${STREETS[sp.idx % STREETS.length]!} ${3 + ((sp.idx * 7) % 60)}`}),
       phone = coalesce(phone, ${`051 ${String(200_000 + sp.idx * 4_217).slice(-6).replace(/(\d{3})(\d{3})/, '$1-$2')}`}),
-      -- Slips need a 3-digit municipality code; the only code this seed knows for sure is Banja Luka's, so an SP without
-      -- one is seated there (no code is invented).
-      city = CASE WHEN municipality ~ '\d{3}' THEN city ELSE 'Banja Luka' END,
-      municipality = CASE WHEN municipality ~ '\d{3}' THEN municipality ELSE '014 Banja Luka' END,
+      -- Slips need a municipality code: an SP without a picked municipality is seated in Banja Luka, from the reference table.
+      city = CASE WHEN municipality_id IS NOT NULL THEN city ELSE 'Banja Luka' END,
+      municipality_id = coalesce(municipality_id, (SELECT m.id FROM municipality m WHERE m.name = 'Banja Luka' AND m.deleted_at IS NULL)),
+      municipality = CASE WHEN municipality_id IS NOT NULL THEN municipality
+        ELSE (SELECT m.code || ' ' || m.name FROM municipality m WHERE m.name = 'Banja Luka' AND m.deleted_at IS NULL) END,
       monthly_fee = coalesce(monthly_fee, ${(60 + (sp.idx % 5) * 10).toFixed(2)}::numeric), updated_at = now()
     WHERE id = ${sp.id}`);
   // Public-revenue account for the slips (business 2.6.1): Nova banka, where the demo statements come from.

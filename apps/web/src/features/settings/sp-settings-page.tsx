@@ -4,13 +4,13 @@ import {
 } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Checkbox, ConfirmDialog, DateText, Field, FileDrop, Input, Money, RadioCard, RadioGroup, Select, Switch, Textarea, toast } from '@sp/ui';
+import { Button, Checkbox, Combobox, ConfirmDialog, DateText, Field, FileDrop, Input, Money, RadioCard, RadioGroup, Select, Switch, Textarea, toast } from '@sp/ui';
 import { Check, ImageIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
-import { addSpFee, endSp, fetchSp, fetchSpSettings, fileToBlob, previewInvoicePdf, removeSpFee, saveSpSettings } from '@/api';
+import { addSpFee, endSp, fetchLocations, fetchSp, fetchSpSettings, fileToBlob, previewInvoicePdf, removeSpFee, saveSpSettings } from '@/api';
 import { useCan } from '../statements/use-role';
 import { BankAccounts } from './bank-accounts';
 import { Card, TabbedPage, fieldError, numberExample, useErrorToast } from './common';
@@ -64,6 +64,8 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
   const t = useT();
   const qc = useQueryClient();
   const onError = useErrorToast();
+  const locations = useQuery({ queryKey: ['reference', 'locations'], queryFn: fetchLocations, staleTime: Infinity });
+  const accounts = (locations.data ?? []).flatMap((l) => l.public_revenue_accounts).sort((a, b) => a.order - b.order);
   const { control, register, handleSubmit, setValue, setError, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(SpSettingsFormSchema), defaultValues: toForm(settings) });
   const save = useMutation({
     mutationFn: (f: Form) => {
@@ -181,7 +183,19 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
       {part === 'automation' ? (
         <>
           <Card title={t('settings.treasury_title')} hint={settings.restricted_read_only ? t('settings.restricted_hint') : t('settings.treasury_hint')}>
-            <Field label={t('settings.treasury_account')}><Input disabled={settings.restricted_read_only} {...register('treasury_account')} /></Field>
+            <Field label={t('settings.treasury_account')}><Input disabled={settings.restricted_read_only} className="font-figures" {...register('treasury_account')} /></Field>
+            {accounts.length > 0 && !settings.restricted_read_only ? (
+              <Field label={t('settings.treasury_pick')}>
+                <Combobox
+                  value={undefined}
+                  onChange={(n) => setValue('treasury_account', n, { shouldDirty: true })}
+                  placeholder={t('settings.treasury_pick_ph')}
+                  searchPlaceholder={t('common.search')}
+                  emptyText={t('filter.no_values')}
+                  options={accounts.map((a) => ({ value: a.account_number, label: a.bank_name, hint: a.account_number }))}
+                />
+              </Field>
+            ) : null}
           </Card>
           <Card title={t('settings.auto_apply_title')} hint={t('settings.auto_apply_hint')}>
             <Controller control={control} name="auto_apply_classes" render={({ field }) => (

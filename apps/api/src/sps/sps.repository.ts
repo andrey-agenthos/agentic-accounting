@@ -20,7 +20,7 @@ const FROM = sql`FROM sp
   ) inv ON true`;
 
 const COLUMNS = sql`sp.id, sp.name, sp.status, sp.jib, sp.activity_code, sp.activity_type, sp.registration_date::text AS registration_date,
-  sp.municipality, sp.address, sp.city, sp.postal_code, sp.small_entrepreneur, sp.owner_name,
+  sp.municipality, sp.municipality_id, sp.address, sp.city, sp.postal_code, sp.small_entrepreneur, sp.owner_name,
   (sp.jmbg IS NOT NULL) AS has_jmbg, right(sp.jmbg, 4) AS jmbg_tail,
   sp.contact_email, sp.second_email, sp.phone, sp.home_address, sp.monthly_fee::text AS monthly_fee, sp.tax_regime,
   CASE WHEN extract(year FROM sp.over_limit_since) = extract(year FROM (now() AT TIME ZONE 'Europe/Sarajevo')) THEN sp.over_limit_since::text END AS over_limit_since, sp.version,
@@ -71,6 +71,7 @@ export function toRow(r: Raw): SpRow {
     activity_type: base.activity_type as SpRow['activity_type'],
     registration_date: base.registration_date,
     municipality: base.municipality,
+    municipality_id: str(r['municipality_id']),
     address: base.address,
     city: base.city,
     postal_code: str(r['postal_code']),

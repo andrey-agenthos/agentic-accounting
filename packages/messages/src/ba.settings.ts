@@ -116,6 +116,8 @@ export const baSettings = {
   "settings.treasury_title": "Račun javnih prihoda",
   "settings.treasury_hint": "Koristi se za uplatnice poreza i doprinosa.",
   "settings.treasury_account": "Broj računa",
+  "settings.treasury_pick": "Ili odaberite banku sa liste",
+  "settings.treasury_pick_ph": "Banka računa javnih prihoda",
   "settings.auto_apply_title": "Automatsko knjiženje",
   "settings.auto_apply_hint": "Stavke ovih vrsta se potvrđuju bez ručnog pregleda.",
   "settings.auto_class.INVOICE_PAYMENT": "Uplate faktura",

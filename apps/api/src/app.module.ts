@@ -3,6 +3,7 @@ import type { Env } from './env';
 import type { EmailTransport } from './platform/email';
 import { InvitationsModule } from './invitations/invitations.module';
 import { SpsModule } from './sps/sps.module';
+import { LocationsModule } from './locations/locations.module';
 import { TeamModule } from './team/team.module';
 import { CustomersModule } from './customers/customers.module';
 import { InvoicesModule } from './invoices/invoices.module';
@@ -34,7 +35,7 @@ export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport; security: SecurityServices; stripeClient?: StripeClientLike }): DynamicModule {
     return { module: AppModule, imports: [
         PlatformModule.forRoot(env, overrides), SecurityModule.forRoot(overrides.security), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule,
-        DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, TeamModule, McpModule,
+        DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, LocationsModule, TeamModule, McpModule,
         SettingsModule, BillingModule, LifecycleModule, CalculatorsModule, EmailWebhookModule, EmailIntakeModule, RegistrationModule, ActionItemsModule,
         SettingsModule, BillingModule.forRoot({ stripeClient: overrides.stripeClient }), LifecycleModule, CalculatorsModule,
       ] };

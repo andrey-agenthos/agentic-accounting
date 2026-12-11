@@ -10,6 +10,7 @@ import { api } from './client';
 
 /** The only module screens call for data; every call goes through the typed client. */
 export * from './customers';
+export * from './locations';
 export * from './obligations';
 /* ---------------- invoices: the API (business slice 17) ---------------- */
 type InvoiceInput = z.input<typeof InvoiceCreateSchema>;

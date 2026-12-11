@@ -5,6 +5,7 @@ import {
 import type { Tx } from '@sp/db';
 import { BillingService } from '../billing/billing.service';
 import { InvitationsService } from '../invitations/invitations.service';
+import { LocationsRepository } from '../locations/locations.repository';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
 import { SpsRepository, type SpWrite } from './sps.repository';
@@ -47,7 +48,21 @@ export class SpsService {
     @Inject(SpsRepository) private readonly repo: SpsRepository,
     @Inject(InvitationsService) private readonly invitations: InvitationsService,
     @Inject(BillingService) private readonly billing: BillingService,
+    @Inject(LocationsRepository) private readonly locations: LocationsRepository,
   ) {}
+
+  /**
+   * A picked municipality sets the id and the text printed on forms ("014 Banja Luka"); free text alone detaches the id,
+   * so the two never disagree. Only a municipality of a live location can be picked.
+   */
+  private async withMunicipality(ctx: ScopedContext, input: SpFields, values: SpWrite): Promise<SpWrite> {
+    if (input.municipality_id !== undefined) {
+      const [m] = await this.locations.municipalities(ctx.tx, input.municipality_id);
+      if (!m) throw new AppError('VALIDATION_FAILED', undefined, { municipality_id: 'common.required' });
+      return { ...values, municipalityId: m.id, municipality: `${m.code} ${m.name}` };
+    }
+    return values.municipality !== undefined ? { ...values, municipalityId: null } : values;
+  }
 
   list(ctx: ScopedContext, input: ListInput): Promise<ListOutput<SpRow>> {
     return this.repo.list(ctx.tx, { role: ctx.role, userId: ctx.user.id }, input);
@@ -63,7 +78,7 @@ export class SpsService {
   async create(ctx: ScopedContext, input: SpFields & { name: string }): Promise<SpRow> {
     // Business 19.4: on the trial, the fourth SP asks to subscribe first.
     await this.billing.assertCanAddSp(ctx.tx, ctx.firmId);
-    const values = toWrite(input);
+    const values = await this.withMunicipality(ctx, input, toWrite(input));
     if (values.jib) await this.assertJibFree(ctx, values.jib);
     const id = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, { ...values, name: input.name.trim() });
     await this.repo.assign(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, id, ctx.user.id);
@@ -75,7 +90,7 @@ export class SpsService {
   async update(ctx: ScopedContext, id: string, input: SpFields & { expected_version: number }): Promise<SpRow> {
     const before = await this.get(ctx, id);
     if (before.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: before });
-    const values = toWrite(input);
+    const values = await this.withMunicipality(ctx, input, toWrite(input));
     if (values.jib && values.jib !== before.jib) await this.assertJibFree(ctx, values.jib, id);
     await this.write(ctx, id, input.expected_version, values);
     const after = await this.get(ctx, id);

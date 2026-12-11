@@ -2,6 +2,7 @@ import { boolean, check, date, foreignKey, index, numeric, pgTable, text, timest
 import { sql } from 'drizzle-orm';
 import { standardColumns } from './common';
 import { user } from './auth';
+import { municipality } from './locations';
 
 /** The tenant root. RLS: `id = app.firm_id`. */
 export const firm = pgTable('firm', {
@@ -43,7 +44,9 @@ export const sp = pgTable(
     activityCode: text('activity_code'),
     activityType: text('activity_type'),
     registrationDate: date('registration_date', { mode: 'string' }),
+    /** Free text as printed on forms ("014 Banja Luka"); set from `municipalityId` when one is picked. */
     municipality: text('municipality'),
+    municipalityId: uuid('municipality_id').references(() => municipality.id),
     address: text('address'),
     city: text('city'),
     postalCode: text('postal_code'),

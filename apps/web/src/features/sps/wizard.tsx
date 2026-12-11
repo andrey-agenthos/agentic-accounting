@@ -4,13 +4,13 @@ import { ACTIVITY_TYPES, SpCreateSchema, type SpRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import {
-  Button, Checkbox, DatePicker, Dialog, DialogContent, Field, Input, Select, Skeleton, toast,
+  Button, Checkbox, Combobox, DatePicker, Dialog, DialogContent, Field, Input, Select, Skeleton, toast,
 } from '@sp/ui';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
-import { activateSp, createSp, fetchSp, inviteSpUser, updateSp } from '@/api';
+import { activateSp, createSp, fetchMunicipalities, fetchSp, inviteSpUser, updateSp } from '@/api';
 import { emptySpForm, rowToSpForm, STEP_FIELDS, toSpFields, type SpForm } from './form';
 import { errorText } from '@/shared/error-text';
 
@@ -24,9 +24,10 @@ const resolver: Resolver<SpForm> = (values, context, options) =>
 function Body({ row, step, onStep, onClose, onSaved }: { row: SpRow | undefined; step: number; onStep: (step: number, id?: string) => void; onClose: () => void; onSaved?: (() => void) | undefined }) {
   const t = useT();
   const qc = useQueryClient();
+  const municipalities = useQuery({ queryKey: ['reference', 'municipalities'], queryFn: fetchMunicipalities, staleTime: Infinity });
   const [duplicate, setDuplicate] = useState<{ id: string; name: string } | null>(null);
   const total = !row || row.status === 'DRAFT' ? 4 : 3;
-  const { control, register, handleSubmit, trigger, getValues, setError, watch, formState: { errors } } = useForm<SpForm>({
+  const { control, register, handleSubmit, trigger, getValues, setValue, setError, watch, formState: { errors } } = useForm<SpForm>({
     resolver,
     defaultValues: row ? rowToSpForm(row) : emptySpForm(),
   });
@@ -127,7 +128,22 @@ function Body({ row, step, onStep, onClose, onSaved }: { row: SpRow | undefined;
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label={t('sp_form.municipality')} error={err(errors.municipality?.message)}><Input {...register('municipality')} /></Field>
+                <Field label={t('sp_form.municipality')} error={err(errors.municipality?.message ?? errors.municipality_id?.message)}>
+                  <Controller control={control} name="municipality_id" render={({ field }) => (
+                    <Combobox
+                      value={field.value || undefined}
+                      onChange={(id) => {
+                        const m = municipalities.data?.find((x) => x.id === id);
+                        field.onChange(id);
+                        if (m) setValue('municipality', `${m.code} ${m.name}`);
+                      }}
+                      placeholder={getValues('municipality') || t('sp_form.municipality')}
+                      searchPlaceholder={t('common.search')}
+                      emptyText={t('filter.no_values')}
+                      options={(municipalities.data ?? []).map((m) => ({ value: m.id, label: m.name, hint: m.code }))}
+                    />
+                  )} />
+                </Field>
                 <Field label={t('sp_form.city')} error={err(errors.city?.message)}><Input {...register('city')} /></Field>
               </div>
               <div className="grid grid-cols-[1fr_8rem] gap-3">

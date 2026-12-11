@@ -46,6 +46,7 @@ import {
   creditsBuyPack, creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
   documentsRegister, documentsScan, documentsUploadUrls,
 } from './documents';
+import { locationsList, municipalitiesList } from './locations';
 import { notificationsList, notificationsMark, notificationsPreferences, notificationsSetPreferences, notificationsUnread } from './notifications';
 import {
   dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, feeReport, feeSchedule, feeSetSchedule,
@@ -84,6 +85,7 @@ export const operations: readonly AnyOperation[] = [
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
   overviewList, overviewGet, overviewSetFiling, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
+  locationsList, municipalitiesList,
   emailIntakeGet, emailIntakeUpdate, emailIntakeSetAlias, emailSendersAdd, emailSendersRemove,
   actionItemsSummary, actionItemsList,
   emailMessagesList, emailMessagesWaiting, emailMessagesApproveOnce, emailMessagesApproveAndAdd, emailMessagesDecline, emailMessagesDeclineAndBlock,
