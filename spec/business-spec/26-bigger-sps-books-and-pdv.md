@@ -9,9 +9,10 @@ An SP has two independent, dated attributes. Together they decide the books, the
 
 | Attribute | Values | Where |
 |---|---|---|
-| **Kategorija** (`sp.tax_regime`, already in the schema as reserved) | `SMALL_LUMP_SUM` "Mali preduzetnik (paušalni porez)" · `STANDARD` "Preduzetnik koji vodi poslovne knjige" | Onboarding step 1, SP settings (dated change). |
+| **Kategorija** (`sp.tax_regime`, already in the schema as reserved) | `SMALL_LUMP_SUM` "Mali preduzetnik (paušalni porez)" · `STANDARD` "Veći preduzetnik" (vodi poslovne knjige) | Onboarding step 1, SP settings (dated change). |
 | **PDV status** (`sp.pdv_status`, new) | `NOT_IN_PDV` "Nije u PDV sistemu" · `IN_PDV` "U PDV sistemu" (+ PDV number, 12 digits, and the registration date) | Same. |
 
+- R-26.1.0 **Two explicit flags, never inferred (decided by the product owner, 2026-12-11).** Every SP has both values stored on `sp` and returned on every SP read: `tax_regime` (shown as **"Mali preduzetnik"** or **"Veći preduzetnik"**, the latter with the hint "vodi poslovne knjige") and `pdv_status` (**"U PDV-u"** or nothing). Code branches only through the two helpers `isSmallSp(sp)` and `isInPdv(sp)` (and `booksFor`) in `packages/contracts`; no screen or service guesses the category from income, the limit, invoices or books. Both flags are visible: as chips under the SP name in the SP header, as columns with filters on the Preduzetnici list and the monthly overview, in the SP settings, and on the SP dashboard.
 - R-26.1.1 `IN_PDV` requires `STANDARD`: a small entrepreneur is never in PDV. The pair (`SMALL_LUMP_SUM`, `IN_PDV`) is refused with `sp_form.err_pdv_small` ("Mali preduzetnik ne može biti u PDV sistemu"). This replaces `sp_form.err_pdv_unsupported` (AC-5.4 changes, 26.9).
 - R-26.1.2 Both attributes are dated: `sp_regime_period(tax_regime, pdv_status, valid_from, valid_to)` (the table already exists for the regime; it gains `pdv_status`). The open row is the current state; `sp.tax_regime` and `sp.pdv_status` mirror it. A change asks "Od kog datuma?" like the activity type (2.3a) and never rewrites the past.
 - R-26.1.3 Every calculation and book reads the period valid for the month (the day for PDV registration). A month that spans a change uses the later state for the whole month **[A: Q-BK-01]**.
