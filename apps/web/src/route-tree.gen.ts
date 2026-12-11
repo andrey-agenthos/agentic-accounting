@@ -45,6 +45,7 @@ import { Route as SpSpIdIncomeBookRouteImport } from './routes/sp.$spId.income-b
 import { Route as SpSpIdIncomeTaxRouteImport } from './routes/sp.$spId.income-tax'
 import { Route as SpSpIdInvoicesRouteImport } from './routes/sp.$spId.invoices'
 import { Route as SpSpIdOverLimitRouteImport } from './routes/sp.$spId.over-limit'
+import { Route as SpSpIdPdvRouteImport } from './routes/sp.$spId.pdv'
 import { Route as SpSpIdReviewRouteImport } from './routes/sp.$spId.review'
 import { Route as SpSpIdRulesRouteImport } from './routes/sp.$spId.rules'
 import { Route as SpSpIdSettingsRouteImport } from './routes/sp.$spId.settings'
@@ -232,6 +233,11 @@ const SpSpIdOverLimitRoute = SpSpIdOverLimitRouteImport.update({
   path: '/sp/$spId/over-limit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpSpIdPdvRoute = SpSpIdPdvRouteImport.update({
+  id: '/sp/$spId/pdv',
+  path: '/sp/$spId/pdv',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpSpIdReviewRoute = SpSpIdReviewRouteImport.update({
   id: '/sp/$spId/review',
   path: '/sp/$spId/review',
@@ -300,6 +306,7 @@ export interface FileRoutesByFullPath {
   '/sp/$spId/income-tax': typeof SpSpIdIncomeTaxRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
+  '/sp/$spId/pdv': typeof SpSpIdPdvRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -343,6 +350,7 @@ export interface FileRoutesByTo {
   '/sp/$spId/income-tax': typeof SpSpIdIncomeTaxRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
+  '/sp/$spId/pdv': typeof SpSpIdPdvRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -388,6 +396,7 @@ export interface FileRoutesById {
   '/sp/$spId/income-tax': typeof SpSpIdIncomeTaxRoute
   '/sp/$spId/invoices': typeof SpSpIdInvoicesRoute
   '/sp/$spId/over-limit': typeof SpSpIdOverLimitRoute
+  '/sp/$spId/pdv': typeof SpSpIdPdvRoute
   '/sp/$spId/review': typeof SpSpIdReviewRoute
   '/sp/$spId/rules': typeof SpSpIdRulesRoute
   '/sp/$spId/settings': typeof SpSpIdSettingsRoute
@@ -434,6 +443,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/income-tax'
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
+    | '/sp/$spId/pdv'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -477,6 +487,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/income-tax'
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
+    | '/sp/$spId/pdv'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -521,6 +532,7 @@ export interface FileRouteTypes {
     | '/sp/$spId/income-tax'
     | '/sp/$spId/invoices'
     | '/sp/$spId/over-limit'
+    | '/sp/$spId/pdv'
     | '/sp/$spId/review'
     | '/sp/$spId/rules'
     | '/sp/$spId/settings'
@@ -558,6 +570,7 @@ export interface RootRouteChildren {
   SpSpIdIncomeTaxRoute: typeof SpSpIdIncomeTaxRoute
   SpSpIdInvoicesRoute: typeof SpSpIdInvoicesRoute
   SpSpIdOverLimitRoute: typeof SpSpIdOverLimitRoute
+  SpSpIdPdvRoute: typeof SpSpIdPdvRoute
   SpSpIdReviewRoute: typeof SpSpIdReviewRoute
   SpSpIdRulesRoute: typeof SpSpIdRulesRoute
   SpSpIdSettingsRoute: typeof SpSpIdSettingsRoute
@@ -820,6 +833,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpSpIdOverLimitRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sp/$spId/pdv': {
+      id: '/sp/$spId/pdv'
+      path: '/sp/$spId/pdv'
+      fullPath: '/sp/$spId/pdv'
+      preLoaderRoute: typeof SpSpIdPdvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sp/$spId/review': {
       id: '/sp/$spId/review'
       path: '/sp/$spId/review'
@@ -920,6 +940,7 @@ const rootRouteChildren: RootRouteChildren = {
   SpSpIdIncomeTaxRoute: SpSpIdIncomeTaxRoute,
   SpSpIdInvoicesRoute: SpSpIdInvoicesRoute,
   SpSpIdOverLimitRoute: SpSpIdOverLimitRoute,
+  SpSpIdPdvRoute: SpSpIdPdvRoute,
   SpSpIdReviewRoute: SpSpIdReviewRoute,
   SpSpIdRulesRoute: SpSpIdRulesRoute,
   SpSpIdSettingsRoute: SpSpIdSettingsRoute,

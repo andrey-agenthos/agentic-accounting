@@ -79,6 +79,35 @@
         "--bypass-lock"
       ],
       "port": 5175
+    },
+    {
+      "name": "api-pdv-3007",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PATH=/Users/andrejkaurin/.nvm/versions/node/v24.23.0/bin:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+        "pnpm",
+        "--filter",
+        "@sp/api",
+        "start"
+      ],
+      "port": 3007
+    },
+    {
+      "name": "web-pdv-5177",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "API_PROXY=http://localhost:3007",
+        "pnpm",
+        "--filter",
+        "@sp/web",
+        "exec",
+        "vite",
+        "--port",
+        "5177",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5177
     }
   ]
 }

@@ -34,7 +34,7 @@ export function incomeListV2(): ListDefinition<IncomeEntryRow> {
     tableKey: 'income-book-v2',
     icon: BookOpen,
     columns: [
-      { ...keep('entry_number'), header: 'kpr2.col.number' },
+      { ...keep('entry_number'), header: 'kpr2.col.number', width: { default: 96, min: 80 } },
       { ...keep('posted_at'), header: 'kpr2.col.date' },
       { ...keep('description'), header: 'kpr2.col.description' },
       ...KPR_V2_AMOUNTS.map(amount),

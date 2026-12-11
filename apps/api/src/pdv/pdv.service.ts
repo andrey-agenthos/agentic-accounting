@@ -66,6 +66,10 @@ export class PdvService {
     return this.repo.listSupplierInvoices(ctx.tx, spId, input);
   }
 
+  async getSupplierInvoice(ctx: ScopedContext, spId: string, id: string): Promise<SupplierInvoiceRow> {
+    return (await this.repo.supplierInvoice(ctx.tx, spId, id)) ?? Promise.reject(new AppError('NOT_FOUND'));
+  }
+
   async createSupplierInvoice(ctx: ScopedContext, spId: string, input: SupplierInvoiceFields): Promise<SupplierInvoiceRow> {
     const id = await this.repo.insertSupplierInvoice(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, toWrite(input));
     const after = (await this.repo.supplierInvoice(ctx.tx, spId, id))!;

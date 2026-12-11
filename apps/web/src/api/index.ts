@@ -48,6 +48,7 @@ export * from './statements';
 export * from './settings';
 export * from './matching';
 export * from './ledger';
+export * from './pdv';
 export * from './taxes';
 export * from './documents';
 export * from './email-intake';

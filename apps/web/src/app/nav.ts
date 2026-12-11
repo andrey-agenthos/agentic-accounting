@@ -1,7 +1,7 @@
 import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BookOpen, Calculator, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Mail, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
+  BookOpen, Calculator, Percent, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Mail, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
 } from 'lucide-react';
 
 type NavBase = {
@@ -11,6 +11,8 @@ type NavBase = {
   to: 'firm' | 'sp';
   /** Heading the row sits under in the entrepreneur menu; rows without one are listed first or last. */
   group?: 'documents' | 'books' | 'taxes';
+  /** Shown only for an SP in the PDV system (business 26.1); the SP's books gate the book rows the same way. */
+  needs?: 'pdv';
   /** Roles that see the item; all firm roles when omitted. */
   roles?: readonly Role[];
 };
@@ -52,6 +54,7 @@ export const SP_NAV: NavItem[] = [
   { key: 'income-book', label: 'nav.income_book', icon: BookOpen, to: 'sp', segment: 'income-book', group: 'books' },
   { key: 'expenses', label: 'nav.expenses', icon: Wallet, to: 'sp', segment: 'expenses', group: 'books' },
   { key: 'rules', label: 'nav.rules', icon: Scale, to: 'sp', segment: 'rules', roles: ['OWNER', 'ACCOUNTANT'], group: 'books' },
+  { key: 'pdv', label: 'nav.pdv', icon: Percent, to: 'sp', segment: 'pdv', group: 'taxes', needs: 'pdv' },
   { key: 'contributions', label: 'nav.contributions', icon: HandCoins, to: 'sp', segment: 'contributions', group: 'taxes' },
   { key: 'income-tax', label: 'nav.income_tax', icon: Receipt, to: 'sp', segment: 'income-tax', group: 'taxes' },
   { key: 'calculators', label: 'nav.calculators', icon: Calculator, to: 'sp', segment: 'calculators', group: 'taxes' },

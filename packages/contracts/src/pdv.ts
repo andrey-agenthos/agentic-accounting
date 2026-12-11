@@ -100,6 +100,10 @@ export const supplierInvoicesList = defineOperation({
   name: 'supplier_invoices.list', method: 'POST', path: '/sp/:spId/supplier-invoices/query', scope: 'sp', permission: 'taxes:read',
   params: SpParamsSchema, body: ListInputSchema, output: listOutputSchema(SupplierInvoiceRowSchema), read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
 });
+export const supplierInvoicesGet = defineOperation({
+  name: 'supplier_invoices.get', method: 'GET', path: '/sp/:spId/supplier-invoices/:id', scope: 'sp', permission: 'taxes:read',
+  params: SupplierInvoiceParamsSchema, output: SupplierInvoiceRowSchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
+});
 export const supplierInvoicesCreate = defineOperation({
   name: 'supplier_invoices.create', method: 'POST', path: '/sp/:spId/supplier-invoices', scope: 'sp', permission: 'taxes:write',
   params: SpParamsSchema, body: SupplierInvoiceFieldsSchema, output: SupplierInvoiceRowSchema, read: false,
