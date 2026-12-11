@@ -43,6 +43,7 @@
 | 23 | [Non-functional: security, audit, performance, migration](23-non-functional-security-audit.md) | all |
 | 24 | [Automation flow end to end](24-automation-flow-end-to-end.md) | overview |
 | 25 | [Importing statements and invoices by email](25-email-import.md) | 05, 09, 11, 17, 18 |
+| 26 | [Bigger SPs: categories, business books, PDV, income book V2](26-bigger-sps-books-and-pdv.md) (proposal) | 02, 05, 13, 14, 15, 17, 08, 06 |
 | 90 | [Open questions](90-open-questions.md) | |
 | 91 | [Warnings, gaps, and current-app traps](91-warnings-gaps-and-forgotten-items.md) | |
 

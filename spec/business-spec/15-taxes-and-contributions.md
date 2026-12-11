@@ -3,12 +3,13 @@
 > Depends on: 02 (formulas and keys, **keep the current formulas**), 12, 13. Feeds: 06, 08, 10.
 
 ## 15.1 Obligation model
-`obligation`: `sp_id, kind (CONTRIBUTIONS, INCOME_TAX, SERVICE_FEE), period_year, period_month, amount, breakdown (contributions: base, salary used, share, lines PIO/ZO/ZZ/DZ with rates; income tax: monthly income, ytd, prev_ytd, bracket applied), due_date, status (UPCOMING, OPEN, DUE_SOON, LATE, PAID_PARTLY, PAID), paid_amount, payments[] (statement line or manual, with date and amount), calculation_snapshot (all config values used, with their keys and validity), frozen (true once any payment exists)`.
+`obligation`: `sp_id, kind (CONTRIBUTIONS, INCOME_TAX, SERVICE_FEE; `VAT` for SPs in PDV, slice 26.5), period_year, period_month, amount, breakdown (contributions: base, salary used, share, lines PIO/ZO/ZZ/DZ with rates; income tax: monthly income, ytd, prev_ytd, bracket applied), due_date, status (UPCOMING, OPEN, DUE_SOON, LATE, PAID_PARTLY, PAID), paid_amount, payments[] (statement line or manual, with date and amount), calculation_snapshot (all config values used, with their keys and validity), frozen (true once any payment exists)`.
 
 ## 15.2 Lifecycle
 - **Contributions:** one obligation per month from the registration month (prorated) to the closing month (prorated). Created on the 1st of the following month by a scheduled job. Recalculated while unpaid if inputs change (salary config, activity type, registration date).
 - **Income tax:** per month with income > 0 after the month ends, using the YTD formula. Recalculated from the changed month through December on any income book change. A paid month keeps `paid_amount`, and the difference is shown (overpaid or still owed).
 - **Service fee:** slice 08.
+- **PDV and the income-tax advance of `STANDARD` SPs:** slice 26.4-26.5 (proposal).
 - Past-year obligations are created only by an explicit action "Kreiraj obaveze za {year}" (onboarding of an SP mid-year with history, slice 05), never by browsing.
 
 ## 15.3 Payment detection from the bank statement

@@ -37,7 +37,7 @@ Status values on an SP (derived, never typed by hand):
 
 Rules
 - R-2.2.1 Status is recalculated every time collected income changes (income book entry created, edited or deleted).
-- R-2.2.2 Status is per calendar year. On 1 January every SP starts the new year as `SMALL` unless the admin marks the SP as `NOT_SMALL_REGISTERED` (an SP already in PDV or bookkeeping). The MVP does not onboard such SPs (slice 05 blocks them).
+- R-2.2.2 Status is per calendar year. On 1 January every SP starts the new year as `SMALL`. **Changed by 26 (proposal):** an SP that keeps business books or is in PDV is not marked `NOT_SMALL_REGISTERED`; it has the category `STANDARD` (26.1), the limit and this status do not apply to it, and it is onboarded normally.
 - R-2.2.3 Crossing the limit within a year is an event: notification to the accountant and the SP, a banner on every screen of that SP, and the over-100k placeholder (slice 22) becomes active.
 
 **Acceptance**
@@ -201,4 +201,4 @@ Slips per month: one for contributions (if total > 0) and one for income tax (if
 See slice 03.
 
 ## 2.10 Full key index (for the builder)
-`rs.small_sp.*`, `rs.contributions.*`, `rs.salary.*`, `rs.income_tax.*`, `rs.obligations.due_soon_days`, `rs.revenue_code.*`, `rs.revenue_code_kinds`, `rs.slip.*`, `rs.treasury_accounts`, `rs.forms.1002.*` (slice 10), `rs.forms.1007.*` (slice 10), `matching.*` (slice 12), `ocr.*` (slice 09), `notify.*` (slice 18), `fx.*`, `billing.*` (slice 19), `app.locale.*`.
+`rs.small_sp.*`, `rs.contributions.*`, `rs.salary.*`, `rs.income_tax.*`, `rs.obligations.due_soon_days`, `rs.revenue_code.*`, `rs.revenue_code_kinds`, `rs.slip.*`, `rs.treasury_accounts`, `rs.forms.1002.*` (slice 10), `rs.forms.1007.*` (slice 10), `rs.income_tax.standard_rate`, `bih.pdv.*`, `books.*` (slice 26), `matching.*` (slice 12), `ocr.*` (slice 09), `notify.*` (slice 18), `fx.*`, `billing.*` (slice 19), `app.locale.*`.

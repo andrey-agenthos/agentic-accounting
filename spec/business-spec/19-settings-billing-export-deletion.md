@@ -30,7 +30,7 @@
 ## 19.3 SP settings (inside an SP)
 | Section | Content |
 |---|---|
-| Poslovni podaci | Name, JIB, activity code (+ secondary), activity type (dated changes with history), registration date, municipality, address, PDV status (read-only "Nije u PDV"), small-SP status (derived), expected income band, lifecycle (pause/close). |
+| Poslovni podaci | Name, JIB, activity code (+ secondary), activity type (dated changes with history), registration date, municipality, address, category and PDV status (dated changes, "Od kog datuma?", slice 26.1; PDV number when in PDV), small-SP status (derived, small SPs only), expected income band, lifecycle (pause/close). |
 | Vlasnik | Name, JMBG (masked; reveal is logged), contact email(s), phone, home address. |
 | Bankovni računi | Business accounts (add, default, deactivate), each domestic or foreign with its own fields (11.7), the treasury bank choice for slips. |
 | Fakturisanje | Numbering patterns, default payment terms, default income column, template, colour, logo, language, notes, footer, place of issue, "valid without stamp" line, the non-VAT note text. |

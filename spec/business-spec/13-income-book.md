@@ -49,6 +49,9 @@ Small SPs may sell for cash through a fiscal device. This income never appears o
 - **"Automatski upisano" feed** (on the income book, the SP dashboard and the accountant overview row detail): the entries the system created since the last visit, each with its evidence ("Faktura 2026-014 · iznos jednak · Izvod 14") and two actions: **"U redu"** (acknowledge) and **"Nije u redu"** (undo the line decision, which returns the line to review with the reason noted and lowers the rule's trust, 12.4.3). Unacknowledged auto entries are counted in a badge but never block anything.
 - Reconciliation widget: "Uplate na izvodima koje nisu u knjizi: 0" and "Plaćene fakture bez unosa: 0". Both must be 0 for the month to close.
 
+## 13.5a Layouts V1 and V2 (slice 26.3, proposal)
+The screen and PDF above are **V1**. **V2** is the official form (`spec/resources/Prilog-Knjiga-prihoda-za-preduzetnika.docx`) over the same entries: form column order and numbers, all amount columns, column 10 without PDV and column 11 PDV, "Doneseno stanje" / "Ukupno za prenos". One firm setting (`income_book_version`) picks the layout; data and actions are identical. For SPs in PDV, collected payments are split into the income column and `pdv` (26.5.4).
+
 ## 13.6 Acceptance
 - AC-13.1 An AUTO-matched payment of 1,200.00 dated 2026-11-05 creates entry #N in 2026 with services 1,200.00 dated 05.11.2026, without any click.
 - AC-13.2 Marking an invoice paid by hand on 2026-11-03 with "add to book" = Da, then importing a statement line of the same payment dated 2026-11-05, results in exactly one entry, dated 05.11.2026, with the source showing both.

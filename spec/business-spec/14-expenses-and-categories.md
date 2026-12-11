@@ -37,6 +37,9 @@ Two kinds:
 - R-14.2 Deleting a manual expense linked to an obligation asks whether the obligation is unpaid again.
 - R-14.3 A foreign-currency expense with no rate is flagged, and totals exclude it with a visible count ("2 bez kursa"). It is never counted as if it were BAM (current bug).
 
+## 14.4a Bigger SPs (slice 26.6, proposal)
+For a `STANDARD` SP the expenses are also the **Knjiga rashoda**: each expense has a book column (form columns 5-12), input PDV (PDV payers), a deductible share and a book number per year; categories carry default column and share; a deleted manual expense becomes "Stornirano". Payments of supplier invoices link to them (26.7).
+
 ## 14.5 Acceptance
 - AC-14.1 Merging "Gorivo" into "Putni troškovi" moves 37 expenses and 2 rules. "Gorivo" disappears from the pickers. The history shows the merge.
 - AC-14.2 Renaming "Režijski troškovi" to "Režije" changes nothing except the label.

@@ -26,7 +26,7 @@
 - Subject (template `email.obligations.subject`): `Obaveze za {mjesec} {godina}: ukupno {iznos} KM – {firm}`.
 - Body (Bosnian; template editable per firm with placeholders):
   - Greeting with the SP owner's first name.
-  - A table: Porez na dohodak ({month}) · Doprinosi ({month}) · Naknada biroa ({month}) · Ranije neplaćeno (itemized, if any) · **Ukupno**.
+  - A table: Porez na dohodak ({month}) · Doprinosi ({month}) · PDV ({month}, SPs in PDV, slice 26.5) · Naknada biroa ({month}) · Ranije neplaćeno (itemized, if any) · **Ukupno**.
   - Per payment: recipient, account, purpose, revenue code, municipality code, budget org, reference, amount, **due date**. Mobile-friendly, with copy-friendly lines.
   - A short summary of the month (optional, firm setting): income, expenses, YTD vs limit (e.g. "Ukupni prihod od početka godine: 33.000 KM (33% limita)").
   - Footer: firm contact, "Ovo je automatska poruka".

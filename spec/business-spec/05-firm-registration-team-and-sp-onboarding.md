@@ -52,7 +52,7 @@ A verified user who has no firm and no pending invitation always lands on the wi
 A wizard with autosave (draft SPs are listed as "U pripremi"):
 
 **Step 1: Osnovno**
-- Business name (as registered), JIB (13 digits, checksum validated, unique within the firm and warned across the platform without revealing details), activity code (type-ahead, slice 03, required), activity type (PRIMARY / SUPPLEMENTARY / ADDITIONAL, required), registration date (required; the date in the registration certificate), municipality (required, from the list), business address (street, city, postal code), PDV status (must be "Nije u PDV sistemu"; if "U PDV-u" → blocked with "Preduzetnici u PDV sistemu nisu podržani u ovoj verziji", slice 22).
+- Business name (as registered), JIB (13 digits, checksum validated, unique within the firm and warned across the platform without revealing details), activity code (type-ahead, slice 03, required), activity type (PRIMARY / SUPPLEMENTARY / ADDITIONAL, required), registration date (required; the date in the registration certificate), municipality (required, from the list), business address (street, city, postal code), PDV status (must be "Nije u PDV sistemu"; if "U PDV-u" → blocked with "Preduzetnici u PDV sistemu nisu podržani u ovoj verziji", slice 22). **Changed by 26.9 (proposal):** the category (Mali preduzetnik / Vodi poslovne knjige) replaces the small-entrepreneur checkbox, and "U PDV sistemu" (+ PDV number and date) is allowed for "Vodi poslovne knjige".
 - Small-entrepreneur confirmation: "Preduzetnik je u statusu malog preduzetnika (paušalno oporezivanje)" (required checkbox; others are blocked).
 
 **Step 2: Vlasnik (owner)**
@@ -95,7 +95,7 @@ Changing the activity type, municipality or address: a dated change (valid from)
 - AC-5.1 A complete SP can be onboarded with the keyboard only in under 3 minutes (usability test with 3 accountants).
 - AC-5.2 An SP registered 2026-03-15 and onboarded on 2026-12-07, with monthly income entered for Mar-Nov, shows the correct YTD tax obligations for each month and contributions from March (prorated).
 - AC-5.3 Entering a JIB that already exists in the firm shows "Preduzetnik s ovim JIB-om već postoji" with a link.
-- AC-5.4 Choosing "U PDV sistemu" stops the wizard with the over-100k placeholder message.
+- AC-5.4 Choosing "U PDV sistemu" stops the wizard with the over-100k placeholder message. **Replaced by 26.9 once 26 is accepted:** only "Mali preduzetnik" + "U PDV sistemu" is refused (`sp_form.err_pdv_small`).
 - AC-5.5 An accountant invites an SP by email. The SP accepts, sets a password and sees only their own SP's workspace. Another SP's URL returns "not found".
 - AC-5.6 An SP user cannot invite anyone, cannot open firm settings, billing or team, and cannot edit the service fee or bank accounts.
 - AC-5.7 Disabling the SP user ends their open sessions within a minute, and their earlier entries remain in the audit log with their name.

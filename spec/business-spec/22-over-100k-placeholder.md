@@ -2,6 +2,8 @@
 
 > **Do not build the over-limit processing.** Build only what this file marks **MVP**. Everything else is listed so that the data model does not block it later.
 
+> **2026-12-11:** the Books and PDV rows below are specified in [26](26-bigger-sps-books-and-pdv.md) (proposal): SP categories, the four business books, PDV and income book V2. Detection, warnings and the lock of 22.2 stay for small SPs.
+
 ## 22.1 What changes legally when an SP exceeds the limit (to be specified later; config-driven)
 | Topic | Small SP (MVP) | Over the limit (later) |
 |---|---|---|

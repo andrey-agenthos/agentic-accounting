@@ -56,6 +56,7 @@
 | Q-AW-01 | The overview opens on the previous month until its email run is sent. | 2026-12-07 |
 | Q-RS-08, Q-FO-02 | Clean the current municipality data (accountant reviews it); golden-file tests for the 1002 XML. | 2026-12-07 |
 | Q-LE-02, Q-LE-03, Q-LE-04 | PDV threshold seed is 100,000 KM (config). Books and the contribution base over the limit are specified with the accountant in phase 2 (over-100k). | 2026-12-07 |
+| Q-BK-* | **Open (2026-12-11):** bigger SPs, books and PDV. Twelve questions for the accountant (Q-BK-01 to Q-BK-12) and one product question (Q-BK-13) are listed in [26.10](26-bigger-sps-books-and-pdv.md#2610-questions-for-the-accountant-also-in-90-as-q-bk-); the app builds with the defaults stated there. | open |
 | Q-T-00 | **SP login is in the MVP**: an SP user gets a full workspace for their own SP, invited only by an accountant or owner, no self-registration. Reverses the earlier "reserved, not built". Read-only for SPs: SP data, bank accounts, activity type, service fee, firm items. | 2026-12-07 |
 | Q-T-01 (default) | The SP sees only review items addressed to them; accountant-only items and internal notes are hidden until forwarded with "Pitaj preduzetnika". | 2026-12-07 |
 | Q-T-02 (default) | Rules learned from an SP user's decision stay SP-scoped, never count toward FIRM promotion; the accountant can confirm or disable them. | 2026-12-07 |
