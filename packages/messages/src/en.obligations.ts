@@ -82,6 +82,7 @@ export const enObligations = {
   "email_run.send_one": "Send to this entrepreneur",
   "email_run.last_error": "Error: {error}",
   "email_run.attempts": "Attempts: {count}",
+  "email_run.blockers": "Blocking the send",
   "email_run.fix_data": "Edit details",
   "email_run.not_ready_hint": "Not ready: {reason}",
   "email_run.month": "Month",

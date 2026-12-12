@@ -11,13 +11,14 @@ import { fetchEmailPreview, fetchEmailRunStatus, listReadiness, retryFailedEmail
 import { previousMonth } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { MonthSelect } from '@/shared/month-select';
+import type { FirmSearch } from '@/shared/firm-search';
 import { emailRunList } from './definition';
 import { PreviewSheet } from './preview-sheet';
 import { errorText } from '@/shared/error-text';
 import { maskPreview } from './mask-preview';
 import { SpWizard } from '../sps/wizard';
 
-export type MonthlyObligationsSearch = ListSearch & { month?: string | undefined };
+export type MonthlyObligationsSearch = ListSearch & FirmSearch & { month?: string | undefined };
 
 export function MonthlyObligationsPage({ search, onSearch }: { search: MonthlyObligationsSearch; onSearch: (patch: Partial<MonthlyObligationsSearch>) => void }) {
   const t = useT();
@@ -84,7 +85,8 @@ export function MonthlyObligationsPage({ search, onSearch }: { search: MonthlyOb
           </>
         }
       />
-      <PreviewSheet id={search.item} month={month} onClose={() => onSearch({ item: undefined })} onEdit={(step) => onSearch({ edit: search.item, step })} />
+      <PreviewSheet id={search.item} month={month} onClose={() => onSearch({ item: undefined })} onEdit={(step) => onSearch({ edit: search.item, step })}
+        onTask={(kind) => onSearch({ item: undefined, sp: search.item, task: kind })} />
       {/* The data fix opens over the preview; a save refreshes the table and the preview in place. */}
       <SpWizard
         open={!!search.edit}

@@ -14,6 +14,7 @@ import { todayIso } from '@/shared/dates';
 import { DetailSection } from '../shared/detail';
 import { LimitBar } from '../overview/limit-bar';
 import { FilingSwitch, OverviewMonth, STATE_TONE, issueLabel } from '../overview/issues';
+import { ObligationFormsMenu } from '../forms/downloads';
 import { OpenSpLink } from './open-sp-link';
 import type { TaskKind } from '@/shared/firm-search';
 import { ACTION_ITEMS_KEY } from '../attention/use-action-items';
@@ -51,7 +52,7 @@ function SwitchLine({ children, amount, control }: { children: ReactNode; amount
  * back. A payment matched from a statement or a waived charge is undone elsewhere, so its switch is locked. The badge is
  * kept only for the states the switch cannot say (partly paid, waived).
  */
-function ObligationLine({ o, pending, onToggle }: { o: ObligationRow; pending: boolean; onToggle: (o: ObligationRow, paid: boolean) => void }) {
+function ObligationLine({ spId, o, pending, onToggle }: { spId: string; o: ObligationRow; pending: boolean; onToggle: (o: ObligationRow, paid: boolean) => void }) {
   const t = useT();
   const paid = o.status === 'PAID' || o.status === 'WAIVED';
   const locked = o.status === 'WAIVED' || o.paid_via === 'STATEMENT';
@@ -60,6 +61,7 @@ function ObligationLine({ o, pending, onToggle }: { o: ObligationRow; pending: b
       amount={(
         <>
           {o.status === 'PAID_PARTLY' || o.status === 'WAIVED' ? <StatusBadge tone={OBLIGATION_TONE[o.status]}>{t(`obligation.status.${o.status}`)}</StatusBadge> : null}
+          <ObligationFormsMenu spId={spId} obligation={o} />
           <Money amount={o.amount} />
         </>
       )}
@@ -98,7 +100,7 @@ const FIX_PERMISSION: Partial<Record<OverviewIssue['code'], Parameters<ReturnTyp
   changed_after_send: 'email_run:send',
 };
 
-const FILING_CODES = new Set<OverviewIssue['code']>(['tax_unfiled', 'contributions_unfiled']);
+const FILING_CODES = new Set<OverviewIssue['code']>(['tax_unfiled', 'contributions_unfiled', 'vat_unfiled']);
 
 /**
  * "Otvoreno za mjesec" (business 6.2.1, 6.7.2): why the month is not done, each item with its fix, then the entrepreneur's
@@ -264,11 +266,12 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
             <OverviewMonth.Provider value={month}>
               <SwitchLine control={<FilingSwitch row={r} kind="INCOME_TAX" />}>{t('obligation.kind.INCOME_TAX')}</SwitchLine>
               <SwitchLine control={<FilingSwitch row={r} kind="CONTRIBUTIONS" />}>{t('obligation.kind.CONTRIBUTIONS')}</SwitchLine>
+              {r.pdv_status === 'IN_PDV' ? <SwitchLine control={<FilingSwitch row={r} kind="VAT" />}>{t('obligation.kind.VAT')}</SwitchLine> : null}
             </OverviewMonth.Provider>
             <ColumnHead title={t('overview.detail_obligations')} column={t('obligation.status.PAID')} className="mt-3" />
             {obligations.data && obligations.data.length > 0 ? (
               obligations.data.map((o) => (
-                <ObligationLine key={o.id} o={o} pending={toggle.isPending && toggle.variables?.o.id === o.id} onToggle={(x, paid) => toggle.mutate({ o: x, paid })} />
+                <ObligationLine key={o.id} spId={r.id} o={o} pending={toggle.isPending && toggle.variables?.o.id === o.id} onToggle={(x, paid) => toggle.mutate({ o: x, paid })} />
               ))
             ) : (
               <p className="py-1.5 text-[13px] text-fg-muted">{t('obligation.empty')}</p>

@@ -82,6 +82,7 @@ export const baObligations = {
   "email_run.send_one": "Pošalji ovom preduzetniku",
   "email_run.last_error": "Greška: {error}",
   "email_run.attempts": "Pokušaja: {count}",
+  "email_run.blockers": "Blokira slanje",
   "email_run.fix_data": "Uredi podatke",
   "email_run.not_ready_hint": "Nije spremno: {reason}",
   "email_run.month": "Mjesec",

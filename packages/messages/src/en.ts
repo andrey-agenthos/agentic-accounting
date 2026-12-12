@@ -1069,6 +1069,7 @@ export const en: Record<keyof typeof ba, string> = {
   "forms.field.owner_name": "Owner name",
   "forms.field.treasury_account": "Public revenue account",
   "forms.download_slips": "Download payment slips (PDF)",
+  "forms.download": "Download",
   "forms.download_pdf": "Download PDF",
   "forms.download_xml": "Download XML",
   "forms.download_amended": "Download amended return (XML)",

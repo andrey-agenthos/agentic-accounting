@@ -79,7 +79,7 @@ export function SpTaskHost() {
       />
       {task?.kind === 'invoice' ? <InvoiceDetailSheet spId={spId} id={task.id} onClose={L.close} onBack={L.back} onEdit={(id) => openTask('invoice.edit', id)} onOpen={(id) => openTask('invoice', id)} /> : null}
       {task?.kind === 'expense' ? <ExpenseSheet spId={spId} id={task.id} onClose={L.close} onBack={L.back} onEdit={(id) => openTask('expense.edit', id)} /> : null}
-      {task?.kind === 'send' ? <PreviewSheet id={spId} month={month} onClose={L.close} onBack={L.back} onEdit={(step) => openTask('sp.edit', undefined, undefined, step)} /> : null}
+      {task?.kind === 'send' ? <PreviewSheet id={spId} month={month} onClose={L.close} onBack={L.back} onEdit={(step) => openTask('sp.edit', undefined, undefined, step)} onTask={(kind) => openTask(kind)} /> : null}
       {lineId ? (
         <ReviewSheet
           spId={spId}

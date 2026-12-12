@@ -1067,6 +1067,7 @@ export const ba = {
   "forms.field.owner_name": "Ime vlasnika",
   "forms.field.treasury_account": "Račun za javne prihode",
   "forms.download_slips": "Preuzmi uplatnice (PDF)",
+  "forms.download": "Preuzmi",
   "forms.download_pdf": "Preuzmi PDF",
   "forms.download_xml": "Preuzmi XML",
   "forms.download_amended": "Preuzmi izmijenjenu prijavu (XML)",
