@@ -52,7 +52,7 @@ function SwitchLine({ children, amount, control }: { children: ReactNode; amount
  * back. A payment matched from a statement or a waived charge is undone elsewhere, so its switch is locked. The badge is
  * kept only for the states the switch cannot say (partly paid, waived).
  */
-function ObligationLine({ spId, o, pending, onToggle }: { spId: string; o: ObligationRow; pending: boolean; onToggle: (o: ObligationRow, paid: boolean) => void }) {
+function ObligationLine({ spId, o, pending, onToggle, showPeriod }: { spId: string; o: ObligationRow; pending: boolean; onToggle: (o: ObligationRow, paid: boolean) => void; showPeriod?: boolean }) {
   const t = useT();
   const paid = o.status === 'PAID' || o.status === 'WAIVED';
   const locked = o.status === 'WAIVED' || o.paid_via === 'STATEMENT';
@@ -74,7 +74,7 @@ function ObligationLine({ spId, o, pending, onToggle }: { spId: string; o: Oblig
         />
       )}
     >
-      {t(`obligation.kind.${o.kind}`)}{' '}
+      {t(`obligation.kind.${o.kind}`)}{showPeriod ? <span className="text-[12px] text-fg-muted"> {o.period}</span> : null}{' '}
       <span className="text-[12px] text-fg-faint">· {t('obligation.due', { date: o.due_date })}</span>
       {o.days_late > 0 && !paid ? <span className="ml-1.5 text-[12px] text-st-danger">{t('obligation.late', { days: o.days_late })}</span> : null}
     </SwitchLine>
@@ -193,6 +193,9 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
   const id = spId;
   const row = useQuery({ queryKey: ['firm', 'overview', month, 'row', id], queryFn: () => fetchOverviewRow(id!, month), enabled: !!id });
   const obligations = useQuery({ queryKey: ['sp', id, 'obligations', month], queryFn: () => fetchObligations(id!, month), enabled: !!id });
+  // Earlier months still unpaid (business 6.2): the same lines and switches as the month's own.
+  const allObligations = useQuery({ queryKey: ['sp', id, 'obligations', 'all'], queryFn: () => fetchObligations(id!), enabled: !!id });
+  const earlier = (allObligations.data ?? []).filter((o) => o.period < month && (o.status === 'OPEN' || o.status === 'PAID_PARTLY'));
   const items = useQuery({ queryKey: [...ACTION_ITEMS_KEY, 'list', 'all'], queryFn: () => listActionItems({}), enabled: !!id && can('review:read') });
   const mine = (items.data?.items ?? []).filter((i) => i.sp_id === id);
   const toggle = useMutation({
@@ -276,6 +279,14 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
             ) : (
               <p className="py-1.5 text-[13px] text-fg-muted">{t('obligation.empty')}</p>
             )}
+            {earlier.length > 0 ? (
+              <>
+                <ColumnHead title={t('overview.detail_arrears')} column={t('obligation.status.PAID')} className="mt-3" />
+                {earlier.map((o) => (
+                  <ObligationLine key={o.id} spId={r.id} o={o} showPeriod pending={toggle.isPending && toggle.variables?.o.id === o.id} onToggle={(x, paid) => toggle.mutate({ o: x, paid })} />
+                ))}
+              </>
+            ) : null}
           </DetailSection>
           <DetailSection className={TIGHT}>
             <div className="grid grid-cols-3 gap-1.5">

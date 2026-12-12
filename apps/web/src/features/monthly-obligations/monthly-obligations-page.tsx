@@ -16,6 +16,7 @@ import { emailRunList } from './definition';
 import { PreviewSheet } from './preview-sheet';
 import { errorText } from '@/shared/error-text';
 import { maskPreview } from './mask-preview';
+import { useCan } from '../statements/use-role';
 import { SpWizard } from '../sps/wizard';
 
 export type MonthlyObligationsSearch = ListSearch & FirmSearch & { month?: string | undefined };
@@ -23,6 +24,7 @@ export type MonthlyObligationsSearch = ListSearch & FirmSearch & { month?: strin
 export function MonthlyObligationsPage({ search, onSearch }: { search: MonthlyObligationsSearch; onSearch: (patch: Partial<MonthlyObligationsSearch>) => void }) {
   const t = useT();
   const qc = useQueryClient();
+  const can = useCan();
   const month = search.month ?? previousMonth();
   const [confirm, setConfirm] = useState(false);
 
@@ -59,12 +61,30 @@ export function MonthlyObligationsPage({ search, onSearch }: { search: MonthlyOb
   const sendAll = useMutation({ mutationFn: () => startEmailRun(month), onSuccess: (o) => onDone(o.queued), onError });
   const retry = useMutation({ mutationFn: () => retryFailedEmails(month), onSuccess: (o) => onDone(o.queued), onError });
   const total = s ? s.queued + s.sent + s.failed : 0;
+  // Selected rows only (business 8.2): the server sends the ones that are ready; with "again" it also re-sends the ones already sent.
+  const sendSelected = (resend: boolean) => async (ids: readonly string[]) => {
+    const out = await startEmailRun(month, [...ids], resend);
+    onDone(out.queued);
+  };
+  const definition = {
+    ...emailRunList,
+    bulkActions: !can('email_run:send') ? [] : [
+      {
+        key: 'send', label: 'email_run.bulk_send' as const, icon: Send, run: sendSelected(false),
+        confirm: { title: 'email_run.bulk_send_title' as const, body: 'email_run.bulk_send_body' as const },
+      },
+      {
+        key: 'resend', label: 'email_run.bulk_resend' as const, icon: Send, run: sendSelected(true),
+        confirm: { title: 'email_run.bulk_resend_title' as const, body: 'email_run.bulk_resend_body' as const },
+      },
+    ],
+  };
 
   return (
     <>
       <ListView
         key={month}
-        definition={emailRunList}
+        definition={definition}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={(input) => listReadiness(month, input)}

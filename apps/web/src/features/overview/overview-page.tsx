@@ -39,17 +39,18 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
    * Bulk "paid" for one kind: pays the month's open obligation in full today and marks the return filed (paid implies filed).
    * Undo reverses exactly what this action changed.
    */
-  const markPaid = (kind: FilingKind) => async (ids: readonly string[]) => {
+  const markPaid = (kind: FilingKind | 'SERVICE_FEE') => async (ids: readonly string[]) => {
     const rows = await Promise.all(ids.map((id) => fetchOverviewRow(id, month)));
-    const unfiled = rows.filter((r) => !filedOf(r, kind)).map((r) => r.id);
+    // The service fee has no return to file.
+    const unfiled = kind === 'SERVICE_FEE' ? [] : rows.filter((r) => !filedOf(r, kind)).map((r) => r.id);
     const paid: Payment[] = [];
     try {
       for (const r of rows) paid.push(...await payMonthObligation(r.id, month, kind));
       const filedNow = unfiled.filter((id) => paid.some((p) => p.spId === id));
-      if (filedNow.length) await filing.mutateAsync({ month, spIds: filedNow, kind, filed: true });
+      if (filedNow.length && kind !== 'SERVICE_FEE') await filing.mutateAsync({ month, spIds: filedNow, kind, filed: true });
       return async () => {
         await undoPayments(paid);
-        if (filedNow.length) await filing.mutateAsync({ month, spIds: filedNow, kind, filed: false });
+        if (filedNow.length && kind !== 'SERVICE_FEE') await filing.mutateAsync({ month, spIds: filedNow, kind, filed: false });
         await qc.invalidateQueries({ queryKey: ['firm'] });
       };
     } catch (e) {
@@ -81,6 +82,10 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
       {
         key: 'vat_filed', label: 'overview.bulk_vat_filed' as const, icon: Percent, run: markFiled('VAT'),
         confirm: { title: 'overview.bulk_vat_filed_title' as const, body: 'overview.bulk_vat_filed_body' as const },
+      },
+      {
+        key: 'fee_paid', label: 'overview.bulk_fee_paid' as const, icon: Banknote, run: markPaid('SERVICE_FEE'),
+        confirm: { title: 'overview.bulk_fee_paid_title' as const, body: 'overview.bulk_fee_paid_body' as const },
       },
       {
         key: 'vat_paid', label: 'overview.bulk_vat_paid' as const, icon: Percent, run: markPaid('VAT'),
