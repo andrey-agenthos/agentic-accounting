@@ -8,7 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { AlertCircle, ArrowRight, ChevronDown, FilePlus2, FileUp, Mail, Pencil, Receipt, Upload } from 'lucide-react';
+import { AlertCircle, ArrowRight, Banknote, ChevronDown, FilePlus2, FileUp, Mail, Pencil, Receipt, Upload } from 'lucide-react';
 import { fetchObligations, fetchOverviewRow, listActionItems, markObligationPaid, unmarkObligationPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { DetailSection } from '../shared/detail';
@@ -52,8 +52,11 @@ function SwitchLine({ children, amount, control }: { children: ReactNode; amount
  * back. A payment matched from a statement or a waived charge is undone elsewhere, so its switch is locked. The badge is
  * kept only for the states the switch cannot say (partly paid, waived).
  */
-function ObligationLine({ spId, o, pending, onToggle, showPeriod }: { spId: string; o: ObligationRow; pending: boolean; onToggle: (o: ObligationRow, paid: boolean) => void; showPeriod?: boolean }) {
+function ObligationLine({ spId, o, pending, onToggle, onPay, showPeriod }: {
+  spId: string; o: ObligationRow; pending: boolean; onToggle: (o: ObligationRow, paid: boolean) => void; onPay: (o: ObligationRow) => void; showPeriod?: boolean;
+}) {
   const t = useT();
+  const can = useCan();
   const paid = o.status === 'PAID' || o.status === 'WAIVED';
   const locked = o.status === 'WAIVED' || o.paid_via === 'STATEMENT';
   return (
@@ -62,6 +65,11 @@ function ObligationLine({ spId, o, pending, onToggle, showPeriod }: { spId: stri
         <>
           {o.status === 'PAID_PARTLY' || o.status === 'WAIVED' ? <StatusBadge tone={OBLIGATION_TONE[o.status]}>{t(`obligation.status.${o.status}`)}</StatusBadge> : null}
           <ObligationFormsMenu spId={spId} obligation={o} />
+          {(o.status === 'OPEN' || o.status === 'PAID_PARTLY') && can('obligations:write') ? (
+            <Tooltip content={t('sp_panel.record_payment')}>
+              <Button variant="ghost" size="icon-sm" aria-label={`${t('sp_panel.record_payment')} · ${t(`obligation.kind.${o.kind}`)} ${o.period}`} disabled={pending} onClick={() => onPay(o)}><Banknote /></Button>
+            </Tooltip>
+          ) : null}
           <Money amount={o.amount} />
         </>
       )}
@@ -274,7 +282,7 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
             <ColumnHead title={t('overview.detail_obligations')} column={t('obligation.status.PAID')} className="mt-3" />
             {obligations.data && obligations.data.length > 0 ? (
               obligations.data.map((o) => (
-                <ObligationLine key={o.id} spId={r.id} o={o} pending={toggle.isPending && toggle.variables?.o.id === o.id} onToggle={(x, paid) => toggle.mutate({ o: x, paid })} />
+                <ObligationLine key={o.id} spId={r.id} o={o} pending={toggle.isPending && toggle.variables?.o.id === o.id} onToggle={(x, paid) => toggle.mutate({ o: x, paid })} onPay={(x) => onOpenTask('obligation.pay', x.id)} />
               ))
             ) : (
               <p className="py-1.5 text-[13px] text-fg-muted">{t('obligation.empty')}</p>
@@ -283,7 +291,7 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
               <>
                 <ColumnHead title={t('overview.detail_arrears')} column={t('obligation.status.PAID')} className="mt-3" />
                 {earlier.map((o) => (
-                  <ObligationLine key={o.id} spId={r.id} o={o} showPeriod pending={toggle.isPending && toggle.variables?.o.id === o.id} onToggle={(x, paid) => toggle.mutate({ o: x, paid })} />
+                  <ObligationLine key={o.id} spId={r.id} o={o} showPeriod pending={toggle.isPending && toggle.variables?.o.id === o.id} onToggle={(x, paid) => toggle.mutate({ o: x, paid })} onPay={(x) => onOpenTask('obligation.pay', x.id)} />
                 ))}
               </>
             ) : null}

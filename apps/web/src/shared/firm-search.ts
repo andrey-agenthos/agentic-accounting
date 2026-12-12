@@ -17,7 +17,7 @@ export function validateFirmSearch(raw: Record<string, unknown>): FirmSearch {
 
 export const TASK_KINDS = [
   'invoice.new', 'invoice', 'invoice.edit', 'expense.new', 'expense', 'expense.edit', 'statement.upload',
-  'document.upload', 'line', 'lines', 'send', 'sp.edit',
+  'document.upload', 'line', 'lines', 'send', 'sp.edit', 'obligation.pay',
 ] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 export type ParsedTask = { kind: TaskKind; id: string | undefined };

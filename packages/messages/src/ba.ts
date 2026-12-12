@@ -65,6 +65,7 @@ export const ba = {
   "sp_panel.items": "Čeka vas",
   "sp_panel.no_items": "Ovdje ništa ne čeka vas.",
   "sp_panel.open_sp": "Otvori preduzetnika",
+  "sp_panel.record_payment": "Unesi uplatu",
   "sp_panel.options": "Opcije",
   "common.save": "Sačuvaj",
   "common.close": "Zatvori",

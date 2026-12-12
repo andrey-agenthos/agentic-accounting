@@ -67,6 +67,7 @@ export const en: Record<keyof typeof ba, string> = {
   "sp_panel.items": "Waiting for you",
   "sp_panel.no_items": "Nothing is waiting for you here.",
   "sp_panel.open_sp": "Open entrepreneur",
+  "sp_panel.record_payment": "Record payment",
   "sp_panel.options": "Options",
   "common.save": "Save",
   "common.close": "Close",
