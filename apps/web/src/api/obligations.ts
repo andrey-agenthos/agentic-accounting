@@ -1,5 +1,5 @@
 import {
-  dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, overviewGet, overviewList, overviewSetFiling,
+  dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, overviewGet, overviewList, overviewSetFiling,
   type FilingKind, type Dashboard, type EmailPreview, type EmailRunStatus, type ListInput, type ListOutput, type ObligationRow, type OverviewRow,
 } from '@sp/contracts';
 import { api } from './client';
@@ -14,6 +14,9 @@ export const fetchObligations = async (spId: string, month?: string): Promise<Ob
   (await api.call(obligationsList, { params: { spId }, body: month ? { month } : {} })).items;
 export const markObligationPaid = (spId: string, o: Pick<ObligationRow, 'id' | 'version'>, paidOn: string, amount?: string): Promise<ObligationRow> =>
   api.call(obligationsMarkPaid, { params: { spId, id: o.id }, body: { paid_on: paidOn, expected_version: o.version, ...(amount ? { amount } : {}) } });
+
+export const waiveObligation = (spId: string, o: Pick<ObligationRow, 'id' | 'version'>, reason: string): Promise<ObligationRow> =>
+  api.call(obligationsWaive, { params: { spId, id: o.id }, body: { reason, expected_version: o.version } });
 
 export const unmarkObligationPaid = (spId: string, o: Pick<ObligationRow, 'id' | 'version'>): Promise<ObligationRow> =>
   api.call(obligationsUnmarkPaid, { params: { spId, id: o.id }, body: { expected_version: o.version } });

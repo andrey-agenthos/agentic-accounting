@@ -16,6 +16,7 @@ import { UploadDialog as StatementUploadDialog } from '../statements/upload-dial
 import { useCan } from '../statements/use-role';
 import { LineAlternatives, LineNotice } from './line-context';
 import { ObligationPayDialog } from './obligation-pay-dialog';
+import { ObligationWaiveDialog } from './obligation-waive-dialog';
 import { SpPanel } from './sp-panel';
 import { useFirmLayer } from './use-firm-layer';
 
@@ -51,8 +52,9 @@ export function SpTaskHost() {
     queryFn: () => listFirmTransactions({ first: 1, filter: { and: [{ sp_id: { in: [spId!] } }, { [BLOCKING_CHIP.field]: { [BLOCKING_CHIP.op]: BLOCKING_CHIP.value } }] }, sort: [{ field: 'posted_at', direction: 'asc' }] }),
     enabled: task?.kind === 'lines' && !!spId,
   });
-  const payable = useQuery({ queryKey: ['sp', spId, 'obligations', 'all'], queryFn: () => fetchObligations(spId!), enabled: task?.kind === 'obligation.pay' && !!spId });
+  const payable = useQuery({ queryKey: ['sp', spId, 'obligations', 'all'], queryFn: () => fetchObligations(spId!), enabled: (task?.kind === 'obligation.pay' || task?.kind === 'obligation.waive') && !!spId });
   const payObligation = task?.kind === 'obligation.pay' ? payable.data?.find((o) => o.id === task.id) : undefined;
+  const waiveTarget = task?.kind === 'obligation.waive' && can('obligations:manage') ? payable.data?.find((o) => o.id === task.id) : undefined;
   if (!spId) return null;
   const openTask = (kind: TaskKind, id?: string, line?: string, step?: number) => L.openTask(spId, kind, id, line, step);
   const lineId = task?.kind === 'line' ? task.id : task?.kind === 'lines' ? open.data?.items[0]?.id : undefined;
@@ -125,6 +127,7 @@ export function SpTaskHost() {
       ) : null}
       {task?.kind === 'statement.upload' ? <StatementUploadDialog spId={spId} open onClose={L.back} /> : null}
       {task?.kind === 'document.upload' ? <DocumentUploadDialog spId={spId} open onClose={() => (L.line ? L.openTask(spId, 'line', L.line) : L.back())} onOpenDocument={L.back} {...(L.line ? { initialKind: 'ISSUED_INVOICE' as const } : {})} /> : null}
+      {waiveTarget ? <ObligationWaiveDialog spId={spId} obligation={waiveTarget} onClose={L.back} /> : null}
       {payObligation ? <ObligationPayDialog spId={spId} obligation={payObligation} onClose={L.back} /> : null}
       {task?.kind === 'sp.edit' ? <SpWizard open id={spId} step={L.step ?? 1} onStep={(step) => L.setStep(step)} onClose={L.back} onSaved={() => void qc.invalidateQueries({ queryKey: ['firm'] })} /> : null}
     </>
