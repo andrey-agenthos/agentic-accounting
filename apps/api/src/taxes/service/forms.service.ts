@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError, FORM_OF_KIND, type FormFile, type FormRow, type ListInput, type ListOutput, type TaxDetail } from '@sp/contracts';
-import { and, desc, eq, schema, type Tx } from '@sp/db';
+import { AppError, FORM_OF_KIND, type FormFile, type FormsMonthZipOutput, type FormRow, type ListInput, type ListOutput, type TaxDetail } from '@sp/contracts';
+import { and, desc, eq, inArray, schema, sql, type Tx } from '@sp/db';
 import { addMoney, buildSlip, monthEnd, monthStart, weekdaysBetween, daysInMonth, SlipAccountMissingError, type ConfigReader, type Slip } from '@sp/domain';
 import type { z } from 'zod';
 import type { FormDownloadInputSchema } from '@sp/contracts';
 import { recordAudit } from '../../platform/audit';
+import { zip, type ZipEntry } from '../forms/zip';
 import type { ScopedContext } from '../../platform/operations';
 import { asAppError, RsConfig } from '../config/rs-config';
 import { OFFICIAL_FORMS, type Dl6Row, type Form1002Data, type Form1007Data, type OfficialFormsPort } from '../forms/ports';
@@ -33,6 +34,9 @@ export function missingFormFields(sp: SpRow): string[] {
   if (!sp.ownerName) out.push('owner_name');
   return out;
 }
+
+/** A file-system safe, ASCII name: diacritics folded (đ is dj), anything else becomes an underscore. */
+export const asciiName = (v: string): string => v.replace(/[đĐ]/g, (c) => (c === 'đ' ? 'dj' : 'Dj')).normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'sp';
 
 @Injectable()
 export class FormsService {
@@ -143,6 +147,37 @@ export class FormsService {
       throw e;
     }
     return { ...(slips.length > 0 ? { slips: await this.forms.renderSlips(slips) } : {}), forms, missing: [] };
+  }
+
+  /**
+   * The month's files of several entrepreneurs in one archive (business 6.2 bulk). An ACCOUNTANT gets only assigned
+   * entrepreneurs; one without anything open, without access or with missing data is skipped, never failing the rest.
+   */
+  async monthZip(ctx: ScopedContext, input: { month: string; sp_ids: string[]; xml: boolean }): Promise<FormsMonthZipOutput> {
+    const [year, month] = input.month.split('-').map(Number) as [number, number];
+    const assigned = ctx.role === 'ACCOUNTANT' ? ((await ctx.tx.execute(sql`SELECT sp_id FROM sp_assignment WHERE user_id = ${ctx.user.id}`)).rows as { sp_id: string }[]).map((r) => r.sp_id) : null;
+    const wanted = assigned ? input.sp_ids.filter((id) => assigned.includes(id)) : input.sp_ids;
+    const sps = wanted.length > 0 ? await ctx.tx.select().from(schema.sp).where(and(eq(schema.sp.firmId, ctx.firmId), inArray(schema.sp.id, wanted))) : [];
+    const entries: ZipEntry[] = [];
+    const used = new Set<string>();
+    let included = 0;
+    for (const sp of sps) {
+      const files = await this.emailFilesForMonth(ctx, sp.id, year, month, { xml: input.xml });
+      if (!files.slips && files.forms.length === 0) continue;
+      const base = asciiName(sp.name);
+      let dir = base;
+      for (let n = 2; used.has(dir); n++) dir = `${base}_${n}`;
+      used.add(dir);
+      if (files.slips) entries.push({ name: `${dir}/Uplatnice_${base}_${input.month}.pdf`, bytes: files.slips });
+      for (const f of files.forms) entries.push({ name: `${dir}/Obrazac_${f.form}_${input.month}.${f.format.toLowerCase()}`, bytes: f.bytes });
+      included++;
+    }
+    if (included === 0) throw new AppError('INVALID_STATE');
+    await recordAudit(ctx.tx, ctx, { action: 'form.downloaded', entity: 'firm', entityId: ctx.firmId, after: { month: input.month, bulk: true, included, requested: input.sp_ids.length, xml: input.xml } });
+    return {
+      filename: `Obrasci_${input.month}.zip`, content_type: 'application/zip', data_base64: zip(entries).toString('base64'),
+      included, skipped: input.sp_ids.length - included,
+    };
   }
 
   private async treasuryMissing(tx: Tx, spId: string): Promise<string[]> {

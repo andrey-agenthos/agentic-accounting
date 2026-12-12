@@ -1,5 +1,5 @@
 import {
-  formsDownload, formsList, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid,
+  formsDownload, formsList, formsMonthZip, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid,
   type FormFile, type FormRow, type ListInput, type ListOutput, type TaxDetail, type TaxKind, type TaxRow, type TaxSummary, type TaxSyncOutput,
 } from '@sp/contracts';
 import { api } from './client';
@@ -16,6 +16,9 @@ export const unmarkTaxPaid = (spId: string, id: string, paymentId: string): Prom
 export const listForms = (spId: string, input: ListInput): Promise<ListOutput<FormRow>> => api.call(formsList, { params: { spId }, body: input });
 /** The payment slips of an obligation as one PDF (business 10.3). */
 export const downloadSlips = (spId: string, obligationId: string): Promise<FormFile> => api.call(formsSlips, { params: { spId }, body: { obligation_id: obligationId } });
+
+/** One ZIP of the month's slips and forms for several entrepreneurs (business 6.2 bulk); `xml` adds the 1002 XML. */
+export const downloadMonthZip = (month: string, spIds: readonly string[], xml: boolean) => api.call(formsMonthZip, { body: { month, sp_ids: [...spIds], xml } });
 
 export const downloadForm = (spId: string, obligationId: string, format: 'PDF' | 'XML', returnType: 'O' | 'I' = 'O'): Promise<FormFile> =>
   api.call(formsDownload, { params: { spId }, body: { obligation_id: obligationId, format, return_type: returnType } });

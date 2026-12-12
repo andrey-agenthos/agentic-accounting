@@ -41,7 +41,7 @@ import {
   expenseCategoriesList, expensesCategorize, expensesCreate, expensesDelete, expensesGet, expensesLinkCandidates, expensesList, expensesSimilar,
   expensesSummary, expensesUpdate,
 } from './expenses';
-import { formsDownload, formsList, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from './taxes';
+import { formsDownload, formsList, formsMonthZip, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from './taxes';
 import {
   creditsBuyPack, creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
   documentsRegister, documentsScan, documentsUploadUrls,
@@ -84,7 +84,7 @@ export const operations: readonly AnyOperation[] = [
   incomeBookList, incomeBookSummary, incomeBookGet, incomeBookCreate, incomeBookFromPayment, incomeBookUpdate, incomeBookStorno,
   expensesList, expensesSummary, expensesLinkCandidates, expensesGet, expensesCreate, expensesUpdate, expensesCategorize, expensesSimilar, expensesDelete,
   expenseCategoriesList, categoriesFirmList, categoriesCreate, categoriesUpdate, categoriesArchive, categoriesRestore, categoriesMerge,
-  taxesList, taxesSummary, taxesGet, taxesSync, taxesMarkPaid, taxesUnmarkPaid, formsList, formsDownload, formsSlips,
+  taxesList, taxesSummary, taxesGet, taxesSync, taxesMarkPaid, taxesUnmarkPaid, formsList, formsDownload, formsSlips, formsMonthZip,
   documentsUploadUrls, documentsRegister, documentsQuote, documentsScan, documentsManual, documentsList, documentsGet, documentsConfirm, documentsDiscard,
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,

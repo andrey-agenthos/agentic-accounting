@@ -280,6 +280,23 @@ describe('forms', () => {
     await owner.call('PUT', `/sp/${sp1}/settings`, { treasury_account: '', expected_version: after.body.version });
   });
 
+  it('month ZIP: one archive for several entrepreneurs, leaving out the ones without files (business 6.2 bulk)', async () => {
+    const settings = await owner.call('GET', `/sp/${sp1}/settings`);
+    await owner.call('PUT', `/sp/${sp1}/settings`, { treasury_account: '567-000-00000000-00', expected_version: settings.body.version });
+    const ok = await owner.call('POST', '/firm/forms/month-zip', { month: '2026-09', sp_ids: [sp1, spBare], xml: true });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ filename: 'Obrasci_2026-09.zip', content_type: 'application/zip', included: 1, skipped: 1 });
+    const bytes = Buffer.from(ok.body.data_base64, 'base64');
+    expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+    for (const name of ['Uplatnice_', 'Obrazac_1002_2026-09.pdf', 'Obrazac_1002_2026-09.xml']) expect(bytes.includes(Buffer.from(name))).toBe(true);
+    // Nothing to put in the archive is a clear error, not an empty file.
+    expect((await owner.call('POST', '/firm/forms/month-zip', { month: '2026-09', sp_ids: [spBare], xml: false })).status).toBe(409);
+    // An entrepreneur of another firm is never included.
+    expect((await owner.call('POST', '/firm/forms/month-zip', { month: '2026-09', sp_ids: [spB], xml: false })).status).toBe(409);
+    const after = await owner.call('GET', `/sp/${sp1}/settings`);
+    await owner.call('PUT', `/sp/${sp1}/settings`, { treasury_account: '', expected_version: after.body.version });
+  });
+
   it('an SP user downloads their own forms; another SP stays hidden', async () => {
     const oct = await month(sp1, 'CONTRIBUTIONS', 9);
     expect((await spUser.call('POST', `/sp/${sp1}/forms/download`, { obligation_id: oct.id, format: 'XML' })).status).toBe(200);

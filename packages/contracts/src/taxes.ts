@@ -212,3 +212,27 @@ export const formsSlips = defineOperation({
   params: SpParamsSchema, body: FormSlipsInputSchema, output: FormFileSchema, read: false,
   errors: ['FORM_DATA_MISSING', 'CONFIG_MISSING', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['form.downloaded'],
 });
+
+/**
+ * One ZIP for several entrepreneurs' month (business 6.2, bulk "PDF ZIP / XML ZIP"): per entrepreneur a folder with the slips,
+ * and the forms 1002 and 1007 for the obligations still open, plus the 1002 XML when `xml` is set. Entrepreneurs whose data
+ * is missing are left out and counted in `skipped`; the member sees them in the overview with what is missing.
+ */
+export const FormsMonthZipInputSchema = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  sp_ids: z.array(IdSchema).min(1).max(200),
+  xml: z.boolean().default(false),
+});
+export const FormsMonthZipOutputSchema = z.object({
+  filename: z.string(), content_type: z.string(), data_base64: z.string(),
+  /** Entrepreneurs with at least one file in the archive. */
+  included: z.number().int(),
+  /** Entrepreneurs left out: nothing open for the month, no access, or data missing. */
+  skipped: z.number().int(),
+});
+export type FormsMonthZipOutput = z.infer<typeof FormsMonthZipOutputSchema>;
+export const formsMonthZip = defineOperation({
+  name: 'forms.month_zip', method: 'POST', path: '/firm/forms/month-zip', scope: 'firm', permission: 'forms:download',
+  body: FormsMonthZipInputSchema, output: FormsMonthZipOutputSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'INVALID_STATE', 'FORBIDDEN'], events: ['form.downloaded'],
+});

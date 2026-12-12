@@ -1,10 +1,10 @@
 import type { FilingKind, OverviewRow } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
-import { Button, ListView } from '@sp/ui';
+import { Button, ListView, toast } from '@sp/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Banknote, Mail, Percent, PiggyBank, ReceiptText, Wallet } from 'lucide-react';
-import { fetchOverviewRow, listOverview } from '@/api';
+import { Banknote, FileArchive, FileCode, Mail, Percent, PiggyBank, ReceiptText, Wallet } from 'lucide-react';
+import { downloadMonthZip, fetchOverviewRow, listOverview, saveFormFile } from '@/api';
 import { UNDO_TOAST_MS } from '@/shared/config';
 import { previousMonth } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
@@ -60,9 +60,20 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
       await qc.invalidateQueries({ queryKey: ['firm'] });
     }
   };
+  /** The month's slips and forms of the selected entrepreneurs as one ZIP (business 6.2 bulk). Those without files are left out and counted. */
+  const downloadZip = (xml: boolean) => async (ids: readonly string[]) => {
+    const file = await downloadMonthZip(month, ids, xml);
+    saveFormFile(file);
+    toast.success(t('overview.zip_done', { included: file.included, skipped: file.skipped }));
+  };
   const definition = {
     ...overviewList,
-    bulkActions: !can('obligations:write') ? [] : [
+    bulkActions: [
+      ...(can('forms:download') ? [
+        { key: 'zip', label: 'overview.bulk_zip' as const, icon: FileArchive, run: downloadZip(false) },
+        { key: 'zip_xml', label: 'overview.bulk_zip_xml' as const, icon: FileCode, run: downloadZip(true) },
+      ] : []),
+      ...(!can('obligations:write') ? [] : [
       {
         key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, icon: ReceiptText, run: markFiled('INCOME_TAX'),
         confirm: { title: 'attention.bulk.tax_filed_title' as const, body: 'attention.bulk.tax_filed_body' as const },
@@ -91,6 +102,7 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
         key: 'vat_paid', label: 'overview.bulk_vat_paid' as const, icon: Percent, run: markPaid('VAT'),
         confirm: { title: 'overview.bulk_vat_paid_title' as const, body: 'overview.bulk_vat_paid_body' as const },
       },
+      ]),
     ],
   };
   return (
