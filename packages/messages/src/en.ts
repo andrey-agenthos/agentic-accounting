@@ -203,6 +203,7 @@ export const en: Record<keyof typeof ba, string> = {
   "overview_issue.fix.missing_data": "Fill in data",
   "overview_issue.fix.no_contact": "Add contact",
   "overview_issue.fix.send_failed": "Send again",
+  "overview_issue.fix.late": "Record payment",
   "overview_issue.fix.changed_after_send": "Send correction",
   "overview_next.ready": "All set: send the obligations.",
   "overview_next.notified": "Waiting for payment.",

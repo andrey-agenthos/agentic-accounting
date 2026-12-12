@@ -121,13 +121,18 @@ const FILING_CODES = new Set<OverviewIssue['code']>(['tax_unfiled', 'contributio
  * other waiting items (other months, obligations due soon) as plain rows; or what comes next. The filing marks are the
  * switches below, so the two filing items are not listed here.
  */
-function MonthIssues({ r, month, others, onOpenTask, onOpenItem }: {
+function MonthIssues({ r, month, others, onOpenTask, onOpenItem, onPayEarliest }: {
   r: OverviewRow; month: string; others: readonly ActionItemRow[]; onOpenTask: (kind: TaskKind) => void; onOpenItem: (i: ActionItemRow) => void;
+  /** Starts the payment of the oldest unpaid obligation, when there is one (the late obligations, 6.2.1). */
+  onPayEarliest: (() => void) | undefined;
 }) {
   const t = useT();
   const can = useCan();
   const listed = r.issues.filter((i) => !FILING_CODES.has(i.code));
   const fix = (i: OverviewIssue) => {
+    if (i.code === 'late') {
+      return onPayEarliest && can('obligations:write') ? <Button size="sm" variant="secondary" onClick={onPayEarliest}>{t('overview_issue.fix.late')}</Button> : null;
+    }
     const perm = FIX_PERMISSION[i.code];
     if (perm && !can(perm)) return null;
     const task = FIX_TASK[i.code];
@@ -210,6 +215,8 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
   // Earlier months still unpaid (business 6.2): the same lines and switches as the month's own.
   const allObligations = useQuery({ queryKey: ['sp', id, 'obligations', 'all'], queryFn: () => fetchObligations(id!), enabled: !!id });
   const earlier = (allObligations.data ?? []).filter((o) => o.period < month && (o.status === 'OPEN' || o.status === 'PAID_PARTLY'));
+  // The oldest unpaid obligation of any month: what a late or due-soon row (business 6.3.2, Rokovi) is about.
+  const oldestUnpaid = [...(allObligations.data ?? [])].filter((o) => o.status === 'OPEN' || o.status === 'PAID_PARTLY').sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
   const items = useQuery({ queryKey: [...ACTION_ITEMS_KEY, 'list', 'all'], queryFn: () => listActionItems({}), enabled: !!id && can('review:read') });
   const mine = (items.data?.items ?? []).filter((i) => i.sp_id === id);
   const toggle = useMutation({
@@ -227,7 +234,10 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
     const task = i.link.search['task'];
     if (task) return onOpenTask(task as TaskKind);
     if (i.source === 'send_failed') return onOpenTask('send');
-    if (i.source === 'obligations_due') return;
+    if (i.source === 'obligations_due') {
+      if (oldestUnpaid && can('obligations:write')) onOpenTask('obligation.pay', oldestUnpaid.id);
+      return;
+    }
     void navigate({ to: i.link.to as '/', search: i.link.search as never });
   };
   const options = OPTIONS.filter((a) => can(a.permission));
@@ -277,7 +287,7 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
               <div className="flex-none pb-1"><StatusBadge tone={STATE_TONE[r.state] ?? 'neutral'}>{t(`overview_state.${r.state}`)}</StatusBadge></div>
             </div>
           </DetailSection>
-          <MonthIssues r={r} month={month} others={others} onOpenTask={(k) => onOpenTask(k)} onOpenItem={openItem} />
+          <MonthIssues r={r} month={month} others={others} onOpenTask={(k) => onOpenTask(k)} onOpenItem={openItem} onPayEarliest={oldestUnpaid ? () => onOpenTask('obligation.pay', oldestUnpaid.id) : undefined} />
           <DetailSection className={TIGHT}>
             <ColumnHead title={t('overview.filing')} column={t('overview.filed')} />
             <OverviewMonth.Provider value={month}>

@@ -201,6 +201,7 @@ export const ba = {
   "overview_issue.fix.missing_data": "Dopuni podatke",
   "overview_issue.fix.no_contact": "Dopuni kontakt",
   "overview_issue.fix.send_failed": "Pošalji ponovo",
+  "overview_issue.fix.late": "Unesi uplatu",
   "overview_issue.fix.changed_after_send": "Pošalji ispravku",
   "overview_next.ready": "Sve je spremno: pošaljite obaveze.",
   "overview_next.notified": "Čeka se uplata.",
