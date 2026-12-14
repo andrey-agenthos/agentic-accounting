@@ -27,7 +27,7 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((r) => server.close(() => r())));
 beforeEach(() => { seen = []; script = [{ status: 200, json: { id: 'em_1' } }]; });
 
-const transport = (attempts = 3) => new ResendEmailTransport('re_test_key', 'Knjigovodstvo SP <no-reply@mail.example.test>', { baseUrl: base, attempts, sleep: async () => {} });
+const transport = (attempts = 3) => new ResendEmailTransport('re_test_key', 'Tabula <no-reply@mail.example.test>', { baseUrl: base, attempts, sleep: async () => {} });
 const mail = { to: 'kupac@acme.test', subject: 'Faktura 001/2026', text: 'Poštovani', html: '<p>Poštovani</p>' };
 
 describe('ResendEmailTransport against a local fake', () => {

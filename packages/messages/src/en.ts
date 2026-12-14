@@ -15,7 +15,7 @@ import type { ba } from './ba';
 import { enSettings } from './en.settings';
 
 export const en: Record<keyof typeof ba, string> = {
-  "app.name": "SP Bookkeeping",
+  "app.name": "Tabula",
   "app.firm": "Biro Račun Ltd.",
   "nav.firm": "Firm",
   "nav.workspace": "Entrepreneur",

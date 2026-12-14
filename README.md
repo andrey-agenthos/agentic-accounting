@@ -1,4 +1,4 @@
-# Knjigovodstvo SP
+# Tabula
 
 Bookkeeping built around the accountant, for sole proprietors (samostalni preduzetnici, SP) in the Republic of Srpska. An accounting firm
 keeps the books of many SPs in one place: invoices, bank statements, the income book, expenses, taxes and contributions,

@@ -21,7 +21,7 @@ const EnvSchema = z.object({
   /** Override of the Resend API origin (a local fake in tests and staging checks). */
   RESEND_API_URL: z.string().url().optional(),
   /** Sender of platform mail, on the domain verified in Resend. */
-  EMAIL_FROM: z.string().default('Knjigovodstvo SP <no-reply@example.com>'),
+  EMAIL_FROM: z.string().default('Tabula <no-reply@example.com>'),
   /** Domain of the firms' import addresses (business 25.2). VorxOS owns the real inbound domain. */
   EMAIL_INBOUND_DOMAIN: z.string().default('in.example.test'),
   /** Invitation validity (business `auth.invite_days`). */

@@ -14,7 +14,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 "Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Every screen was opened in a browser once (`docs/ui-verification.md`), but create/save flows and several phone layouts were not exercised, a second pass (see `docs/ui-verification.md`) submitted most create/save flows on desktop and several on phone, but none is fully exercised on both widths and in both languages, so every screen stays `/UI-partial`; what remains per screen is listed there under "Still unverified".
 
-- Last updated: 2026-12-12
+- Last updated: 2026-12-14
 - Integration branch: `claude/parallel-session-workflow-a06a9c`, pushed to `origin/main` at `49aa89f` (`git@github.com:andrey-agenthos/agentic-accounting.git`, GitHub user `andrey-agenthos`). The local `main` branch is old and not in sync.
 - Health of the integration branch: typecheck 9/9 packages green. `pnpm test` passes across the workspace (api 378, plus domain, contracts, db, email, api-client, messages, ui and web suites). Web now has a small test setup. Nothing has been run against a real third-party service.
 
@@ -50,7 +50,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | Area | Spec | Status | Notes |
 |---|---|---|---|
 | Security: Turnstile, rate limits, headers, pino, Sentry, hash-chained audit | business 23; tech 10 | Stub | merged; `/stub` Turnstile, Sentry and email run on ports/no-op until real keys are set; ZAP baseline and k6 not run |
-| CI workflow, Dockerfiles, Railway config, health endpoint, runbook | tech 10, T-02 | Needs check | merged; api and web Docker images built and run locally; GitHub Actions and Railway never run |
+| CI workflow, Dockerfiles, Railway config, health endpoint, runbook | tech 10, T-02 | Needs check | merged; deployed to Railway project Tabula, `production`, EU (Amsterdam) on 2026-12-14 from branch `railway-deploy`: Postgres 17, Redis, `api` (`PROCESS_ROLE=all`, volume at `/data`), `web` at https://web-production-c7f25dd0.up.railway.app; pre-deploy `db:release` (bootstrap roles, then migrate). Verified: SPA loads, `/api` proxied, migrations applied, sign-in reaches the database. Not done: separate `worker` service (needs shared storage, so R2 first), real email/storage/billing/parser keys (all on default stand-ins), backups/PITR, custom domain, push-to-deploy (a push did not trigger a build); GitHub Actions never run |
 | Cloudflare R2 storage adapter | tech 05, T-14 | Stub | adapter merged, tested against a local S3 fake; `/stub` until a real bucket and keys exist (`STORAGE_DRIVER=r2`); never run against real R2 |
 | VorxOS parser/OCR client + webhook | tech 05 §5.4 | Stub | adapter merged, tested against a local fake; `/stub` until an account exists; request/response shapes are assumptions (listed in the session report) to verify against VorxOS docs |
 | Anthropic matching AI adapter | business 12.4, T-15 | Stub | adapter merged (`AI_DRIVER=anthropic`), tested with a fake client; never called the real API |

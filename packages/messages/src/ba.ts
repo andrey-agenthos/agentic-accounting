@@ -13,7 +13,7 @@ import { baRegistration } from './ba.registration';
 import { baSettings } from './ba.settings';
 
 export const ba = {
-  "app.name": "Knjigovodstvo SP",
+  "app.name": "Tabula",
   "app.firm": "Biro Račun d.o.o.",
   "nav.firm": "Biro",
   "nav.workspace": "Preduzetnik",
