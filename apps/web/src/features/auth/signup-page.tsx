@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { SignUpSchema, UsernameSchema } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Checkbox, Field, Input, StrengthMeter, passwordStrength } from '@sp/ui';
+import { Button, Checkbox, Field, Input, PasswordInput, StrengthMeter, passwordStrength } from '@sp/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -72,7 +72,7 @@ export function SignUpPage() {
         <Field label={t('signup.email')} error={msg(errors.email?.message)}><Input type="email" autoComplete="email" {...register('email')} /></Field>
         <Field label={t('signup.username')} error={usernameError} hint={usernameHint}><Input autoComplete="username" autoCapitalize="none" spellCheck={false} {...register('username')} /></Field>
         <Field label={t('signup.password')} error={msg(errors.password?.message)} hint={t('signup.password_hint')}>
-          <Input type="password" autoComplete="new-password" {...register('password')} />
+          <PasswordInput autoComplete="new-password" {...register('password')} />
         </Field>
         <StrengthMeter strength={passwordStrength(password)} label={t(STRENGTH_KEYS[passwordStrength(password)])} empty={password.length === 0} />
         <div className="flex flex-col gap-1.5">

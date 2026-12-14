@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { SignInSchema } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Field, Input } from '@sp/ui';
+import { Button, Field, Input, PasswordInput } from '@sp/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
@@ -38,7 +38,7 @@ export function LoginPage() {
         </div>
         <Field label={t('login.email')} error={errors.email ? t('common.required') : undefined}><Input type="text" autoComplete="username" autoFocus {...register('email')} /></Field>
         <Field label={t('login.password')} error={error ? t(error) : errors.password ? t('common.required') : undefined}>
-          <Input type="password" autoComplete="current-password" {...register('password')} />
+          <PasswordInput autoComplete="current-password" {...register('password')} />
         </Field>
         <Button type="submit" variant="primary" disabled={login.isPending}>{t('login.submit')}</Button>
         <p className="text-center text-[13px] text-fg-muted">

@@ -2,8 +2,9 @@ import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
-import { Check, ChevronDown, Minus } from 'lucide-react';
-import { cloneElement, isValidElement, useId, type ComponentProps, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useT } from '@sp/messages/react';
+import { Check, ChevronDown, Eye, EyeOff, Minus } from 'lucide-react';
+import { cloneElement, isValidElement, useId, useState, type ComponentProps, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../cn';
 
 const field =
@@ -11,6 +12,27 @@ const field =
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(field, 'h-9', className)} {...props} />;
+}
+
+/** A password input with an eye button inside on the right that shows or hides the value. */
+export function PasswordInput({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
+  const t = useT();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input type={visible ? 'text' : 'password'} className={cn(field, 'h-9 pr-9', className)} {...props} />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        disabled={props.disabled}
+        aria-label={t(visible ? 'input.hide_password' : 'input.show_password')}
+        aria-pressed={visible}
+        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-md text-fg-faint transition-colors hover:text-fg focus-visible:text-fg focus-visible:outline-none disabled:opacity-50 [&_svg]:size-4"
+      >
+        {visible ? <EyeOff /> : <Eye />}
+      </button>
+    </div>
+  );
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {

@@ -3,7 +3,7 @@ import { ApiError } from '@sp/api-client';
 import { InvitationAcceptSchema, type InvitationPreview } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, DateText, Field, Input, Skeleton } from '@sp/ui';
+import { Button, DateText, Field, Input, PasswordInput, Skeleton } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
@@ -53,7 +53,7 @@ function NewAccountForm({ token, preview }: { token: string; preview: Invitation
       <Field label={t('login.email')}><Input value={preview.email} readOnly disabled /></Field>
       <Field label={t('invite.name')} error={errors.name?.message ? t(errors.name.message as MessageKey) : undefined}><Input autoComplete="name" autoFocus {...register('name')} /></Field>
       <Field label={t('invite.password')} hint={t('invite.password_hint')} error={errors.password?.message ? t(errors.password.message as MessageKey) : error ? t(error) : undefined}>
-        <Input type="password" autoComplete="new-password" {...register('password')} />
+        <PasswordInput autoComplete="new-password" {...register('password')} />
       </Field>
       <Button type="submit" variant="primary" disabled={accept.isPending}>{t('invite.accept_new')}</Button>
     </form>
@@ -86,7 +86,7 @@ function ExistingAccount({ token, preview }: { token: string; preview: Invitatio
     <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => login.mutate(f))(e)}>
       <p className="text-[13px] text-fg-muted">{t('invite.signin_hint')}</p>
       <Field label={t('login.email')}><Input value={preview.email} readOnly disabled /></Field>
-      <Field label={t('login.password')} error={error ? t(error) : undefined}><Input type="password" autoComplete="current-password" autoFocus {...register('password')} /></Field>
+      <Field label={t('login.password')} error={error ? t(error) : undefined}><PasswordInput autoComplete="current-password" autoFocus {...register('password')} /></Field>
       <Button type="submit" variant="primary" disabled={login.isPending}>{t('invite.accept')}</Button>
     </form>
   );

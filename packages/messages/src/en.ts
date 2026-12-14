@@ -95,6 +95,8 @@ export const en: Record<keyof typeof ba, string> = {
   "grid.unpin": "Unpin",
   "grid.fit": "Fit width",
   "grid.hide": "Hide column",
+  "input.show_password": "Show password",
+  "input.hide_password": "Hide password",
   "grid.copied": "Copied to clipboard",
   "grid.range": "{from}–{to} of {total}",
   "grid.prev_page": "Previous page",

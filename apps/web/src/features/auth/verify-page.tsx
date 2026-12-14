@@ -1,7 +1,7 @@
 import { ApiError } from '@sp/api-client';
 import { OTP_TTL_MINUTES } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
-import { Button, Field, Input, OtpInput, toast } from '@sp/ui';
+import { Button, Field, Input, PasswordInput, OtpInput, toast } from '@sp/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -81,7 +81,7 @@ export function VerifyPage({ email }: { email: string | undefined }) {
             <Input type="email" autoComplete="email" autoFocus value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
           </Field>
           <Field label={t('verify.password')} error={failure && !fieldKey ? errorText(t, failure) : undefined}>
-            <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Button type="submit" variant="primary" disabled={change.isPending || !newEmail || !password}>{t('verify.change_submit')}</Button>
           <Button type="button" variant="ghost" onClick={() => setChanging(false)}>{t('verify.back')}</Button>

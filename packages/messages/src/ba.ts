@@ -93,6 +93,8 @@ export const ba = {
   "grid.unpin": "Otkači",
   "grid.fit": "Prilagodi širinu",
   "grid.hide": "Sakrij kolonu",
+  "input.show_password": "Prikaži lozinku",
+  "input.hide_password": "Sakrij lozinku",
   "grid.copied": "Kopirano u međuspremnik",
   "grid.range": "{from}–{to} od {total}",
   "grid.prev_page": "Prethodna stranica",
