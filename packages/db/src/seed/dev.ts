@@ -16,9 +16,10 @@ export const DEV_USERS = {
 
 /**
  * Local development data: one firm, an owner, an accountant assigned to every SP, an SP user for the first SP, 24
- * SPs and a customer list for each. Idempotent. Runs as the system role (cross-firm).
+ * SPs and a customer list for each. Idempotent. Runs as the system role (cross-firm). `ownerEmail` replaces the
+ * owner's address (a hosted demo).
  */
-export async function seedDev(db: Database, passwordHash: string): Promise<void> {
+export async function seedDev(db: Database, passwordHash: string, opts: { ownerEmail?: string } = {}): Promise<void> {
   await db.runCrossFirm('dev seed', async (tx) => {
     await tx.insert(schema.firm).values({ id: DEV_FIRM_ID, name: 'Računovodstveni biro Demo' }).onConflictDoNothing();
 
@@ -30,7 +31,7 @@ export async function seedDev(db: Database, passwordHash: string): Promise<void>
       await tx.insert(schema.account).values({ id: newId(), accountId: id, providerId: 'credential', userId: id, password: passwordHash });
       return id;
     };
-    const owner = await user(DEV_USERS.owner, 'Vlasnik Demo');
+    const owner = await user(opts.ownerEmail ?? DEV_USERS.owner, 'Vlasnik Demo');
     const accountant = await user(DEV_USERS.accountant, 'Računovođa Demo');
     const spUser = await user(DEV_USERS.spUser, 'Preduzetnik Demo');
     await tx.insert(schema.firmMember).values([
