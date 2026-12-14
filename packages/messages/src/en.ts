@@ -483,7 +483,7 @@ export const en: Record<keyof typeof ba, string> = {
   "customers.archive_body": "\u201c{name}\u201d will leave the list, but all data is kept.",
   "customers.load_error": "Customers could not be loaded",
   "shell.sign_out": "Sign out",
-  "login.hint": "Sign in with the account your accounting firm gave you.",
+  "login.hint": "Enter your sign-in details.",
   "customer_form.title_new": "New customer",
   "customer_form.title_edit": "Edit customer",
   "customer_form.name": "Name",

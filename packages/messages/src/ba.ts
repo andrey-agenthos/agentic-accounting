@@ -481,7 +481,7 @@ export const ba = {
   "customers.archive_body": "Kupac „{name}“ neće biti vidljiv na listi, ali ostaju svi podaci.",
   "customers.load_error": "Kupce nije moguće učitati",
   "shell.sign_out": "Odjava",
-  "login.hint": "Prijavite se računom koji vam je dodijelila vaša računovodstvena agencija.",
+  "login.hint": "Unesite svoje podatke za prijavu.",
   "customer_form.title_new": "Novi kupac",
   "customer_form.title_edit": "Uredi kupca",
   "customer_form.name": "Naziv",
