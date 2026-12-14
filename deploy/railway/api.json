@@ -2,7 +2,7 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": { "builder": "DOCKERFILE", "dockerfilePath": "deploy/api.Dockerfile" },
   "deploy": {
-    "preDeployCommand": ["pnpm --filter @sp/db db:bootstrap", "pnpm --filter @sp/db db:migrate"],
+    "preDeployCommand": ["pnpm --filter @sp/db db:release"],
     "healthcheckPath": "/health",
     "healthcheckTimeout": 60,
     "restartPolicyType": "ON_FAILURE",
