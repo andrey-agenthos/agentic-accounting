@@ -10,9 +10,11 @@ FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY packages/api-client/package.json packages/api-client/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/db/package.json packages/db/
 COPY packages/domain/package.json packages/domain/
+COPY packages/email/package.json packages/email/
 COPY packages/messages/package.json packages/messages/
 COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile --filter @sp/api... --filter @sp/db...

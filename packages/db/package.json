@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
+    "db:bootstrap": "tsx src/cli/bootstrap.ts",
     "db:migrate": "tsx src/cli/migrate.ts",
     "db:seed:dev": "tsx src/cli/seed-dev.ts"
   },

@@ -12,8 +12,10 @@ RUN node deploy/web/csp-hash.mjs apps/web/dist/index.html > /tmp/csp-hash \
  && sed -i "s|__INLINE_SCRIPT_HASH__|$(cat /tmp/csp-hash)|" deploy/web/nginx.conf.template
 
 FROM nginx:1.27-alpine
-# nginx substitutes ${PORT} and ${API_UPSTREAM} from the environment at start (Railway sets PORT).
-ENV PORT=8080 API_UPSTREAM=http://api.railway.internal:3000 NGINX_ENVSUBST_FILTER='^(PORT|API_UPSTREAM)$'
+# nginx substitutes ${PORT}, ${API_UPSTREAM} and ${NGINX_LOCAL_RESOLVERS} from the environment at start (Railway sets PORT).
+# The entrypoint fills NGINX_LOCAL_RESOLVERS from /etc/resolv.conf, so the API host is looked up again after it redeploys.
+ENV PORT=8080 API_UPSTREAM=http://api.railway.internal:3000 NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER='^(PORT|API_UPSTREAM|NGINX_LOCAL_RESOLVERS)$'
 COPY --from=build /app/deploy/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
