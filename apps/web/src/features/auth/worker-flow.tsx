@@ -8,8 +8,16 @@ const BAR = '#3a3c46';
 const FAINT = '#7d808a';
 const INK = '#14151a';
 
-const IN_PATHS = ['M168 62 C 230 62, 240 125, 300 125', 'M168 130 L 300 127', 'M168 200 C 230 200, 240 129, 300 129'];
-const OUT_PATHS = ['M420 125 C 480 125, 480 52, 548 52', 'M420 127 L 548 127', 'M420 129 C 480 129, 480 202, 548 202'];
+const IN_PATHS = [
+  'M168 62 C 230 62, 240 125, 300 125',
+  'M168 130 L 300 127',
+  'M168 200 C 230 200, 240 129, 300 129',
+];
+const OUT_PATHS = [
+  'M420 125 C 480 125, 480 52, 548 52',
+  'M420 127 L 548 127',
+  'M420 129 C 480 129, 480 202, 548 202',
+];
 
 /** Dashed connectors with an amber pulse travelling along each one; `delay` offsets the group so "out" follows "in". */
 function Wires({ paths, delay }: { paths: string[]; delay: number }) {
@@ -39,7 +47,13 @@ function Output({ y, title, note }: { y: number; title: string; note: string }) 
     <g transform={`translate(548 ${y})`}>
       <rect width="158" height="48" rx="10" fill={CARD} stroke={LINE} />
       <circle cx="24" cy="24" r="11" fill={DOT} />
-      <path d="m18.5 24.5 4 4 7-8" stroke={INK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="m18.5 24.5 4 4 7-8"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       <text x="44" y="21" fontSize="11" fill="#e6e7ea">
         {title}
       </text>
@@ -113,10 +127,23 @@ export function WorkerFlow({ className }: { className?: string }) {
       <circle cx="360" cy="127" r="118" fill={`url(#${id}glow)`} />
       <circle cx="360" cy="127" r="74" stroke={LINE} />
       <circle cx="360" cy="127" r="57" fill={CARD} stroke={LINE} />
-      <g transform="translate(334 101) scale(0.8125)">
+      <g transform="translate(334 92) scale(0.8125)">
         <rect width="64" height="64" fill="white" mask={`url(#${id}cut)`} />
         <circle cx="47" cy="37" r="6.5" fill={DOT} />
       </g>
+      <rect x="323" y="157" width="74" height="18" rx="9" fill={DOT} />
+      <text
+        x="360"
+        y="169.3"
+        textAnchor="middle"
+        fontSize="9"
+        fontWeight="700"
+        letterSpacing="1.2"
+        fill={INK}
+        className="uppercase"
+      >
+        {t('login.hero_worker')}
+      </text>
 
       <Wires paths={OUT_PATHS} delay={1.3} />
 

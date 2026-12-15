@@ -10,7 +10,7 @@ import { CircleCheck } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { submitAccessRequest } from '@/api/access';
-import { AuthLayout } from '@/features/auth/auth-layout';
+import { AiBadge, AuthLayout } from '@/features/auth/auth-layout';
 import { errorText } from '@/shared/error-text';
 
 type Form = z.input<typeof AccessRequestSchema>;
@@ -94,6 +94,7 @@ function RequestForm() {
       className="flex w-full max-w-md flex-col gap-4"
     >
       <div>
+        <AiBadge tone="light" className="mb-4 lg:hidden" />
         <h1 className="text-[26px] font-semibold tracking-tight">{t('access_request.title')}</h1>
         <p className="mt-1.5 text-[14px] text-fg-muted">{t('access_request.intro')}</p>
       </div>

@@ -102,7 +102,7 @@ export const baRegistration = {
   "signup.link_invalid_action": "Zatražite pristup",
   "signup.email_locked_hint": "Adresa za koju je odobren pristup.",
   "access_request.title": "Zatražite pristup",
-  "access_request.intro": "Aplikaciju podešavamo zajedno s vama. Ostavite podatke i javićemo vam se u roku od jednog radnog dana.",
+  "access_request.intro": "TABULA je AI radnik koji za vašu agenciju vodi knjige samostalnih preduzetnika. Aplikaciju podešavamo zajedno s vama. Ostavite podatke i javićemo vam se u roku od jednog radnog dana.",
   "access_request.first_name": "Ime",
   "access_request.last_name": "Prezime",
   "access_request.email": "E-pošta",
