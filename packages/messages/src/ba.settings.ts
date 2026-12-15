@@ -228,7 +228,7 @@ export const baSettings = {
   "billing.invoice_status.VOID": "Poništen",
   "billing.invoice_status.FAILED": "Neuspješan",
   "calculators.title": "Kalkulatori",
-  "calculators.description": "Orijentacioni obračuni za male preduzetnike u Republici Srpskoj.",
+  "calculators.description": "Orijentacioni obračuni za preduzetnike u Republici Srpskoj.",
   "calculators.tab_limit": "Limit prihoda",
   "calculators.tab_contributions": "Doprinosi",
   "calculators.tab_net": "Neto prihod",

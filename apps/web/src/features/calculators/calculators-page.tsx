@@ -1,15 +1,15 @@
-import { CONTRIBUTION_ACTIVITIES, type CalculateInput, type CalculateOutput } from '@sp/contracts';
+import { CALCULATOR_KINDS, calculatorsFor, CONTRIBUTION_ACTIVITIES, type CalculateInput, type CalculateOutput, type CalculatorKind } from '@sp/contracts';
 import { currencyLabel, formatMonth } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import {
-  CalculatorLayout, CalculatorShareBar, CalculatorTabsList, Field, MoneyInput, Money, Percent, ResultEmpty, ResultHeadline, ResultRows,
-  Select, Tabs, TabsContent, cn,
+  CalculatorLayout, CalculatorShareBar, CalculatorTabsList, Field, Input, MoneyInput, Money, Percent, ResultEmpty, ResultHeadline, ResultRows,
+  Select, Tabs, TabsContent, cn, type CalculatorTabGroup,
 } from '@sp/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Gauge, Layers, PiggyBank, Receipt } from 'lucide-react';
+import { ArrowLeftRight, CalendarRange, Gauge, Landmark, Layers, Percent as PercentIcon, PiggyBank, Receipt, Scale, Warehouse, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { calculate, fetchCalculatorConfig, fetchCalculatorContext } from '@/api';
+import { calculate, fetchCalculatorConfig, fetchCalculatorContext, fetchTaxSummary } from '@/api';
 import { errorText } from '@/shared/error-text';
 
 type Kind = CalculateInput['kind'];
@@ -19,7 +19,11 @@ type Activity = (typeof CONTRIBUTION_ACTIVITIES)[number];
 const CURRENCY = currencyLabel('BAM');
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 /** Sample inputs (as in the previous app) so every tab opens with a result; an SP's own collected income replaces the income. */
-const SAMPLE = { income: '48320', planned: '5000', expenses: '2140' } as const;
+const SAMPLE = {
+  income: '48320', planned: '5000', expenses: '2140',
+  // Bigger-SP tabs (20.4): recognised expenses, the PDV worked example of 26.5.5 and the asset of AC-26.6.
+  book_expenses: '20000', vat_amount: '1000', vat_output: '1700', vat_input: '340', asset_value: '6000', asset_life: 5,
+} as const;
 
 /**
  * "48.320,50", "48 320,50" and "48320.50" all mean the same amount. Returns the contract's decimal
@@ -32,6 +36,18 @@ function parseAmount(raw: string): string | null {
   else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, '');
   return /^\d{1,12}(\.\d{1,2})?$/.test(v) ? v : null;
 }
+
+/** Like `parseAmount`, with an optional leading minus (a PDV correction can go either way). */
+function parseSignedAmount(raw: string): string | null {
+  const v = raw.replace(/[\s ]/g, '');
+  const negative = v.startsWith('-');
+  const rest = parseAmount(negative ? v.slice(1) : v);
+  if (rest === null || (negative && rest === '')) return null;
+  return negative ? `-${rest}` : rest;
+}
+
+/** "−1.865,60" → "1865.60": the panel states which way a difference goes in words, so the figure is shown without a sign. */
+const abs = (amount: string) => amount.replace(/^-/, '');
 
 /** Debounces a string; callers serialize their input so a new object with the same values is not a change. */
 function useDebounced(value: string, ms = 250): string {
@@ -57,9 +73,9 @@ function useLiveCalc<K extends Kind>(input: Extract<CalculateInput, { kind: K }>
   return { result: (input ? q.data : undefined) as Result<K> | undefined, busy: !!input && (q.isFetching || key !== debounced), error: q.error };
 }
 
-function AmountField({ label, hint, optional, value, onChange }: { label: string; hint?: string; optional?: boolean; value: string; onChange: (v: string) => void }) {
+function AmountField({ label, hint, optional, signed, value, onChange }: { label: string; hint?: string; optional?: boolean; signed?: boolean; value: string; onChange: (v: string) => void }) {
   const { t } = useI18n();
-  const invalid = parseAmount(value) === null;
+  const invalid = (signed ? parseSignedAmount(value) : parseAmount(value)) === null;
   return (
     <Field
       label={optional ? <>{label} <span className="font-normal text-fg-faint">({t('calculators.optional')})</span></> : label}
@@ -101,6 +117,11 @@ type Shared = {
   activity: Activity; setActivity: (v: Activity) => void;
   year: number; setYear: (v: number) => void;
   years: number[];
+  /** Recognised expenses, shared by the comparison and the profit tax (an SP keeping books: its KR column 14). */
+  bookExpenses: string; setBookExpenses: (v: string) => void;
+  /** The SP's own figures for the profit-tax tab, when known. */
+  standard: { through_month: number; advances_paid: string } | null;
+  month: number;
 };
 
 function LimitTab({ s }: { s: Shared }) {
@@ -273,42 +294,352 @@ function BracketsTab({ s }: { s: Shared }) {
   );
 }
 
-const TABS = [
-  { key: 'limit', icon: Gauge, title: 'calculators.tab_limit', sub: 'calculators.tab_limit_sub', Tab: LimitTab },
-  { key: 'contributions', icon: Receipt, title: 'calculators.tab_contributions', sub: 'calculators.tab_contributions_sub', Tab: ContributionsTab },
-  { key: 'net', icon: PiggyBank, title: 'calculators.tab_net', sub: 'calculators.tab_net_sub', Tab: NetTab },
-  { key: 'brackets', icon: Layers, title: 'calculators.tab_brackets', sub: 'calculators.tab_brackets_sub', Tab: BracketsTab },
-] as const;
-
-function Calculators({ initial, years, tab, onTab }: { initial: { activity: Activity; year: number; income: string }; years: number[]; tab: string | undefined; onTab: (tab: string) => void }) {
+function CompareTab({ s }: { s: Shared }) {
   const { t } = useI18n();
-  // Income, activity and year are shared by the tabs: switching tabs keeps what was typed.
+  const income = parseAmount(s.income);
+  const expenses = parseAmount(s.bookExpenses);
+  const input = income && expenses !== null ? { kind: 'compare' as const, income, expenses: expenses || '0' } : null;
+  const { result, busy, error } = useLiveCalc<'compare'>(input);
+  return (
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <AmountField label={t('calculators.income_year')} hint={t('calculators.income_year_hint')} value={s.income} onChange={s.setIncome} />
+        <AmountField label={t('calculators.book_expenses')} hint={t('calculators.book_expenses_hint')} value={s.bookExpenses} onChange={s.setBookExpenses} />
+        <p className="text-[12.5px] text-fg-muted">{t('calculators.compare_note')}</p>
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_income')}>
+          {(r) => <>
+            <ResultHeadline
+              label={t(`calculators.compare_better.${r.better}` as MessageKey)}
+              value={r.difference && r.better !== 'EQUAL' ? big(abs(r.difference)) : big('0.00')}
+              sub={r.small_available ? t('calculators.compare_better_sub') : t('calculators.compare_only_books')}
+            />
+            <ResultRows rows={[
+              { key: 'small', label: t('calculators.small_tax'), value: orNa(r.small_tax, t('calculators.tax_na')) },
+              { key: 'standard', label: <>{t('calculators.standard_tax')} <Percent className="text-fg-faint" value={Number(r.standard_rate) * 100} /></>, value: <Money amount={r.standard_tax} /> },
+              { key: 'profit', label: t('calculators.profit'), value: <Money amount={r.profit} /> },
+              { key: 'share', label: t('calculators.expense_share'), value: <Percent value={Number(r.expense_share) * 100} /> },
+              r.break_even_expenses !== null && {
+                key: 'break_even', emphasis: true,
+                label: <>{t('calculators.break_even')} {r.break_even_share !== null ? <Percent className="text-fg-faint" value={Number(r.break_even_share) * 100} /> : null}</>,
+                value: <Money amount={r.break_even_expenses} />,
+              },
+            ]} />
+            {r.break_even_expenses !== null ? <p className="text-[12.5px] text-fg-muted">{t('calculators.break_even_hint')}</p> : null}
+          </>}
+        </Panel>
+      }
+    />
+  );
+}
+
+function ProfitTaxTab({ s }: { s: Shared }) {
+  const { t, locale } = useI18n();
+  const [through, setThrough] = useState(s.standard?.through_month ?? s.month);
+  const [advances, setAdvances] = useState(s.standard?.advances_paid ?? '');
+  const income = parseAmount(s.income);
+  const expenses = parseAmount(s.bookExpenses);
+  const paid = parseAmount(advances);
+  const input = income && expenses !== null && paid !== null
+    ? { kind: 'profit_tax' as const, income, expenses: expenses || '0', through_month: through, ...(paid ? { advances_paid: paid } : {}) }
+    : null;
+  const { result, busy, error } = useLiveCalc<'profit_tax'>(input);
+  const months = MONTHS.map((m) => ({ value: String(m), label: formatMonth(s.year, m, locale) }));
+  return (
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <AmountField label={t('calculators.income')} hint={t('calculators.income_books_hint')} value={s.income} onChange={s.setIncome} />
+        <AmountField label={t('calculators.book_expenses')} hint={t('calculators.book_expenses_hint')} value={s.bookExpenses} onChange={s.setBookExpenses} />
+        <Field label={t('calculators.through_month')} hint={t('calculators.through_month_hint')}>
+          <Select value={String(through)} onValueChange={(v) => setThrough(Number(v))} options={months} />
+        </Field>
+        <AmountField label={t('calculators.advances_paid')} optional value={advances} onChange={setAdvances} />
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_income')}>
+          {(r) => {
+            const owing = !r.balance.startsWith('-');
+            return <>
+              <ResultHeadline label={t('calculators.projected_tax')} value={<>≈ {big(r.projected_tax)}</>} sub={t('calculators.projected_tax_sub', { rate: Number(r.rate) * 100 })} />
+              <ResultRows rows={[
+                { key: 'profit', label: t('calculators.profit_to_date'), value: <Money amount={r.profit} /> },
+                { key: 'tax', label: t('calculators.tax_to_date'), value: <Money amount={r.tax_to_date} /> },
+                { key: 'projected', label: t('calculators.projected_profit'), value: <Money amount={r.projected_profit} /> },
+                { key: 'paid', label: t('calculators.advances_paid'), value: <Money amount={r.advances_paid} /> },
+                { key: 'balance', emphasis: true, label: t(owing ? 'calculators.balance_owed' : 'calculators.balance_over'), value: <Money amount={abs(r.balance)} /> },
+                r.suggested_advance !== null && { key: 'suggested', label: t('calculators.suggested_advance', { months: 12 - r.through_month }), value: <Money amount={r.suggested_advance} /> },
+                { key: 'next', label: t('calculators.next_year_advance'), value: <Money amount={r.next_year_advance} /> },
+              ]} />
+            </>;
+          }}
+        </Panel>
+      }
+    />
+  );
+}
+
+function VatAmountTab() {
+  const { t } = useI18n();
+  const [amount, setAmount] = useState<string>(SAMPLE.vat_amount);
+  const [from, setFrom] = useState<'NET' | 'GROSS'>('NET');
+  const value = parseAmount(amount);
+  const { result, busy, error } = useLiveCalc<'vat_amount'>(value ? { kind: 'vat_amount', amount: value, from } : null);
+  return (
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <Field label={t('calculators.vat_from')}>
+          <Select value={from} onValueChange={(v) => setFrom(v as 'NET' | 'GROSS')} options={(['NET', 'GROSS'] as const).map((x) => ({ value: x, label: t(`calculators.vat_from.${x}` as MessageKey) }))} />
+        </Field>
+        <AmountField label={t('calculators.amount')} value={amount} onChange={setAmount} />
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_amount')}>
+          {(r) => <>
+            <ResultHeadline label={t(from === 'NET' ? 'calculators.gross' : 'calculators.net_amount')} value={big(from === 'NET' ? r.gross : r.net)} />
+            <ResultRows rows={[
+              { key: 'net', label: t('calculators.net_amount'), value: <Money amount={r.net} /> },
+              { key: 'vat', label: <>{t('calculators.vat')} <Percent className="text-fg-faint" value={Number(r.rate) * 100} /></>, value: <Money amount={r.vat} />, emphasis: true },
+              { key: 'gross', label: t('calculators.gross'), value: <Money amount={r.gross} /> },
+            ]} />
+          </>}
+        </Panel>
+      }
+    />
+  );
+}
+
+function VatMonthTab() {
+  const { t } = useI18n();
+  const [output, setOutput] = useState<string>(SAMPLE.vat_output);
+  const [inputVat, setInputVat] = useState<string>(SAMPLE.vat_input);
+  const [adjustment, setAdjustment] = useState('');
+  const [creditIn, setCreditIn] = useState('');
+  const o = parseAmount(output), i = parseAmount(inputVat), a = parseSignedAmount(adjustment), c = parseAmount(creditIn);
+  const input = o !== null && i !== null && a !== null && c !== null && (o || i)
+    ? { kind: 'vat_month' as const, output: o || '0', input: i || '0', ...(a ? { adjustment: a } : {}), ...(c ? { credit_in: c } : {}) }
+    : null;
+  const { result, busy, error } = useLiveCalc<'vat_month'>(input);
+  return (
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <AmountField label={t('calculators.vat_output')} hint={t('calculators.vat_output_hint')} value={output} onChange={setOutput} />
+        <AmountField label={t('calculators.vat_input')} hint={t('calculators.vat_input_hint')} value={inputVat} onChange={setInputVat} />
+        <AmountField label={t('calculators.vat_adjustment')} hint={t('calculators.vat_adjustment_hint')} optional signed value={adjustment} onChange={setAdjustment} />
+        <AmountField label={t('calculators.vat_credit_in')} optional value={creditIn} onChange={setCreditIn} />
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_amount')}>
+          {(r) => {
+            const owed = r.due !== '0.00';
+            return <>
+              <ResultHeadline
+                label={t(owed ? 'calculators.vat_due' : 'calculators.vat_credit_out')}
+                value={big(owed ? r.due : r.credit_out)}
+                sub={t(owed ? 'calculators.vat_due_sub' : 'calculators.vat_credit_out_sub')}
+              />
+              <ResultRows rows={[
+                { key: 'output', label: t('calculators.vat_output'), value: <Money amount={r.output} /> },
+                { key: 'input', label: t('calculators.vat_input'), value: <Money amount={r.input} /> },
+                r.adjustment !== '0.00' && { key: 'adj', label: t('calculators.vat_adjustment'), value: <Money amount={r.adjustment} sign /> },
+                r.credit_in !== '0.00' && { key: 'credit', label: t('calculators.vat_credit_in'), value: <Money amount={r.credit_in} /> },
+                { key: 'net', label: t('calculators.vat_balance'), value: <Money amount={r.net} />, emphasis: true },
+              ]} />
+            </>;
+          }}
+        </Panel>
+      }
+    />
+  );
+}
+
+function VatThresholdTab({ s }: { s: Shared }) {
+  const { t } = useI18n();
+  const [planned, setPlanned] = useState<string>(SAMPLE.planned);
+  const collected = parseAmount(s.income);
+  const extra = parseAmount(planned);
+  const input = collected && extra !== null ? { kind: 'vat_threshold' as const, collected, ...(extra ? { planned: extra } : {}) } : null;
+  const { result, busy, error } = useLiveCalc<'vat_threshold'>(input);
+  return (
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <AmountField label={t('calculators.collected')} hint={t('calculators.collected_hint')} value={s.income} onChange={s.setIncome} />
+        <AmountField label={t('calculators.planned')} hint={t('calculators.planned_hint')} optional value={planned} onChange={setPlanned} />
+        <p className="text-[12.5px] text-fg-muted">{t('calculators.vat_threshold_note')}</p>
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_income')}>
+          {(r) => <>
+            <div className="flex flex-col gap-3">
+              <ResultHeadline label={t('calculators.vat_threshold_used')} value={<Percent value={Number(r.used_share) * 100} />} />
+              <CalculatorShareBar share={Number(r.used_share)} />
+              {r.over ? <p className="text-[13.5px] text-st-danger">{t('calculators.vat_threshold_over')}</p> : r.warn ? <p className="text-[13.5px] text-st-warning">{t('calculators.vat_threshold_near')}</p> : null}
+            </div>
+            <ResultRows rows={[
+              { key: 'threshold', label: t('calculators.vat_threshold'), value: <Money amount={r.threshold} /> },
+              { key: 'remaining', label: t('calculators.vat_threshold_remaining'), value: <Money amount={r.remaining} />, emphasis: true },
+            ]} />
+            {r.after ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-[12px] font-semibold uppercase tracking-wide text-fg-faint">{t('calculators.after_planned')}</p>
+                <ResultRows rows={[
+                  { key: 'total', label: t('calculators.after_total'), value: <Money amount={r.after.total} /> },
+                  { key: 'share', label: t('calculators.vat_threshold_used'), value: <Percent value={Number(r.after.used_share) * 100} /> },
+                  { key: 'remaining', label: t('calculators.vat_threshold_remaining'), value: r.after.over ? t('calculators.vat_threshold_crossed') : <Money amount={r.after.remaining} /> },
+                ]} />
+              </div>
+            ) : null}
+          </>}
+        </Panel>
+      }
+    />
+  );
+}
+
+const LIFE_YEARS = Array.from({ length: 50 }, (_, i) => i + 1);
+
+function DepreciationTab({ s }: { s: Shared }) {
+  const { t, locale } = useI18n();
+  const [value, setValue] = useState<string>(SAMPLE.asset_value);
+  const [month, setMonth] = useState(3);
+  const [year, setYear] = useState(s.year);
+  const [life, setLife] = useState<number>(SAMPLE.asset_life);
+  const [rate, setRate] = useState('');
+  const amount = parseAmount(value);
+  const rateText = rate.trim().replace(',', '.');
+  const rateOk = rateText === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(rateText) && Number(rateText) > 0 && Number(rateText) <= 100);
+  const input = amount && rateOk
+    ? { kind: 'depreciation' as const, value: amount, acquired_year: year, acquired_month: month, life_years: life, ...(rateText ? { rate_percent: rateText } : {}) }
+    : null;
+  const { result, busy, error } = useLiveCalc<'depreciation'>(input);
+  const years = Array.from({ length: 21 }, (_, i) => s.year - 15 + i).reverse();
+  const shown = result?.rows.find((x) => x.year === s.year) ?? result?.rows[0];
+  return (
+    <CalculatorLayout
+      busy={busy}
+      form={<>
+        <AmountField label={t('calculators.asset_value')} value={value} onChange={setValue} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('calculators.acquired_month')}><Select value={String(month)} onValueChange={(v) => setMonth(Number(v))} options={MONTHS.map((m) => ({ value: String(m), label: formatMonth(year, m, locale) }))} /></Field>
+          <Field label={t('calculators.acquired_year')}><Select value={String(year)} onValueChange={(v) => setYear(Number(v))} options={years.map((y) => ({ value: String(y), label: String(y) }))} /></Field>
+          <Field label={t('calculators.life_years')}><Select value={String(life)} onValueChange={(v) => setLife(Number(v))} options={LIFE_YEARS.map((y) => ({ value: String(y), label: String(y) }))} /></Field>
+          <Field label={<>{t('calculators.rate_percent')} <span className="font-normal text-fg-faint">({t('calculators.optional')})</span></>} error={rateOk ? undefined : t('calculators.err_rate')}>
+            <Input inputMode="decimal" placeholder={String(Math.round((100 / life) * 100) / 100).replace('.', ',')} value={rate} onChange={(e) => setRate(e.target.value)} aria-invalid={!rateOk || undefined} />
+          </Field>
+        </div>
+        <p className="text-[12.5px] text-fg-muted">{t('calculators.depreciation_note')}</p>
+      </>}
+      result={
+        <Panel result={result} error={error} empty={t('calculators.empty_amount')}>
+          {(r) => <>
+            <ResultHeadline
+              label={t('calculators.depreciation_for', { year: shown?.year ?? s.year })}
+              value={big(shown?.amount ?? '0.00')}
+              sub={t('calculators.depreciation_rate', { rate: Number(r.rate_percent) })}
+            />
+            {r.small_value ? <p className="text-[13.5px] text-st-warning">{t('calculators.small_value', { limit: r.small_value_limit.replace('.', ',') })}</p> : null}
+            <dl className="border-t border-line">
+              <div className="grid grid-cols-[auto_1fr_1fr_1fr] gap-3 py-2 text-[12px] font-medium text-fg-faint">
+                <dt>{t('calculators.year')}</dt><dt className="text-right">{t('calculators.depreciation')}</dt><dt className="text-right">{t('calculators.accumulated')}</dt><dt className="text-right">{t('calculators.written_down')}</dt>
+              </div>
+              {r.rows.map((x) => (
+                <div key={x.year} className={cn('-mx-3 grid grid-cols-[auto_1fr_1fr_1fr] gap-3 rounded-md px-3 py-2 text-[13.5px]', x.year === shown?.year ? 'bg-accent-soft text-fg' : 'text-fg-muted')}>
+                  <dd className="font-figures">{x.year}{x.months < 12 ? <span className="ml-1 text-fg-faint">({t('calculators.months_short', { months: x.months })})</span> : null}</dd>
+                  <dd className="text-right"><Money amount={x.amount} /></dd>
+                  <dd className="text-right"><Money amount={x.accumulated} /></dd>
+                  <dd className="text-right"><Money amount={x.remaining} /></dd>
+                </div>
+              ))}
+            </dl>
+          </>}
+        </Panel>
+      }
+    />
+  );
+}
+
+type TabGroup = 'small' | 'all' | 'books' | 'pdv';
+const GROUPS: { key: TabGroup; label: MessageKey }[] = [
+  { key: 'small', label: 'calculators.group_small' },
+  { key: 'all', label: 'calculators.group_all' },
+  { key: 'books', label: 'calculators.group_books' },
+  { key: 'pdv', label: 'calculators.group_pdv' },
+];
+
+const TABS: { key: CalculatorKind; group: TabGroup; icon: LucideIcon; title: MessageKey; sub: MessageKey; Tab: (p: { s: Shared }) => ReactNode }[] = [
+  { key: 'limit', group: 'small', icon: Gauge, title: 'calculators.tab_limit', sub: 'calculators.tab_limit_sub', Tab: LimitTab },
+  { key: 'net', group: 'small', icon: PiggyBank, title: 'calculators.tab_net', sub: 'calculators.tab_net_sub', Tab: NetTab },
+  { key: 'brackets', group: 'small', icon: Layers, title: 'calculators.tab_brackets', sub: 'calculators.tab_brackets_sub', Tab: BracketsTab },
+  { key: 'contributions', group: 'all', icon: Receipt, title: 'calculators.tab_contributions', sub: 'calculators.tab_contributions_sub', Tab: ContributionsTab },
+  { key: 'compare', group: 'all', icon: Scale, title: 'calculators.tab_compare', sub: 'calculators.tab_compare_sub', Tab: CompareTab },
+  { key: 'profit_tax', group: 'books', icon: Landmark, title: 'calculators.tab_profit_tax', sub: 'calculators.tab_profit_tax_sub', Tab: ProfitTaxTab },
+  { key: 'depreciation', group: 'books', icon: Warehouse, title: 'calculators.tab_depreciation', sub: 'calculators.tab_depreciation_sub', Tab: DepreciationTab },
+  { key: 'vat_amount', group: 'pdv', icon: PercentIcon, title: 'calculators.tab_vat_amount', sub: 'calculators.tab_vat_amount_sub', Tab: VatAmountTab },
+  { key: 'vat_month', group: 'pdv', icon: CalendarRange, title: 'calculators.tab_vat_month', sub: 'calculators.tab_vat_month_sub', Tab: VatMonthTab },
+  { key: 'vat_threshold', group: 'pdv', icon: ArrowLeftRight, title: 'calculators.tab_vat_threshold', sub: 'calculators.tab_vat_threshold_sub', Tab: VatThresholdTab },
+];
+
+type Initial = {
+  activity: Activity; year: number; month: number; income: string; bookExpenses: string;
+  standard: Shared['standard'];
+  /** The calculators to show, in this order; the firm page passes every kind. */
+  kinds: readonly CalculatorKind[];
+  /** The firm page groups its cards by who they are for; an SP's few cards need no headings. */
+  grouped: boolean;
+};
+
+function Calculators({ initial, years, tab, onTab }: { initial: Initial; years: number[]; tab: string | undefined; onTab: (tab: string) => void }) {
+  const { t } = useI18n();
+  // Income, expenses, activity and year are shared by the tabs: switching tabs keeps what was typed.
   const [income, setIncome] = useState(initial.income);
+  const [bookExpenses, setBookExpenses] = useState(initial.bookExpenses);
   const [activity, setActivity] = useState(initial.activity);
   const [year, setYear] = useState(initial.year);
-  const s: Shared = { income, setIncome, activity, setActivity, year, setYear, years };
-  const current = TABS.some((x) => x.key === tab) ? tab! : TABS[0].key;
+  const s: Shared = { income, setIncome, activity, setActivity, year, setYear, years, bookExpenses, setBookExpenses, standard: initial.standard, month: initial.month };
+  const tabs = initial.grouped
+    ? GROUPS.flatMap((g) => TABS.filter((x) => x.group === g.key && initial.kinds.includes(x.key)))
+    : initial.kinds.flatMap((k) => TABS.filter((x) => x.key === k));
+  const current = tabs.some((x) => x.key === tab) ? tab! : tabs[0]!.key;
+  const groups: CalculatorTabGroup[] | undefined = initial.grouped ? GROUPS.map((g) => ({ key: g.key, label: t(g.label) })) : undefined;
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 py-5 md:px-6">
       <header>
         <h1 className="text-[18px] font-semibold">{t('calculators.title')}</h1>
-        <p className="text-[13px] text-fg-muted">{t('calculators.description')}</p>
+        <p className="text-[13px] text-fg-muted">{t(initial.grouped ? 'calculators.description_firm' : 'calculators.description')}</p>
       </header>
       <Tabs value={current} onValueChange={onTab} className="flex flex-col gap-5">
-        <CalculatorTabsList items={TABS.map((x) => ({ value: x.key, icon: x.icon, title: t(x.title), subtitle: t(x.sub) }))} />
-        {TABS.map(({ key, Tab }) => <TabsContent key={key} value={key}><Tab s={s} /></TabsContent>)}
+        <CalculatorTabsList groups={groups} items={tabs.map((x) => ({ value: x.key, group: x.group, icon: x.icon, title: t(x.title), subtitle: t(x.sub) }))} />
+        {tabs.map(({ key, Tab }) => <TabsContent key={key} value={key}><Tab s={s} /></TabsContent>)}
       </Tabs>
     </div>
   );
 }
 
+/** "48320.50" → "48320,50" for the inputs; zero means "nothing yet", so the sample stays. */
+const prefill = (amount: string | null | undefined, sample: string) => (amount && amount !== '0.00' ? amount.replace('.', ',') : sample);
+
 export function CalculatorsPage({ spId, tab, onTab }: { spId?: string; tab: string | undefined; onTab: (tab: string) => void }) {
   const { data: config } = useQuery({ queryKey: ['calculators', 'config'], queryFn: fetchCalculatorConfig });
   const { data: sp } = useQuery({ queryKey: ['sp', spId, 'calculators-context'], queryFn: () => fetchCalculatorContext(spId!), enabled: !!spId });
-  if (!config || (spId && !sp)) return null;
-  const collected = sp?.ytd_collected && sp.ytd_collected !== '0.00' ? sp.ytd_collected.replace('.', ',') : SAMPLE.income;
-  const initial = { activity: sp?.activity_type ?? 'PRIMARY', year: config.year, income: collected };
-  // A different SP (or newly collected income) starts the calculators over with its own values.
-  return <Calculators key={`${spId ?? 'none'}-${collected}`} initial={initial} years={config.years} tab={tab} onTab={onTab} />;
+  const bigger = !!sp && sp.tax_regime === 'STANDARD';
+  // A bigger SP's books give income, recognised expenses and the advances paid; without them the samples are used.
+  const summary = useQuery({ queryKey: ['sp', spId, 'taxes', 'summary', sp?.year, 'calculators'], queryFn: () => fetchTaxSummary(spId!, sp!.year), enabled: bigger, retry: false });
+  if (!config || (spId && !sp) || (bigger && summary.isPending)) return null;
+  const standard = summary.data?.standard ?? null;
+  const month = Number(config.as_of.slice(5, 7));
+  const income = standard ? prefill(standard.income, SAMPLE.income) : prefill(sp?.ytd_collected, SAMPLE.income);
+  const initial: Initial = {
+    activity: sp?.activity_type ?? 'PRIMARY', year: config.year, month, income,
+    bookExpenses: prefill(standard?.recognized_expenses, SAMPLE.book_expenses),
+    standard: standard ? { through_month: month, advances_paid: standard.advances_total === '0.00' ? '' : standard.advances_total.replace('.', ',') } : null,
+    kinds: sp ? calculatorsFor(sp) : CALCULATOR_KINDS,
+    grouped: !sp,
+  };
+  // A different SP (or new figures) starts the calculators over with its own values.
+  return <Calculators key={`${spId ?? 'none'}-${income}-${initial.bookExpenses}`} initial={initial} years={config.years} tab={tab} onTab={onTab} />;
 }
-

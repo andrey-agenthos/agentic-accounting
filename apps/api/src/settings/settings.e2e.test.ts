@@ -289,4 +289,17 @@ describe('calculators (20)', () => {
     expect((await owner.call('GET', '/calculators/config')).body.rules.small_sp.annual_limit).toBe('100000.00');
     expect((await owner.call('POST', '/calculators/calculate', { kind: 'net', income: '10', start_month: 5, end_month: 2, activity: 'PRIMARY', year: 2026 })).status).toBe(400);
   });
+
+  it('20.4: bigger-SP calculators read their rates from config', async () => {
+    const calc = (body: Record<string, unknown>) => owner.call('POST', '/calculators/calculate', body);
+    expect((await calc({ kind: 'compare', income: '48320', expenses: '20000' })).body).toMatchObject({ kind: 'compare', better: 'SMALL', break_even_expenses: '38656.00' });
+    expect((await calc({ kind: 'profit_tax', income: '60000', expenses: '24000', through_month: 6, advances_paid: '1500' })).body).toMatchObject({ projected_tax: '7200.00', suggested_advance: '950.00' });
+    expect((await calc({ kind: 'vat_amount', amount: '1170', from: 'GROSS' })).body).toMatchObject({ net: '1000.00', vat: '170.00' });
+    expect((await calc({ kind: 'vat_month', output: '1020', input: '0', credit_in: '340' })).body).toMatchObject({ due: '680.00' });
+    expect((await calc({ kind: 'vat_threshold', collected: '95000' })).body).toMatchObject({ threshold: '100000.00', warn: true });
+    expect((await calc({ kind: 'depreciation', value: '6000', acquired_year: 2026, acquired_month: 3, life_years: 5 })).body.rows[0]).toMatchObject({ amount: '900.00' });
+    expect((await calc({ kind: 'depreciation', value: '6000', acquired_year: 2026, acquired_month: 3, life_years: 5, rate_percent: '120' })).status).toBe(400);
+    const context = (await owner.call('GET', `/sp/${sp1}/calculators/context`)).body;
+    expect(context).toMatchObject({ tax_regime: 'SMALL_LUMP_SUM', pdv_status: 'NOT_IN_PDV' });
+  });
 });

@@ -79,6 +79,8 @@ const EnvSchema = z.object({
   RATE_LIMIT_GENERAL_PER_MIN: z.coerce.number().int().min(1).default(600),
   /** Sign-in requests per IP per minute; per account the limit is 10 attempts per 15 minutes. */
   RATE_LIMIT_AUTH_PER_MIN: z.coerce.number().int().min(1).default(20),
+  /** MCP requests per user per minute (tech spec 04 §4.6); applies whatever RATE_LIMIT says. */
+  MCP_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(120),
   /** `off`: no captcha. `stub`: tests and local (token `pass` succeeds). `turnstile`: Cloudflare, needs TURNSTILE_SECRET_KEY. */
   CAPTCHA_DRIVER: z.enum(['off', 'stub', 'turnstile']).default('off'),
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),

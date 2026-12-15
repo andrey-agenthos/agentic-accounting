@@ -85,4 +85,4 @@ Built on `claude/bigger-sp-books-pdv-8a488e` in phases 1-7. Where the build diff
 11. **"Neplaćena ulazna faktura":** action-item source `supplier_unpaid` (group `deadlines`, permission `taxes:read`): supplier invoices with something left to pay `UNPAID_SUPPLIER_DAYS` (15, the seed of `matching.out.unpaid_doc_alert_days`) after their due date or, without one, their date; one row per SP linking to its payables book.
 12. The invoice dialog's "Ukupno" is gross for an SP in PDV (each line's PDV at its own rate).
 
-**Still open (decisions, not build):** KIF/KUF are outside this slice until Q-BK-11; the accountant's PDV slip account, revenue code and exemption wording (Q-BK-09); whether Cyrillic should become a per-SP default (Q-BK-10 asks only for the option).
+**Decided:** KIF/KUF are not in this slice (Q-BK-11, product owner, 2026-12-15: later). **Still open (accountant, not build):** the accountant's PDV slip account, revenue code and exemption wording (Q-BK-09); whether Cyrillic should become a per-SP default (Q-BK-10 asks only for the option).

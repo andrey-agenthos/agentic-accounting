@@ -26,6 +26,8 @@ export type RsRules = {
     /** `rs.salary.reference_year_offset`: tax year Y uses the salary of year Y + offset. */
     reference_year_offset: number;
   };
+  /** Bigger SPs and PDV (business 20.4, 26): `rs.income_tax.standard_rate`, `bih.pdv.rate`, `bih.pdv.threshold`, `books.kss.small_value_limit`. */
+  bigger: { standard_rate: string; pdv_rate: string; pdv_threshold: string; small_value_limit: string };
 };
 
 /** Thrown when a needed config value does not exist; never replaced by a fallback (business 2.1). */

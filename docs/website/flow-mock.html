@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="sr-Latn-BA">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mock · Kako radi TABULA (tok)</title>
+<style>
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url('../../deploy/site/public/fonts/inter-latin-wght-normal.woff2') format('woff2-variations'); }
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url('../../deploy/site/public/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0100-02BA; }
+  :root { --ink: #14151a; --amber: #F2A541; --sans: 'Inter Variable', system-ui, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--sans); background: var(--ink); color: #f3f3f1; -webkit-font-smoothing: antialiased; }
+  section { padding: 110px 0; }
+  .wrap { max-width: 1264px; padding: 0 32px; margin: 0 auto; }
+  .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); margin-bottom: 14px; }
+  h2 { font-size: 44px; line-height: 1.12; letter-spacing: -0.025em; font-weight: 600; max-width: 900px; }
+  .lead { font-size: 20px; color: #b4b7c0; max-width: 720px; margin-top: 18px; line-height: 1.55; }
+  .art { margin-top: 64px; }
+  .art svg { width: 100%; height: auto; display: block; }
+  .art .m { display: none; max-width: 460px; margin: 0 auto; }
+  @media (max-width: 767px) { h2 { font-size: 32px; } .art .d { display: none; } .art .m { display: block; } }
+
+  /* Same motion as the hero art. */
+  .flowline path { animation: flow 2.5s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -32; } }
+  .glow { animation: glow 3s ease-in-out infinite; }
+  @keyframes glow { 50% { opacity: .55; } }
+  .ring { animation: spin 14s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .float { animation: float 4s ease-in-out infinite; }
+  .float.f2 { animation-delay: -1.3s; } .float.f3 { animation-delay: -2.6s; }
+  @keyframes float { 50% { transform: translateY(-5px); } }
+  .out { animation: lit 3.6s ease-in-out infinite; }
+  .out.o2 { animation-delay: 1.2s; } .out.o3 { animation-delay: 2.4s; }
+  @keyframes lit { 0%, 40%, 100% { stroke: #2c2e37; } 15% { stroke: #F2A541; } }
+  .you { animation: you 3.6s ease-in-out infinite; }
+  @keyframes you { 50% { stroke-opacity: .5; } }
+
+  .mocknote { max-width: 1200px; margin: 0 auto; padding: 18px 32px; font: 13px/1.5 var(--sans); color: #14151a; background: #fbefd6; }
+</style>
+</head>
+<body>
+<div class="mocknote"><b>MOCK v3</b> · u stilu ilustracije iz hero dijela. Predlog mjesta: nova tamna sekcija između „Kako izgleda mjesec“ i „Funkcije“. Na telefonu je uspravna verzija (suzite prozor).</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <mask id="logo-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path d="M0 22H64M24 0V40Q24 52 36 52H64" stroke="#000" stroke-width="7" fill="none"/></mask>
+    <radialGradient id="glow"><stop offset="0" stop-color="#F2A541" stop-opacity="0.32"/><stop offset="1" stop-color="#F2A541" stop-opacity="0"/></radialGradient>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m6.5 12.5 4 4 7-8"/></symbol>
+  </defs>
+</svg>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Kako radi</div>
+    <h2>Dokumenti uđu, gotove obaveze izađu.</h2>
+    <p class="lead">Izvode i račune pošaljete na email ili ih prevučete. TABULA ih pročita, upari i proknjiži. Vi pregledate i odobrite slanje.</p>
+
+    <div class="art" role="img" aria-label="Izvodi, ulazni računi i fakture stižu emailom ili ih prevučete. TABULA, AI radnik, ih pročita i proknjiži. Vi odgovorite na pokoje pitanje i odobrite. Izlaze vođene knjige, obrasci 1002 i 1007 i email svakom SP-u.">
+
+      <!-- ================= desktop / tablet ================= -->
+      <svg class="d" viewBox="0 0 1200 400" fill="none" font-family="Inter Variable, sans-serif" aria-hidden="true">
+        <g font-size="12" font-weight="600" letter-spacing="1.6" fill="#8a8d97">
+          <text x="20" y="24"><tspan fill="#F2A541">1</tspan>  STIŽE</text>
+          <text x="600" y="24" text-anchor="middle"><tspan fill="#F2A541">2</tspan>  TABULA RADI</text>
+          <text x="805" y="24" text-anchor="middle"><tspan fill="#F2A541">3</tspan>  VI ODOBRITE</text>
+          <text x="1180" y="24" text-anchor="end"><tspan fill="#F2A541">4</tspan>  GOTOVO</text>
+        </g>
+
+        <g font-size="14" font-weight="600" fill="#e6e7ea">
+          <g transform="translate(20 128)"><rect width="150" height="48" rx="24" fill="#1d1f26" stroke="#2c2e37"/><circle cx="24" cy="24" r="14" fill="#262832"/><svg fill="none" x="15" y="15" width="18" height="18" stroke="#F2A541" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#mail"/></svg><text x="48" y="29">Na email</text></g>
+          <g transform="translate(20 248)"><rect width="150" height="48" rx="24" fill="#1d1f26" stroke="#2c2e37"/><circle cx="24" cy="24" r="14" fill="#262832"/><svg fill="none" x="15" y="15" width="18" height="18" stroke="#F2A541" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#upload"/></svg><text x="48" y="29">Prevučete</text></g>
+        </g>
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline">
+          <path d="M170 152 C 196 152, 200 104, 222 104"/><path d="M170 152 C 200 152, 206 212, 232 212"/>
+          <path d="M170 272 C 200 272, 206 214, 232 214"/><path d="M170 272 C 196 272, 200 316, 218 316"/>
+        </g>
+
+        <g class="float f1"><g transform="translate(222 66) rotate(-5 64 38)"><rect width="128" height="76" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="42" height="6" rx="3" fill="#F2A541"/><rect x="14" y="30" width="100" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="41" width="84" height="4" rx="2" fill="#3a3c46"/><text x="14" y="64" font-size="8" fill="#7d808a" letter-spacing="1">ULAZNI RAČUN</text></g></g>
+        <g class="float f2"><g transform="translate(232 175)"><rect width="128" height="76" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="30" height="6" rx="3" fill="#8393ff"/><g fill="#3a3c46"><rect x="14" y="30" width="62" height="4" rx="2"/><rect x="88" y="30" width="26" height="4" rx="2"/><rect x="14" y="41" width="50" height="4" rx="2"/><rect x="88" y="41" width="26" height="4" rx="2"/></g><text x="14" y="64" font-size="8" fill="#7d808a" letter-spacing="1">IZVOD SP-a</text></g></g>
+        <g class="float f3"><g transform="translate(218 280) rotate(4 64 36)"><rect width="128" height="72" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="36" height="6" rx="3" fill="#5fd3a0"/><rect x="14" y="30" width="96" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="41" width="72" height="4" rx="2" fill="#3a3c46"/><text x="14" y="60" font-size="8" fill="#7d808a" letter-spacing="1">FAKTURA SP-a</text></g></g>
+
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline">
+          <path d="M352 104 C 430 104, 450 208, 520 208"/><path d="M362 212 L 520 212"/><path d="M348 316 C 430 316, 450 216, 520 216"/>
+        </g>
+
+        <circle cx="600" cy="212" r="130" fill="url(#glow)" class="glow"/>
+        <circle cx="600" cy="212" r="80" fill="#1d1f26" stroke="#2c2e37"/>
+        <g transform="translate(568 166)"><rect width="64" height="64" fill="#fff" mask="url(#logo-cut)"/><circle cx="47" cy="37" r="6.5" fill="#F2A541"/></g>
+        <rect x="554" y="242" width="92" height="22" rx="11" fill="#F2A541"/><text x="600" y="257.5" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.3" fill="#14151a">AI RADNIK</text>
+        <circle cx="600" cy="212" r="92" stroke="#F2A541" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 10" class="ring" style="transform-origin:600px 212px"/>
+        <text x="600" y="342" text-anchor="middle" font-size="13" fill="#8a8d97">pročita · upari · proknjiži</text>
+
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline"><path d="M692 212 L 725 212"/></g>
+
+        <g transform="translate(725 160)">
+          <rect width="160" height="104" rx="14" fill="#1d1f26" stroke="#F2A541" stroke-width="1.5" class="you"/>
+          <circle cx="30" cy="32" r="14" fill="#F2A541"/><svg fill="none" x="20" y="22" width="20" height="20" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg>
+          <text x="54" y="37" font-size="15" font-weight="600" fill="#e6e7ea">Vi odobrite</text>
+          <text x="18" y="68" font-size="11.5" fill="#9a9da6">Pokoje pitanje,</text>
+          <text x="18" y="85" font-size="11.5" fill="#9a9da6">pa „Pošalji svima“.</text>
+        </g>
+
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline">
+          <path d="M885 208 C 910 208, 910 108, 936 108"/><path d="M885 212 L 936 212"/><path d="M885 216 C 910 216, 910 316, 936 316"/>
+        </g>
+
+        <g font-size="15" fill="#e6e7ea">
+          <g transform="translate(936 76)"><rect width="244" height="64" rx="12" fill="#1d1f26" stroke="#2c2e37" class="out o1"/><circle cx="32" cy="32" r="14" fill="#F2A541"/><svg fill="none" x="22" y="22" width="20" height="20" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg><text x="58" y="28">Knjige SP-a vođene</text><text x="58" y="46" font-size="12" fill="#8a8d97">KPR, KR, KPO, PDV</text></g>
+          <g transform="translate(936 180)"><rect width="244" height="64" rx="12" fill="#1d1f26" stroke="#2c2e37" class="out o2"/><circle cx="32" cy="32" r="14" fill="#F2A541"/><svg fill="none" x="22" y="22" width="20" height="20" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg><text x="58" y="28">Obrasci 1002 i 1007</text><text x="58" y="46" font-size="12" fill="#8a8d97">doprinosi i porez obračunati</text></g>
+          <g transform="translate(936 284)"><rect width="244" height="64" rx="12" fill="#1d1f26" stroke="#2c2e37" class="out o3"/><circle cx="32" cy="32" r="14" fill="#F2A541"/><svg fill="none" x="22" y="22" width="20" height="20" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg><text x="58" y="28">Email svakom SP-u</text><text x="58" y="46" font-size="12" fill="#8a8d97">obaveze, uplatnice, faktura</text></g>
+        </g>
+        <g id="dots-d"></g>
+      </svg>
+
+      <!-- ================= phone: upright ================= -->
+      <svg class="m" viewBox="0 0 360 670" fill="none" font-family="Inter Variable, sans-serif" aria-hidden="true">
+        <g font-size="10" font-weight="600" letter-spacing="1.4" fill="#8a8d97"><text x="180" y="14" text-anchor="middle"><tspan fill="#F2A541">1</tspan>  STIŽE</text></g>
+        <g font-size="13" font-weight="600" fill="#e6e7ea">
+          <g transform="translate(24 28)"><rect width="150" height="44" rx="22" fill="#1d1f26" stroke="#2c2e37"/><circle cx="22" cy="22" r="13" fill="#262832"/><svg fill="none" x="13" y="13" width="18" height="18" stroke="#F2A541" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#mail"/></svg><text x="44" y="27">Na email</text></g>
+          <g transform="translate(186 28)"><rect width="150" height="44" rx="22" fill="#1d1f26" stroke="#2c2e37"/><circle cx="22" cy="22" r="13" fill="#262832"/><svg fill="none" x="13" y="13" width="18" height="18" stroke="#F2A541" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#upload"/></svg><text x="44" y="27">Prevučete</text></g>
+        </g>
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline"><path d="M99 72 L 99 94"/><path d="M261 72 L 261 94"/></g>
+        <g class="float f1"><g transform="translate(4 96)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="36" height="6" rx="3" fill="#F2A541"/><rect x="12" y="26" width="86" height="4" rx="2" fill="#3a3c46"/><rect x="12" y="35" width="70" height="4" rx="2" fill="#3a3c46"/><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">ULAZNI RAČUN</text></g></g>
+        <g class="float f2"><g transform="translate(125 96)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="28" height="6" rx="3" fill="#8393ff"/><g fill="#3a3c46"><rect x="12" y="26" width="52" height="4" rx="2"/><rect x="74" y="26" width="24" height="4" rx="2"/><rect x="12" y="35" width="44" height="4" rx="2"/><rect x="74" y="35" width="24" height="4" rx="2"/></g><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">IZVOD SP-a</text></g></g>
+        <g class="float f3"><g transform="translate(246 96)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="32" height="6" rx="3" fill="#5fd3a0"/><rect x="12" y="26" width="84" height="4" rx="2" fill="#3a3c46"/><rect x="12" y="35" width="60" height="4" rx="2" fill="#3a3c46"/><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">FAKTURA SP-a</text></g></g>
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline">
+          <path d="M59 160 C 59 200, 176 190, 178 218"/><path d="M180 160 L 180 218"/><path d="M301 160 C 301 200, 184 190, 182 218"/>
+        </g>
+        <circle cx="180" cy="270" r="96" fill="url(#glow)" class="glow" style="transform-origin:180px 270px"/>
+        <circle cx="180" cy="270" r="50" fill="#1d1f26" stroke="#2c2e37"/>
+        <g transform="translate(158 240) scale(0.6875)"><rect width="64" height="64" fill="#fff" mask="url(#logo-cut)"/><circle cx="47" cy="37" r="6.5" fill="#F2A541"/></g>
+        <rect x="145" y="291" width="70" height="18" rx="9" fill="#F2A541"/><text x="180" y="303.3" text-anchor="middle" font-size="8.5" font-weight="700" letter-spacing="1.2" fill="#14151a">AI RADNIK</text>
+        <circle cx="180" cy="270" r="62" stroke="#F2A541" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 10" class="ring" style="transform-origin:180px 270px"/>
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline"><path d="M180 332 L 180 372"/></g>
+        <g transform="translate(4 374)">
+          <rect width="352" height="62" rx="12" fill="#1d1f26" stroke="#F2A541" stroke-width="1.5" class="you"/>
+          <circle cx="28" cy="31" r="13" fill="#F2A541"/><svg fill="none" x="19" y="22" width="18" height="18" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg>
+          <text x="52" y="27" font-size="14" font-weight="600" fill="#e6e7ea">Vi odobrite</text>
+          <text x="52" y="44" font-size="11" fill="#9a9da6">pokoje pitanje, pa „Pošalji svima“</text>
+        </g>
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline"><path d="M180 436 L 180 476"/></g>
+        <g font-size="14" fill="#e6e7ea">
+          <g transform="translate(4 478)"><rect width="352" height="56" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o1"/><circle cx="28" cy="28" r="12" fill="#F2A541"/><svg fill="none" x="19" y="19" width="18" height="18" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg><text x="50" y="25">Knjige SP-a vođene</text><text x="50" y="42" font-size="11" fill="#9a9da6">KPR, KR, KPO, PDV</text></g>
+          <g transform="translate(4 542)"><rect width="352" height="56" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o2"/><circle cx="28" cy="28" r="12" fill="#F2A541"/><svg fill="none" x="19" y="19" width="18" height="18" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg><text x="50" y="25">Obrasci 1002 i 1007</text><text x="50" y="42" font-size="11" fill="#9a9da6">doprinosi i porez obračunati</text></g>
+          <g transform="translate(4 606)"><rect width="352" height="56" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o3"/><circle cx="28" cy="28" r="12" fill="#F2A541"/><svg fill="none" x="19" y="19" width="18" height="18" stroke="#14151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#tick"/></svg><text x="50" y="25">Email svakom SP-u</text><text x="50" y="42" font-size="11" fill="#9a9da6">obaveze, uplatnice, faktura</text></g>
+        </g>
+        <g id="dots-m"></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Amber dots travel every dashed line, in order: in, through TABULA, past you, out.
+  const NS = 'http://www.w3.org/2000/svg';
+  document.querySelectorAll('.art svg.d, .art svg.m').forEach(svg => {
+    const g = svg.querySelector('[id^="dots"]');
+    svg.querySelectorAll('.flowline path').forEach((p, i, all) => {
+      const begin = (i / all.length) * 2.4, dur = Math.max(.9, p.getTotalLength() / 110);
+      const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 3.2); c.setAttribute('fill', '#F2A541'); c.setAttribute('opacity', 0);
+      const m = document.createElementNS(NS, 'animateMotion'); m.setAttribute('dur', dur + 's'); m.setAttribute('begin', begin + 's'); m.setAttribute('repeatCount', 'indefinite'); m.setAttribute('path', p.getAttribute('d'));
+      const o = document.createElementNS(NS, 'animate'); o.setAttribute('attributeName', 'opacity'); o.setAttribute('values', '0;1;1;0'); o.setAttribute('keyTimes', '0;.15;.85;1'); o.setAttribute('dur', dur + 's'); o.setAttribute('begin', begin + 's'); o.setAttribute('repeatCount', 'indefinite');
+      c.append(m, o); g.appendChild(c);
+    });
+  });
+</script>
+</body>
+</html>

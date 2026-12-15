@@ -25,7 +25,7 @@ export class SettingsOperations implements OnModuleInit {
       await s.deleteFirmAccount(ctx, params.id);
       return { ok: true as const };
     });
-    r.scoped(spSettingsGet, (ctx, { params }) => s.getSp(ctx, params.spId));
+    r.scoped(spSettingsGet, (ctx, { params }) => s.getSp(ctx, params.spId), { provision: (ctx, { params }) => s.ensureSp(ctx, params.spId) });
     r.scoped(spSettingsUpdate, (ctx, { params, body }) => s.updateSp(ctx, params.spId, body));
     r.scoped(spFeeAdd, (ctx, { params, body }) => s.addFee(ctx, params.spId, body));
     r.scoped(spFeeRemove, (ctx, { params }) => s.removeFee(ctx, params.spId, params.id));

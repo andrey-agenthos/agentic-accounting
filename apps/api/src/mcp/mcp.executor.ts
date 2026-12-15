@@ -6,6 +6,7 @@ import { recordAudit } from '../platform/audit';
 import { fieldErrorsOf } from '../platform/errors';
 import type { ScopedContext, UserContext } from '../platform/operations';
 import type { Env } from '../env';
+import { maskOutput, maskPolicyFor } from './mcp.mask';
 import type { McpTool } from './mcp.tools';
 
 export type McpCaller = { user: UserContext['user']; headers: Headers; requestId: string };
@@ -13,7 +14,8 @@ export type McpCaller = { user: UserContext['user']; headers: Headers; requestId
 /**
  * Runs one read operation the way the HTTP pipeline does (tech spec 02 §2.3): context, permission, SP access, scoped
  * transaction with RLS on the normal `app_user` role. On top of that the transaction is READ ONLY, so even a
- * mis-flagged handler could not write. Each call leaves an audit event with `source = mcp`, committed on its own.
+ * mis-flagged handler could not write (a binding's idempotent `provision` step runs before it, in its own transaction). Each call leaves an audit event with `source = mcp`, committed on its own.
+ * The output is masked for the caller's role before it leaves (`mcp.mask.ts`).
  */
 export async function callTool(db: Database, env: Env, tool: McpTool, caller: McpCaller, rawArgs: unknown): Promise<unknown> {
   const { op, handler } = tool.binding;
@@ -39,18 +41,27 @@ export async function callTool(db: Database, env: Env, tool: McpTool, caller: Mc
 
   try {
     if (op.permission && !can(role, op.permission)) throw new AppError('FORBIDDEN');
+    const input = { params: Object.keys(params).length > 0 ? params : undefined, body };
+    const ctxFor = (tx: ScopedContext['tx'], afterCommit: ScopedContext['afterCommit']): ScopedContext => ({
+      requestId: caller.requestId, env, db, headers: caller.headers, setCookies: () => {}, user: caller.user,
+      tx, firmId: active.firm_id, role, actor, spId, afterCommit,
+    });
+    const noAfterCommit = () => { throw new Error('afterCommit in a read-only MCP call'); };
+    // Idempotent setup some reads need (default rows, seeds, a monthly grant) runs in its own transaction, after the
+    // same access check, so the read itself can stay READ ONLY.
+    if (tool.binding.provision) {
+      await db.runInScope(scope, async (tx) => {
+        if (spId) await assertSpAccess(tx, { role, userId: caller.user.id, firmId: active.firm_id }, spId);
+        await tool.binding.provision!(ctxFor(tx, noAfterCommit) as never, input);
+      });
+    }
     const output = await db.runInScope(scope, async (tx) => {
       await tx.execute(sql`SET TRANSACTION READ ONLY`);
       if (spId) await assertSpAccess(tx, { role, userId: caller.user.id, firmId: active.firm_id }, spId);
-      const ctx: ScopedContext = {
-        requestId: caller.requestId, env, db, headers: caller.headers, setCookies: () => {}, user: caller.user,
-        tx, firmId: active.firm_id, role, actor, spId,
-        afterCommit: () => { throw new Error('afterCommit in a read-only MCP call'); },
-      };
-      return handler(ctx as never, { params: Object.keys(params).length > 0 ? params : undefined, body });
+      return handler(ctxFor(tx, noAfterCommit) as never, input);
     });
     await audit('ok');
-    return (op.output as z.ZodType).parse(output);
+    return maskOutput((op.output as z.ZodType).parse(output), maskPolicyFor(role));
   } catch (err) {
     await audit(err instanceof AppError ? err.code : 'INTERNAL').catch(() => undefined);
     throw err;

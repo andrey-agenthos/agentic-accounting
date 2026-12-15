@@ -67,6 +67,15 @@
 | Q-T-07 | The UI key `ba` maps to BCP 47 `bs-Latn-BA`. | 2026-12-07 |
 | Q-T-08 | No platform-admin UI in the MVP: config, activity codes, holidays and packs change through versioned seed files and a CLI. | 2026-12-07 |
 
+## Open (calculators, slice 20.4): build with the default
+| ID | Question | Decision |
+|---|---|---|
+| Q-CA-01 | Add an employee salary calculator (gross ↔ net, employer cost) for bigger SPs with staff? RS: 31 % employee contributions, 8 % tax after the personal deduction; the 2026 deduction and any employer charge are not confirmed. | Not built until the accountant gives the 2026 figures. |
+| Q-CA-02 | A late-payment interest calculator for overdue taxes and contributions? | Not built; no official rate found. |
+| Q-CA-03 | Paušal ili knjige leaves contributions out (same in both, Q-BK-03) and ignores the cost of keeping books. Right? | Yes; the tab says so. |
+| Q-CA-04 | Porez na dobit projects the profit linearly to December and suggests next year's advance as annual tax / 12 (Q-BK-02). | As built; "procjena". |
+| Q-CA-05 | Research note (2026-12-15) for Q-BK-09: the BiH PDV threshold has been 100,000 KM since the amendment published 24.11.2023 (Sl. glasnik BiH 80/23); no later change found. The 2026 RS contribution base stays at 70 % (Sl. glasnik RS 114/25 cancelled the rise to 80 %). | Accountant to confirm. |
+
 ## Open (email import, slice 25): build with the default
 | ID | Question | Decision |
 |---|---|---|

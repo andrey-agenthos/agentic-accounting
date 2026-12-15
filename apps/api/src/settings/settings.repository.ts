@@ -73,10 +73,13 @@ export class SettingsRepository {
   }
 
   // ── SP settings ─────────────────────────────────────────────────────────────────────────────
+  /** The SP's settings row, created with defaults on first read. Writes only when the row is missing. */
   async spSettings(tx: Tx, scope: { firmId: string; spId: string; actorId: string | null }): Promise<SpSet> {
+    const read = async () => (await tx.select().from(schema.spSettings).where(eq(schema.spSettings.spId, scope.spId)))[0];
+    const existing = await read();
+    if (existing) return existing;
     await tx.insert(schema.spSettings).values({ firmId: scope.firmId, spId: scope.spId, createdBy: scope.actorId, updatedBy: scope.actorId }).onConflictDoNothing();
-    const [row] = await tx.select().from(schema.spSettings).where(eq(schema.spSettings.spId, scope.spId));
-    return row!;
+    return (await read())!;
   }
 
   async updateSpSettings(tx: Tx, spId: string, expectedVersion: number, actorId: string | null, values: Partial<typeof schema.spSettings.$inferInsert>): Promise<boolean> {

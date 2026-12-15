@@ -2,7 +2,7 @@ import { newId, schema } from '@sp/db';
 import type { Harness } from './harness';
 
 /** One bank statement line (direction OUT/IN) for an SP, so entries and expenses can reference a real `statement_line`. */
-export async function bankLine(h: Harness, firmId: string, spId: string, opts: { direction: 'IN' | 'OUT'; amount: string; postedAt: string; description?: string }): Promise<string> {
+export async function bankLine(h: Harness, firmId: string, spId: string, opts: { direction: 'IN' | 'OUT'; amount: string; postedAt: string; description?: string; counterpartyAccount?: string }): Promise<string> {
   return h.t.db.runCrossFirm('test fixture', async (tx) => {
     const uploadId = newId();
     const statementId = newId();
@@ -14,7 +14,7 @@ export async function bankLine(h: Harness, firmId: string, spId: string, opts: {
     });
     await tx.insert(schema.statementLine).values({
       id: lineId, firmId, spId, statementId, rowIndex: 1, postedAt: opts.postedAt, direction: opts.direction,
-      amount: opts.direction === 'IN' ? opts.amount : `-${opts.amount}`, currency: 'BAM', description: opts.description ?? 'Uplata', counterpartyName: 'Partner', fingerprint: `fp-${lineId}`,
+      amount: opts.direction === 'IN' ? opts.amount : `-${opts.amount}`, currency: 'BAM', description: opts.description ?? 'Uplata', counterpartyName: 'Partner', counterpartyAccount: opts.counterpartyAccount ?? null, fingerprint: `fp-${lineId}`,
     });
     return lineId;
   });

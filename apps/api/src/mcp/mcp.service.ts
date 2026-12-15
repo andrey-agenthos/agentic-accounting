@@ -14,7 +14,6 @@ import { AUTH, DATABASE, ENV } from '../platform/tokens';
 import { callTool } from './mcp.executor';
 import { buildTools, type McpTool } from './mcp.tools';
 
-const RATE_LIMIT = 120; // calls per user per minute
 const WINDOW_MS = 60_000;
 
 /**
@@ -62,7 +61,7 @@ export class McpService implements OnApplicationBootstrap {
       return false;
     }
     h.n += 1;
-    return h.n > RATE_LIMIT;
+    return h.n > this.env.MCP_RATE_LIMIT_PER_MIN;
   }
 
   private async handle(req: FastifyRequest, reply: FastifyReply): Promise<void> {

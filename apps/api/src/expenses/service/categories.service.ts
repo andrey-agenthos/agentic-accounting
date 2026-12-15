@@ -12,6 +12,11 @@ export class CategoriesService {
   constructor(@Inject(ExpensesRepository) private readonly repo: ExpensesRepository) {}
 
   /** Categories offered to one SP's pickers. Seeds the firm's defaults on first use. */
+  /** Seeds the firm's default categories once. */
+  async ensureSeeded(ctx: ScopedContext): Promise<void> {
+    await this.repo.ensureSeeded(ctx.tx, ctx.firmId, ctx.actor.id);
+  }
+
   async listForSp(ctx: ScopedContext, spId: string): Promise<{ items: ExpenseCategory[] }> {
     await this.repo.ensureSeeded(ctx.tx, ctx.firmId, ctx.actor.id);
     return { items: await this.repo.categories(ctx.tx, spId) };

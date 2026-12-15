@@ -9,6 +9,7 @@ export * from './rs/contributions';
 export * from './rs/income-tax';
 export * from './rs/obligations';
 export * from './calculators';
+export * from './calculators-bigger';
 export * from './over-limit';
 export * from './rs/forms';
 export * from './books';

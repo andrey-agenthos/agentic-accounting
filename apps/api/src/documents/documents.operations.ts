@@ -32,7 +32,7 @@ export class DocumentsOperations implements OnModuleInit {
       await d.discard(ctx, params.spId, params.id);
       return { ok: true as const };
     });
-    r.scoped(creditsGet, (ctx) => c.summary(ctx.tx, ctx.firmId));
+    r.scoped(creditsGet, (ctx) => c.summary(ctx.tx, ctx.firmId), { provision: (ctx) => c.ensureGrant(ctx.tx, ctx.firmId) });
     r.scoped(creditsLedger, (ctx, { body }) => c.list(ctx.tx, body));
     r.scoped(creditsBuyPack, (ctx, { body }) => c.buyPack(ctx, body.pack));
   }

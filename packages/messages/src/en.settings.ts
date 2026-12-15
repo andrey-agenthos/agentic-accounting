@@ -228,7 +228,7 @@ export const enSettings = {
   "billing.invoice_status.VOID": "Void",
   "billing.invoice_status.FAILED": "Failed",
   "calculators.title": "Calculators",
-  "calculators.description": "Indicative calculations for small entrepreneurs in Republika Srpska.",
+  "calculators.description": "Indicative calculations for sole proprietors in Republika Srpska.",
   "calculators.tab_limit": "Income limit",
   "calculators.tab_contributions": "Contributions",
   "calculators.tab_net": "Net income",

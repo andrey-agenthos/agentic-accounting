@@ -4,13 +4,21 @@
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@sp/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@sp/web",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@sp/api", "start"],
+      "runtimeArgs": [
+        "--filter",
+        "@sp/api",
+        "start"
+      ],
       "port": 3001
     },
     {
@@ -46,7 +54,13 @@
     {
       "name": "api-3002",
       "runtimeExecutable": "env",
-      "runtimeArgs": ["PORT=3002", "pnpm", "--filter", "@sp/api", "start"],
+      "runtimeArgs": [
+        "PORT=3002",
+        "pnpm",
+        "--filter",
+        "@sp/api",
+        "start"
+      ],
       "port": 3002
     },
     {
@@ -98,8 +112,44 @@
     {
       "name": "site-mockup",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "4180", "--bind", "127.0.0.1"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4180",
+        "--bind",
+        "127.0.0.1"
+      ],
       "port": 4180
+    },
+    {
+      "name": "api-calc-3008",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PORT=3008",
+        "PATH=/Users/andrejkaurin/.nvm/versions/node/v24.23.0/bin:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+        "pnpm",
+        "--filter",
+        "@sp/api",
+        "start"
+      ],
+      "port": 3008
+    },
+    {
+      "name": "web-calc-5174",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "API_PROXY=http://localhost:3008",
+        "pnpm",
+        "--filter",
+        "@sp/web",
+        "exec",
+        "vite",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5174
     }
   ]
 }

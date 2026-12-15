@@ -124,6 +124,11 @@ export class SettingsService {
   }
 
   // ── SP settings ─────────────────────────────────────────────────────────────────────────────
+  /** Creates the SP's settings row with defaults if it does not exist yet. */
+  async ensureSp(ctx: ScopedContext, spId: string): Promise<void> {
+    await this.repo.spSettings(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id });
+  }
+
   async getSp(ctx: ScopedContext, spId: string): Promise<SpSettings> {
     const row = await this.repo.spSettings(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id });
     const fees = await this.repo.feeSchedule(ctx.tx, spId);

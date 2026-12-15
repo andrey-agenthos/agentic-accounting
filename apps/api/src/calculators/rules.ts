@@ -23,6 +23,12 @@ export function rsRulesAsOf(config: ConfigReader, asOf: string): RsRules {
       lines: Object.fromEntries(ACTIVITIES.map((a) => [a, config.get<RsRules['contributions']['lines'][ContributionActivity]>(`rs.contributions.lines.${a}`, asOf)])) as RsRules['contributions']['lines'],
     },
     salary: { avg_gross_monthly: salaries, reference_year_offset: config.get<number>('rs.salary.reference_year_offset', asOf) },
+    bigger: {
+      standard_rate: String(config.get<string>('rs.income_tax.standard_rate', asOf)),
+      pdv_rate: String(config.get<string>('bih.pdv.rate', asOf)),
+      pdv_threshold: String(config.get<string>('bih.pdv.threshold', asOf)),
+      small_value_limit: String(config.get<string>('books.kss.small_value_limit', asOf)),
+    },
   };
 }
 

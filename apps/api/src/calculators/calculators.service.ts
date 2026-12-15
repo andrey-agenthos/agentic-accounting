@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError, type CalculateInput, type CalculateOutput, type CalculatorConfig } from '@sp/contracts';
+import { AppError, type CalculateInput, type PdvStatus, type TaxRegime, type CalculateOutput, type CalculatorConfig } from '@sp/contracts';
 import { sql, type ConfigReader, type Tx } from '@sp/db';
-import { bracketsCalculator, contributionsCalculator, limitCalculator, netCalculator } from '@sp/domain';
+import {
+  bracketsCalculator, compareCalculator, contributionsCalculator, depreciationCalculator, limitCalculator, netCalculator, profitTaxCalculator,
+  vatAmountCalculator, vatMonthCalculator, vatThresholdCalculator,
+} from '@sp/domain';
 import { CONFIG } from '../config/config.module';
 import { sarajevoToday } from '../config/today';
 import type { ScopedContext } from '../platform/operations';
@@ -34,20 +37,34 @@ export class CalculatorsService {
           return { kind: 'net', ...netCalculator(input, rules) };
         case 'brackets':
           return { kind: 'brackets', ...bracketsCalculator({ income: input.income }, rules) };
+        case 'compare':
+          return { kind: 'compare', ...compareCalculator(input, rules) };
+        case 'profit_tax':
+          return { kind: 'profit_tax', ...profitTaxCalculator(input, rules) };
+        case 'vat_amount':
+          return { kind: 'vat_amount', ...vatAmountCalculator(input, rules) };
+        case 'vat_month':
+          return { kind: 'vat_month', ...vatMonthCalculator(input) };
+        case 'vat_threshold':
+          return { kind: 'vat_threshold', ...vatThresholdCalculator(input, rules) };
+        case 'depreciation':
+          return { kind: 'depreciation', ...depreciationCalculator(input, rules) };
       }
     } catch (err) {
       return mapConfigError(err);
     }
   }
 
-  /** Prefill for an SP: activity type and the income collected this year. */
+  /** Prefill for an SP: activity type, category, PDV status and the income collected this year. */
   async spContext(ctx: ScopedContext, spId: string, today: string = sarajevoToday()) {
     const year = Number(today.slice(0, 4));
-    const r = await ctx.tx.execute(sql`SELECT activity_type FROM sp WHERE id = ${spId}`);
+    const r = await ctx.tx.execute(sql`SELECT activity_type, tax_regime, pdv_status FROM sp WHERE id = ${spId}`);
     if (!r.rows[0]) throw new AppError('NOT_FOUND');
-    const activity = (r.rows[0] as { activity_type: string | null }).activity_type;
+    const row = r.rows[0] as { activity_type: string | null; tax_regime: TaxRegime; pdv_status: PdvStatus };
     return {
-      activity_type: (activity as 'PRIMARY' | 'SUPPLEMENTARY' | 'ADDITIONAL' | null) ?? null,
+      activity_type: (row.activity_type as 'PRIMARY' | 'SUPPLEMENTARY' | 'ADDITIONAL' | null) ?? null,
+      tax_regime: row.tax_regime,
+      pdv_status: row.pdv_status,
       year,
       ytd_collected: await this.collectedThisYear(ctx.tx, spId, year),
     };

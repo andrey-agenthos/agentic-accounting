@@ -9,33 +9,59 @@ import { cn } from '../cn';
  * the sidebar, so figures and muted text pick their dark-theme tokens in both themes.
  */
 
-export type CalculatorTabItem = { value: string; icon: LucideIcon; title: ReactNode; subtitle?: ReactNode };
+export type CalculatorTabItem = { value: string; icon: LucideIcon; title: ReactNode; subtitle?: ReactNode; group?: string };
+export type CalculatorTabGroup = { key: string; label: ReactNode };
 
-/** Rounded tab cards with an icon, a title and a one-line subtitle (hidden on phones, where the cards are a compact 2-column grid); the active card gets an accent ring. */
-export function CalculatorTabsList({ items, className }: { items: CalculatorTabItem[]; className?: string }) {
+function CalculatorTabCard({ value, icon: Icon, title, subtitle }: CalculatorTabItem) {
   return (
-    <TabsPrimitive.List
-      className={cn('grid w-full grid-cols-2 gap-2 sm:gap-3', items.length >= 4 ? 'xl:grid-cols-4' : 'lg:grid-cols-3', className)}
+    <TabsPrimitive.Trigger
+      value={value}
+      className={cn(
+        'group flex w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 sm:items-start sm:gap-3 sm:px-4 sm:py-3.5 text-left text-fg transition-[border-color,box-shadow]',
+        'hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25',
+        'data-[state=active]:border-accent data-[state=active]:shadow-[0_0_0_3px_var(--accent-soft)]',
+      )}
     >
-      {items.map(({ value, icon: Icon, title, subtitle }) => (
-        <TabsPrimitive.Trigger
-          key={value}
-          value={value}
-          className={cn(
-            'group flex w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 sm:items-start sm:gap-3 sm:px-4 sm:py-3.5 text-left text-fg transition-[border-color,box-shadow]',
-            'hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25',
-            'data-[state=active]:border-accent data-[state=active]:shadow-[0_0_0_3px_var(--accent-soft)]',
-          )}
-        >
-          <span className="flex size-8 shrink-0 sm:size-10 items-center justify-center rounded-md bg-hover text-fg-muted transition-colors group-data-[state=active]:bg-accent group-data-[state=active]:text-accent-fg">
-            <Icon className="size-4 sm:size-5" aria-hidden />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-[13px] font-semibold leading-tight sm:text-[14px]">{title}</span>
-            {subtitle ? <span className="mt-0.5 hidden text-[12px] leading-snug text-fg-muted sm:block">{subtitle}</span> : null}
-          </span>
-        </TabsPrimitive.Trigger>
-      ))}
+      <span className="flex size-8 shrink-0 sm:size-10 items-center justify-center rounded-md bg-hover text-fg-muted transition-colors group-data-[state=active]:bg-accent group-data-[state=active]:text-accent-fg">
+        <Icon className="size-4 sm:size-5" aria-hidden />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[13px] font-semibold leading-tight sm:text-[14px]">{title}</span>
+        {subtitle ? <span className="mt-0.5 hidden text-[12px] leading-snug text-fg-muted sm:block">{subtitle}</span> : null}
+      </span>
+    </TabsPrimitive.Trigger>
+  );
+}
+
+const gridClass = (count: number) => cn('grid w-full grid-cols-2 gap-2 sm:gap-3', count >= 4 ? 'xl:grid-cols-4' : 'lg:grid-cols-3');
+
+/**
+ * Rounded tab cards with an icon, a title and a one-line subtitle (hidden on phones, where the cards are a compact
+ * 2-column grid); the active card gets an accent ring. With `groups`, the cards are laid out in labelled sections
+ * (each item names its `group`); groups without items are left out.
+ */
+export function CalculatorTabsList({ items, groups, className }: { items: CalculatorTabItem[]; groups?: CalculatorTabGroup[]; className?: string }) {
+  if (!groups) {
+    return (
+      <TabsPrimitive.List className={cn(gridClass(items.length), className)}>
+        {items.map((item) => <CalculatorTabCard key={item.value} {...item} />)}
+      </TabsPrimitive.List>
+    );
+  }
+  return (
+    <TabsPrimitive.List className={cn('flex w-full flex-col gap-4', className)}>
+      {groups.map((g) => {
+        const mine = items.filter((i) => i.group === g.key);
+        if (!mine.length) return null;
+        return (
+          <section key={g.key} className="flex flex-col gap-2" aria-label={typeof g.label === 'string' ? g.label : undefined}>
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-fg-faint">{g.label}</p>
+            <div className={gridClass(Math.max(mine.length, 4))}>
+              {mine.map((item) => <CalculatorTabCard key={item.value} {...item} />)}
+            </div>
+          </section>
+        );
+      })}
     </TabsPrimitive.List>
   );
 }

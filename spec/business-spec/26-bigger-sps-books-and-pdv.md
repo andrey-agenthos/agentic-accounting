@@ -30,7 +30,7 @@ An SP has two independent, dated attributes. Together they decide the books, the
 
 - `booksFor(regime, pdvStatus)` is one function in `packages/contracts`; the SP menu (group "Knjige"), the SP dashboard and the export use it. A book the SP does not keep is not in the menu and its URL shows "Ovaj preduzetnik ne vodi ovu knjigu" with a link to the category setting.
 - The **Troškovi** screen (14) stays the working list for expenses for every SP. The Knjiga rashoda is the legal view of the same rows.
-- PDV books of the UIO (KIF/KUF, e-filed to the Indirect Taxation Authority) are **not** in this slice. The data needed for them (invoice VAT, supplier invoices) is stored so they can be added later **[A: Q-BK-11]**.
+- PDV books of the UIO (KIF/KUF, e-filed to the Indirect Taxation Authority) are **not** in this slice. The data needed for them (invoice VAT, supplier invoices) is stored so they can be added later (decided Q-BK-11, 2026-12-15).
 - Every book has a year selector, a screen (a `ListView`, tech 14) and a **PDF in the official layout** (taxpayer header: owner name, JMBG (masked on screen, whole in the PDF), home address; shop: name, address, activity, activity code, JIB; then the table with the form's column numbers, "Doneseno stanje" at the top of each page and "Ukupno za prenos" at the bottom). PDF script: Latin by default, Cyrillic as an option (chosen per download) **[A: Q-BK-10]**.
 
 ### Where each book's data comes from
@@ -159,7 +159,7 @@ For month M of an SP that is `IN_PDV` in M:
 | Q-BK-08 | KR numbering: assigned when the expense is created (gaps for storno) or at month close? | At creation. |
 | Q-BK-09 | PDV: threshold 100,000 or 50,000 KM? Due day 10 with the working-day shift? The UIO account, revenue code and reference for the slip? Credit carried forward only (no refund)? Output PDV by invoice date? | Seeds of 26.5.1; slip blocked until the account is set. |
 | Q-BK-10 | Book PDFs in Cyrillic (as the forms) or Latin? | Latin, Cyrillic optional. |
-| Q-BK-11 | Do we also build KIF/KUF (the UIO e-books) for PDV payers? | Later. |
+| Q-BK-11 | Do we also build KIF/KUF (the UIO e-books) for PDV payers? | **Decided by the product owner (2026-12-15): later**, not in this slice. |
 | Q-BK-12 | PDV on cash sales (fiscal Z report): split by the report's PDV line? | The cash report form gets a PDV amount for `IN_PDV` SPs. |
 | Q-BK-13 | (Product) Default income book layout: V1 for existing firms and V2 for new ones? | Yes. |
 

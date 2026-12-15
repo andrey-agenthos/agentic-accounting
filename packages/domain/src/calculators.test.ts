@@ -20,6 +20,7 @@ const rules: RsRules = {
     lines: { PRIMARY: ['PIO', 'ZO', 'ZZ', 'DZ'], SUPPLEMENTARY: ['PIO'], ADDITIONAL: ['PIO'], ADDITIONAL_EMPLOYED: [] },
   },
   salary: { avg_gross_monthly: { '2024': '2146', '2025': '2349' }, reference_year_offset: -1 },
+  bigger: { standard_rate: '0.10', pdv_rate: '0.17', pdv_threshold: '100000.00', small_value_limit: '1000.00' },
 };
 
 describe('calcCumulativeTax', () => {

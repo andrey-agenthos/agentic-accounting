@@ -50,6 +50,10 @@ Every denial returns 403 `FORBIDDEN` (or 404 for cross-firm ids so existence is 
 - **Only operations marked `mcp: { expose: true }` and `method: GET`-like (read) are exposed.** The generator refuses to expose a mutating operation in the MVP.
 - Tools run on the `app_readonly` role inside the same scoped transaction (RLS applies), are rate-limited per token, and every call writes an audit event with `source = mcp`.
 - Starter toolset: list/get SPs, monthly overview, statements and lines, review items, invoices, obligations, income book, expenses. Output is trimmed and masked (no JMBG, no full bank account numbers unless the user's role may reveal them).
+- Masking (built, `apps/api/src/mcp/mcp.mask.ts`), applied to every tool output by field name and keeping the last four characters: `jmbg` always; a `*tax_id` that is a JMBG (13 digits, valid control digit, first digit 0-3) always, a company JIB stays; `counterparty_account` (a third party's account) always; the SP's own `account_number` and `iban` unless the role has `bank_accounts:read`. A new output field that carries one of these needs a name the masker knows, or a rule added there.
+- A read whose handler provisions rows on first use (default settings row, seeded categories, the monthly credit grant) declares an idempotent `provision` step on its binding (`r.scoped(op, handler, { provision })`). The MCP executor runs it in its own transaction after the access check, then the handler in the READ ONLY one. The HTTP pipeline ignores it.
+- Rate limit: `MCP_RATE_LIMIT_PER_MIN` requests per user per minute (default 120), counted per HTTP request, in process until Redis exists.
+- Tests: `mcp.e2e.test.ts` has one call per exposed tool and fails when a flagged read has none, and asserts that no output contains a JMBG or a third party's account in full.
 - Write tools (with proposed-action confirmation, as commerce) are a post-MVP extension and need no model change.
 
 ## 4.7 Service accounts and webhooks
