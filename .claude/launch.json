@@ -4,21 +4,13 @@
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--filter",
-        "@sp/web",
-        "dev"
-      ],
+      "runtimeArgs": ["--filter", "@sp/web", "dev"],
       "port": 5173
     },
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "--filter",
-        "@sp/api",
-        "start"
-      ],
+      "runtimeArgs": ["--filter", "@sp/api", "start"],
       "port": 3001
     },
     {
@@ -54,13 +46,7 @@
     {
       "name": "api-3002",
       "runtimeExecutable": "env",
-      "runtimeArgs": [
-        "PORT=3002",
-        "pnpm",
-        "--filter",
-        "@sp/api",
-        "start"
-      ],
+      "runtimeArgs": ["PORT=3002", "pnpm", "--filter", "@sp/api", "start"],
       "port": 3002
     },
     {
@@ -108,6 +94,12 @@
         "--bypass-lock"
       ],
       "port": 5177
+    },
+    {
+      "name": "site-mockup",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4180", "--bind", "127.0.0.1"],
+      "port": 4180
     }
   ]
 }
