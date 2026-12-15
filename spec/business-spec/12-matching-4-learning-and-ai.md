@@ -69,8 +69,8 @@ Take `counterparty_name` (else the description). Normalize (lower case, fold dia
 - Firm rules: a read-only list at firm level with delete for the OWNER.
 
 ## 12.4.8 Acceptance
-- AC-12.4.1 Categorizing "Lanaco d.o.o." once with remember makes the next three lines from Lanaco AUTO with the same category.
-- AC-12.4.2 Undoing one of those AUTO decisions moves the rule to SUGGEST. The next Lanaco line is a HIGH review, not AUTO.
-- AC-12.4.3 A Lanaco line of 4,800.00 when the band is 40-60 is a HIGH review with the "neuobičajen iznos" reason.
+- AC-12.4.1 Categorizing "Primjer Net d.o.o." once with remember makes the next three lines from Primjer Net AUTO with the same category.
+- AC-12.4.2 Undoing one of those AUTO decisions moves the rule to SUGGEST. The next Primjer Net line is a HIGH review, not AUTO.
+- AC-12.4.3 A Primjer Net line of 4,800.00 when the band is 40-60 is a HIGH review with the "neuobičajen iznos" reason.
 - AC-12.4.4 With the AI provider down, a statement still books: deterministic AUTO lines apply, and the others are reviews without AI suggestions.
 - AC-12.4.5 The AI request payload for a statement never contains the SP's JMBG or any private-person account number (automated test on the payload builder).

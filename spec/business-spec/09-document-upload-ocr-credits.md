@@ -48,5 +48,5 @@ Always available, never blocked by credits: the same form, empty, with the file 
 - AC-9.1 No provider call happens without a confirmation showing the exact credit cost (or the member's opt-out within the threshold).
 - AC-9.2 A failed or empty scan refunds the credits, and the ledger shows SCAN −2 and REFUND +2.
 - AC-9.3 With a 0 balance the user can still upload and enter manually.
-- AC-9.4 An uploaded supplier bill with number 1450/26 for 230.00 from Lanaco links to the outflow line "Lanaco 1450/26" 230.00 automatically (OUT-C5).
+- AC-9.4 An uploaded supplier bill with number 1450/26 for 230.00 from Primjer Net links to the outflow line "Primjer Net 1450/26" 230.00 automatically (OUT-C5).
 - AC-9.5 Uploading the same PDF twice warns before charging.

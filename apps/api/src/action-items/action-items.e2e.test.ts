@@ -59,15 +59,15 @@ describe('the hub', () => {
   });
 
   it('shows held mail as one unit each, and an approved one is gone (AC-6.8)', async () => {
-    await hold('ana@lanaco.ba');
-    await hold('marko@lanaco.ba');
+    await hold('ana@primjernet.ba');
+    await hold('marko@primjernet.ba');
     const s = await summary();
     expect(count(s, 'email')).toBe(2);
     expect(s.total).toBeGreaterThanOrEqual(2);
     const rows = await items(owner, 'email');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ source: 'email_held', severity: 'warning', count: 1, link: { to: '/attention', search: { tab: 'email' } } });
-    const msg = (await owner.call('POST', '/firm/email-messages/query', { first: 10 })).body.items.find((m: { from_address: string }) => m.from_address === 'ana@lanaco.ba');
+    const msg = (await owner.call('POST', '/firm/email-messages/query', { first: 10 })).body.items.find((m: { from_address: string }) => m.from_address === 'ana@primjernet.ba');
     expect((await owner.call('POST', `/firm/email-messages/${msg.id}/approve-once`)).status).toBe(200);
     expect(count(await summary(), 'email')).toBe(1);
     void provider;

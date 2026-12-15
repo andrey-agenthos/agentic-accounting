@@ -15,7 +15,7 @@
 | **Za koga** | Vlasnici i knjigovođe biroa (knjigovodstvenih agencija) u Republici Srpskoj koji vode knjige samostalnih preduzetnika (SP). Preduzetnici su sporedna publika: za njih postoji jedan kratak odjeljak (§11). |
 | **Jedan cilj** | Posjetilac popuni zahtjev za pristup (poslovna spec 27). Svako primarno dugme na sajtu vodi tamo. |
 | **Tri poruke** | 1) TABULA je **AI radnik** koji radi posao, ne softver koji treba puniti. 2) **Vi odlučujete**: AI predlaže, knjigovođa odobrava, ništa se ne dešava iza leđa. 3) **Podaci su zaštićeni** i to možemo dokazati, tačku po tačku. |
-| **Ton** | Kao u ponudi: kratke rečenice, obraćanje sa „vi“, brojevi umjesto pridjeva, primjeri iz stvarnog posla (Lanaco, Upwork, 1002). Bez riječi „revolucionarno“, „pametno rješenje“, „AI-powered“, „next-gen“. |
+| **Ton** | Kao u ponudi: kratke rečenice, obraćanje sa „vi“, brojevi umjesto pridjeva, primjeri iz stvarnog posla (Upwork, 1002), a dobavljači i kupci u primjerima su izmišljeni (npr. Primjer Net d.o.o.), nikad stvarne firme. Bez riječi „revolucionarno“, „pametno rješenje“, „AI-powered“, „next-gen“. |
 
 ### 0.1 Rječnik za tekst sajta
 | Koristi | Ne koristi | Napomena |
@@ -258,7 +258,7 @@ Tamna sekcija (`--ink`), kao hero. Ovo je glavna sekcija sajta poslije heroja.
 „Broj fakture i iznos na uplati, šifra uplate poreza i doprinosa, broj računa vašeg biroa. Kad se sve poklapa, TABULA knjiži sama. Ovdje nema pogađanja i nema AI-ja.“
 
 **02 · Ono što ste je naučili**
-„Jednom kažete da je Lanaco trošak za internet. Sljedeći put TABULA to knjiži sama. Kvačica ‚Zapamti za slične‘ je uključena, pa ne morate ništa posebno raditi.“
+„Jednom kažete da je Primjer Net trošak za internet. Sljedeći put TABULA to knjiži sama. Kvačica ‚Zapamti za slične‘ je uključena, pa ne morate ništa posebno raditi.“
 
 **03 · AI predlog za nepoznato**
 „Za ono što vidi prvi put, AI predloži odgovor i objasni zašto, na našem jeziku. Prepoznaje kupca iz imena uplatioca, predlaže kategoriju troška i nalazi broj fakture i kad piše ‚rn 14 od 03.11.‘. **Predlog je uvijek pitanje za vas, nikad odluka.**“
@@ -269,7 +269,7 @@ Ispod, `#a5a8b2`: „TABULA knjiži sama samo kad je sigurna po unaprijed zadati
 
 ### 7.3 Primjer pitanja (mali ekran aplikacije na tamnoj pozadini)
 > **Za potvrdu** · Izvod 03/2026 · Marko Marković SP
-> Isplata 1.240,00 KM · LANACO DOO
+> Isplata 1.240,00 KM · PRIMJER NET DOO
 > Prijedlog: Trošak · Internet i telefon
 > *Iznos neuobičajen za ovog dobavljača: 1.240,00, obično 40 do 60.*
 > [Potvrdi] [Promijeni]

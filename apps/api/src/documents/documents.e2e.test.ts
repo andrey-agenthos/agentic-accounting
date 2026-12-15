@@ -17,7 +17,7 @@ const pdf = (marker: unknown, opts: { pages?: number; salt?: string } = {}) =>
   Buffer.from(`%PDF-1.4\n%${opts.salt ?? Math.random()}\n${'<< /Type /Page >>\n'.repeat(opts.pages ?? 1)}%FAKE-OCR${JSON.stringify(marker)}`);
 const failing = (reason: string, salt = String(Math.random())) => Buffer.from(`%PDF-1.4\n%${salt}\n<< /Type /Page >>\n%FAKE-OCR-FAIL:${reason}`);
 const bill = (over: Record<string, unknown> = {}) => ({
-  fields: { number: '1450/26', issued_at: '2026-11-03', due_at: '2026-12-03', counterparty_name: 'Lanaco d.o.o.', counterparty_tax_id: '4400000000099', currency: 'BAM', total: '230.00', suggested_category: 'Usluge' },
+  fields: { number: '1450/26', issued_at: '2026-11-03', due_at: '2026-12-03', counterparty_name: 'Primjer Net d.o.o.', counterparty_tax_id: '4400000000099', currency: 'BAM', total: '230.00', suggested_category: 'Usluge' },
   confidence: { number: 0.97, total: 0.98, due_at: 0.6 }, lines: [{ description: 'Održavanje', quantity: '1', unit_price: '230.00', amount: '230.00' }], ...over,
 });
 
@@ -102,7 +102,7 @@ describe('upload and the confirmation dialog', () => {
 describe('scan, extraction and refund', () => {
   it('reserves credits on confirm, extracts with confidence, and records the cost in the history', async () => {
     const before = (await credits()).balance;
-    const up = await upload(owner, spA1, 'SUPPLIER_BILL', [{ name: 'lanaco.pdf', bytes: pdf(bill()) }]);
+    const up = await upload(owner, spA1, 'SUPPLIER_BILL', [{ name: 'primjer-net.pdf', bytes: pdf(bill()) }]);
     const id = up.body.items[0].id;
     const scan = await owner.call('POST', `/sp/${spA1}/documents/scan`, { document_ids: [id] });
     expect(scan.status).toBe(200);
@@ -111,7 +111,7 @@ describe('scan, extraction and refund', () => {
     expect(await processor.drain()).toBeGreaterThanOrEqual(1);
     const d = await detail(owner, spA1, id);
     expect(d.status).toBe('EXTRACTED');
-    expect(d.extraction.fields).toMatchObject({ number: '1450/26', total: '230.00', counterparty_name: 'Lanaco d.o.o.' });
+    expect(d.extraction.fields).toMatchObject({ number: '1450/26', total: '230.00', counterparty_name: 'Primjer Net d.o.o.' });
     expect(d.extraction.confidence.due_at).toBe(0.6);
     expect(typeof d.extraction.fields.total).toBe('string');
     expect(d.history.map((x: { action: string }) => x.action)).toEqual(['UPLOADED', 'SCANNED']);
@@ -249,7 +249,7 @@ describe('review and confirm', () => {
       await processor.drain();
       return up.body.items[0].id as string;
     };
-    const body = (version: number) => ({ expected_version: version, number: '1450/26', issued_at: '2026-11-03', due_at: '2026-12-03', currency: 'BAM', total: '230.00', counterparty_name: 'Lanaco d.o.o.', category: 'Usluge' });
+    const body = (version: number) => ({ expected_version: version, number: '1450/26', issued_at: '2026-11-03', due_at: '2026-12-03', currency: 'BAM', total: '230.00', counterparty_name: 'Primjer Net d.o.o.', category: 'Usluge' });
     const a = await make('a.pdf');
     const ok = await owner.call('POST', `/sp/${spA1}/documents/${a}/confirm`, body((await detail(owner, spA1, a)).version));
     expect(ok.body).toMatchObject({ status: 'CONFIRMED', result: { entity: 'supplier_document', id: null } });

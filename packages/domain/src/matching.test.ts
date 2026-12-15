@@ -117,13 +117,13 @@ describe('inflows: amounts, splits and learned payers', () => {
 });
 
 describe('rules: contradiction check and amount band (AC-12.4.3)', () => {
-  const lanaco = rule({ direction: 'OUT', keyType: 'NAME_KEY', key: 'lanaco', outcomeClass: 'EXPENSE', customerId: null });
-  const out = (amount: string) => line({ direction: 'OUT', amount, counterpartyName: 'Lanaco d.o.o.' });
+  const supplier = rule({ direction: 'OUT', keyType: 'NAME_KEY', key: 'primjer net', outcomeClass: 'EXPENSE', customerId: null });
+  const out = (amount: string) => line({ direction: 'OUT', amount, counterpartyName: 'Primjer Net d.o.o.' });
   it('applies inside the band and downgrades to HIGH outside it', () => {
     const band = amountBand('40.00', '60.00', 3)!;
     expect(band).toEqual({ min: '28.00', max: '78.00' });
-    expect(scoreLine(out('-45.00'), ctx({ rules: [{ ...lanaco, band }] })).resolution).toBe('AUTO');
-    const p = scoreLine(out('-4800.00'), ctx({ rules: [{ ...lanaco, band }] }));
+    expect(scoreLine(out('-45.00'), ctx({ rules: [{ ...supplier, band }] })).resolution).toBe('AUTO');
+    const p = scoreLine(out('-4800.00'), ctx({ rules: [{ ...supplier, band }] }));
     expect(p).toMatchObject({ resolution: 'REVIEW', band: 'HIGH' });
     expect(p.evidence[1]).toMatchObject({ code: 'AMOUNT_UNUSUAL' });
   });
