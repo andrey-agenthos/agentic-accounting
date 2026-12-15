@@ -21,6 +21,7 @@ Done by the matching engine (12.3.2). Summary of the business rules:
 - A detected payment creates the expense in "Porezi i doprinosi" dated on the **bank date** (the current app used the day the box was ticked).
 - **Manual "Označi kao plaćeno"** stays available (cash or a payment from another account): asks for date and amount. A later bank line claims it (no duplicate).
 - Un-marking a manual payment removes its expense. A bank-detected payment cannot be un-marked here; the line decision must be undone (with a link to it).
+- The monthly overview row of the month (slice 08) follows a bank-detected payment: paid amount, PAID or PAID_PARTLY, paid on the bank date, source "Izvod". Undoing the line puts the row back.
 
 ## 15.4 Screens
 **Porezi i doprinosi (SP workspace)**, year selector, two tabs:

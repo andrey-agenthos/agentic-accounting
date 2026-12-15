@@ -247,6 +247,31 @@ export class TaxesRepository {
     return row!.id;
   }
 
+  /** Locks an obligation of the SP for a payment change; undefined when it does not exist. */
+  async lockObligation(tx: Tx, spId: string, id: string): Promise<{ year: number; month: number; kind: string } | undefined> {
+    const r = await tx.execute(sql`SELECT period_year, period_month, kind FROM tax_obligation WHERE id = ${id} AND sp_id = ${spId} FOR UPDATE`);
+    const row = r.rows[0] as { period_year: number; period_month: number; kind: string } | undefined;
+    return row ? { year: Number(row.period_year), month: Number(row.period_month), kind: row.kind } : undefined;
+  }
+
+  async relinkPayment(tx: Tx, scope: Scope, id: string, v: { source: 'MANUAL' | 'STATEMENT'; paidOn: string; statementLineId: string | null }): Promise<void> {
+    await tx.update(schema.taxObligationPayment)
+      .set({ source: v.source, paidOn: v.paidOn, statementLineId: v.statementLineId, version: sql`${schema.taxObligationPayment.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId })
+      .where(and(eq(schema.taxObligationPayment.id, id), eq(schema.taxObligationPayment.spId, scope.spId)));
+  }
+
+  async expenseDate(tx: Tx, id: string): Promise<string | null> {
+    const [row] = await tx.select({ d: schema.expense.date }).from(schema.expense).where(eq(schema.expense.id, id));
+    return row?.d ?? null;
+  }
+
+  /** Moves the expense of a payment to the bank date and line (a claim), or back (its undo). */
+  async relinkExpense(tx: Tx, scope: Scope, id: string, v: { date: string; statementLineId: string | null; source: 'MANUAL' | 'STATEMENT' }): Promise<void> {
+    await tx.update(schema.expense)
+      .set({ date: v.date, statementLineId: v.statementLineId, source: v.source, version: sql`${schema.expense.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId })
+      .where(and(eq(schema.expense.id, id), eq(schema.expense.spId, scope.spId)));
+  }
+
   async removePayment(tx: Tx, id: string): Promise<void> {
     await tx.delete(schema.taxObligationPayment).where(eq(schema.taxObligationPayment.id, id));
   }

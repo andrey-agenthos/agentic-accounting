@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, Optional, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { FailureReason } from '@sp/contracts';
 import { sql, type Database, type Tx } from '@sp/db';
-import { normalizeName } from '@sp/domain';
+import { normalizeName, readPaymentFacts } from '@sp/domain';
 import { DATABASE, ENV } from '../../platform/tokens';
 import { runsBackground, type Env } from '../../env';
 import { JOBS, type Jobs } from '../../obligations/ports';
@@ -201,12 +201,15 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
       const fingerprint = `${base}#${n}`;
       const key = l.bank_reference ? `${p.account_number}|${l.posted_at}|${l.amount}|${l.bank_reference}` : null;
       const overlap = knownFingerprints.has(fingerprint) || (key !== null && knownKeys.has(key));
+      // The parser's payment facts win field by field; what it did not deliver is read from the text (business 12.3.2).
+      const read = readPaymentFacts(l.description, l.reference);
       return {
         firmId: scope.firmId, spId: scope.spId, statementId: id, rowIndex: i + 1,
         postedAt: l.posted_at, valueDate: l.value_date ?? null, direction: l.amount.startsWith('-') ? 'OUT' : 'IN', amount: l.amount, currency: p.currency,
         description: l.description, counterpartyName: l.counterparty_name, counterpartyAccount: l.counterparty_account ?? null,
         reference: l.reference ?? null, bankReference: l.bank_reference ?? null, fee: l.fee ?? null, balanceAfter: l.balance_after ?? null,
         fingerprint, resolution: overlap ? 'SKIPPED_OVERLAP' : 'PENDING',
+        revenueCode: l.revenue_code ?? read.revenueCode, taxPeriodFrom: l.tax_period_from ?? read.periodFrom, taxPeriodTo: l.tax_period_to ?? read.periodTo,
       };
     });
     await this.repo.insertLines(tx, rows);

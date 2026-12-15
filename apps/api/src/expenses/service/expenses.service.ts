@@ -176,6 +176,7 @@ export class ExpensesService {
     const id = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, {
       date: input.date, title: input.title, amount: input.amount, currency: input.currency, amountBam, ...target,
       supplier: blank(input.supplier) ?? supplierInvoice?.supplierName ?? null, class: klass, source: 'STATEMENT', statementLineId: input.statementLineId, notes: null,
+      ...(input.obligationIds && input.obligationIds.length > 0 ? { obligationIds: input.obligationIds } : {}),
       ...(supplierInvoice ? { supplierInvoiceId: supplierInvoice.id } : {}),
     });
     const after = (await this.repo.find(ctx.tx, spId, id))!;

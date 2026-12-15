@@ -2,6 +2,7 @@ export * from './format';
 export * from './money';
 export * from './text';
 export * from './matching';
+export * from './public-revenue';
 export * from './rs/config';
 export * from './rs/calendar';
 export * from './rs/segments';

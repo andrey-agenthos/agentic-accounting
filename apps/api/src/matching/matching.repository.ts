@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, queryList, schema, sql, type FieldDef, type ListSpec, type Tx } from '@sp/db';
 import type { ListInput, ListOutput, RuleRow } from '@sp/contracts';
-import { amountBand, subMoney, type MatchInvoice, type MatchRuleInput } from '@sp/domain';
+import { amountBand, subMoney, type ExpectedPayment, type MatchInvoice, type MatchRuleInput, type ObligationAllocation } from '@sp/domain';
 import type { MatchTarget } from '../statements/ports';
 import type { LineRow } from '../statements/statements.repository';
 
@@ -15,6 +15,9 @@ export type RuleWrite = {
 };
 export type RuleScope = { firmId: string; spId: string; actorType: 'member' | 'sp_user'; actorId: string | null; lineId: string };
 export type LineWithStatement = { line: LineRow; statementStatus: string };
+/** An obligation allocation as stored on a line (`statement_line.allocations` of an obligation payment). */
+export type StoredObligation = { obligation_id: string; kind: 'CONTRIBUTIONS' | 'INCOME_TAX'; period: string; amount: string; claim?: boolean };
+export const fromStored = (a: StoredObligation): ObligationAllocation => ({ obligationId: a.obligation_id, kind: a.kind, period: a.period, amount: a.amount, claim: a.claim === true });
 
 const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v));
@@ -80,7 +83,7 @@ export class MatchingRepository {
   async decidedWithoutEffects(tx: Tx, statementId: string): Promise<LineRow[]> {
     const r = await tx.execute(sql`
       SELECT l.id FROM statement_line l
-      WHERE l.statement_id = ${statementId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class IN ('CUSTOMER_PAYMENT','REFUND_OUT')
+      WHERE l.statement_id = ${statementId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class IN ('CUSTOMER_PAYMENT','REFUND_OUT','CONTRIBUTION_PAYMENT','INCOME_TAX_PAYMENT')
         AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)
       ORDER BY l.posted_at, l.row_index`);
     const ids = (r.rows as { id: string }[]).map((x) => x.id);
@@ -97,6 +100,36 @@ export class MatchingRepository {
         AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)`);
     return (rows.rows as { line_id: string; currency: string; allocations: { invoice_id: string; amount: string }[] }[])
       .map((x) => ({ lineId: x.line_id, currency: x.currency.trim(), allocations: x.allocations }));
+  }
+
+  /** Obligation allocations of decided lines whose payments do not exist yet: they already take their obligation's open amount. */
+  async reservedObligations(tx: Tx, spId: string): Promise<{ lineId: string; allocations: ObligationAllocation[] }[]> {
+    const rows = await tx.execute(sql`
+      SELECT l.id AS line_id, l.allocations FROM statement_line l
+      WHERE l.sp_id = ${spId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class IN ('CONTRIBUTION_PAYMENT','INCOME_TAX_PAYMENT')
+        AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)`);
+    return (rows.rows as { line_id: string; allocations: StoredObligation[] }[]).map((x) => ({ lineId: x.line_id, allocations: x.allocations.map(fromStored) }));
+  }
+
+  /**
+   * The SP's contribution and income-tax obligations as expected payments (business 12.3.2): what is open, and what was
+   * paid by hand without a bank line (a line of that amount claims it). The obligation amounts come from the taxes slice.
+   */
+  async expectedPayments(tx: Tx, spId: string): Promise<ExpectedPayment[]> {
+    const r = await tx.execute(sql`
+      SELECT o.id, o.kind, o.period_year, o.period_month, o.amount::text AS amount,
+        greatest(o.amount - o.paid_amount, 0)::numeric(14,2)::text AS open,
+        coalesce((SELECT sum(p.amount) FROM tax_obligation_payment p WHERE p.obligation_id = o.id AND p.source = 'MANUAL' AND p.statement_line_id IS NULL), 0)::numeric(14,2)::text AS claimable
+      FROM tax_obligation o WHERE o.sp_id = ${spId} AND o.amount > 0`);
+    return (r.rows as Record<string, unknown>[]).map((x) => ({
+      id: String(x['id']), kind: x['kind'] as ExpectedPayment['kind'], period: `${x['period_year']}-${String(x['period_month']).padStart(2, '0')}`,
+      amount: String(x['amount']), open: String(x['open']), claimable: String(x['claimable']),
+    }));
+  }
+  /** The SP's public revenue (treasury) account from its settings; a payment to it is public revenue. */
+  async treasuryAccounts(tx: Tx, spId: string): Promise<string[]> {
+    const [row] = await tx.select({ a: schema.spSettings.treasuryAccount }).from(schema.spSettings).where(eq(schema.spSettings.spId, spId));
+    return row?.a ? [row.a] : [];
   }
 
   /* candidates */

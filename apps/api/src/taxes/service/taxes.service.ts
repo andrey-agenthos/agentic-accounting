@@ -273,16 +273,72 @@ export class TaxesService {
     return row ? { id: row.id, remaining: subMoney(row.amount, row.paidAmount) } : undefined;
   }
 
-  /** Records a bank payment on an obligation. Idempotent per statement line. The expense is made by the matching slice. */
-  async applyBankPayment(ctx: TaxContext, spId: string, v: { obligationId: string; amount: string; paidOn: string; statementLineId: string }): Promise<void> {
+  /**
+   * A bank line pays an obligation (business 15.3): a STATEMENT payment on the bank date, linked to the line's expense.
+   * Idempotent per line. Returns the payment id, or undefined when the obligation no longer exists. An amount above
+   * what is open is an overpayment: the excess becomes credit on the next month of the kind (Q-TX-02) through `sync`.
+   */
+  async payFromLine(ctx: TaxContext, spId: string, v: { obligationId: string; amount: string; paidOn: string; statementLineId: string; expenseId: string | null }): Promise<string | undefined> {
+    const obligation = await this.repo.lockObligation(ctx.tx, spId, v.obligationId);
+    if (!obligation || Number(v.amount) <= 0) return undefined;
+    const existing = (await this.repo.payments(ctx.tx, v.obligationId)).find((p) => p.statement_line_id === v.statementLineId);
+    if (existing) return existing.id;
     const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
-    const existing = await this.repo.payments(ctx.tx, v.obligationId);
-    if (existing.some((p) => p.statement_line_id === v.statementLineId)) return;
-    await this.repo.addPayment(ctx.tx, scope, { obligationId: v.obligationId, amount: v.amount, paidOn: v.paidOn, source: 'STATEMENT', statementLineId: v.statementLineId });
+    const id = await this.repo.addPayment(ctx.tx, scope, { obligationId: v.obligationId, amount: v.amount, paidOn: v.paidOn, source: 'STATEMENT', statementLineId: v.statementLineId, expenseId: v.expenseId });
     await this.repo.refreshPaid(ctx.tx, scope, v.obligationId);
-    await recordAudit(ctx.tx, ctx, { action: 'tax_obligation.paid', entity: 'tax_obligation', entityId: v.obligationId, spId, after: v });
+    await recordAudit(ctx.tx, ctx, { action: 'tax_obligation.paid', entity: 'tax_obligation', entityId: v.obligationId, spId, after: { payment_id: id, amount: v.amount, paid_on: v.paidOn, statement_line_id: v.statementLineId } });
+    await this.sync(ctx, spId, obligation.year);
+    return id;
+  }
+
+  /**
+   * A bank line takes over a manual payment of the same amount (business 12.3.2 item 6): the payment becomes a STATEMENT
+   * one dated on the bank date, and its expense moves to that date and links the line, so nothing is booked twice.
+   * Returns what undo puts back, or undefined when no such manual payment exists any more.
+   */
+  async claimManualPayment(ctx: TaxContext, spId: string, v: { obligationId: string; amount: string; paidOn: string; statementLineId: string }): Promise<ClaimedPayment | undefined> {
+    const obligation = await this.repo.lockObligation(ctx.tx, spId, v.obligationId);
+    if (!obligation) return undefined;
+    const manual = (await this.repo.payments(ctx.tx, v.obligationId))
+      .find((p) => p.source === 'MANUAL' && !p.statement_line_id && Math.abs(Number(p.amount) - Number(v.amount)) <= 0.01);
+    if (!manual) return undefined;
+    const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
+    const expenseDate = manual.expenseId ? await this.repo.expenseDate(ctx.tx, manual.expenseId) : null;
+    await this.repo.relinkPayment(ctx.tx, scope, manual.id, { source: 'STATEMENT', paidOn: v.paidOn, statementLineId: v.statementLineId });
+    if (manual.expenseId) await this.repo.relinkExpense(ctx.tx, scope, manual.expenseId, { date: v.paidOn, statementLineId: v.statementLineId, source: 'STATEMENT' });
+    await this.repo.refreshPaid(ctx.tx, scope, v.obligationId);
+    await recordAudit(ctx.tx, ctx, { action: 'tax_obligation.payment_claimed', entity: 'tax_obligation', entityId: v.obligationId, spId, before: { payment_id: manual.id, paid_on: manual.paid_on }, after: { paid_on: v.paidOn, statement_line_id: v.statementLineId } });
+    return { paymentId: manual.id, paidOn: manual.paid_on, expenseId: manual.expenseId, expenseDate };
+  }
+
+  /** Undoes `payFromLine` (the payment goes) or `claimManualPayment` (the manual payment and its expense come back as they were). */
+  async releaseLinePayment(ctx: TaxContext, spId: string, v: { obligationId: string; paymentId: string; claimed?: ClaimedPayment | undefined }): Promise<void> {
+    const obligation = await this.repo.lockObligation(ctx.tx, spId, v.obligationId);
+    if (!obligation) return;
+    const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
+    if (v.claimed) {
+      await this.repo.relinkPayment(ctx.tx, scope, v.paymentId, { source: 'MANUAL', paidOn: v.claimed.paidOn, statementLineId: null });
+      if (v.claimed.expenseId && v.claimed.expenseDate) await this.repo.relinkExpense(ctx.tx, scope, v.claimed.expenseId, { date: v.claimed.expenseDate, statementLineId: null, source: 'MANUAL' });
+    } else {
+      await this.repo.removePayment(ctx.tx, v.paymentId);
+    }
+    await this.repo.refreshPaid(ctx.tx, scope, v.obligationId);
+    await recordAudit(ctx.tx, ctx, { action: 'tax_obligation.line_payment_undone', entity: 'tax_obligation', entityId: v.obligationId, spId, after: { payment_id: v.paymentId, claimed: !!v.claimed } });
+    await this.sync(ctx, spId, obligation.year);
+  }
+
+  /** What the monthly overview row of an obligation mirrors (business 8, 15.3): paid so far and the last bank payment. */
+  async paidState(ctx: TaxContext, spId: string, obligationId: string): Promise<{ paid: string; lastStatement: { paidOn: string; lineId: string } | null } | undefined> {
+    if (!(await this.repo.lockObligation(ctx.tx, spId, obligationId))) return undefined;
+    const payments = await this.repo.payments(ctx.tx, obligationId);
+    const paid = addMoney(...payments.map((p) => p.amount));
+    const last = payments.filter((p) => p.source === 'STATEMENT' && p.statement_line_id).at(-1);
+    return { paid, lastStatement: last ? { paidOn: last.paid_on, lineId: last.statement_line_id! } : null };
   }
 }
+
+/** A manual payment a bank line took over, as it was before (for undo). */
+export type ClaimedPayment = { paymentId: string; paidOn: string; expenseId: string | null; expenseDate: string | null };
 
 /** The first ACTIVITY segment starts at registration when no event says otherwise. */
 export function withInitialActivity(events: LifecycleEvent[], registrationDate: string, current: 'PRIMARY' | 'SUPPLEMENTARY' | 'ADDITIONAL'): LifecycleEvent[] {

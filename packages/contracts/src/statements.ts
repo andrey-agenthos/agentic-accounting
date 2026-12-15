@@ -21,7 +21,12 @@ export const RESOLUTIONS = ['PENDING', 'AUTO', 'CONFIRMED', 'MANUAL', 'REVIEW', 
 export type Resolution = (typeof RESOLUTIONS)[number];
 /** Lines waiting for a human (business 12.5). */
 export const REVIEW_RESOLUTIONS = ['REVIEW', 'REVIEW_NO_SUGGESTION'] as const;
-export const LINE_CLASS_VALUES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'] as const;
+export const LINE_CLASS_VALUES = [
+  'CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE',
+  'CONTRIBUTION_PAYMENT', 'INCOME_TAX_PAYMENT',
+] as const;
+/** Payments of an obligation (business 12.3.2): only the deterministic engine and an accepted suggestion set them. */
+export const OBLIGATION_LINE_CLASSES = ['CONTRIBUTION_PAYMENT', 'INCOME_TAX_PAYMENT'] as const;
 export const ClassSchema = z.enum(LINE_CLASS_VALUES);
 export const BANDS = ['CERTAIN', 'HIGH', 'MEDIUM', 'LOW', 'NONE'] as const;
 export const WARNING_CODES = [
@@ -124,6 +129,16 @@ export const REVIEW_TYPES = [
 export type ReviewType = (typeof REVIEW_TYPES)[number];
 export const AllocationSchema = z.object({ invoice_id: IdSchema, amount: MoneyStringSchema, write_off: z.boolean().optional() });
 export type Allocation = z.infer<typeof AllocationSchema>;
+/** Where an obligation payment goes (business 12.3.2). `claim`: the line takes over a manual payment instead of adding one. */
+export const ObligationAllocationSchema = z.object({
+  obligation_id: IdSchema,
+  kind: z.enum(['CONTRIBUTIONS', 'INCOME_TAX']),
+  /** `YYYY-MM`. */
+  period: z.string().regex(/^\d{4}-\d{2}$/),
+  amount: MoneyStringSchema,
+  claim: z.boolean().default(false),
+});
+export type ObligationAllocation = z.infer<typeof ObligationAllocationSchema>;
 
 export const SuggestionSchema = z.object({
   class: ClassSchema,
@@ -139,6 +154,8 @@ export const SuggestionSchema = z.object({
   /** Close the invoice although the amount is lower (bank or FX difference, business 12.2.5). */
   write_off: z.boolean().default(false),
   source: z.enum(['RULE', 'DETERMINISTIC', 'AI']).default('DETERMINISTIC'),
+  /** For an obligation payment: the month(s) it pays and how much each receives. */
+  obligations: z.array(ObligationAllocationSchema).default([]),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 

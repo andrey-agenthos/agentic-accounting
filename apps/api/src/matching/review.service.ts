@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  AppError, can, type Decision, type ListInput, type ListOutput, type ReviewSummary, type Suggestion, type TransactionDetail, type TransactionRow,
+  AppError, can, OBLIGATION_LINE_CLASSES, type Decision, type ObligationAllocation, type ListInput, type ListOutput, type ReviewSummary, type Suggestion, type TransactionDetail, type TransactionRow,
 } from '@sp/contracts';
 import { compareMoney, convertAtPeg, ruleKeysOf, subMoney, type LineClass } from '@sp/domain';
 import { recordAudit } from '../platform/audit';
@@ -17,7 +17,11 @@ const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
 const TOLERANCE = '0.01';
 
 type Alloc = { invoice_id: string; amount: string; write_off?: boolean };
-type Decided = { resolution: 'CONFIRMED' | 'MANUAL' | 'IGNORED'; class: LineClass; customerId: string | null; allocations: Alloc[]; remember: boolean };
+type Decided = {
+  resolution: 'CONFIRMED' | 'MANUAL' | 'IGNORED'; class: LineClass; customerId: string | null; allocations: Alloc[]; remember: boolean;
+  /** An accepted obligation payment: the months it pays, as stored on the line (business 12.3.2). */
+  obligations: ObligationAllocation[];
+};
 
 /**
  * The review queue's one-click answers and everything they cause (business 12.5.2): the decision, its effects on
@@ -102,17 +106,18 @@ export class ReviewService {
     const decided = await this.resolve(ctx, spId, line, d);
     await this.repo.updateLine(ctx.tx, line.id, {
       resolution: decided.resolution, class: decided.class, matchedCustomerId: decided.customerId, matchedInvoiceId: decided.allocations[0]?.invoice_id ?? null,
-      allocations: decided.allocations, decidedBy, decidedAt: now, appliedRuleId: null, reviewType: null, askSp: false,
+      allocations: decided.obligations.length > 0 ? decided.obligations : decided.allocations, decidedBy, decidedAt: now, appliedRuleId: null, reviewType: null, askSp: false,
       confidenceBand: decided.resolution === 'CONFIRMED' ? (line.confidenceBand ?? 'CERTAIN') : 'CERTAIN', score: 100,
     });
     // A decision in a booked statement acts at once; otherwise at "Potvrdi i proknjiži" (business 12.1.8).
     if (statementStatus === 'BOOKED' && !(await this.effects.apply(ctx.tx, scope, line.id))) throw new AppError('INVALID_STATE');
+    // A rule cannot say which month a tax payment is for, so an obligation payment teaches nothing (business 12.3.2).
     if (decided.remember) await this.learn(ctx, spId, line, decided, actorType);
   }
 
   /** The decision as data: class, customer and allocations, validated against what is really open. */
   private async resolve(ctx: ScopedContext, spId: string, line: LineRow, d: Exclude<Decision, { action: 'UNDO' }>): Promise<Decided> {
-    if (d.action === 'IGNORE') return { resolution: 'IGNORED', class: 'IGNORE', customerId: null, allocations: [], remember: d.remember ?? true };
+    if (d.action === 'IGNORE') return { resolution: 'IGNORED', class: 'IGNORE', customerId: null, allocations: [], obligations: [], remember: d.remember ?? true };
 
     let cls: LineClass;
     let customerId: string | null;
@@ -121,6 +126,11 @@ export class ReviewService {
     if (d.action === 'ACCEPT') {
       const top = (line.suggestions as Suggestion[])[d.suggestion_index ?? 0];
       if (!top) throw new AppError('INVALID_STATE');
+      // An obligation payment is only ever accepted as suggested: which month it pays is the engine's reading, checked again when applied.
+      if ((OBLIGATION_LINE_CLASSES as readonly string[]).includes(top.class)) {
+        if ((top.obligations ?? []).length === 0) throw new AppError('INVALID_STATE');
+        return { resolution: 'CONFIRMED', class: top.class, customerId: null, allocations: [], obligations: top.obligations, remember: false };
+      }
       cls = top.class;
       customerId = top.customer_id;
       allocations = (top.allocations ?? []).map((a) => ({ invoice_id: a.invoice_id, amount: a.amount, ...(top.write_off ? { write_off: true } : {}) }));
@@ -157,7 +167,7 @@ export class ReviewService {
       customerId = first?.customerId ?? customerId;
     }
     if (customerId && !(await this.repo.customerExists(ctx.tx, spId, customerId))) throw new AppError('VALIDATION_FAILED', undefined, { customer_id: 'errors.NOT_FOUND' });
-    return { resolution, class: cls, customerId, allocations, remember: d.remember ?? true };
+    return { resolution, class: cls, customerId, allocations, obligations: [], remember: d.remember ?? true };
   }
 
   /** Each part must go to an open invoice, not exceed its balance, and all parts together not exceed the line (business 12.2.6). */

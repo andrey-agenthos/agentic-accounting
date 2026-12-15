@@ -12,6 +12,12 @@ import { addDays, dueDate, previousMonth, todayIso } from './months';
 import { ObligationsRepository, type Scope } from './obligations.repository';
 import { OBLIGATION_SETTINGS, TAX_CALCULATOR, type ObligationSettingsProvider, type TaxCalculator } from './ports';
 
+/** The paid state of a monthly overview row. */
+export type RowState = { paid_amount: string; status: string; paid_on: string | null; paid_via: string | null; statement_line_id: string | null };
+/** What a bank line changed on a monthly overview row: the row, and its state before any bank line. */
+export type MirrorState = { obligationId: string; original: RowState };
+const statusOf = (paid: string, amount: string): ObligationStatus => (Number(paid) >= Number(amount) - 0.01 ? 'PAID' : Number(paid) > 0 ? 'PAID_PARTLY' : 'OPEN');
+
 export type GenerateResult = { created: number; updated: number; sps: number; changedAfterEmail: { spId: string; spName: string }[] };
 
 /** Obligations: monthly generation, payment, waiving, the dated service fee (business 8.1, 15). */
@@ -127,6 +133,49 @@ export class ObligationsService {
     if (!(await this.repo.unpay(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, spId, id, expectedVersion))) throw new AppError('VERSION_CONFLICT');
     await recordAudit(ctx.tx, ctx, { action: 'obligation.unpaid', entity: 'obligation', entityId: id, spId, before: { status: row.status, paid_amount: row.paid_amount, paid_on: row.paid_on }, after: { status: 'OPEN', paid_amount: '0.00' } });
     return (await this.repo.find(ctx.tx, spId, id, today))!;
+  }
+
+  /**
+   * Seam for the matching slice (business 12.3.2, 15.3): the monthly overview row of a contribution or income-tax
+   * month follows its tax obligation after a bank line paid it. `paid` is what the tax obligation has received; a
+   * larger manual mark on the row is kept. Returns the row as it was before any bank line touched it, for undo.
+   */
+  async mirrorLinePayment(tx: Tx, scope: Scope, v: { spId: string; kind: 'CONTRIBUTIONS' | 'INCOME_TAX'; period: string; paid: string; paidOn: string; lineId: string }): Promise<MirrorState | undefined> {
+    const row = await this.lockRow(tx, v.spId, v.period, v.kind);
+    if (!row || row.status === 'WAIVED') return undefined;
+    const before: RowState = { paid_amount: row.paid_amount, status: row.status, paid_on: row.paid_on, paid_via: row.paid_via, statement_line_id: row.statement_line_id };
+    // A row already paid by an earlier line remembers what it was before that line; that is what a full undo restores.
+    const original = row.paid_via === 'STATEMENT' && row.statement_line_id ? (await this.originalOf(tx, row.statement_line_id, row.id)) ?? before : before;
+    const kept = row.paid_via === 'MANUAL' && Number(row.paid_amount) > Number(v.paid) ? row.paid_amount : v.paid;
+    await this.setRow(tx, scope, row.id, { paid_amount: kept, status: statusOf(kept, row.amount), paid_on: v.paidOn, paid_via: 'STATEMENT', statement_line_id: v.lineId });
+    return { obligationId: row.id, original };
+  }
+
+  /** Undo of `mirrorLinePayment`: the row follows what its tax obligation still has from the bank, else it is restored. */
+  async unmirrorLinePayment(tx: Tx, scope: Scope, v: { spId: string; mirror: MirrorState; paid: string; lastStatement: { paidOn: string; lineId: string } | null }): Promise<void> {
+    const r = await tx.execute(sql`SELECT id, amount::text AS amount, status FROM obligation WHERE id = ${v.mirror.obligationId} AND sp_id = ${v.spId} FOR UPDATE`);
+    const row = r.rows[0] as { id: string; amount: string; status: string } | undefined;
+    if (!row || row.status === 'WAIVED') return;
+    if (v.lastStatement && Number(v.paid) > 0) {
+      await this.setRow(tx, scope, row.id, { paid_amount: v.paid, status: statusOf(v.paid, row.amount), paid_on: v.lastStatement.paidOn, paid_via: 'STATEMENT', statement_line_id: v.lastStatement.lineId });
+    } else {
+      await this.setRow(tx, scope, row.id, v.mirror.original);
+    }
+  }
+
+  private async lockRow(tx: Tx, spId: string, period: string, kind: string) {
+    const r = await tx.execute(sql`SELECT id, amount::text AS amount, paid_amount::text AS paid_amount, status, paid_on::text AS paid_on, paid_via, statement_line_id
+      FROM obligation WHERE sp_id = ${spId} AND period = ${period} AND kind = ${kind} FOR UPDATE`);
+    return r.rows[0] as ({ id: string; amount: string } & RowState) | undefined;
+  }
+  private async originalOf(tx: Tx, lineId: string, obligationId: string): Promise<RowState | undefined> {
+    const r = await tx.execute(sql`SELECT details->'mirror'->'original' AS original FROM match_effect
+      WHERE line_id = ${lineId} AND details->'mirror'->>'obligationId' = ${obligationId} LIMIT 1`);
+    return (r.rows[0] as { original: RowState | null } | undefined)?.original ?? undefined;
+  }
+  private async setRow(tx: Tx, scope: Scope, id: string, s: RowState): Promise<void> {
+    await tx.execute(sql`UPDATE obligation SET paid_amount = ${s.paid_amount}::numeric, status = ${s.status}, paid_on = ${s.paid_on}::date, paid_via = ${s.paid_via},
+      statement_line_id = ${s.statement_line_id}::uuid, version = version + 1, updated_at = now(), updated_by = ${scope.actorId}::uuid WHERE id = ${id}`);
   }
 
   /** Seam for the matching slice (business 8.1, AC-8.5): a bank line paid a charge. Idempotent per line. */

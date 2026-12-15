@@ -94,12 +94,20 @@ const TRANSACTION_COLUMNS = sql.raw(`
   statement_line.reference, statement_line.bank_reference, statement_line.fee, statement_line.balance_after, statement_line.resolution,
   statement_line.class, statement_line.confidence_band, statement_line.score, statement_line.evidence, statement_line.suggestions,
   statement_line.matched_customer_id, statement_line.matched_invoice_id, statement_line.decided_at, statement_line.review_type, statement_line.ask_sp, statement_line.version,
+  statement_line.allocations,
   coalesce(statement.statement_number, to_char(statement.period_to, 'MM/YYYY')) AS statement_label,
   customer.name AS customer_name`);
 const TRANSACTION_FROM = sql`FROM statement_line JOIN statement ON statement.id = statement_line.statement_id LEFT JOIN customer ON customer.id = statement_line.matched_customer_id`;
 
+/** An obligation payment is linked to its month(s): "10/2026", "01/2026, 02/2026". */
+const obligationLabel = (r: Raw): string | null => {
+  if (r['class'] !== 'CONTRIBUTION_PAYMENT' && r['class'] !== 'INCOME_TAX_PAYMENT') return null;
+  const periods = ((r['allocations'] ?? []) as { period?: string }[]).flatMap((a) => (a.period ? [`${a.period.slice(5, 7)}/${a.period.slice(0, 4)}`] : []));
+  return periods.length > 0 ? [...new Set(periods)].join(', ') : null;
+};
+
 export function toTransactionRow(r: Raw): TransactionRow {
-  const customer = str(r['customer_name']);
+  const customer = str(r['customer_name']) ?? obligationLabel(r);
   return {
     id: String(r['id']), statement_id: String(r['statement_id']), statement: String(r['statement_label']),
     posted_at: dateOnly(r['posted_at']), direction: r['direction'] as 'IN' | 'OUT', amount: String(r['amount']),
@@ -118,7 +126,8 @@ export function toTransactionDetail(r: Raw, withAdvice: boolean): TransactionDet
   return {
     ...toTransactionRow(r),
     evidence: withAdvice ? ((r['evidence'] ?? []) as TransactionDetail['evidence']) : [],
-    suggestions: withAdvice ? ((r['suggestions'] ?? []) as Suggestion[]) : [],
+    // Suggestions stored before obligation payments existed have no `obligations`.
+    suggestions: withAdvice ? ((r['suggestions'] ?? []) as Suggestion[]).map((s) => ({ ...s, obligations: s.obligations ?? [] })) : [],
     bank_reference: str(r['bank_reference']), fee: str(r['fee']), balance_after: str(r['balance_after']),
   };
 }

@@ -39,6 +39,13 @@ export type ParsedLine = {
   bank_reference?: string | null;
   fee?: string | null;
   balance_after?: string | null;
+  /**
+   * Payment-slip facts (business 12.3.2), for a parser that reads them: the 6-digit revenue code and the tax period
+   * (`YYYY-MM-DD`). Optional: when absent the app reads them from the description and reference.
+   */
+  revenue_code?: string | null;
+  tax_period_from?: string | null;
+  tax_period_to?: string | null;
 };
 export type ParsedStatement = {
   bank_name: string | null;

@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js';
 import { normalizeName } from './text';
+import { readPaymentFacts, readPublicRevenue, showPeriod, type ExpectedKind, type ExpectedPayment, type ObligationAllocation, type PaymentFacts } from './public-revenue';
 
 /**
  * Pure deterministic scorer of the matching engine (tech spec 05 §5.5, business 12.1 to 12.4): the line, its
@@ -12,7 +13,11 @@ export type MatchDirection = 'IN' | 'OUT';
 export type MatchBand = 'CERTAIN' | 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE';
 export type LineClass =
   | 'CUSTOMER_PAYMENT' | 'INCOME_NO_INVOICE' | 'OWN_TRANSFER_IN'
-  | 'EXPENSE' | 'BANK_FEE' | 'OWN_TRANSFER_OUT' | 'REFUND_OUT' | 'IGNORE';
+  | 'EXPENSE' | 'BANK_FEE' | 'OWN_TRANSFER_OUT' | 'REFUND_OUT' | 'IGNORE'
+  /** A payment of an obligation (business 12.3.2): set by the deterministic public revenue reading only, never by a rule or the AI. */
+  | 'CONTRIBUTION_PAYMENT' | 'INCOME_TAX_PAYMENT';
+export const OBLIGATION_CLASSES: readonly LineClass[] = ['CONTRIBUTION_PAYMENT', 'INCOME_TAX_PAYMENT'];
+export const obligationClassOf = (kind: ExpectedKind): LineClass => (kind === 'CONTRIBUTIONS' ? 'CONTRIBUTION_PAYMENT' : 'INCOME_TAX_PAYMENT');
 export const LINE_CLASSES: readonly LineClass[] = [
   'CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'IGNORE',
 ];
@@ -50,6 +55,8 @@ export type MatchLine = {
   fee: string | null;
   /** Bank date, `YYYY-MM-DD`; enables the invoice issue-date exclusion. */
   postedAt?: string | undefined;
+  /** Revenue code and tax period, when a parser delivered them; otherwise read from the text (business 12.3.2). */
+  facts?: PaymentFacts | null | undefined;
 };
 export type MatchInvoice = {
   id: string; number: string; customerId: string; customerName: string; openAmount: string; currency: string;
@@ -79,6 +86,10 @@ export type MatchContext = {
   ownAccounts: ReadonlySet<string>;
   /** Name keys of the SP's own banks: a fee line from them is OUT-C7. */
   ownBankKeys?: ReadonlySet<string> | undefined;
+  /** Open obligations as expected payments (business 12.3.2); absent means no public revenue matching. */
+  expected?: readonly ExpectedPayment[] | undefined;
+  /** Normalized treasury accounts (the SP's public revenue account). */
+  treasuryAccounts?: ReadonlySet<string> | undefined;
 };
 
 export type EvidenceCode =
@@ -86,7 +97,10 @@ export type EvidenceCode =
   | 'PAYER_IS_CUSTOMER' | 'CUSTOMER_NAME_MATCH' | 'BANK_FEE_TEXT' | 'BANK_FEE_FIELD' | 'NO_CANDIDATE'
   | 'AMOUNT_PEG' | 'AMOUNT_LESS_THAN_OPEN' | 'AMOUNT_MORE_THAN_OPEN' | 'DIFFERENCE_PCT' | 'ONLY_OPEN_INVOICE'
   | 'SPLIT_NUMBERS_IN_TEXT' | 'SPLIT_BY_CUSTOMER' | 'SPLIT_AMBIGUOUS' | 'AMOUNT_UNUSUAL' | 'RULE_TARGET_MISSING'
-  | 'OWN_BANK_FEE' | 'PAYER_SHARED' | 'AI_SUGGESTION' | 'AI_AGREES';
+  | 'OWN_BANK_FEE' | 'PAYER_SHARED' | 'AI_SUGGESTION' | 'AI_AGREES'
+  | 'REVENUE_CODE' | 'PERIOD_IN_TEXT' | 'AMOUNT_EQUALS_OBLIGATION' | 'AMOUNT_LESS_THAN_OBLIGATION' | 'AMOUNT_MORE_THAN_OBLIGATION'
+  | 'NO_OBLIGATION_FOR_PERIOD' | 'CLAIMS_MANUAL_PAYMENT' | 'MULTI_MONTH_PERIOD' | 'OTHER_PERIOD' | 'NO_PERIOD_LOOKBACK' | 'TREASURY_ACCOUNT'
+  | 'CONTRIBUTION_GROUP';
 export type Evidence = { code: EvidenceCode; params?: Record<string, string> };
 
 /** Part of a payment: the invoice and the amount of the line that goes to it (line currency). */
@@ -106,9 +120,11 @@ export type Suggestion = {
   /** Close the invoice although the amount is lower (bank or FX difference, 12.2.5). */
   writeOff: boolean;
   source: 'RULE' | 'DETERMINISTIC' | 'AI';
+  /** For an obligation payment: the obligation(s) and the amount each receives. */
+  obligations: ObligationAllocation[];
 };
 
-export type ReviewType = 'IN_MATCH' | 'IN_UNKNOWN' | 'IN_DIFF' | 'OUT_CATEGORY';
+export type ReviewType = 'IN_MATCH' | 'IN_UNKNOWN' | 'IN_DIFF' | 'OUT_CATEGORY' | 'OUT_OBLIGATION' | 'OUT_OBLIGATION_DIFF';
 
 export type Proposal = {
   resolution: 'AUTO' | 'REVIEW' | 'REVIEW_NO_SUGGESTION';
@@ -121,6 +137,8 @@ export type Proposal = {
   customerId: string | null;
   invoiceId: string | null;
   allocations: Allocation[];
+  /** For an obligation payment (`CONTRIBUTION_PAYMENT`, `INCOME_TAX_PAYMENT`). */
+  obligations: ObligationAllocation[];
   appliedRuleId: string | null;
   reviewType: ReviewType | null;
 };
@@ -184,18 +202,21 @@ const BANK_FEE_TEXT = /\b(naknada za (vodjenje|vodenje|odrzavanje|obradu|provizi
 function none(): Proposal {
   return {
     resolution: 'REVIEW_NO_SUGGESTION', class: null, band: 'NONE', score: 0, evidence: [{ code: 'NO_CANDIDATE' }], suggestions: [], customerId: null,
-    invoiceId: null, allocations: [], appliedRuleId: null, reviewType: null,
+    invoiceId: null, allocations: [], obligations: [], appliedRuleId: null, reviewType: null,
   };
 }
 
 const certain = (cls: LineClass, evidence: Evidence[], extra: Partial<Proposal> = {}): Proposal => ({
   resolution: 'AUTO', class: cls, band: 'CERTAIN', score: 100, evidence, suggestions: [], customerId: null, invoiceId: null, allocations: [],
-  appliedRuleId: null, reviewType: null, ...extra,
+  obligations: [], appliedRuleId: null, reviewType: null, ...extra,
 });
 
 /** The review item type of a line that waits for a human (business 12.5.2). */
 export function reviewTypeOf(direction: MatchDirection, top: Suggestion | undefined): ReviewType {
-  if (direction === 'OUT') return 'OUT_CATEGORY';
+  if (direction === 'OUT') {
+    if (!top || top.obligations.length === 0) return 'OUT_CATEGORY';
+    return top.evidence.some((e) => e.code === 'AMOUNT_LESS_THAN_OBLIGATION' || e.code === 'AMOUNT_MORE_THAN_OBLIGATION') ? 'OUT_OBLIGATION_DIFF' : 'OUT_OBLIGATION';
+  }
   if (!top || top.class !== 'CUSTOMER_PAYMENT') return 'IN_UNKNOWN';
   const diff = top.writeOff || top.evidence.some((e) => e.code === 'AMOUNT_LESS_THAN_OPEN' || e.code === 'AMOUNT_MORE_THAN_OPEN');
   return diff ? 'IN_DIFF' : 'IN_MATCH';
@@ -207,19 +228,20 @@ function review(direction: MatchDirection, suggestions: Suggestion[]): Proposal 
   return {
     resolution: 'REVIEW', class: top.class, band: top.band, score: top.score, evidence: top.evidence,
     suggestions: suggestions.slice(0, 3), customerId: top.customerId, invoiceId: top.invoiceId, allocations: top.allocations,
-    appliedRuleId: null, reviewType: reviewTypeOf(direction, top),
+    obligations: top.obligations, appliedRuleId: null, reviewType: reviewTypeOf(direction, top),
   };
 }
 
-type SuggestionInput = Partial<Pick<Suggestion, 'customerId' | 'customerName' | 'invoiceId' | 'invoiceNumber' | 'allocations' | 'writeOff' | 'source'>> &
+type SuggestionInput = Partial<Pick<Suggestion, 'customerId' | 'customerName' | 'invoiceId' | 'invoiceNumber' | 'allocations' | 'writeOff' | 'source' | 'obligations'>> &
   Pick<Suggestion, 'class' | 'score' | 'evidence'>;
 const suggestion = (s: SuggestionInput): Suggestion => ({
-  customerId: null, customerName: null, invoiceId: null, invoiceNumber: null, allocations: [], writeOff: false, source: 'DETERMINISTIC', ...s, band: bandOf(s.score),
+  customerId: null, customerName: null, invoiceId: null, invoiceNumber: null, allocations: [], writeOff: false, source: 'DETERMINISTIC', obligations: [], ...s, band: bandOf(s.score),
 });
 
 /** Rules that carry evidence: not disabled, not a shared payer alias (12.4.3). */
 function findRule(line: MatchLine, rules: readonly MatchRuleInput[]): MatchRuleInput | undefined {
-  const pool = rules.filter((r) => r.direction === line.direction && r.status !== 'DISABLED' && !r.shared);
+  // An obligation payment is never a rule's outcome: a rule cannot say which month it pays (business 12.3.2).
+  const pool = rules.filter((r) => r.direction === line.direction && r.status !== 'DISABLED' && !r.shared && !OBLIGATION_CLASSES.includes(r.outcomeClass));
   const account = normalizeAccount(line.counterpartyAccount);
   if (account) {
     const byAccount = pool.find((r) => r.keyType === 'ACCOUNT' && r.key === account);
@@ -467,14 +489,38 @@ function scoreInflow(line: MatchLine, ctx: MatchContext): Proposal {
 function dedupe(list: Suggestion[]): Suggestion[] {
   const seen = new Set<string>();
   return list.filter((s) => {
-    const key = `${s.class}|${s.customerId}|${s.writeOff}|${s.allocations.map((a) => `${a.invoiceId}:${a.amount}`).join(',')}`;
+    const key = `${s.class}|${s.customerId}|${s.writeOff}|${s.allocations.map((a) => `${a.invoiceId}:${a.amount}`).join(',')}|${s.obligations.map((a) => `${a.obligationId}:${a.amount}:${a.claim}`).join(',')}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 }
 
+/**
+ * Public revenue first (business 12.3.2): a revenue code or a treasury account is identity evidence and beats any
+ * learned category rule. `undefined`: nothing marks the line as public revenue.
+ */
+function scorePublicRevenue(line: MatchLine, ctx: MatchContext): Proposal | undefined {
+  if (!ctx.expected || !line.postedAt) return undefined;
+  const facts = line.facts ?? readPaymentFacts(line.description, line.reference);
+  const reading = readPublicRevenue(
+    { amount: line.amount, counterpartyAccount: line.counterpartyAccount, postedAt: line.postedAt, facts },
+    { expected: ctx.expected, treasuryAccounts: ctx.treasuryAccounts ?? new Set() },
+  );
+  if (!reading) return undefined;
+  const sure = reading.candidates.find((c) => c.certain);
+  if (sure) return certain(obligationClassOf(sure.allocations[0]!.kind), sure.evidence, { obligations: sure.allocations });
+  const list = reading.candidates
+    .map((c) => suggestion({ class: obligationClassOf(c.allocations[0]!.kind), score: c.score, evidence: c.evidence, obligations: c.allocations }))
+    .sort((a, b) => b.score - a.score);
+  // A revenue code with nothing that fits is still a question about an obligation, never a silent expense.
+  if (list.length === 0) return { ...none(), evidence: [{ code: 'REVENUE_CODE', params: { code: facts.revenueCode ?? '' } }, { code: 'NO_CANDIDATE' }], reviewType: 'OUT_OBLIGATION' };
+  return review('OUT', list);
+}
+
 function scoreOutflow(line: MatchLine, ctx: MatchContext): Proposal {
+  const publicRevenue = scorePublicRevenue(line, ctx);
+  if (publicRevenue) return publicRevenue;
   const hay = haystackOf(line);
   const rule = findRule(line, ctx.rules);
   if (rule) {
@@ -497,11 +543,16 @@ function scoreOutflow(line: MatchLine, ctx: MatchContext): Proposal {
   return none();
 }
 
+/** OUT-C2: a line of a contribution group that together pays one month (business 12.3.2). */
+export function groupedContribution(allocation: ObligationAllocation, count: number): Proposal {
+  return certain(obligationClassOf(allocation.kind), [{ code: 'CONTRIBUTION_GROUP', params: { count: String(count), period: showPeriod(allocation.period) } }], { obligations: [allocation] });
+}
+
 /** A CERTAIN result turned into the question it would have answered: the same effect as the one suggestion, never auto (undo, 12.2.9). */
 export function demoteAuto(p: Proposal, direction: MatchDirection): Proposal {
   if (p.resolution !== 'AUTO' || !p.class) return p;
   return review(direction, [suggestion({
-    class: p.class, customerId: p.customerId, invoiceId: p.invoiceId, allocations: p.allocations, score: 95, evidence: p.evidence,
+    class: p.class, customerId: p.customerId, invoiceId: p.invoiceId, allocations: p.allocations, obligations: p.obligations, score: 95, evidence: p.evidence,
     source: p.appliedRuleId ? 'RULE' : 'DETERMINISTIC',
   })]);
 }

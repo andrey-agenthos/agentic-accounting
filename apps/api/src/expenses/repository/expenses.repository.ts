@@ -104,6 +104,8 @@ export type ExpenseInsert = {
   source: ExpenseSource;
   statementLineId?: string | null;
   supplierDocumentId?: string | null;
+  /** The obligations a tax or contribution payment pays (business 14.1). */
+  obligationIds?: string[];
   notes: string | null;
 };
 export type ExpenseUpdate = Partial<Pick<ExpenseInsert, 'date' | 'title' | 'amount' | 'currency' | 'amountBam' | 'categoryId' | 'systemCategory' | 'supplier' | 'notes'>> & {

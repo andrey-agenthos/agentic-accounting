@@ -21,6 +21,14 @@ Facts: `revenue_code` (6 digits) and `obligation_period` (one or more whole mont
 5. Kind OTHER_PUBLIC_REVENUE → expense in category "Takse i naknade" (CERTAIN when the code is present).
 6. **Already marked paid by hand** (the obligation has a manual payment and no line): the line claims it (same as IN-C5). The obligation's payment date becomes the bank date.
 
+**Where the facts come from.** The revenue code and the period are stored on the line (`revenue_code`, `tax_period_from`, `tax_period_to`). A parser may deliver them; whatever it does not deliver is read from the description and reference at import ("Period od 01.10.2026 do 31.10.2026", "01.10.2026-31.10.2026", "za oktobar 2026", "10/2026"; a single payment date is not a period). VorxOS does not deliver them today, so the app reads them.
+
+**What a match does.** One expense in "Porezi i doprinosi" for the whole line, dated on the bank date, linked to the obligation(s). One payment per obligation (`STATEMENT`, bank date), or for item 6 the manual payment taken over with its expense moved to the bank date. The monthly overview row of that month follows the tax obligation (paid amount, PAID or PAID_PARTLY, "Izvod"). Undo of the line decision reverses all of it and gives a claimed manual payment back as it was.
+
+**Rules and treasury accounts.** An obligation payment is never learned as a rule and a rule never produces one: a rule cannot say which month a payment is for. The treasury account is the SP's public revenue account from its settings; `rs.treasury_accounts` (a platform list) is not seeded yet. A contribution group (OUT-C2) closes the month within the tolerance: the last line of the group takes the rounding difference on the obligation, while each line's expense stays its real amount.
+
+**Not built yet:** item 4 with a TRUSTED rule (only the exact-amount reading is built), item 5 (other public revenue as "Takse i naknade"), OUT-C8 service fee and the PDV obligation. These lines go the normal outflow way until then.
+
 ## 12.3.3 Supplier documents (ulazne fakture)
 Evidence: document number in the text (+45), supplier account equals the account on the document (+30), exact amount (+35), supplier name key equal (+20) or fuzzy/AI (+8), date within ±45 days of the document due date (+5).
 - **OUT-C5 (CERTAIN):** document number in the text **and** amount exact **and** single candidate. Effect: the expense takes its category, supplier and attachment from the document. The document becomes "plaćen".

@@ -1,8 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, schema, sql, type Tx } from '@sp/db';
 import { addMoney, compareMoney, convertAtPeg, subMoney } from '@sp/domain';
+import { translate } from '@sp/messages';
+import { ExpensesService } from '../expenses/service/expenses.service';
 import { IncomeBookService } from '../income-book/service/income-book.service';
+import { ObligationsService, type MirrorState } from '../obligations/obligations.service';
+import { TaxesService, type ClaimedPayment } from '../taxes/service/taxes.service';
+import { fromStored, type StoredObligation } from './matching.repository';
 import type { EffectScope, LineEffectsPort } from './ports';
+
+const OBLIGATION_CLASSES = ['CONTRIBUTION_PAYMENT', 'INCOME_TAX_PAYMENT'];
+type ObligationDetails = { claimed?: ClaimedPayment; mirror?: MirrorState; kind: 'CONTRIBUTIONS' | 'INCOME_TAX'; period: string };
 
 const i = schema.invoice;
 const pay = schema.invoicePayment;
@@ -12,6 +20,11 @@ const CENT = '0.01';
 
 type Alloc = { invoice_id: string; amount: string; write_off?: boolean; written_off?: string };
 
+/** An obligation payment can no longer be applied as decided (the obligation or the claimed payment is gone). */
+export class StaleLine extends Error {
+  constructor() { super('STALE_LINE'); }
+}
+
 /**
  * Effects of an applied line on invoices (business 12.1.6, 12.2.8). Every payment carries the line id under a unique
  * key, so booking is idempotent; undo removes exactly those payments and recomputes each invoice from what is left.
@@ -19,7 +32,12 @@ type Alloc = { invoice_id: string; amount: string; write_off?: boolean; written_
  */
 @Injectable()
 export class EffectsService implements LineEffectsPort {
-  constructor(@Inject(IncomeBookService) private readonly incomeBook: IncomeBookService) {}
+  constructor(
+    @Inject(IncomeBookService) private readonly incomeBook: IncomeBookService,
+    @Inject(TaxesService) private readonly taxes: TaxesService,
+    @Inject(ObligationsService) private readonly obligations: ObligationsService,
+    @Inject(ExpensesService) private readonly expenses: ExpensesService,
+  ) {}
 
   /** The ledger services take a request-shaped context; a line applied by a job or a review has the same fields. */
   private ledger(tx: Tx, scope: EffectScope) {
@@ -29,6 +47,7 @@ export class EffectsService implements LineEffectsPort {
   async apply(tx: Tx, scope: EffectScope, lineId: string): Promise<boolean> {
     const [line] = await tx.select().from(schema.statementLine).where(eq(schema.statementLine.id, lineId));
     if (line?.class === 'REFUND_OUT') return this.applyRefund(tx, scope, line);
+    if (line && OBLIGATION_CLASSES.includes(line.class ?? '')) return this.applyObligationWhole(tx, scope, line);
     if (!line || line.class !== 'CUSTOMER_PAYMENT') return true;
     const allocations = line.allocations as Alloc[];
     if (allocations.length === 0) return true;
@@ -128,8 +147,86 @@ export class EffectsService implements LineEffectsPort {
     await tx.delete(schema.matchEffect).where(eq(schema.matchEffect.lineId, lineId));
   }
 
+  /** In a savepoint: a stale obligation leaves nothing behind, and the caller turns the line into a question. */
+  private async applyObligationWhole(tx: Tx, scope: EffectScope, line: typeof schema.statementLine.$inferSelect): Promise<boolean> {
+    try {
+      return await tx.transaction((inner) => this.applyObligation(inner as unknown as Tx, scope, line));
+    } catch (e) {
+      if (e instanceof StaleLine) return false;
+      throw e;
+    }
+  }
+
+  /**
+   * An obligation payment (business 12.3.2, 15.3): one "Porezi i doprinosi" expense for the line on the bank date, a
+   * STATEMENT payment per obligation (or the manual payment it claims), and the monthly overview row following. Whole
+   * or nothing: an obligation that no longer exists or a manual payment that is gone makes the line a question again.
+   */
+  private async applyObligation(tx: Tx, scope: EffectScope, line: typeof schema.statementLine.$inferSelect): Promise<boolean> {
+    const allocations = (line.allocations as StoredObligation[]).map(fromStored);
+    if (allocations.length === 0) return true;
+    const [done] = await tx.select({ id: schema.matchEffect.id }).from(schema.matchEffect).where(eq(schema.matchEffect.lineId, line.id)).limit(1);
+    if (done) return true;
+    const ctx = this.ledger(tx, scope);
+    const paidOut = line.amount.replace('-', '');
+    const effect = (kind: string, entityId: string, targetId: string | null, amount: string | null, details: object = {}) => tx.insert(schema.matchEffect).values({
+      firmId: scope.firmId, spId: scope.spId, lineId: line.id, kind, entityId, targetId, amount, details, createdBy: scope.actorId, updatedBy: scope.actorId,
+    });
+
+    // A claimed manual payment already has its expense; anything else gets one expense for the whole line.
+    let expenseId: string | null = null;
+    if (allocations.some((a) => !a.claim)) {
+      const kind = allocations[0]!.kind;
+      const periods = [...new Set(allocations.map((a) => `${a.period.slice(5, 7)}/${a.period.slice(0, 4)}`))].join(', ');
+      const expense = await this.expenses.createFromStatementLine(ctx, scope.spId, {
+        statementLineId: line.id, date: line.postedAt, amount: paidOut, currency: 'BAM', class: kind === 'CONTRIBUTIONS' ? 'CONTRIBUTION_PAYMENT' : 'INCOME_TAX_PAYMENT',
+        title: translate('ba', kind === 'CONTRIBUTIONS' ? 'matching.expense_title_contributions' : 'matching.expense_title_income_tax', { periods }),
+        obligationIds: allocations.map((a) => a.obligationId),
+      });
+      expenseId = expense.id;
+      await effect('EXPENSE', expense.id, null, paidOut);
+    }
+    for (const a of allocations) {
+      let details: ObligationDetails = { kind: a.kind, period: a.period };
+      if (a.claim) {
+        const claimed = await this.taxes.claimManualPayment(ctx, scope.spId, { obligationId: a.obligationId, amount: a.amount, paidOn: line.postedAt, statementLineId: line.id });
+        if (!claimed) throw new StaleLine();
+        details = { ...details, claimed };
+        await effect('OBLIGATION_CLAIM', claimed.paymentId, a.obligationId, a.amount, details);
+      } else {
+        const paymentId = await this.taxes.payFromLine(ctx, scope.spId, { obligationId: a.obligationId, amount: a.amount, paidOn: line.postedAt, statementLineId: line.id, expenseId });
+        if (!paymentId) throw new StaleLine();
+        await effect('OBLIGATION_PAYMENT', paymentId, a.obligationId, a.amount, details);
+      }
+      const state = await this.taxes.paidState(ctx, scope.spId, a.obligationId);
+      const mirror = state && await this.obligations.mirrorLinePayment(tx, scope, { spId: scope.spId, kind: a.kind, period: a.period, paid: state.paid, paidOn: line.postedAt, lineId: line.id });
+      if (mirror) {
+        await tx.update(schema.matchEffect).set({ details: { ...details, mirror } })
+          .where(and(eq(schema.matchEffect.lineId, line.id), eq(schema.matchEffect.targetId, a.obligationId), inArray(schema.matchEffect.kind, ['OBLIGATION_PAYMENT', 'OBLIGATION_CLAIM'])));
+      }
+    }
+    return true;
+  }
+
+  private async reverseObligation(tx: Tx, scope: EffectScope, effects: (typeof schema.matchEffect.$inferSelect)[], lineId: string): Promise<void> {
+    const ctx = this.ledger(tx, scope);
+    for (const e of effects.filter((x) => x.kind === 'OBLIGATION_PAYMENT' || x.kind === 'OBLIGATION_CLAIM')) {
+      const d = e.details as ObligationDetails;
+      // Undo frees the line first, so the overview row follows only the payments that remain.
+      await tx.delete(schema.matchEffect).where(eq(schema.matchEffect.id, e.id));
+      await this.taxes.releaseLinePayment(ctx, scope.spId, { obligationId: e.targetId!, paymentId: e.entityId, claimed: d.claimed });
+      if (d.mirror) {
+        const state = await this.taxes.paidState(ctx, scope.spId, e.targetId!);
+        await this.obligations.unmirrorLinePayment(tx, scope, { spId: scope.spId, mirror: d.mirror, paid: state?.paid ?? '0.00', lastStatement: state?.lastStatement ?? null });
+      }
+    }
+    if (effects.some((x) => x.kind === 'EXPENSE')) await this.expenses.removeForStatementLine(ctx, scope.spId, lineId);
+    await tx.delete(schema.matchEffect).where(eq(schema.matchEffect.lineId, lineId));
+  }
+
   async reverse(tx: Tx, scope: EffectScope, lineId: string): Promise<void> {
     const all = await tx.select().from(schema.matchEffect).where(eq(schema.matchEffect.lineId, lineId));
+    if (all.some((e) => e.kind === 'OBLIGATION_PAYMENT' || e.kind === 'OBLIGATION_CLAIM' || e.kind === 'EXPENSE')) return this.reverseObligation(tx, scope, all, lineId);
     const refunds = all.filter((e) => e.kind === 'INCOME_REFUND');
     if (refunds.length > 0) await this.reverseRefund(tx, scope, refunds, lineId);
     const effects = all.filter((e) => e.kind !== 'INCOME_REFUND');

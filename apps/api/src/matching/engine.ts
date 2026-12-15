@@ -2,8 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { Tx } from '@sp/db';
 import {
-  convertAtPeg, demoteAuto, mergeAi, normalizeAccount, nameKey, scoreLine, LINE_CLASSES,
-  type AiVerdict, type MatchInvoice, type Proposal, type Suggestion,
+  convertAtPeg, demoteAuto, groupContributions, groupedContribution, mergeAi, normalizeAccount, nameKey, periodMonths, publicKindOf, readPaymentFacts,
+  reserveExpected, scoreLine, LINE_CLASSES,
+  type AiVerdict, type ExpectedPayment, type MatchInvoice, type ObligationAllocation, type PaymentFacts, type Proposal, type Suggestion,
 } from '@sp/domain';
 import type { Suggestion as SuggestionDto } from '@sp/contracts';
 import { MATCHING_ENGINE, type MatchSummary, type MatchTarget, type MatchingEngine } from '../statements/ports';
@@ -22,7 +23,14 @@ const toDto = (s: Suggestion): SuggestionDto => ({
   class: s.class, customer_id: s.customerId, customer_name: s.customerName, invoice_id: s.invoiceId, invoice_number: s.invoiceNumber,
   score: s.score, band: s.band, evidence: s.evidence.map((e) => ({ code: e.code, ...(e.params ? { params: e.params } : {}) })),
   allocations: s.allocations.map((a) => ({ invoice_id: a.invoiceId, amount: a.amount, ...(s.writeOff ? { write_off: true } : {}) })), write_off: s.writeOff, source: s.source,
+  obligations: s.obligations.map(obligationDto),
 });
+/** The stored (snake case) shape of an obligation allocation: on the line, in a suggestion, in the contract. */
+export const obligationDto = (a: ObligationAllocation) => ({ obligation_id: a.obligationId, kind: a.kind, period: a.period, amount: a.amount, claim: a.claim });
+
+/** The payment facts stored on the line at import, or none (older lines): then the scorer reads the text. */
+const factsOf = (line: LineRow): PaymentFacts | undefined =>
+  line.revenueCode || line.taxPeriodFrom ? { revenueCode: line.revenueCode, periodFrom: line.taxPeriodFrom, periodTo: line.taxPeriodTo } : undefined;
 
 /** What a proposal writes onto the line: the one mapping from engine output to columns. */
 export function lineValues(p: Proposal, now: Date): Partial<LineRow> {
@@ -32,7 +40,7 @@ export function lineValues(p: Proposal, now: Date): Partial<LineRow> {
     evidence: p.evidence.map((e) => ({ code: e.code, ...(e.params ? { params: e.params } : {}) })),
     suggestions: p.suggestions.map(toDto),
     matchedCustomerId: auto ? p.customerId : null, matchedInvoiceId: auto ? p.invoiceId : null,
-    allocations: auto ? p.allocations.map((a) => ({ invoice_id: a.invoiceId, amount: a.amount })) : [],
+    allocations: !auto ? [] : p.obligations.length > 0 ? p.obligations.map(obligationDto) : p.allocations.map((a) => ({ invoice_id: a.invoiceId, amount: a.amount })),
     appliedRuleId: p.appliedRuleId, decidedBy: auto ? 'system' : null, decidedAt: auto ? now : null,
     reviewType: auto ? null : p.reviewType,
   };
@@ -64,15 +72,19 @@ export class InHouseMatchingEngine implements MatchingEngine {
     const summary: MatchSummary = { processed: 0, auto: 0, review: 0, noSuggestion: 0 };
     if (scope.length === 0) return summary;
 
-    const [customers, rules, accounts, openInvoices, banks, reserved] = await Promise.all([
+    const [customers, rules, accounts, openInvoices, banks, reserved, expected, treasury, promised] = await Promise.all([
       this.repo.activeCustomers(tx, spId), this.repo.rules(tx, spId), this.repo.ownAccountNumbers(tx, spId), this.repo.openInvoices(tx, spId),
-      this.repo.ownBankNames(tx, spId), this.repo.reservedAllocations(tx, spId),
+      this.repo.ownBankNames(tx, spId), this.repo.reservedAllocations(tx, spId), this.repo.expectedPayments(tx, spId), this.repo.treasuryAccounts(tx, spId),
+      this.repo.reservedObligations(tx, spId),
     ]);
+    const treasuryAccounts = new Set(treasury.map(normalizeAccount));
     const ownAccounts = new Set(accounts.map(normalizeAccount));
     const ownBankKeys = new Set(banks.map((b) => nameKey(b)).filter(Boolean));
     // Balances already promised to decided lines of unbooked statements are not available to this run.
     const rescoped = new Set(scope.map((s) => s.line.id));
     let pool = this.reserve(openInvoices, reserved.filter((x) => !rescoped.has(x.lineId)));
+    // Obligations promised to decided lines of unbooked statements are taken too (business 12.3.2).
+    let owed: ExpectedPayment[] = reserveExpected(expected, promised.filter((x) => !rescoped.has(x.lineId)).flatMap((x) => x.allocations));
     const now = new Date();
     const hold = 'lineIds' in target && target.holdAuto === true;
     const proposals = new Map<string, Proposal>();
@@ -82,13 +94,17 @@ export class InHouseMatchingEngine implements MatchingEngine {
         {
           direction: line.direction as 'IN' | 'OUT', amount: line.amount, currency: line.currency.trim(), description: line.description,
           counterpartyName: line.counterpartyName, counterpartyAccount: line.counterpartyAccount, reference: line.reference, fee: line.fee, postedAt: line.postedAt,
+          facts: factsOf(line),
         },
-        { invoices: pool, customers, rules, ownAccounts, ownBankKeys },
+        // Public revenue is in BAM: a foreign-currency line is never an obligation payment.
+        { invoices: pool, customers, rules, ownAccounts, ownBankKeys, ...(line.currency.trim() === 'BAM' ? { expected: owed, treasuryAccounts } : {}) },
       );
       if (hold && proposal.resolution === 'AUTO') proposal = this.named(demoteAuto(proposal, line.direction as 'IN' | 'OUT'), pool, customers);
       proposals.set(line.id, proposal);
       if (proposal.resolution === 'AUTO') pool = this.reserve(pool, [{ lineId: line.id, currency: line.currency.trim(), allocations: proposal.allocations.map((a) => ({ invoice_id: a.invoiceId, amount: a.amount })) }]);
+      if (proposal.resolution === 'AUTO') owed = reserveExpected(owed, proposal.obligations);
     }
+    this.group(scope.map((s) => s.line), proposals, owed, hold);
 
     const unavailable = await this.assist(ctx, scope, proposals, pool, customers);
 
@@ -112,6 +128,24 @@ export class InHouseMatchingEngine implements MatchingEngine {
     return summary;
   }
 
+  /**
+   * OUT-C2 (business 12.3.2): contribution lines of one statement for one month that no single obligation explains,
+   * but whose sum is that month's open contributions, all apply to it. Under `holdAuto` they become questions.
+   */
+  private group(lines: readonly LineRow[], proposals: Map<string, Proposal>, owed: readonly ExpectedPayment[], hold: boolean): void {
+    const candidates = lines.flatMap((l) => {
+      if (l.direction !== 'OUT' || l.currency.trim() !== 'BAM' || proposals.get(l.id)!.resolution === 'AUTO') return [];
+      const facts = factsOf(l) ?? readPaymentFacts(l.description, l.reference);
+      const months = periodMonths(facts.periodFrom, facts.periodTo);
+      return publicKindOf(facts.revenueCode) === 'CONTRIBUTIONS' && months.length === 1 ? [{ id: l.id, amount: l.amount, period: months[0]!, groupKey: l.statementId }] : [];
+    });
+    for (const [id, allocation] of groupContributions(candidates, owed)) {
+      const count = candidates.filter((c) => c.period === allocation.period && c.groupKey === candidates.find((x) => x.id === id)!.groupKey).length;
+      const p = groupedContribution(allocation, count);
+      proposals.set(id, hold ? demoteAuto(p, 'OUT') : p);
+    }
+  }
+
   /** Fills the display names of a demoted suggestion, which the scorer only knew by id. */
   private named(p: Proposal, pool: readonly MatchInvoice[], customers: readonly { id: string; name: string }[]): Proposal {
     const fill = (s: Suggestion): Suggestion => ({
@@ -125,7 +159,7 @@ export class InHouseMatchingEngine implements MatchingEngine {
   private stale(line: LineRow): Proposal {
     return {
       resolution: 'REVIEW_NO_SUGGESTION', class: null, band: 'NONE', score: 0, evidence: [{ code: 'NO_CANDIDATE' }], suggestions: [], customerId: null,
-      invoiceId: null, allocations: [], appliedRuleId: null, reviewType: line.direction === 'IN' ? 'IN_UNKNOWN' : 'OUT_CATEGORY',
+      invoiceId: null, allocations: [], obligations: [], appliedRuleId: null, reviewType: line.direction === 'IN' ? 'IN_UNKNOWN' : 'OUT_CATEGORY',
     };
   }
 

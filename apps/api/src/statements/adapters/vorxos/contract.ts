@@ -60,8 +60,11 @@ const RawStatementSchema = z.object({
   rows: z.array(z.object({
     date: z.string(), value_date: Nullish(z.string()), amount: Num, description: z.string().default(''), counterparty_name: z.string().default(''),
     counterparty_account: Nullish(z.string()), reference: Nullish(z.string()), bank_reference: Nullish(z.string()), fee: Nullish(Num), balance: Nullish(Num),
+    // Optional payment-slip facts (business 12.3.2). VorxOS does not send them yet; when it does, the app stops reading them from the text.
+    revenue_code: Nullish(z.string()), tax_period_from: Nullish(z.string()), tax_period_to: Nullish(z.string()),
   })),
 });
+const isoDate = (v: string | null | undefined): string | null => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
 const RawInvoiceSchema = z.object({
   document_kind: Nullish(z.string()),
@@ -121,6 +124,7 @@ function statementOf(data: unknown): ParsedStatement {
     posted_at: r.date, value_date: r.value_date ?? null, amount: toMoney(r.amount), description: r.description, counterparty_name: r.counterparty_name,
     counterparty_account: r.counterparty_account ?? null, reference: r.reference ?? null, bank_reference: r.bank_reference ?? null,
     fee: money(r.fee), balance_after: money(r.balance),
+    revenue_code: r.revenue_code ? r.revenue_code.replace(/\D/g, '') || null : null, tax_period_from: isoDate(r.tax_period_from), tax_period_to: isoDate(r.tax_period_to),
   }));
   const ins = lines.filter((l) => !l.amount.startsWith('-')).map((l) => l.amount);
   const outs = lines.filter((l) => l.amount.startsWith('-')).map((l) => l.amount.slice(1));

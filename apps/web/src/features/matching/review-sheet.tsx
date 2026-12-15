@@ -1,4 +1,5 @@
 import { ApiError } from '@sp/api-client';
+import { formatMoneyParts } from '@sp/domain';
 import type { Suggestion, TransactionDetail } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
@@ -21,10 +22,16 @@ const DONE = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
 
 const classLabel = (c: string) => `line_class.${c}` as MessageKey;
 
+/** Evidence params that are amounts: shown as numbers of the app (`70,00`), without a currency, which the line already shows. */
+const AMOUNT_PARAMS = new Set(['paid', 'open']);
+const evidenceParams = (params: Record<string, string> | undefined): Record<string, string> =>
+  Object.fromEntries(Object.entries(params ?? {}).map(([k, v]) => [k, AMOUNT_PARAMS.has(k) && /^-?\d+(\.\d+)?$/.test(v) ? formatMoneyParts(v).number : v]));
+
 /** Evidence that lowers the confidence: shown with a warning mark instead of a check, so the reason for a score below 100% is visible. */
 const CAUTION_EVIDENCE = new Set([
   'AMOUNT_LESS_THAN_OPEN', 'AMOUNT_MORE_THAN_OPEN', 'DIFFERENCE_PCT', 'AMOUNT_UNUSUAL', 'PAYER_SHARED',
   'RULE_TARGET_MISSING', 'SPLIT_AMBIGUOUS', 'NO_CANDIDATE', 'RULE_SUGGEST', 'CUSTOMER_NAME_MATCH',
+  'AMOUNT_LESS_THAN_OBLIGATION', 'AMOUNT_MORE_THAN_OBLIGATION', 'NO_OBLIGATION_FOR_PERIOD', 'NO_PERIOD_LOOKBACK',
 ]);
 
 export function SuggestionCard({ s, index, onAccept, disabled, acceptLabel }: { s: Suggestion; index: number; onAccept?: (i: number) => void; disabled?: boolean; acceptLabel?: string }) {
@@ -38,6 +45,13 @@ export function SuggestionCard({ s, index, onAccept, disabled, acceptLabel }: { 
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
               <span>{s.customer_name}</span>
               {s.invoice_number ? <Code>{s.invoice_number}</Code> : null}
+            </div>
+          ) : null}
+          {s.obligations.length > 0 ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-fg-muted">
+              {s.obligations.map((o) => (
+                <span key={o.obligation_id} className="inline-flex items-center gap-1.5"><Code>{`${o.period.slice(5, 7)}/${o.period.slice(0, 4)}`}</Code><Money amount={o.amount} currency="BAM" /></span>
+              ))}
             </div>
           ) : null}
         </div>
@@ -55,7 +69,7 @@ export function SuggestionCard({ s, index, onAccept, disabled, acceptLabel }: { 
           return (
             <li key={i} className="flex items-start gap-1.5">
               <Icon className={caution ? 'mt-0.5 size-3.5 flex-none text-st-warning' : 'mt-0.5 size-3.5 flex-none text-st-success'} aria-hidden />
-              <span>{t(`matching.evidence.${e.code}` as MessageKey, e.params ?? {})}</span>
+              <span>{t(`matching.evidence.${e.code}` as MessageKey, evidenceParams(e.params))}</span>
             </li>
           );
         })}

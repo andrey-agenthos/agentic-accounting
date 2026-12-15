@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, integer, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { standardColumns } from './common';
 import { statementLine } from './statements';
 import { sp } from './tenancy';
@@ -26,12 +26,14 @@ export const matchEffect = pgTable(
     /** The invoice (or other owner) whose status the effect recomputed. */
     targetId: uuid('target_id'),
     amount: numeric('amount', { precision: 14, scale: 2 }),
+    /** What undo needs to put back (an obligation payment: the claimed manual payment and the overview row before the line). */
+    details: jsonb('details').notNull().default(sql`'{}'::jsonb`),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     uniqueIndex('match_effect_uq').on(t.lineId, t.kind, t.entityId),
     index('match_effect_line_idx').on(t.lineId),
-    check('match_effect_kind_chk', sql`kind IN ('INVOICE_PAYMENT','INCOME_REFUND')`),
+    check('match_effect_kind_chk', sql`kind IN ('INVOICE_PAYMENT','INCOME_REFUND','OBLIGATION_PAYMENT','OBLIGATION_CLAIM','EXPENSE')`),
   ],
 );
 

@@ -138,6 +138,10 @@ export const statementLine = pgTable(
     bankReference: text('bank_reference'),
     fee: numeric('fee', { precision: 14, scale: 2 }),
     balanceAfter: numeric('balance_after', { precision: 14, scale: 2 }),
+    /** Payment-slip facts (business 12.3.2): from the parser when it delivers them, else read from the text at import. */
+    revenueCode: text('revenue_code'),
+    taxPeriodFrom: date('tax_period_from', { mode: 'string' }),
+    taxPeriodTo: date('tax_period_to', { mode: 'string' }),
     /** `(account, posted_at, amount, normalized text)#occurrence` (business 11.5). */
     fingerprint: text('fingerprint').notNull(),
     // Matching state.
