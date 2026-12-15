@@ -25,7 +25,7 @@ const get = async (id: string) => (await owner.call('GET', `/sp/${spA1}/invoices
 const pdf = async (id: string) => (await owner.call('GET', `/sp/${spA1}/invoices/${id}/pdf`)).body as { filename: string; content_type: string; data_base64: string };
 /** react-pdf stamps a creation date and a random id; strip them so two renders of the same invoice compare equal. */
 const stable = (b64: string) => Buffer.from(b64, 'base64').toString('latin1')
-  .replace(/\/(CreationDate|ModDate)\s*\([^)]*\)/g, '').replace(/\/ID\s*\[[^\]]*\]/g, '')
+  .replace(/\/(CreationDate|ModDate)\s*\([^)]*\)/g, '').replace(/\(D:[^)]*\)/g, '').replace(/\/ID\s*\[[^\]]*\]/g, '')
   .replace(/xref[\s\S]*?trailer/g, '').replace(/startxref\s+\d+/g, '').replace(/\/Length \d+/g, '');
 const pdfText = (data_base64: string) => {
   const dir = mkdtempSync(join(tmpdir(), 'sp-pdf-'));
