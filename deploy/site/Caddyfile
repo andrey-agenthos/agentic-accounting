@@ -4,8 +4,9 @@
 }
 
 :{$PORT:8080} {
-	@www host www.tabula.ba
-	redir @www https://tabula.ba{uri} 308
+	# Canonical address is www.tabula.ba: the registrar's DNS cannot point the bare domain at Railway (no CNAME/ALIAS at the apex).
+	@apex host tabula.ba
+	redir @apex https://www.tabula.ba{uri} 308
 
 	root * /srv
 	encode zstd gzip

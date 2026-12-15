@@ -14,12 +14,14 @@ out = out.replace('href="/request-access', f'href="{APP}/request-access')
 head = """<meta name="description" content="TABULA je AI radnik za knjigovodstvene agencije koje vode samostalne preduzetnike u Republici Srpskoj. Završava do 95% posla, a vama ostaje pregled i odobrenje." />
 <meta property="og:title" content="TABULA · AI radnik za knjigovodstvo SP-ova" />
 <meta property="og:description" content="Knjige, obrasci 1002 i 1007, uplatnice i email klijentu. Vi samo pregledate i odobrite." />
-<meta property="og:url" content="https://tabula.ba/" />
+<meta property="og:url" content="https://www.tabula.ba/" />
 <meta property="og:type" content="website" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 """
 out = out.replace("</title>\n", "</title>\n" + head, 1)
-assert "node_modules" not in out and "/request-access" in out
+assert "node_modules" not in out
+assert f"{APP}/request-access" in out and f"{APP}/login" in out
+assert not re.search(r'href="/(request-access|login|signup)', out), "app links must point at APP"
 Path("deploy/site/public/index.html").write_text(out, encoding="utf-8")
 print("ok", len(out))

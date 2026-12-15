@@ -7,7 +7,7 @@
 <meta name="description" content="TABULA je AI radnik za knjigovodstvene agencije koje vode samostalne preduzetnike u Republici Srpskoj. Završava do 95% posla, a vama ostaje pregled i odobrenje." />
 <meta property="og:title" content="TABULA · AI radnik za knjigovodstvo SP-ova" />
 <meta property="og:description" content="Knjige, obrasci 1002 i 1007, uplatnice i email klijentu. Vi samo pregledate i odobrite." />
-<meta property="og:url" content="https://tabula.ba/" />
+<meta property="og:url" content="https://www.tabula.ba/" />
 <meta property="og:type" content="website" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -46,6 +46,10 @@
   section { padding: var(--gap-sec) 0; }
   .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber-ink); margin-bottom: 14px; }
   .dark .eyebrow { color: var(--amber); }
+  .nw { white-space: nowrap; }
+  .ai-badge { display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px 5px 5px; margin-bottom: 20px; border-radius: 99px; border: 1px solid rgba(242,165,65,.5); background: rgba(242,165,65,.09); color: #e6e7ea; font-size: 14px; font-weight: 500; }
+  .ai-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 8px; border-radius: 99px; background: var(--amber); color: var(--ink); font-size: 12.5px; font-weight: 700; letter-spacing: .08em; }
+  .ai-chip svg { width: 14px; height: 14px; fill: var(--ink); }
   h1 { font-size: 72px; line-height: 1.06; letter-spacing: -0.03em; font-weight: 600; }
   h1 em { font-style: normal; color: var(--amber); }
   h2 { font-size: 44px; line-height: 1.12; letter-spacing: -0.025em; font-weight: 600; max-width: 900px; }
@@ -195,6 +199,14 @@
   .bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
   .tile { background: var(--subtle); border: 1px solid var(--line); border-radius: 18px; padding: 10px 10px 22px; display: flex; flex-direction: column; }
   .tile.w2 { grid-column: span 2; }
+  /* Tints so neighbouring tiles read apart: dark, blue, green, amber, plain. */
+  .tile.t-blue { background: var(--accent-soft); border-color: var(--accent-line); }
+  .tile.t-green { background: var(--green-soft); border-color: #bfe3cf; }
+  .tile.t-amber { background: var(--amber-soft); border-color: #f1d9a8; }
+  .tile.t-dark { background: var(--ink); border-color: var(--ink); }
+  .tile.t-dark h3 { color: #fff; }
+  .tile.t-dark p.t { color: #b4b7c0; }
+  .tile.t-blue .stage, .tile.t-green .stage, .tile.t-amber .stage, .tile.t-dark .stage { border-color: transparent; }
   .tile .stage { background: #fff; border: 1px solid var(--line); border-radius: 12px; height: 210px; padding: 18px; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow: hidden; font-size: 13px; position: relative; }
   .tile h3 { margin: 18px 12px 4px; font-size: 19px; }
   .tile p.t { margin: 0 12px; color: var(--muted); font-size: 15.5px; line-height: 1.45; }
@@ -603,7 +615,7 @@
       <a href="#funkcije">Funkcije</a><a href="#ai">AI</a><a href="#podaci">Podaci</a><a href="#cijene">Cijene</a><a href="#pitanja">Pitanja</a>
     </nav>
     <div class="right">
-      <a class="login" href="/login">Prijava</a>
+      <a class="login" href="https://app.tabula.ba/login">Prijava</a>
       <a class="btn btn-primary btn-sm" href="https://app.tabula.ba/request-access?izvor=sajt-nav">Zatražite pristup</a>
       <button class="burger" type="button" aria-label="Otvori meni" aria-expanded="false" aria-controls="menu" id="burger"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
@@ -618,7 +630,7 @@
     <a href="#funkcije">Funkcije</a><a href="#ai">AI kolega</a><a href="#podaci">Vaši podaci</a><a href="#cijene">Cijene</a><a href="#pitanja">Pitanja</a>
   </nav>
   <a class="btn btn-primary" href="https://app.tabula.ba/request-access?izvor=sajt-meni">Zatražite pristup</a>
-  <a class="login" href="/login">Prijava</a>
+  <a class="login" href="https://app.tabula.ba/login">Prijava</a>
 </div>
 
 <main>
@@ -627,9 +639,9 @@
   <div class="wrap">
     <div class="hero-main">
     <div class="hero-text">
-    <div class="eyebrow">AI radnik za knjigovodstvo SP-ova</div>
-    <h1>Ovo nije softver.<br><em>Ovo je dodatni radnik.</em></h1>
-    <p class="lead">TABULA završava do 95% posla oko vaših SP-ova. Vama ostaje samo da pregledate i odobrite, a možete voditi 200 ili 300 SP-ova bez novog zapošljavanja.</p>
+    <div class="ai-badge"><span class="ai-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1z"/><path d="M19 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>AI</span>Za agencije koje vode samostalne preduzetnike u RS</div>
+    <h1>Ovo nije softver.<br><em>Ovo je AI radnik <span class="nw">za vaše SP-ove.</span></em></h1>
+    <p class="lead">TABULA za vašu agenciju vodi knjige samostalnih preduzetnika: od bankovnog izvoda do obrasca 1002 i emaila klijentu. Vama ostaje pregled i odobrenje, a možete voditi 200 ili 300 SP-ova bez novog zapošljavanja.</p>
     <div class="cta">
       <a class="btn btn-primary" href="https://app.tabula.ba/request-access?izvor=sajt-hero">Zatražite pristup</a>
       <a class="btn btn-ghost" href="#sta-radi">Pogledajte šta radi</a>
@@ -637,16 +649,16 @@
     <p class="cta-note">Javljamo se u roku od jednog radnog dana. Prvi mjesec je besplatan.</p>
     </div>
 
-    <div class="art" role="img" aria-label="Skenirani računi, bankovni izvodi i fakture ulaze u TABULU, a izlaze vođene knjige, obrasci 1002 i 1007 i email klijentu.">
+    <div class="art" role="img" aria-label="Ulazni računi, izvodi i fakture samostalnih preduzetnika ulaze u TABULU, AI radnika, a izlaze vođene knjige, obračunati obrasci 1002 i 1007 i email svakom SP-u.">
       <!-- desktop / tablet: the proposal's cover art, unchanged -->
       <svg class="d" viewBox="0 0 720 250" fill="none" font-family="Inter Variable, sans-serif" aria-hidden="true">
         <defs>
           <radialGradient id="glow"><stop offset="0" stop-color="#F2A541" stop-opacity="0.32"/><stop offset="1" stop-color="#F2A541" stop-opacity="0"/></radialGradient>
         </defs>
         <g>
-          <g transform="translate(18 20) rotate(-5 60 40)"><rect width="128" height="76" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="42" height="6" rx="3" fill="#F2A541"/><rect x="14" y="30" width="100" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="41" width="84" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="52" width="92" height="4" rx="2" fill="#3a3c46"/><text x="14" y="69" font-size="8" fill="#7d808a" letter-spacing="1">SKEN RAČUNA</text></g>
-          <g transform="translate(32 92)"><rect width="128" height="76" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="30" height="6" rx="3" fill="#8393ff"/><g fill="#3a3c46"><rect x="14" y="30" width="62" height="4" rx="2"/><rect x="88" y="30" width="26" height="4" rx="2"/><rect x="14" y="41" width="50" height="4" rx="2"/><rect x="88" y="41" width="26" height="4" rx="2"/><rect x="14" y="52" width="70" height="4" rx="2"/><rect x="88" y="52" width="26" height="4" rx="2"/></g><text x="14" y="69" font-size="8" fill="#7d808a" letter-spacing="1">BANKOVNI IZVOD</text></g>
-          <g transform="translate(14 166) rotate(4 60 40)"><rect width="128" height="70" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="36" height="6" rx="3" fill="#5fd3a0"/><rect x="14" y="30" width="96" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="41" width="72" height="4" rx="2" fill="#3a3c46"/><text x="14" y="60" font-size="8" fill="#7d808a" letter-spacing="1">FAKTURA</text></g>
+          <g transform="translate(18 20) rotate(-5 60 40)"><rect width="128" height="76" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="42" height="6" rx="3" fill="#F2A541"/><rect x="14" y="30" width="100" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="41" width="84" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="52" width="92" height="4" rx="2" fill="#3a3c46"/><text x="14" y="69" font-size="8" fill="#7d808a" letter-spacing="1">ULAZNI RAČUN</text></g>
+          <g transform="translate(32 92)"><rect width="128" height="76" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="30" height="6" rx="3" fill="#8393ff"/><g fill="#3a3c46"><rect x="14" y="30" width="62" height="4" rx="2"/><rect x="88" y="30" width="26" height="4" rx="2"/><rect x="14" y="41" width="50" height="4" rx="2"/><rect x="88" y="41" width="26" height="4" rx="2"/><rect x="14" y="52" width="70" height="4" rx="2"/><rect x="88" y="52" width="26" height="4" rx="2"/></g><text x="14" y="69" font-size="8" fill="#7d808a" letter-spacing="1">IZVOD SP-a</text></g>
+          <g transform="translate(14 166) rotate(4 60 40)"><rect width="128" height="70" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="14" y="14" width="36" height="6" rx="3" fill="#5fd3a0"/><rect x="14" y="30" width="96" height="4" rx="2" fill="#3a3c46"/><rect x="14" y="41" width="72" height="4" rx="2" fill="#3a3c46"/><text x="14" y="60" font-size="8" fill="#7d808a" letter-spacing="1">FAKTURA SP-a</text></g>
         </g>
         <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline">
           <path d="M168 62 C 230 62, 240 125, 300 125"/><path d="M168 130 L 300 127"/><path d="M168 200 C 230 200, 240 129, 300 129"/>
@@ -654,35 +666,35 @@
         <circle cx="360" cy="127" r="118" fill="url(#glow)" class="glow"/>
         <circle cx="360" cy="127" r="74" stroke="#2c2e37"/>
         <circle cx="360" cy="127" r="57" fill="#1d1f26" stroke="#2c2e37"/>
-        <g transform="translate(334 101) scale(0.8125)"><rect width="64" height="64" fill="#fff" mask="url(#logo-cut)"/><circle cx="47" cy="37" r="6.5" fill="#F2A541"/></g>
+        <g transform="translate(334 92) scale(0.8125)"><rect width="64" height="64" fill="#fff" mask="url(#logo-cut)"/><circle cx="47" cy="37" r="6.5" fill="#F2A541"/></g><g class="ai-pill"><rect x="323.0" y="157" width="74" height="18" rx="9" fill="#F2A541"/><text x="360" y="169.3" text-anchor="middle" font-size="9" font-weight="700" letter-spacing="1.2" fill="#14151a">AI RADNIK</text></g>
         <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline">
           <path d="M420 125 C 480 125, 480 52, 548 52"/><path d="M420 127 L 548 127"/><path d="M420 129 C 480 129, 480 202, 548 202"/>
-        </g><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="0.0s" repeatCount="indefinite" path="M168 62 C 230 62, 240 125, 300 125" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="0.5s" repeatCount="indefinite" path="M168 130 L 300 127" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.5s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="1.0s" repeatCount="indefinite" path="M168 200 C 230 200, 240 129, 300 129" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite" path="M420 125 C 480 125, 480 52, 548 52" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="1.7s" repeatCount="indefinite" path="M420 127 L 548 127" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.7s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="2.2s" repeatCount="indefinite" path="M420 129 C 480 129, 480 202, 548 202" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="2.2s" repeatCount="indefinite"/></circle><circle cx="360" cy="127" r="66" stroke="#F2A541" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 10" class="ring" style="transform-origin:360px 127px"/>
+        </g><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="0.0s" repeatCount="indefinite" path="M168 62 C 230 62, 240 125, 300 125" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="0.5s" repeatCount="indefinite" path="M168 130 L 300 127" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.5s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="1.0s" repeatCount="indefinite" path="M168 200 C 230 200, 240 129, 300 129" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite" path="M420 125 C 480 125, 480 52, 548 52" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="1.7s" repeatCount="indefinite" path="M420 127 L 548 127" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.7s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="2.2s" repeatCount="indefinite" path="M420 129 C 480 129, 480 202, 548 202" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="2.2s" repeatCount="indefinite"/></circle><circle cx="360" cy="127" r="66" stroke="#F2A541" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 10" class="ring" style="transform-origin:360px 127px"/>
         <g font-size="11" fill="#e6e7ea">
-          <g transform="translate(548 28)"><rect width="158" height="48" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o1"/><circle cx="24" cy="24" r="11" fill="#F2A541"/><path d="m18.5 24.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="21">Knjige vođene</text><text x="44" y="35" font-size="8.5" fill="#7d808a">proknjiženo i upareno</text></g>
-          <g transform="translate(548 103)"><rect width="158" height="48" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o2"/><circle cx="24" cy="24" r="11" fill="#F2A541"/><path d="m18.5 24.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="21">Obrasci 1002 i 1007</text><text x="44" y="35" font-size="8.5" fill="#7d808a">obračunato i pripremljeno</text></g>
-          <g transform="translate(548 178)"><rect width="158" height="48" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o3"/><circle cx="24" cy="24" r="11" fill="#F2A541"/><path d="m18.5 24.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="21">Email klijentu</text><text x="44" y="35" font-size="8.5" fill="#7d808a">obaveze, uplatnice, faktura</text></g>
+          <g transform="translate(548 28)"><rect width="158" height="48" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o1"/><circle cx="24" cy="24" r="11" fill="#F2A541"/><path d="m18.5 24.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="21">Knjige SP-a vođene</text><text x="44" y="35" font-size="8.5" fill="#7d808a">KPR, KR, KPO, PDV · upareno</text></g>
+          <g transform="translate(548 103)"><rect width="158" height="48" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o2"/><circle cx="24" cy="24" r="11" fill="#F2A541"/><path d="m18.5 24.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="21">Obrasci 1002 i 1007</text><text x="44" y="35" font-size="8.5" fill="#7d808a">doprinosi i porez obračunati</text></g>
+          <g transform="translate(548 178)"><rect width="158" height="48" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o3"/><circle cx="24" cy="24" r="11" fill="#F2A541"/><path d="m18.5 24.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="21">Email svakom SP-u</text><text x="44" y="35" font-size="8.5" fill="#7d808a">obaveze, uplatnice, faktura</text></g>
         </g>
       </svg>
       <!-- phone: upright version, same parts -->
       <svg class="m" viewBox="0 0 360 440" fill="none" font-family="Inter Variable, sans-serif" aria-hidden="true">
         <defs><radialGradient id="glowm"><stop offset="0" stop-color="#F2A541" stop-opacity="0.32"/><stop offset="1" stop-color="#F2A541" stop-opacity="0"/></radialGradient></defs>
         <g>
-          <g class="float f1"><g transform="translate(4 6)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="36" height="6" rx="3" fill="#F2A541"/><rect x="12" y="26" width="86" height="4" rx="2" fill="#3a3c46"/><rect x="12" y="35" width="70" height="4" rx="2" fill="#3a3c46"/><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">SKEN RAČUNA</text></g></g>
-          <g class="float f2"><g transform="translate(125 6)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="28" height="6" rx="3" fill="#8393ff"/><g fill="#3a3c46"><rect x="12" y="26" width="52" height="4" rx="2"/><rect x="74" y="26" width="24" height="4" rx="2"/><rect x="12" y="35" width="44" height="4" rx="2"/><rect x="74" y="35" width="24" height="4" rx="2"/></g><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">IZVOD</text></g></g>
-          <g class="float f3"><g transform="translate(246 6)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="32" height="6" rx="3" fill="#5fd3a0"/><rect x="12" y="26" width="84" height="4" rx="2" fill="#3a3c46"/><rect x="12" y="35" width="60" height="4" rx="2" fill="#3a3c46"/><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">FAKTURA</text></g></g>
+          <g class="float f1"><g transform="translate(4 6)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="36" height="6" rx="3" fill="#F2A541"/><rect x="12" y="26" width="86" height="4" rx="2" fill="#3a3c46"/><rect x="12" y="35" width="70" height="4" rx="2" fill="#3a3c46"/><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">ULAZNI RAČUN</text></g></g>
+          <g class="float f2"><g transform="translate(125 6)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="28" height="6" rx="3" fill="#8393ff"/><g fill="#3a3c46"><rect x="12" y="26" width="52" height="4" rx="2"/><rect x="74" y="26" width="24" height="4" rx="2"/><rect x="12" y="35" width="44" height="4" rx="2"/><rect x="74" y="35" width="24" height="4" rx="2"/></g><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">IZVOD SP-a</text></g></g>
+          <g class="float f3"><g transform="translate(246 6)"><rect width="110" height="62" rx="9" fill="#1d1f26" stroke="#2c2e37"/><rect x="12" y="12" width="32" height="6" rx="3" fill="#5fd3a0"/><rect x="12" y="26" width="84" height="4" rx="2" fill="#3a3c46"/><rect x="12" y="35" width="60" height="4" rx="2" fill="#3a3c46"/><text x="12" y="53" font-size="9" fill="#9a9da6" letter-spacing=".6">FAKTURA SP-a</text></g></g>
         </g>
         <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline">
           <path d="M59 70 C 59 110, 176 100, 178 128"/><path d="M180 70 L 180 128"/><path d="M301 70 C 301 110, 184 100, 182 128"/>
         </g>
         <circle cx="180" cy="176" r="92" fill="url(#glowm)" class="glow" style="transform-origin:180px 176px"/>
         <circle cx="180" cy="176" r="48" fill="#1d1f26" stroke="#2c2e37"/>
-        <g transform="translate(158 154) scale(0.6875)"><rect width="64" height="64" fill="#fff" mask="url(#logo-cut)"/><circle cx="47" cy="37" r="6.5" fill="#F2A541"/></g>
-        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline"><path d="M180 226 L 180 262"/></g><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="0.0s" repeatCount="indefinite" path="M59 70 C 59 110, 176 100, 178 128" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="0.5s" repeatCount="indefinite" path="M180 70 L 180 128" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.5s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="2.4s" begin="1.0s" repeatCount="indefinite" path="M301 70 C 301 110, 184 100, 182 128" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot"><animateMotion dur="1.2s" begin="1.2s" repeatCount="indefinite" path="M180 226 L 180 262" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="1.2s" begin="1.2s" repeatCount="indefinite"/></circle><circle cx="180" cy="176" r="60" stroke="#F2A541" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 10" class="ring" style="transform-origin:180px 176px"/>
+        <g transform="translate(158 146) scale(0.6875)"><rect width="64" height="64" fill="#fff" mask="url(#logo-cut)"/><circle cx="47" cy="37" r="6.5" fill="#F2A541"/></g><g class="ai-pill"><rect x="145.0" y="197" width="70" height="18" rx="9" fill="#F2A541"/><text x="180" y="209.3" text-anchor="middle" font-size="8.5" font-weight="700" letter-spacing="1.2" fill="#14151a">AI RADNIK</text></g>
+        <g stroke="#4a4d58" stroke-width="1.5" stroke-dasharray="3 5" class="flowline"><path d="M180 226 L 180 262"/></g><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="0.0s" repeatCount="indefinite" path="M59 70 C 59 110, 176 100, 178 128" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="0.5s" repeatCount="indefinite" path="M180 70 L 180 128" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="0.5s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="2.4s" begin="1.0s" repeatCount="indefinite" path="M301 70 C 301 110, 184 100, 182 128" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="1.0s" repeatCount="indefinite"/></circle><circle r="3.2" fill="#F2A541" class="dot" opacity="0"><animateMotion dur="1.2s" begin="1.2s" repeatCount="indefinite" path="M180 226 L 180 262" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="1.2s" begin="1.2s" repeatCount="indefinite"/></circle><circle cx="180" cy="176" r="60" stroke="#F2A541" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 10" class="ring" style="transform-origin:180px 176px"/>
         <g font-size="14" fill="#e6e7ea">
-          <g transform="translate(4 264)"><rect width="352" height="50" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o1"/><circle cx="26" cy="25" r="11" fill="#F2A541"/><path d="m20.5 25.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="22">Knjige vođene</text><text x="48" y="38" font-size="11" fill="#9a9da6">proknjiženo i upareno</text></g>
-          <g transform="translate(4 322)"><rect width="352" height="50" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o2"/><circle cx="26" cy="25" r="11" fill="#F2A541"/><path d="m20.5 25.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="22">Obrasci 1002 i 1007</text><text x="48" y="38" font-size="11" fill="#9a9da6">obračunato i pripremljeno</text></g>
-          <g transform="translate(4 380)"><rect width="352" height="50" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o3"/><circle cx="26" cy="25" r="11" fill="#F2A541"/><path d="m20.5 25.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="22">Email klijentu</text><text x="48" y="38" font-size="11" fill="#9a9da6">obaveze, uplatnice, faktura</text></g>
+          <g transform="translate(4 264)"><rect width="352" height="50" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o1"/><circle cx="26" cy="25" r="11" fill="#F2A541"/><path d="m20.5 25.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="22">Knjige SP-a vođene</text><text x="48" y="38" font-size="11" fill="#9a9da6">KPR, KR, KPO, PDV · upareno</text></g>
+          <g transform="translate(4 322)"><rect width="352" height="50" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o2"/><circle cx="26" cy="25" r="11" fill="#F2A541"/><path d="m20.5 25.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="22">Obrasci 1002 i 1007</text><text x="48" y="38" font-size="11" fill="#9a9da6">doprinosi i porez obračunati</text></g>
+          <g transform="translate(4 380)"><rect width="352" height="50" rx="10" fill="#1d1f26" stroke="#2c2e37" class="out o3"/><circle cx="26" cy="25" r="11" fill="#F2A541"/><path d="m20.5 25.5 4 4 7-8" stroke="#14151a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="22">Email svakom SP-u</text><text x="48" y="38" font-size="11" fill="#9a9da6">obaveze, uplatnice, faktura</text></g>
         </g>
       </svg>
     </div>
@@ -792,55 +804,55 @@
     <p class="lead">Za male preduzetnike sa paušalnim porezom i za veće koji vode poslovne knjige i u PDV-u su.</p>
     <div class="bento">
 
-      <div class="tile w2"><div class="stage" aria-hidden="true">
+      <div class="tile w2 t-dark"><div class="stage" aria-hidden="true">
         <div class="ln"><svg class="i" viewBox="0 0 24 24"><use href="#i-mail"/></svg><span class="grow">ana@lanaco.ba · <span class="mut">racun-1450.pdf</span></span><span class="arr">→</span><span class="chip">Marko Marković SP</span></div>
         <div class="ln"><svg class="i" viewBox="0 0 24 24"><use href="#i-mail"/></svg><span class="grow">izvodi@banka.ba · <span class="mut">izvod-03.pdf</span></span><span class="arr">→</span><span class="chip">Jelena Petrović SP</span></div>
         <div class="ln"><svg class="i" viewBox="0 0 24 24"><use href="#i-mail"/></svg><span class="grow">nepoznat@gmail.com · <span class="mut">scan.jpg</span></span><span class="arr">→</span><span class="chip a">Čeka vaše odobrenje</span></div>
       </div><h3>Dokumenti stižu sami</h3><p class="t">Izvodi i računi stižu na email biroa i sami nađu svog SP-a.</p></div>
 
-      <div class="tile"><div class="stage" aria-hidden="true"><div class="scan">
+      <div class="tile t-blue"><div class="stage" aria-hidden="true"><div class="scan">
         <div class="paper"><i class="h"></i><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i><i style="width:90%"></i></div>
         <div class="fields"><div class="fld"><small>Dobavljač</small>Lanaco d.o.o.</div><div class="fld"><small>Broj</small><span class="fig">1450/26</span></div><div class="fld low"><small>Iznos · provjerite</small><span class="fig">230,00 KM</span></div></div>
       </div></div><h3>Čita dokumente</h3><p class="t">Skeniran račun postaje podaci. Nesigurna polja su označena.</p></div>
 
-      <div class="tile"><div class="stage" aria-hidden="true"><div class="match">
+      <div class="tile t-green"><div class="stage" aria-hidden="true"><div class="match">
         <div class="mcard"><small>Izvod</small><b class="fig">+1.200,00</b>Upwork</div><div class="link"></div><div class="mcard"><small>Faktura</small><b class="fig">14/2026</b>Upwork Inc.</div>
         <span class="chip g res">Plaćeno · u knjizi prihoda</span>
       </div></div><h3>Upari i proknjiži</h3><p class="t">Svaka stavka izvoda nađe svoju fakturu, obavezu ili trošak.</p></div>
 
-      <div class="tile"><div class="stage" aria-hidden="true"><div class="books">
+      <div class="tile t-blue"><div class="stage" aria-hidden="true"><div class="books">
         <div class="book b1">KPR</div><div class="book b2">KR</div><div class="book b3">KPO</div><div class="book b4">KSS</div><div class="book pdv">PDV</div>
       </div></div><h3>Vodi knjige</h3><p class="t">Knjiga prihoda za male, sve četiri knjige i PDV za veće.</p></div>
 
-      <div class="tile"><div class="stage" aria-hidden="true"><div class="gauge">
+      <div class="tile t-amber"><div class="stage" aria-hidden="true"><div class="gauge">
         <div class="big">82.140 <small>/ 100.000 KM</small></div>
         <div class="track"><i></i></div>
         <div class="marks"><span style="left:80%">80%</span><span style="left:92%">90%</span></div>
         <span class="chip a" style="justify-self:start;align-self:flex-start">Limit blizu: javljeno vama i SP-u</span>
       </div></div><h3>Upozorava na vrijeme</h3><p class="t">Limit od 100.000 KM, PDV prag, rokovi i neplaćeno.</p></div>
 
-      <div class="tile w2"><div class="stage" aria-hidden="true"><div class="send">
+      <div class="tile w2 t-dark"><div class="stage" aria-hidden="true"><div class="send">
         <div class="forms"><div class="form"><b>1002</b><i></i><i style="width:70%"></i><i></i></div><div class="form"><b>1007</b><i></i><i></i><i style="width:60%"></i></div><div class="form slip"><b>Uplatnice</b><i></i><i style="width:80%"></i><i></i></div></div>
         <div class="panel"><div class="btnx">Pošalji svima (42)</div><div class="bar2"><i></i></div><div class="row2"><span><span class="fig">41</span> poslato</span><span><span class="fig">1</span> u toku</span></div></div>
       </div></div><h3>Obaveze i obrasci</h3><p class="t">Doprinosi, porez, 1002, 1007 i uplatnice. Jedan klik i svi SP-ovi dobiju email.</p></div>
 
-      <div class="tile"><div class="stage" aria-hidden="true">
+      <div class="tile t-green"><div class="stage" aria-hidden="true">
         <div class="inv"><b>Faktura <span class="fig">14/2026</span></b><span style="color:var(--muted)">Upwork Inc.</span><i></i><i style="width:70%"></i><div class="tot"><span>Ukupno</span><b class="fig">1.200,00</b></div><div class="stamp">PLAĆENO</div></div>
       </div><h3>Fakture preduzetnika</h3><p class="t">Izdaje, šalje kupcu i sama zna kad je plaćena.</p></div>
 
-      <div class="tile w2"><div class="stage" aria-hidden="true"><div class="ov">
+      <div class="tile w2 t-blue"><div class="stage" aria-hidden="true"><div class="ov">
         <div class="ln"><span class="dotc" style="background:var(--green)"></span><span class="grow">Marko Marković SP</span><span class="chip g">Poslato</span></div>
         <div class="ln"><span class="dotc" style="background:var(--amber)"></span><span class="grow">Jelena Petrović SP</span><span class="chip a">1 pitanje</span></div>
         <div class="ln"><span class="dotc" style="background:var(--green)"></span><span class="grow">Dragan Kovačević SP</span><span class="chip g">Spremno za slanje</span></div>
         <div class="ln"><span class="dotc" style="background:var(--line-strong)"></span><span class="grow">Sanja Ilić SP</span><span class="chip n">Čeka izvod</span></div>
       </div></div><h3>Mjesečni pregled</h3><p class="t">Svi vaši SP-ovi na jednom ekranu. Odmah vidite šta čeka vas.</p></div>
 
-      <div class="tile"><div class="stage" aria-hidden="true"><div class="ov">
+      <div class="tile t-amber"><div class="stage" aria-hidden="true"><div class="ov">
         <div class="ln"><span class="grow">Naknada biroa · mart</span><span class="fig">60,00</span><span class="chip g">Plaćeno</span></div>
         <div class="ln"><span class="grow">Naknada biroa · april</span><span class="fig">60,00</span><span class="chip a">Čeka</span></div>
       </div></div><h3>Naplata vaše usluge</h3><p class="t">Vaša faktura ide uz obaveze, a uplatu prepozna sama.</p></div>
 
-      <div class="tile"><div class="stage" aria-hidden="true"><div class="team">
+      <div class="tile t-green"><div class="stage" aria-hidden="true"><div class="team">
         <div class="who2"><div class="av">AN</div>Vlasnik</div><div class="who2"><div class="av a2">MP</div>Knjigovođa</div><div class="who2"><div class="av a3">JP</div>Preduzetnik</div>
       </div></div><h3>Tim i preduzetnici</h3><p class="t">Svako vidi samo svoje SP-ove. Preduzetnik, po pozivu, samo sebe.</p></div>
 
@@ -1062,7 +1074,7 @@
     <h2>Vi ste preduzetnik?</h2>
     <div>
       <p>TABULU koristi vaš knjigovodstveni biro. Ako vaš biro radi u TABULI, pozvaće vas emailom i dobićete svoju prijavu: vidjećete svoje fakture, troškove, obaveze i koliko ste blizu limita, a fakture možete izdavati i sami. Izvode i račune šaljete emailom na adresu biroa, bez aplikacije.</p>
-      <a class="ref" href="mailto:?subject=TABULA%2C%20AI%20radnik%20za%20knjigovodstvo%20SP-ova&amp;body=Pogledaj%20TABULU%3A%20https%3A%2F%2Ftabula.ba">Preporučite TABULU svom knjigovođi →</a>
+      <a class="ref" href="mailto:?subject=TABULA%2C%20AI%20radnik%20za%20knjigovodstvo%20SP-ova&amp;body=Pogledaj%20TABULU%3A%20https%3A%2F%2Fwww.tabula.ba">Preporučite TABULU svom knjigovođi →</a>
     </div>
   </div>
 </section>
@@ -1103,7 +1115,7 @@
   <div class="wrap">
     <div><svg class="logo" viewBox="0 0 234 64" role="img" aria-label="tabula"><use href="#logo"/></svg>TABULA · AI radnik za knjigovodstvo SP-ova</div>
     <nav aria-label="Podnožje"><a href="#funkcije">Funkcije</a><a href="#ai">AI kolega</a><a href="#podaci">Vaši podaci</a><a href="#cijene">Cijene</a><a href="#pitanja">Pitanja</a></nav>
-    <nav aria-label="Ostalo"><a href="/login">Prijava</a><a href="/privatnost">Privatnost</a><a href="mailto:kontakt@tabula.ba">kontakt@tabula.ba</a></nav>
+    <nav aria-label="Ostalo"><a href="https://app.tabula.ba/login">Prijava</a><a href="/privatnost">Privatnost</a><a href="mailto:kontakt@tabula.ba">kontakt@tabula.ba</a></nav>
     <div class="bottom"><span>© 2026 TABULA</span><span>[Naziv pravnog lica, adresa]</span></div>
   </div>
 </footer>

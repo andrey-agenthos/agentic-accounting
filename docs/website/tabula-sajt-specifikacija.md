@@ -116,7 +116,7 @@ Kontrast mora biti najmanje 4,5:1 za tekst. `--faint` na `--paper` se koristi sa
 
 ### 3.1 Redoslijed elemenata (odozgo)
 1. Navigacija (§1.1), bijeli logo visine 48 px.
-2. Eyebrow.
+2. **AI pločica** umjesto eyebrowa: zaobljena, amber ivica `rgba(242,165,65,0.5)`, pozadina `rgba(242,165,65,0.09)`; lijevo amber čip sa ikonom iskre i riječju „AI“, desno tekst (14 px, `#e6e7ea`).
 3. H1 u dva reda; drugi red u `--amber`.
 4. Uvod (lead), `#b4b7c0`, najviše 640 px širine.
 5. **Novo:** red sa dva dugmeta i rečenicom ispod njih.
@@ -124,12 +124,14 @@ Kontrast mora biti najmanje 4,5:1 za tekst. `--faint` na `--paper` se koristi sa
 7. Red sa tri brojke, preko cijele širine, odvojen gornjom linijom `--ink-line`, brojke odvojene uspravnim linijama. Prva brojka je amber i najveća.
 
 ### 3.2 Tekst
-- Eyebrow: „AI radnik za knjigovodstvo SP-ova“
-- H1: „Ovo nije softver.“ / „Ovo je dodatni radnik.“
-- Uvod: „TABULA završava do 95% posla oko vaših SP-ova. Vama ostaje samo da pregledate i odobrite, a možete voditi 200 ili 300 SP-ova bez novog zapošljavanja.“
+Hero mora odmah reći dvije stvari: da je ovo **AI radnik** i da je **za SP-ove** (odluka 15.12.2026). Zato su obje u naslovu, u pločici i na ilustraciji.
+
+- AI pločica: „AI“ · „Za agencije koje vode samostalne preduzetnike u RS“
+- H1: „Ovo nije softver.“ / „Ovo je AI radnik za vaše SP-ove.“ („za vaše SP-ove.“ se ne lomi u dva reda.)
+- Uvod: „TABULA za vašu agenciju vodi knjige samostalnih preduzetnika: od bankovnog izvoda do obrasca 1002 i emaila klijentu. Vama ostaje pregled i odobrenje, a možete voditi 200 ili 300 SP-ova bez novog zapošljavanja.“
 - Dugmad: **„Zatražite pristup“** (primarno) · „Pogledajte šta radi“ (sekundarno, skroluje na `#sta-radi`).
 - Ispod dugmadi, `--faint`, 14 px: „Javljamo se u roku od jednog radnog dana. Prvi mjesec je besplatan.“
-- Ilustracija, ulazi: „SKEN RAČUNA“, „BANKOVNI IZVOD“, „FAKTURA“. Izlazi: „Knjige vođene · proknjiženo i upareno“, „Obrasci 1002 i 1007 · obračunato i pripremljeno“, „Email klijentu · obaveze, uplatnice, faktura“.
+- Ilustracija, ulazi: „ULAZNI RAČUN“, „IZVOD SP-a“, „FAKTURA SP-a“. U sredini, ispod logotipa, amber oznaka „AI RADNIK“. Izlazi: „Knjige SP-a vođene · KPR, KR, KPO, PDV · upareno“, „Obrasci 1002 i 1007 · doprinosi i porez obračunati“, „Email svakom SP-u · obaveze, uplatnice, faktura“.
 - Brojke:
   - „**95%**“ · „posla oko malih SP-ova završava TABULA, a oko 90% kod velikih“
   - „**20 KM**“ · „košta TABULA za malog SP-a, kojem naplaćujete oko 130 KM“
@@ -215,7 +217,7 @@ Tekst ispod: „Kad TABULA upozna vaše SP-ove, obično ostane jedno ili dva pit
 
 ### 6.1 Raspored
 - Mreža kartica („bento“): desktop 3 kolone, tablet 2 (praznine se popunjavaju), telefon 1. Široke kartice zauzimaju 2 kolone.
-- Kartica: svijetla pozadina `--subtle`, radijus 18 px. Gore bijela „scena“ visine 210 px sa ilustracijom (na telefonu najmanje 190 px), ispod naslov (19 px) i jedna rečenica (`--muted`, najviše ~12 riječi).
+- Kartica: radijus 18 px. **Kartice su u boji**, da se susjedne lako razlikuju: tamna (`--ink`, bijeli naslov), plava (`--accent-soft`), zelena (`--green-soft`), amber (`--amber-soft`) i jedna neutralna (`--subtle`). Redom: 1 tamna, 2 plava, 3 zelena, 4 plava, 5 amber, 6 tamna, 7 zelena, 8 plava, 9 amber, 10 zelena, 11 neutralna; dvije susjedne kartice nikad nisu iste boje. Gore bijela „scena“ visine 210 px sa ilustracijom (na telefonu najmanje 190 px), ispod naslov (19 px) i jedna rečenica (`--muted`, najviše ~12 riječi).
 - Ilustracije su mali crteži ekrana aplikacije u HTML/CSS-u (ne slike), u bojama sajta, sa brojkama u JetBrains Mono. Dekorativne su (`aria-hidden`), jer rečenica ispod nosi poruku.
 - Ispod mreže: „Imena i iznosi na slikama su primjeri.“
 
@@ -528,7 +530,7 @@ Sajt ne smije reći ništa što nije tačno na dan objave. Prije objave neko pro
 |---|---|---|
 | P-01 | Da li sajt govori samo biroima, ili i preduzetnicima koji traže knjigovođu? | Samo biroima; preduzetnici imaju §13. |
 | P-02 | Objavljuju li se cijene javno ili samo u ponudi? | Objaviti, kao u ponudi. Konkurenti ne objavljuju, a jasna cijena gradi povjerenje. |
-| P-03 | Domen sajta i aplikacije (`tabula.ba`, `app.tabula.ba`?) | Korijenski domen za sajt, `app.` za aplikaciju. |
+| P-03 | Domen sajta i aplikacije | **Riješeno 15.12.2026:** sajt na `https://www.tabula.ba` (goli `tabula.ba` se preusmjerava na www, jer DNS registrara ne može usmjeriti goli domen na Railway), aplikacija, prijava i registracija na `https://app.tabula.ba` (`APP_URL`). Svi linkovi ka aplikaciji su apsolutni. |
 | P-04 | Pravno lice, adresa i kontakt email u podnožju | Upisati prije objave; bez toga se sajt ne objavljuje (povjerenje). |
 | P-05 | Da li forma za zahtjev čuva izvor (`?izvor=`)? | Ne u ovoj verziji (27 to ne predviđa); dodati kao malu izmjenu forme ako zatreba. |
 | P-06 | Imenovati Anthropic na sajtu? | Da, u sekciji podataka i u pitanjima. Poznat dobavljač sa jasnim uslovima više umiruje od „naš AI“. |
