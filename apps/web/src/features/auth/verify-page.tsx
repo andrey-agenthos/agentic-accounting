@@ -23,7 +23,7 @@ function useCountdown(start: number) {
 }
 
 /** The code screen (business 05 §5.1.2): six digits, resend after 60 s, and a way out when the address was mistyped. */
-export function VerifyPage({ email }: { email: string | undefined }) {
+export function VerifyPage({ email, fromLink }: { email: string | undefined; fromLink: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -105,7 +105,7 @@ export function VerifyPage({ email }: { email: string | undefined }) {
           {left > 0
             ? <span className="text-fg-muted">{t('verify.resend_in', { seconds: left })}</span>
             : <button type="button" className="font-medium text-accent hover:underline disabled:opacity-50" disabled={resend.isPending} onClick={() => resend.mutate()}>{t('verify.resend')}</button>}
-          <button type="button" className="font-medium text-accent hover:underline" onClick={() => setChanging(true)}>{t('verify.change_email')}</button>
+          {fromLink ? null : <button type="button" className="font-medium text-accent hover:underline" onClick={() => setChanging(true)}>{t('verify.change_email')}</button>}
         </div>
       </div>
     </AuthLayout>

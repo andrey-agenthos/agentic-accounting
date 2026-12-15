@@ -8,7 +8,7 @@ let ipSeq = 0;
 const ip = () => `10.9.0.${++ipSeq}`;
 
 beforeAll(async () => {
-  h = await startHarness({ env: { RATE_LIMIT: 'on', RATE_LIMIT_AUTH_PER_MIN: '1000', RATE_LIMIT_GENERAL_PER_MIN: '10000', CAPTCHA_DRIVER: 'stub' } });
+  h = await startHarness({ env: { REGISTRATION_MODE: 'open', RATE_LIMIT: 'on', RATE_LIMIT_AUTH_PER_MIN: '1000', RATE_LIMIT_GENERAL_PER_MIN: '10000', CAPTCHA_DRIVER: 'stub' } });
 });
 afterAll(async () => { await h?.stop(); });
 
@@ -26,7 +26,7 @@ const userRow = async (email: string) => (await h.t.db.runCrossFirm('test', (tx)
 const wrongCode = (code: string) => (code === '000000' ? '111111' : '000000');
 
 const FIRM = {
-  name: 'Biro Novi d.o.o.', jib: '4400000000000', address: 'Ulica 1', city: 'Banja Luka', municipality: 'Banja Luka', phone: '051 123 456', email: 'biro@novi.test', marketing_consent: true,
+  name: 'Biro Novi d.o.o.', address: 'Ulica 1', city: 'Banja Luka', municipality: 'Banja Luka', phone: '051 123 456', email: 'biro@novi.test', marketing_consent: true,
 };
 
 describe('sign-up and the 6-digit code', () => {
@@ -71,7 +71,7 @@ describe('sign-up and the 6-digit code', () => {
 
     const me = await c.call('GET', '/me');
     expect(me.status).toBe(200);
-    expect(me.body).toMatchObject({ user: { email: 'ana@novi.test', name: 'Marko Petrović' }, contexts: [], active: null, pending_invitations: [], onboarding_pending: false });
+    expect(me.body).toMatchObject({ user: { email: 'ana@novi.test', name: 'Marko Petrović' }, contexts: [], active: null, pending_invitations: [], onboarding_pending: false, firm_prefill: null });
     // The code is single use.
     expect((await h.client(ip()).call('POST', '/auth/verify-email', { email: 'ana@novi.test', code })).body.error.code).toBe('CODE_INVALID');
   });
@@ -210,7 +210,7 @@ describe('firm wizard', () => {
 
   it('creates the firm, the owner and the trial on step 1, and keeps the wizard open until it is finished', async () => {
     const c = await verified('owner@novi.test', 'owner.one');
-    expect((await c.call('POST', '/firm-create', { ...FIRM, jib: '123' })).status).toBe(400);
+    expect((await c.call('POST', '/firm-create', { ...FIRM, municipality: '' })).status).toBe(400);
     const created = await c.call('POST', '/firm-create', FIRM);
     expect(created.status).toBe(201);
     const firmId = created.body.firm_id as string;
@@ -220,7 +220,7 @@ describe('firm wizard', () => {
     expect(me.body.onboarding_pending).toBe(true);
 
     const settings = await c.call('GET', '/firm/settings', undefined, { 'x-firm-id': firmId });
-    expect(settings.body).toMatchObject({ name: 'Biro Novi d.o.o.', jib: FIRM.jib, municipality: 'Banja Luka', email: 'biro@novi.test' });
+    expect(settings.body).toMatchObject({ name: 'Biro Novi d.o.o.', jib: null, address: 'Ulica 1', municipality: 'Banja Luka', email: 'biro@novi.test' });
     const billing = await c.call('GET', '/firm/billing', undefined, { 'x-firm-id': firmId });
     expect(billing.body.subscription?.status ?? billing.body.status).toBe('trialing');
 

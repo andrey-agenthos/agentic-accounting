@@ -15,6 +15,101 @@ export function invitationEmail(i: { kind: 'member' | 'sp'; firm: string; invite
   ]);
 }
 
+// ── Access requests (business 27, tech spec 15 §15.8) ───────────────────────────────────────────
+
+export type AccessAlertInput = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  firm: string;
+  city: string;
+  band: string;
+  tool: string;
+  channel: string;
+  message: string;
+  time: string;
+  link: string;
+  /** The date an earlier request from this address was declined, when there was one. */
+  previousDeclined?: string | null | undefined;
+};
+
+/** To the operator: a new request with everything from the form and the review link. Always Bosnian. */
+export function accessRequestAlertEmail(i: AccessAlertInput, locale: Locale = 'ba'): Composed {
+  const params = {
+    first_name: i.firstName,
+    last_name: i.lastName,
+    email: i.email,
+    phone: i.phone,
+    firm: i.firm,
+    city: i.city || '–',
+    band: i.band,
+    tool: i.tool || '–',
+    channel: i.channel,
+    message: i.message || '–',
+    time: i.time,
+    link: i.link,
+  };
+  const blocks = userBlocks(tr(locale, 'email.access_alert_body', params));
+  if (i.previousDeclined)
+    blocks.splice(
+      1,
+      0,
+      para(tr(locale, 'email.access_alert_previous', { date: i.previousDeclined })),
+    );
+  return make(tr(locale, 'email.access_alert_subject', params), blocks);
+}
+
+/** To the requester: the request arrived; the promise of a reply within one working day. */
+export function accessRequestReceivedEmail(
+  i: { name: string; firm: string },
+  locale: Locale = 'ba',
+): Composed {
+  return make(
+    tr(locale, 'email.access_received_subject'),
+    userBlocks(tr(locale, 'email.access_received_body', i)),
+  );
+}
+
+/** To the requester: approved, with the personal sign-up link and its expiry date. */
+export function accessApprovedEmail(
+  i: { name: string; link: string; expires: string },
+  locale: Locale = 'ba',
+): Composed {
+  return make(
+    tr(locale, 'email.access_approved_subject'),
+    userBlocks(
+      tr(locale, 'email.access_approved_body', { name: i.name, link: i.link, date: i.expires }),
+    ),
+  );
+}
+
+/** To the requester whose address already has a verified account: no request, the sign-in link instead. */
+export function accessAlreadyRegisteredEmail(i: { link: string }, locale: Locale = 'ba'): Composed {
+  return make(
+    tr(locale, 'email.access_exists_subject'),
+    userBlocks(tr(locale, 'email.access_exists_body', i)),
+  );
+}
+
+/** To the operator: an approved requester verified their email; the cue for the onboarding call. */
+export function accessRegisteredAlertEmail(
+  i: { firstName: string; lastName: string; firm: string; email: string; phone: string },
+  locale: Locale = 'ba',
+): Composed {
+  const params = {
+    first_name: i.firstName,
+    last_name: i.lastName,
+    firm: i.firm,
+    email: i.email,
+    phone: i.phone,
+  };
+  return make(
+    tr(locale, 'email.access_registered_subject', params),
+    userBlocks(tr(locale, 'email.access_registered_body', params)),
+  );
+}
+
 /** The data export is ready (business 03 retention). */
 export function exportReadyEmail(i: { file: string; hours: number }, locale: Locale = 'ba'): Composed {
   return make(tr(locale, 'email.export_ready_subject', i), userBlocks(tr(locale, 'email.export_ready_body', i)));

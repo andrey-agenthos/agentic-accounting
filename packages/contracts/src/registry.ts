@@ -1,6 +1,7 @@
 import {
   authChangeEmail, authMe, authResendCode, authSignIn, authSignOut, authSignUp, authUsernameAvailable, authVerifyEmail, firmCreate, firmFinishOnboarding,
 } from './auth';
+import { accessRequestsDecide, accessRequestsReviewPreview, accessRequestsSignupPreview, accessRequestsSubmit, platformPublicConfig } from './access-requests';
 import {
   customersArchive, customersCreate, customersDelete, customersGet, customersList, customersUnarchive, customersUpdate,
 } from './customers';
@@ -62,6 +63,7 @@ import type { AnyOperation } from './operation';
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
 export const operations: readonly AnyOperation[] = [
   authSignIn, authSignOut, authMe, authSignUp, authVerifyEmail, authResendCode, authChangeEmail, authUsernameAvailable, firmCreate, firmFinishOnboarding,
+  platformPublicConfig, accessRequestsSubmit, accessRequestsReviewPreview, accessRequestsDecide, accessRequestsSignupPreview,
   customersList, customersGet, customersCreate, customersUpdate, customersArchive, customersUnarchive, customersDelete,
   invoicesList, invoicesGet, invoicesCreate, invoicesUpdate, invoicesSetStatus, invoicesRecordPayment, invoicesDeletePayment, invoicesDelete,
   invoicesNextNumber, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,

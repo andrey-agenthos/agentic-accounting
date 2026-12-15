@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccessReviewRouteImport } from './routes/access-review'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AllStatementsRouteImport } from './routes/all-statements'
 import { Route as AttentionRouteImport } from './routes/attention'
@@ -22,6 +23,7 @@ import { Route as MonthlyObligationsRouteImport } from './routes/monthly-obligat
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OverviewRouteImport } from './routes/overview'
+import { Route as RequestAccessRouteImport } from './routes/request-access'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as VerifyRouteImport } from './routes/verify'
@@ -59,6 +61,11 @@ import { Route as SpSpIdTaxesRouteImport } from './routes/sp.$spId.taxes'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessReviewRoute = AccessReviewRouteImport.update({
+  id: '/access-review',
+  path: '/access-review',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRoute = AccountRouteImport.update({
@@ -119,6 +126,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const OverviewRoute = OverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestAccessRoute = RequestAccessRouteImport.update({
+  id: '/request-access',
+  path: '/request-access',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -289,6 +301,7 @@ const SpSpIdTaxesRoute = SpSpIdTaxesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/access-review': typeof AccessReviewRoute
   '/account': typeof AccountRoute
   '/all-statements': typeof AllStatementsRoute
   '/attention': typeof AttentionRoute
@@ -301,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
+  '/request-access': typeof RequestAccessRoute
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
@@ -337,6 +351,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/access-review': typeof AccessReviewRoute
   '/account': typeof AccountRoute
   '/all-statements': typeof AllStatementsRoute
   '/attention': typeof AttentionRoute
@@ -349,6 +364,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
+  '/request-access': typeof RequestAccessRoute
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
@@ -385,6 +401,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/access-review': typeof AccessReviewRoute
   '/account': typeof AccountRoute
   '/all-statements': typeof AllStatementsRoute
   '/attention': typeof AttentionRoute
@@ -397,6 +414,7 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/overview': typeof OverviewRoute
+  '/request-access': typeof RequestAccessRoute
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
@@ -435,6 +453,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/access-review'
     | '/account'
     | '/all-statements'
     | '/attention'
@@ -447,6 +466,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/overview'
+    | '/request-access'
     | '/settings'
     | '/signup'
     | '/verify'
@@ -483,6 +503,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/access-review'
     | '/account'
     | '/all-statements'
     | '/attention'
@@ -495,6 +516,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/overview'
+    | '/request-access'
     | '/signup'
     | '/verify'
     | '/settings/advanced'
@@ -530,6 +552,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/access-review'
     | '/account'
     | '/all-statements'
     | '/attention'
@@ -542,6 +565,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/overview'
+    | '/request-access'
     | '/settings'
     | '/signup'
     | '/verify'
@@ -579,6 +603,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccessReviewRoute: typeof AccessReviewRoute
   AccountRoute: typeof AccountRoute
   AllStatementsRoute: typeof AllStatementsRoute
   AttentionRoute: typeof AttentionRoute
@@ -591,6 +616,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   OverviewRoute: typeof OverviewRoute
+  RequestAccessRoute: typeof RequestAccessRoute
   SettingsRoute: typeof SettingsRouteWithChildren
   SignupRoute: typeof SignupRoute
   VerifyRoute: typeof VerifyRoute
@@ -625,6 +651,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/access-review': {
+      id: '/access-review'
+      path: '/access-review'
+      fullPath: '/access-review'
+      preLoaderRoute: typeof AccessReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account': {
@@ -709,6 +742,13 @@ declare module '@tanstack/react-router' {
       path: '/overview'
       fullPath: '/overview'
       preLoaderRoute: typeof OverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/request-access': {
+      id: '/request-access'
+      path: '/request-access'
+      fullPath: '/request-access'
+      preLoaderRoute: typeof RequestAccessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -973,6 +1013,7 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccessReviewRoute: AccessReviewRoute,
   AccountRoute: AccountRoute,
   AllStatementsRoute: AllStatementsRoute,
   AttentionRoute: AttentionRoute,
@@ -985,6 +1026,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   OverviewRoute: OverviewRoute,
+  RequestAccessRoute: RequestAccessRoute,
   SettingsRoute: SettingsRouteWithChildren,
   SignupRoute: SignupRoute,
   VerifyRoute: VerifyRoute,

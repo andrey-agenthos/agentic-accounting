@@ -6,6 +6,7 @@ import {
 } from '@sp/contracts';
 import { and, eq, lt, newId, schema, sql, type Database } from '@sp/db';
 import { renderVerificationHtml, verificationCodeEmail } from '@sp/email';
+import { AccessRequestsService } from '../access-requests/access-requests.service';
 import { BillingService } from '../billing/billing.service';
 import { loadContexts } from '../platform/access';
 import { recordAudit } from '../platform/audit';
@@ -29,7 +30,12 @@ const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 export type CodeSent = { email: string; resend_in_seconds: number; expires_in_minutes: number };
 
 /** What `auth.me` adds for a user who is not in a firm yet, and for an owner who has not finished the wizard. */
-export type OnboardingState = { pending_invitations: Array<{ kind: 'MEMBER' | 'SP_USER'; firm_name: string }>; onboarding_pending: boolean };
+export type OnboardingState = {
+  pending_invitations: Array<{ kind: 'MEMBER' | 'SP_USER'; firm_name: string }>;
+  onboarding_pending: boolean;
+  /** Wizard step 1 defaults from the access request (tech spec 15 §15.5.4). */
+  firm_prefill: { name: string; phone: string; city: string | null } | null;
+};
 
 /**
  * Self-service sign-up, email verification by a 6-digit code and firm creation (business 05 §5.1, tech spec 04 §4.8).
@@ -45,12 +51,15 @@ export class RegistrationService {
     @Inject(EMAIL) private readonly email: EmailTransport,
     @Inject(SECURITY) private readonly security: SecurityServices,
     @Inject(BillingService) private readonly billing: BillingService,
+    @Inject(AccessRequestsService) private readonly access: AccessRequestsService,
   ) {}
 
   // ── Sign-up ─────────────────────────────────────────────────────────────────────────────────
 
   async signUp(ctx: PublicContext, input: SignUpInput): Promise<CodeSent> {
     const email = input.email;
+    // While registration is by request, only an approved requester's personal link opens sign-up (business R-27.25).
+    if (ctx.env.REGISTRATION_MODE === 'request' && !input.access_token) throw new AppError('REGISTRATION_CLOSED');
     await this.security.gate.check('always', input.captcha_token, ctx.ip);
     await this.guardSignUp(ctx, email);
     const passwordHash = await hashPassword(input.password);
@@ -58,6 +67,7 @@ export class RegistrationService {
 
     await ctx.db.runCrossFirm('sign up', async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`signup:${email}`}, 0))`);
+      if (input.access_token) await this.access.requireSignupAccess(tx, input.access_token, email);
       const [existing] = await tx.select({ id: schema.user.id, verified: schema.user.emailVerified }).from(schema.user).where(eq(schema.user.email, email));
       // An unverified account with this address is replaced: new password, new code (tech spec 04 §4.8).
       if (existing?.verified) throw fieldError('email', 'signup.err_email_taken');
@@ -97,6 +107,12 @@ export class RegistrationService {
     }
     ctx.setCookies(res.headers.getSetCookie());
     this.log.log(JSON.stringify({ event: 'auth.email_verified', ip: ctx.ip, request_id: ctx.requestId }));
+    // The approved access request of this address is now used (business R-27.23); a failure here never fails verification.
+    try {
+      await this.access.markRegistered(ctx.db, input.email);
+    } catch (err) {
+      this.log.error(JSON.stringify({ event: 'access.mark_registered_failed', error: err instanceof Error ? err.message : String(err), request_id: ctx.requestId }));
+    }
   }
 
   private codeError(err: unknown): AppError {
@@ -123,6 +139,8 @@ export class RegistrationService {
     const { limiter } = this.security;
     if (!(await limiter.hit(`otp:change:${input.email}`, 5, 15 * MINUTE)).allowed) throw new AppError('RATE_LIMITED');
     const name = await ctx.db.runCrossFirm('change email', async (tx) => {
+      // A sign-up through a personal link keeps the approved address (business R-27.22).
+      if (await this.access.hasApprovedRequest(tx, input.email)) throw new AppError('INVALID_STATE');
       const [u] = await tx.select({ id: schema.user.id, name: schema.user.name, verified: schema.user.emailVerified }).from(schema.user).where(eq(schema.user.email, input.email));
       const [acc] = u ? await tx.select({ password: schema.account.password }).from(schema.account).where(and(eq(schema.account.userId, u.id), eq(schema.account.providerId, 'credential'))) : [];
       const ok = !!u && !u.verified && !!acc?.password && (await verify(acc.password, input.password).catch(() => false));
@@ -238,7 +256,7 @@ export class RegistrationService {
       await tx.insert(schema.firm).values({ id: firmId, name: input.name.trim(), createdBy: actor, updatedBy: actor });
       await tx.insert(schema.firmMember).values({ firmId, userId: actor, role: 'OWNER', status: 'ACTIVE', createdBy: actor, updatedBy: actor });
       await tx.insert(schema.firmSettings).values({
-        firmId, jib: input.jib, address: input.address, city: input.city || null, municipality: input.municipality,
+        firmId, jib: null, address: input.address || null, city: input.city || null, municipality: input.municipality,
         email: input.email, phone: input.phone, marketingConsent: input.marketing_consent ?? false, createdBy: actor, updatedBy: actor,
       });
       await this.billing.ensure(tx, firmId, actor);
@@ -267,7 +285,7 @@ export class RegistrationService {
   }
 
   /** `auth.me`: invitations waiting for this address, and whether the active firm's owner still has the wizard to finish. */
-  async onboardingState(db: Database, user: { id: string; email: string }, activeFirmId: string | null, activeRole: string | null): Promise<OnboardingState> {
+  async onboardingState(db: Database, user: { id: string; email: string }, activeFirmId: string | null, activeRole: string | null, hasContext: boolean): Promise<OnboardingState> {
     return db.runCrossFirm('me onboarding state', async (tx) => {
       const invites = await tx
         .select({ kind: schema.invitation.kind, firm_name: schema.firm.name })
@@ -280,7 +298,9 @@ export class RegistrationService {
         const [s] = await tx.select({ done: schema.firmSettings.onboardingCompletedAt, by: schema.firmSettings.createdBy }).from(schema.firmSettings).where(eq(schema.firmSettings.firmId, activeFirmId));
         pending = !!s && s.done === null && s.by === user.id;
       }
-      return { pending_invitations: invites.map((i) => ({ kind: i.kind as 'MEMBER' | 'SP_USER', firm_name: i.firm_name })), onboarding_pending: pending };
+      // Only a user with no context at all gets the access request's firm data as wizard defaults (business R-27.23a).
+      const prefill = hasContext ? null : await this.access.prefillFor(tx, user.email);
+      return { pending_invitations: invites.map((i) => ({ kind: i.kind as 'MEMBER' | 'SP_USER', firm_name: i.firm_name })), onboarding_pending: pending, firm_prefill: prefill };
     });
   }
 }

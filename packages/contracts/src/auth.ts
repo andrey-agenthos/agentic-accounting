@@ -2,7 +2,6 @@ import { z } from 'zod';
 import type { MessageKey } from '@sp/messages';
 import { IdSchema } from './common';
 import { defineOperation } from './operation';
-import { isValidJib } from './customers';
 import { ROLES } from './permissions';
 
 const msg = (k: MessageKey) => ({ message: k });
@@ -43,6 +42,8 @@ export const SignUpSchema = z.object({
   password: SignUpPasswordSchema,
   accept_terms: z.literal(true, msg('signup.err_terms')),
   captcha_token: z.string().min(1).max(4096).optional(),
+  /** The personal sign-up link of an approved access request (tech spec 15 §15.5.3); required while registration is by request. */
+  access_token: z.string().min(1).max(200).optional(),
 });
 export type SignUpInput = z.infer<typeof SignUpSchema>;
 
@@ -63,6 +64,8 @@ export const MeSchema = z.object({
   pending_invitations: z.array(PendingInvitationSchema),
   /** The OWNER has not finished the firm wizard yet: it resumes where it was left. */
   onboarding_pending: z.boolean(),
+  /** Wizard step 1 defaults from the access request, only while the user has no context at all (tech spec 15 §15.5.4). */
+  firm_prefill: z.object({ name: z.string(), phone: z.string(), city: z.string().nullable() }).nullable(),
 });
 export type Me = z.infer<typeof MeSchema>;
 
@@ -82,7 +85,7 @@ export const authMe = defineOperation({
 export const authSignUp = defineOperation({
   name: 'auth.sign_up', method: 'POST', path: '/auth/sign-up', scope: 'public',
   body: SignUpSchema, output: CodeSentSchema, read: false,
-  errors: ['VALIDATION_FAILED', 'RATE_LIMITED', 'CAPTCHA_REQUIRED', 'CAPTCHA_FAILED', 'EMAIL_FAILED'], events: ['auth.signed_up'],
+  errors: ['VALIDATION_FAILED', 'RATE_LIMITED', 'CAPTCHA_REQUIRED', 'CAPTCHA_FAILED', 'EMAIL_FAILED', 'REGISTRATION_CLOSED', 'ACCESS_LINK_INVALID'], events: ['auth.signed_up'],
 });
 export const authVerifyEmail = defineOperation({
   name: 'auth.verify_email', method: 'POST', path: '/auth/verify-email', scope: 'public',
@@ -97,7 +100,7 @@ export const authResendCode = defineOperation({
 export const authChangeEmail = defineOperation({
   name: 'auth.change_email', method: 'POST', path: '/auth/change-email', scope: 'public',
   body: ChangeEmailSchema, output: CodeSentSchema, read: false,
-  errors: ['INVALID_CREDENTIALS', 'VALIDATION_FAILED', 'RATE_LIMITED', 'EMAIL_FAILED'], events: ['auth.email_changed'],
+  errors: ['INVALID_CREDENTIALS', 'VALIDATION_FAILED', 'INVALID_STATE', 'RATE_LIMITED', 'EMAIL_FAILED'], events: ['auth.email_changed'],
 });
 export const authUsernameAvailable = defineOperation({
   name: 'auth.username_available', method: 'GET', path: '/auth/username-available/:username', scope: 'public',
@@ -108,8 +111,8 @@ export const authUsernameAvailable = defineOperation({
 const optionalText = (max: number) => z.string().trim().max(max).optional();
 export const FirmCreateSchema = z.object({
   name: z.string().trim().min(1, msg('sp_form.err_name')).max(200),
-  jib: z.string().trim().refine(isValidJib, msg('customer_form.err_jib')),
-  address: z.string().trim().min(1, msg('common.required')).max(200),
+  // No JIB here: the owner rarely has it at hand when signing up; it is added later in the firm settings.
+  address: optionalText(200),
   city: optionalText(100),
   municipality: z.string().trim().min(1, msg('common.required')).max(100),
   phone: z.string().trim().min(1, msg('common.required')).max(40),

@@ -4,6 +4,8 @@ import { operations } from './registry';
 import { CustomerInputSchema, effectiveCustomerType, missingCustomerFields } from './customers';
 import { buildOpenApi } from './openapi';
 import { firmActionUrl } from './notifications';
+import { AccessDecideSchema, AccessRequestSchema, AccessReviewSchema } from './access-requests';
+import { SignUpSchema } from './auth';
 
 describe('operation registry', () => {
   it('has unique names and unique method+path pairs', () => {
@@ -72,5 +74,72 @@ describe('firmActionUrl', () => {
     expect(firmActionUrl('/email-inbox?tab=held')).toBe('/attention?tab=email');
     expect(firmActionUrl('/email-run?month=2026-11')).toBe('/email-run?month=2026-11');
     expect(firmActionUrl('/credits')).toBe('/credits');
+  });
+});
+
+describe('access requests (tech spec 15 §15.5)', () => {
+  const base = {
+    first_name: ' Ana ',
+    last_name: 'Kovač',
+    email: ' Ana@Biro.TEST ',
+    phone: '+387 65/123-456',
+    firm_name: 'Biro Ana',
+    sp_count_band: '11-30',
+    contact_channel: 'VIBER',
+    locale: 'ba',
+    consent: true,
+  };
+  const errors = (v: object) => {
+    const r = AccessRequestSchema.safeParse(v);
+    return r.success
+      ? {}
+      : Object.fromEntries(r.error.issues.map((i) => [i.path.join('.'), i.message]));
+  };
+
+  it('trims, lower-cases the email and accepts the optional fields empty', () => {
+    const r = AccessRequestSchema.parse(base);
+    expect(r).toMatchObject({
+      first_name: 'Ana',
+      email: 'ana@biro.test',
+      phone: '+387 65/123-456',
+    });
+    expect(r.city).toBeUndefined();
+  });
+
+  it('checks the phone, the bands, the channels, the lengths and the consent', () => {
+    expect(errors({ ...base, phone: '12345' })).toEqual({ phone: 'access_request.err_phone' });
+    expect(errors({ ...base, phone: '065 123 abc' })).toEqual({
+      phone: 'access_request.err_phone',
+    });
+    expect(
+      Object.keys(errors({ ...base, sp_count_band: '5', contact_channel: 'SMS' })).sort(),
+    ).toEqual(['contact_channel', 'sp_count_band']);
+    expect(errors({ ...base, message: 'x'.repeat(1001) })).toEqual({
+      message: 'access_request.err_too_long',
+    });
+    expect(errors({ ...base, consent: false })).toEqual({ consent: 'access_request.err_consent' });
+    expect(errors({ ...base, email: 'nope' })).toEqual({ email: 'customer_form.err_email' });
+  });
+
+  it('carries no token in the review output and limits the note', () => {
+    expect(Object.keys(AccessReviewSchema.shape).filter((k) => /token|hash/.test(k))).toEqual([]);
+    expect(
+      AccessDecideSchema.safeParse({ token: 't', action: 'APPROVE', note: 'x'.repeat(1001) })
+        .success,
+    ).toBe(false);
+    expect(AccessDecideSchema.safeParse({ token: 't', action: 'REGISTER' }).success).toBe(false);
+  });
+
+  it('lets sign-up carry an access token', () => {
+    const body = {
+      first_name: 'A',
+      last_name: 'B',
+      email: 'a@b.test',
+      username: 'abc',
+      password: 'long enough pw',
+      accept_terms: true,
+    };
+    expect(SignUpSchema.parse({ ...body, access_token: 'tok' }).access_token).toBe('tok');
+    expect(SignUpSchema.safeParse({ ...body, access_token: '' }).success).toBe(false);
   });
 });

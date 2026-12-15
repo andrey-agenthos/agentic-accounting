@@ -11,6 +11,10 @@
     "db:migrate": "pnpm --filter @sp/db db:migrate",
     "db:seed:dev": "tsx --env-file-if-exists=.env src/cli/seed-dev.ts",
     "db:seed:demo-statements": "tsx --env-file-if-exists=.env src/cli/seed-demo-statements.tsx",
+    "access:list": "tsx --env-file-if-exists=.env src/cli/access.ts list",
+    "access:approve": "tsx --env-file-if-exists=.env src/cli/access.ts approve",
+    "access:decline": "tsx --env-file-if-exists=.env src/cli/access.ts decline",
+    "access:delete": "tsx --env-file-if-exists=.env src/cli/access.ts delete",
     "worker": "tsx --env-file-if-exists=.env src/worker.ts",
     "dev:worker": "tsx watch --env-file-if-exists=.env src/worker.ts"
   },

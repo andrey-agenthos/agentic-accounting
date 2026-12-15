@@ -24,6 +24,14 @@ const EnvSchema = z.object({
   EMAIL_FROM: z.string().default('Tabula <no-reply@example.com>'),
   /** Domain of the firms' import addresses (business 25.2). VorxOS owns the real inbound domain. */
   EMAIL_INBOUND_DOMAIN: z.string().default('in.example.test'),
+  /** `request` (default): sign-up needs a personal link from an approved access request. `open`: anyone may sign up (business 27.3). */
+  REGISTRATION_MODE: z.enum(['request', 'open']).default('request'),
+  /** Who is alerted about access requests, comma separated. Unset or empty is valid: requests are then only logged (business 27.5). */
+  OPERATOR_EMAILS: z.string().optional().transform((v) => (v ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  /** Validity of the operator's review link (business `access.review_link_days`). */
+  ACCESS_REVIEW_LINK_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+  /** Declined and unused approved requests are deleted this long after their last change (business `access.retention_months`). */
+  ACCESS_RETENTION_MONTHS: z.coerce.number().int().min(1).max(120).default(12),
   /** Invitation validity (business `auth.invite_days`). */
   INVITE_DAYS: z.coerce.number().int().min(1).max(60).default(14),
   /** Statements slice (tech spec 05 §5.8): `memory` for tests, `local` writes under STORAGE_DIR, `r2` uses Cloudflare R2 (EU) and needs the R2_* variables. */

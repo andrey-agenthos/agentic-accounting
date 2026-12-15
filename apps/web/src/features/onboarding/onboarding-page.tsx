@@ -74,8 +74,8 @@ function FirmFields({ me, existing, onDone }: { me: Me; existing: FirmSettings |
   const { register, control, handleSubmit, setError, formState: { errors } } = useForm<FirmForm>({
     resolver: zodResolver(FirmCreateSchema),
     defaultValues: existing
-      ? { name: existing.name, jib: textOf(existing.jib), address: textOf(existing.address), city: textOf(existing.city), municipality: textOf(existing.municipality), phone: textOf(existing.phone), email: textOf(existing.email), marketing_consent: false }
-      : { name: '', jib: '', address: '', city: '', municipality: '', phone: '', email: me.user.email, marketing_consent: false },
+      ? { name: existing.name, address: textOf(existing.address), city: textOf(existing.city), municipality: textOf(existing.municipality), phone: textOf(existing.phone), email: textOf(existing.email), marketing_consent: false }
+      : { name: me.firm_prefill?.name ?? '', address: '', city: me.firm_prefill?.city ?? '', municipality: '', phone: me.firm_prefill?.phone ?? '', email: me.user.email, marketing_consent: false },
   });
   const save = useMutation({
     mutationFn: async (f: FirmForm) => {
@@ -83,7 +83,7 @@ function FirmFields({ me, existing, onDone }: { me: Me; existing: FirmSettings |
       if (!existing) return void (await createFirm(v));
       // Coming back to step 1: the firm exists, so this is an edit of the firm settings.
       await saveFirmSettings({
-        name: v.name, jib: v.jib, address: v.address, city: v.city ?? '', municipality: v.municipality, email: v.email, phone: v.phone,
+        name: v.name, jib: textOf(existing.jib), address: v.address ?? '', city: v.city ?? '', municipality: v.municipality, email: v.email, phone: v.phone,
         license_number: textOf(existing.license_number), default_fee: existing.default_fee ?? '', fee_due_day: existing.fee_due_day,
         fee_charge_mode: existing.fee_charge_mode, fee_slip_purpose: textOf(existing.fee_slip_purpose), expected_version: existing.version,
       });
@@ -101,7 +101,6 @@ function FirmFields({ me, existing, onDone }: { me: Me; existing: FirmSettings |
     <StepFrame title={t('onboarding.firm.title')} hint={t('onboarding.firm.hint')}>
       <form noValidate id="firm-step" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
         <Field label={t('onboarding.firm.name')} error={msg(t, errors.name?.message)}><Input autoComplete="organization" autoFocus {...register('name')} /></Field>
-        <Field label={t('onboarding.firm.jib')} error={msg(t, errors.jib?.message)}><Input inputMode="numeric" maxLength={13} {...register('jib')} /></Field>
         <Field label={t('onboarding.firm.address')} error={msg(t, errors.address?.message)}><Input autoComplete="street-address" {...register('address')} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('onboarding.firm.city')} error={msg(t, errors.city?.message)}><Input autoComplete="address-level2" {...register('city')} /></Field>

@@ -1,14 +1,15 @@
 import { ApiError } from '@sp/api-client';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { SignUpSchema, UsernameSchema } from '@sp/contracts';
+import { SignUpSchema, UsernameSchema, type AccessSignupPreview } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Checkbox, Field, Input, PasswordInput, StrengthMeter, passwordStrength } from '@sp/ui';
+import { Button, Checkbox, Field, Input, PasswordInput, Skeleton, StrengthMeter, passwordStrength } from '@sp/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { previewAccessSignup, publicConfigQuery } from '@/api/access';
 import { signUp, usernameAvailable } from '@/api/auth';
 import { errorText } from '@/shared/error-text';
 import { AuthLayout } from './auth-layout';
@@ -27,12 +28,41 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** Sign-up: the account only; the firm comes after the email is verified (business 05 §5.1.1). */
-export function SignUpPage() {
+export function SignUpPage({ access }: { access: string | undefined }) {
+  const config = useQuery({ ...publicConfigQuery, enabled: !access });
+  const preview = useQuery({ queryKey: ['access-signup', access], queryFn: () => previewAccessSignup(access!), enabled: !!access, retry: false });
+  if (access) {
+    if (preview.isPending) return <AuthLayout><Skeleton className="h-96 w-full max-w-sm" /></AuthLayout>;
+    if (!preview.data) return <LinkInvalid />;
+    return <SignUpForm access={{ token: access, prefill: preview.data }} />;
+  }
+  if (config.isPending) return <AuthLayout><Skeleton className="h-96 w-full max-w-sm" /></AuthLayout>;
+  if (config.data?.registration_mode !== 'open') return <Navigate to="/request-access" replace />;
+  return <SignUpForm access={undefined} />;
+}
+
+/** A wrong, expired, used or revoked link: one message for all four (business R-27.24). */
+function LinkInvalid() {
   const t = useT();
   const navigate = useNavigate();
+  return (
+    <AuthLayout>
+      <div className="flex w-full max-w-sm flex-col gap-4">
+        <h1 className="text-[26px] font-semibold tracking-tight">{t('signup.link_invalid_title')}</h1>
+        <p className="text-[14px] text-fg-muted">{t('signup.link_invalid_body')}</p>
+        <Button variant="primary" onClick={() => void navigate({ to: '/request-access' })}>{t('signup.link_invalid_action')}</Button>
+      </div>
+    </AuthLayout>
+  );
+}
+
+function SignUpForm({ access }: { access: { token: string; prefill: AccessSignupPreview } | undefined }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const prefill = access?.prefill;
   const { register, control, handleSubmit, watch, setError, formState: { errors } } = useForm<Form>({
     resolver: zodResolver(SignUpSchema),
-    defaultValues: { first_name: '', last_name: '', email: '', username: '', password: '' },
+    defaultValues: { first_name: prefill?.first_name ?? '', last_name: prefill?.last_name ?? '', email: prefill?.email ?? '', username: '', password: '', access_token: access?.token },
   });
   const username = watch('username') ?? '';
   const password = watch('password') ?? '';
@@ -43,7 +73,7 @@ export function SignUpPage() {
 
   const submit = useMutation({
     mutationFn: (f: Form) => signUp(SignUpSchema.parse(f)),
-    onSuccess: (sent) => navigate({ to: '/verify', search: { email: sent.email } }),
+    onSuccess: (sent) => navigate({ to: '/verify', search: { email: sent.email, access: access ? 1 : undefined } }),
     onError: (e) => {
       if (e instanceof ApiError && e.fieldErrors) {
         for (const [field, key] of Object.entries(e.fieldErrors)) setError(field as keyof Form, { message: key });
@@ -69,7 +99,10 @@ export function SignUpPage() {
           <Field label={t('signup.first_name')} error={msg(errors.first_name?.message)}><Input autoComplete="given-name" autoFocus {...register('first_name')} /></Field>
           <Field label={t('signup.last_name')} error={msg(errors.last_name?.message)}><Input autoComplete="family-name" {...register('last_name')} /></Field>
         </div>
-        <Field label={t('signup.email')} error={msg(errors.email?.message)}><Input type="email" autoComplete="email" {...register('email')} /></Field>
+        {/* The approved address cannot be changed (business R-27.20). */}
+        <Field label={t('signup.email')} error={msg(errors.email?.message)} hint={access ? t('signup.email_locked_hint') : undefined}>
+          <Input type="email" autoComplete="email" readOnly={!!access} className={access ? 'bg-subtle text-fg-muted' : undefined} {...register('email')} />
+        </Field>
         <Field label={t('signup.username')} error={usernameError} hint={usernameHint}><Input autoComplete="username" autoCapitalize="none" spellCheck={false} {...register('username')} /></Field>
         <Field label={t('signup.password')} error={msg(errors.password?.message)} hint={t('signup.password_hint')}>
           <PasswordInput autoComplete="new-password" {...register('password')} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '@sp/messages';
-import { renderVerificationHtml, verificationCodeEmail, blocksToText, isTable, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
+import { accessAlreadyRegisteredEmail, accessApprovedEmail, accessRegisteredAlertEmail, accessRequestAlertEmail, accessRequestReceivedEmail, renderVerificationHtml, verificationCodeEmail, blocksToText, isTable, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
 
 const lines = [
   { kind: 'CONTRIBUTIONS' as const, period: '2026-11', amount: '120.50', due: '2026-12-15', arrears: false },
@@ -113,5 +113,71 @@ describe('verification code email', () => {
       expect(html).toContain('Marko');
       expect(html).not.toContain('undefined');
     }
+  });
+});
+
+describe('access request mails (tech spec 15 §15.8)', () => {
+  const alert = {
+    firstName: 'Ana',
+    lastName: 'Kovač',
+    email: 'ana@biro.test',
+    phone: '065 123 456',
+    firm: 'Biro Ana',
+    city: '',
+    band: '11 do 30',
+    tool: 'Excel',
+    channel: 'Viber',
+    message: '',
+    time: '15.12.2026 10:00',
+    link: 'http://app.test/access-review?token=abc',
+  };
+
+  it('alerts the operator with every field and the review link', () => {
+    const e = accessRequestAlertEmail(alert);
+    expect(e.subject).toBe('Novi zahtjev za pristup: Biro Ana (Ana Kovač)');
+    for (const v of [
+      'ana@biro.test',
+      '065 123 456',
+      '11 do 30',
+      'Excel',
+      'Viber',
+      '15.12.2026 10:00',
+      'http://app.test/access-review?token=abc',
+    ])
+      expect(e.text).toContain(v);
+    expect(e.text).not.toContain('odbijen');
+    expect(accessRequestAlertEmail({ ...alert, previousDeclined: '01.12.2026' }).text).toContain(
+      'odbijen 01.12.2026',
+    );
+  });
+
+  it('writes to the requester in their language', () => {
+    expect(accessRequestReceivedEmail({ name: 'Ana', firm: 'Biro Ana' }).text).toContain(
+      'u roku od jednog radnog dana',
+    );
+    expect(accessRequestReceivedEmail({ name: 'Ana', firm: 'Biro Ana' }, 'en').subject).toBe(
+      'We have received your access request',
+    );
+    const approved = accessApprovedEmail({
+      name: 'Ana',
+      link: 'http://app.test/signup?access=t',
+      expires: '29.12.2026',
+    });
+    expect(approved.text).toContain('http://app.test/signup?access=t');
+    expect(approved.text).toContain('29.12.2026');
+    expect(accessAlreadyRegisteredEmail({ link: 'http://app.test/' }).subject).toBe(
+      'Već imate nalog',
+    );
+  });
+
+  it('tells the operator a requester finished registration', () => {
+    const e = accessRegisteredAlertEmail({
+      firstName: 'Ana',
+      lastName: 'Kovač',
+      firm: 'Biro Ana',
+      email: 'ana@biro.test',
+      phone: '065',
+    });
+    expect(e.subject).toBe('Ana Kovač (Biro Ana) je završio/la registraciju');
   });
 });

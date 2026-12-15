@@ -42,6 +42,8 @@ export const ERROR_CODES = [
   'CODE_INVALID',
   'CODE_EXPIRED',
   'CODE_ATTEMPTS_EXCEEDED',
+  'ACCESS_LINK_INVALID',
+  'REGISTRATION_CLOSED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -98,6 +100,8 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   CODE_INVALID: 400,
   CODE_EXPIRED: 410,
   CODE_ATTEMPTS_EXCEEDED: 429,
+  ACCESS_LINK_INVALID: 404,
+  REGISTRATION_CLOSED: 403,
 };
 
 /** Thrown by services and operation handlers; the error mapper turns it into the envelope. */

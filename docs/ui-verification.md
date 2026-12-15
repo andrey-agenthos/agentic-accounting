@@ -91,3 +91,21 @@ Local stack: Postgres `sp_b2`, API 3200, Vite 5190, `seed-dev`, rate limit off, 
 
 ### Still unverified
 Email run send; credit note, proforma, pay toggle OFF; statements "book"; firm settings submit; automation and data tabs; wizard and everything else in `en`; phone layouts for expense, income, review, documents, taxes, rules, calculators and dialogs other than those listed; empty/loading states beyond first pass; keyboard focus order in dialogs (only Escape-to-close checked); dark theme.
+
+## Access requests (2026-12-15, AC-27.13)
+
+Local stack: Postgres from `docker compose`, API 3001 with `REGISTRATION_MODE=request`, `EMAIL_DRIVER=log`, `CAPTCHA_DRIVER=stub`, Vite 5174. Links were taken from the API log (`access.requested`, decide response). Desktop = 1280 px, phone = 375 px.
+
+| Screen / flow                                                                                                  | Desktop   | Phone                                    | Locale                  | Result                                                |
+| -------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------- | ----------------------- | ----------------------------------------------------- |
+| Login: bottom link "Zatražite pristup" / "Request access" in request mode                                      | opened    | not opened                               | ba, en                  | ok                                                    |
+| `/signup` without a link redirects to `/request-access`                                                        | opened    | not opened                               | ba, en                  | ok                                                    |
+| Request access: empty submit (required, consent), bad phone, submit to `?sent=1`                               | submitted | opened (form and sent view, no overflow) | ba submitted; en opened | ok after fix (Select triggers had no accessible name) |
+| Access review: opening it changes nothing; Approve with note shows link, copy button, "Vrijedi do 29.12.2026." | submitted | submitted (en, Approve)                  | ba, en                  | ok                                                    |
+| Access review after registration: "Registrovan", read-only                                                     | opened    | opened                                   | ba                      | ok                                                    |
+| Sign-up with link: email prefilled and read-only, hint shown; submit to `/verify?...&access=1`                 | submitted | opened (en, no overflow)                 | ba submitted; en opened | ok                                                    |
+| Verify from link: no change-email button; code to `/onboarding?step=1`                                         | submitted | not opened                               | ba                      | ok                                                    |
+| Onboarding step 1 prefilled from the request (firm name, city, phone)                                          | opened    | not opened                               | ba                      | ok; `access.registered` logged                        |
+| Used or bad sign-up link: "Link više ne važi" with action to `/request-access`                                 | opened    | opened (no overflow)                     | ba, en                  | ok                                                    |
+
+Not exercised in the browser: Decline and New link actions (covered by API tests), the previous-declined banner, captcha with a real provider, real email delivery (log driver only), the operator CLI (run by hand: `access:list`, `access:approve` of an unknown email exits 1). Dark theme not checked.

@@ -61,7 +61,7 @@ export class AuthOperations implements OnModuleInit {
       } catch {
         active = null; // several firms and none chosen: the client shows a switcher
       }
-      const onboarding = await this.registration.onboardingState(ctx.db, ctx.user, active?.firm_id ?? null, active?.role ?? null);
+      const onboarding = await this.registration.onboardingState(ctx.db, ctx.user, active?.firm_id ?? null, active?.role ?? null, contexts.length > 0);
       return { user: ctx.user, contexts, active, ...onboarding };
     });
   }

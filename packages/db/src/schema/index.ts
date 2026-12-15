@@ -16,3 +16,4 @@ export * from './email';
 export * from './email-intake';
 export * from './locations';
 export * from './books';
+export * from './access';

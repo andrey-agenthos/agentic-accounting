@@ -4,10 +4,11 @@ import { SignInSchema } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Field, Input, PasswordInput } from '@sp/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { publicConfigQuery } from '@/api/access';
 import { signIn } from '@/api/auth';
 import { AuthLayout } from './auth-layout';
 
@@ -17,6 +18,7 @@ export function LoginPage() {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const config = useQuery(publicConfigQuery);
   const { register, handleSubmit, formState: { errors } } = useForm<Form>({ resolver: zodResolver(SignInSchema), defaultValues: { email: '', password: '' } });
   const login = useMutation({
     mutationFn: (f: Form) => signIn(f.email, f.password),
@@ -41,10 +43,15 @@ export function LoginPage() {
           <PasswordInput autoComplete="current-password" {...register('password')} />
         </Field>
         <Button type="submit" variant="primary" disabled={login.isPending}>{t('login.submit')}</Button>
-        <p className="text-center text-[13px] text-fg-muted">
-          {t('login.no_account')}{' '}
-          <Link to="/signup" className="font-medium text-accent hover:underline">{t('login.create_account')}</Link>
-        </p>
+        {/* While registration is by request the way in is the request form (business 27.4); open mode keeps sign-up. */}
+        {config.data ? (
+          <p className="text-center text-[13px] text-fg-muted">
+            {t('login.no_account')}{' '}
+            {config.data.registration_mode === 'request'
+              ? <Link to="/request-access" className="font-medium text-accent hover:underline">{t('login.request_access')}</Link>
+              : <Link to="/signup" className="font-medium text-accent hover:underline">{t('login.create_account')}</Link>}
+          </p>
+        ) : null}
       </form>
     </AuthLayout>
   );
