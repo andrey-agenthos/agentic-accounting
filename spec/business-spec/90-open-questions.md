@@ -84,6 +84,13 @@
 | Q-CV-04 | Does the badge count units of work (lines, emails) or rolled-up rows? | Units, so it says how much there is to do. The Sve list rolls matching lines up per SP. |
 | Q-CV-05 | Should SP users get their own "Čeka vas" (documents to send, questions to answer)? | No. They keep "Za potvrdu". A later slice may reuse the same registry with an SP-user scope. |
 
+## Decided 2026-12-15 (access requests, slice 27)
+| ID | Question | Decision |
+|---|---|---|
+| Q-AU-02 | Is owner sign-up open to anyone in the first phase? | No. A firm asks for access, the operator is alerted and approves, and only then can the owner sign up (slice 27). One setting, `registration.mode`, reopens public sign-up. |
+
+Open, build with the default: Q-AR-01 to Q-AR-05 in [27 §27.14](27-access-requests-gated-registration.md).
+
 ## Decided 2026-12-09 (working in place, slice 06.7): all defaults approved
 | ID | Question | Decision |
 |---|---|---|

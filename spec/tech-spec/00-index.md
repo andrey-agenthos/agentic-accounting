@@ -48,6 +48,7 @@
 | 12 | [Email import through VorxOS](12-email-import-via-vorxos.md) | Who owns what, firm/SP ↔ VorxOS mapping, flow, tables, operations, required VorxOS changes (V-1..V-10) |
 | 13 | [Action items: "Čeka vas"](13-action-items-waiting-for-you.md) | The read-model over sources, the source registry, summary/list operations, counting and freshness, the action-hub page type |
 | 14 | [Bigger SPs, books, PDV, income book V2](14-bigger-sps-books-and-pdv.md) | Proposal: contracts, migration 0025, API, web switch V1/V2, column groups, phases |
+| 15 | [Access requests (gated registration)](15-access-requests.md) | Registration mode, the `access_request` table, operations, review link, sign-up link, mail, CLI, web pages |
 | 90 | [Open decisions and business-spec deltas](90-open-decisions-and-deltas.md) | Defaults assumed, changes to the business spec |
 
 ## Hard rules (summary; each is detailed in its file)

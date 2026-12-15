@@ -25,6 +25,7 @@
 | T-20 | Live progress | SSE over Redis pub/sub |
 | T-21 | Money | `numeric(14,2)`, decimal strings, `decimal.js` |
 | T-22 | Platform admin | **No UI in the MVP**; seed files and migrations |
+| T-23 | Registration (2026-12-15) | Gated by default: `REGISTRATION_MODE=request`. Access requests, an operator alert by email, review through a tokenised link plus a CLI, no admin UI (15) |
 
 ## 90.2 Changes this spec makes to the business spec (applied 2026-12-07)
 > Applied in business slices 00, 01, 05, 06, 11, 12.4, 12.5, 18, 23, 90 and 91. IDs Q-T-00 to Q-T-04 are recorded in business 90; Q-T-09 to Q-T-11 live only here.
@@ -37,6 +38,7 @@
 | 21.1 | Typeface decided | Unchanged. Visual language is a separate, fresh design (09) |
 | 23 / 12.4 | Matching in-house | Unchanged for the MVP; additionally the engine sits behind a `MatchingEngine` port so VorxOS can host it later |
 | 11, 09 (new 25) | Documents arrive only by upload | Also by email through VorxOS R22/R21. VorxOS assigns the SP within the firm's client group; the app copies the file to R2 as the copy of record after parsing (12 §12.3), not before as in 05 §5.4 |
+| 05 §5.1 (new 27) | Owner sign-up is public | Public sign-up is off by default. A firm requests access, the operator approves, the owner signs up through a personal link (15). `REGISTRATION_MODE=open` restores 05 §5.1 |
 | 23.6 | "ba" locale | UI key `ba` maps to BCP 47 `bs-Latn-BA`; `ba` itself is Bashkir |
 
 ## 90.3 Questions still open (build with the stated default)

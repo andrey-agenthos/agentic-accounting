@@ -3,6 +3,8 @@
 > Depends on: 01, 02, 03. Feeds: everything else.
 
 ## 5.1 Owner registration and firm onboarding (self-service, the only public sign-up)
+> **Changed by slice 27 (decided 2026-12-15):** while `registration.mode = request` (the default) this sign-up is reachable only through a personal sign-up link issued after the operator approves an access request. Everything below is unchanged once the person is on the form. With `registration.mode = open` this section applies as written.
+
 Registration is split in two so the first screen stays short: **create the account** (5.1.1), **verify the email** (5.1.2), and only then **set up the firm** in a wizard (5.1.3). Nothing about the firm is asked before the email is verified. Decided 2026-12-07.
 
 ### 5.1.1 Sign-up (account only)
@@ -23,13 +25,13 @@ Registration is split in two so the first screen stays short: **create the accou
 
 ### 5.1.3 Firm wizard (shown right after the first verified sign-in, and again until finished)
 A verified user who has no firm and no pending invitation always lands on the wizard; closing the browser resumes at the last step (`?step=N`, progress autosaved).
-1. **Firm:** name, JIB (13 digits), address, municipality, phone, email for SPs (the reply-to of obligation emails, prefilled with the account email), logo (optional), marketing consent (optional). **Saving this step creates the firm and the OWNER membership, and starts the trial.**
+1. **Firm:** name, address (optional), municipality, phone, email for SPs (the reply-to of obligation emails, prefilled with the account email), logo (optional), marketing consent (optional). The firm's JIB is not asked here (the owner rarely has it at hand when signing up); it is added later in the firm settings. **Saving this step creates the firm and the OWNER membership, and starts the trial.**
 2. **Fees:** fee-receiving bank account(s), domestic or foreign (11.7) (used for service-fee slips and fee detection, 12.3.5) and an optional default monthly service fee in BAM, which prefills new SPs.
 3. **Team:** invite members (optional, skippable).
 4. **First SP:** add one (5.3) or import several (5.4), skippable. Finishing lands on the overview.
 - The trial starts when the firm is created in step 1, not when the account is created (slice 19).
 - If the email already has a pending invitation, the wizard first offers "Prihvati pozivnicu" for it; a person can accept an invitation to someone else's firm and later also create their own.
-- A JIB already used by another firm is warned about without revealing which firm (as in 5.3).
+- When the firm's JIB is entered in the firm settings, a JIB already used by another firm is warned about without revealing which firm (as in 5.3).
 
 ## 5.2 Team
 - Invite by email: role OWNER or ACCOUNTANT. The invite link is valid `auth.invite_days` = 14 days and can be resent or revoked.
