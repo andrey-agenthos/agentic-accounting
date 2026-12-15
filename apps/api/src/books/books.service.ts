@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  AppError, KR_COLUMN_FIELDS, type FixedAssetInput, type FixedAssetRow, type KpoRow, type KpoSummary, type KrRow, type KrSummary,
+  AppError, KR_COLUMN_FIELDS, type FixedAssetInput, type FixedAssetRow, type KpoOpeningInput, type KpoOpeningItem, type KpoRow, type KpoSummary, type KrRow, type KrSummary,
   type KssEntryRow, type ListInput, type ListOutput,
 } from '@sp/contracts';
 import { addMoney, capitalGain, parseMoneyInput, subMoney, yearlyDepreciation } from '@sp/domain';
@@ -20,19 +20,25 @@ const toKr = (r: Raw): KrRow => ({
   id: String(r['id']), kind: r['kind'] as KrRow['kind'], year: Number(r['year']), book_number: Number(r['book_number']), date: String(r['date']),
   description: String(r['description']), column: r['column'] as KrRow['column'],
   ...(Object.fromEntries(KR_FIELDS.map((k) => [k, m2(r[k])])) as Record<(typeof KR_FIELDS)[number], string>),
-  expense_id: str(r['expense_id']), asset_id: str(r['asset_id']),
+  expense_id: str(r['expense_id']), asset_id: str(r['asset_id']), storno: Boolean(r['storno']),
+});
+const toOpening = (r: Raw): KpoOpeningItem => ({
+  id: String(r['id']), part: r['part'] as KpoOpeningItem['part'], party: String(r['party']), document_number: String(r['document_number']),
+  document_date: String(r['document_date']), amount: m2(r['amount']), settled_on: str(r['settled_on']), version: Number(r['version']),
 });
 const toKpo = (r: Raw): KpoRow => ({
   id: String(r['id']), part: r['part'] as KpoRow['part'], kind: r['kind'] as KpoRow['kind'], date: String(r['date']),
   document_number: String(r['document_number']), document_date: String(r['document_date']), party: String(r['party']),
   amount: m2(r['amount']), paid: m2(r['paid']), open_after: m2(r['open_after']), open_total: m2(r['open_total']),
+  net: r['net'] === null || r['net'] === undefined ? null : m2(r['net']), vat: r['vat'] === null || r['vat'] === undefined ? null : m2(r['vat']),
+  statement_number: str(r['statement_number']), opening_item_id: str(r['opening_item_id']),
   book_number: r['book_number'] === null || r['book_number'] === undefined ? null : Number(r['book_number']),
   invoice_id: str(r['invoice_id']), supplier_invoice_id: str(r['supplier_invoice_id']),
 });
 const toKss = (r: Raw): KssEntryRow => ({
   id: String(r['id']), asset_id: String(r['asset_id']), kind: r['kind'] as KssEntryRow['kind'], year: Number(r['year']), book_number: Number(r['book_number']),
   entry_date: String(r['entry_date']), name: String(r['name']), inventory_number: str(r['inventory_number']), document: str(r['document']),
-  acquisition_value: m2(r['acquisition_value']), rate: str(r['rate']), depreciation: m2(r['depreciation']), accumulated: m2(r['accumulated']),
+  acquisition_value: m2(r['acquisition_value']), useful_life_years: Number(r['useful_life_years']), rate: str(r['rate']), depreciation: m2(r['depreciation']), accumulated: m2(r['accumulated']),
   written_down: m2(r['written_down']), sale_value: m2n(r['sale_value']), gain: m2n(r['gain']),
   kr_number: r['kr_number'] === null || r['kr_number'] === undefined ? null : Number(r['kr_number']),
 });
@@ -44,11 +50,11 @@ const toAsset = (r: Raw): FixedAssetRow => ({
 });
 const ASSET_COLS = sql`b.id, b.name, b.inventory_number, b.acquired_on::text AS acquired_on, b.document_number, b.document_date::text AS document_date, b.value, b.opening_depreciation,
   b.useful_life_years, b.rate, b.accumulated, b.written_down, b.status, b.disposed_on::text AS disposed_on, b.sale_value, b.note, b.version`;
-const KSS_COLS = sql`b.id, b.asset_id, b.kind, b.year, b.book_number, b.entry_date::text AS entry_date, b.name, b.inventory_number, b.document,
+const KSS_COLS = sql`b.id, b.asset_id, b.kind, b.year, b.book_number, b.entry_date::text AS entry_date, b.name, b.inventory_number, b.useful_life_years, b.document,
   b.acquisition_value, b.rate, b.depreciation, b.accumulated, b.written_down, b.sale_value, b.gain, b.kr_number`;
 const KPO_COLS = sql`b.id, b.part, b.kind, b.date::text AS date, b.document_number, b.document_date::text AS document_date, b.party, b.amount, b.paid,
-  b.open_after, b.open_total, b.book_number, b.invoice_id, b.supplier_invoice_id`;
-const KR_COLS = sql`b.id, b.kind, b.year, b.book_number, b.date::text AS date, b.description, b."column", b.expense_id, b.asset_id, ${sql.raw(KR_FIELDS.map((k) => `b.${k}`).join(', '))}`;
+  b.net, b.vat, b.statement_number, b.open_after, b.open_total, b.book_number, b.invoice_id, b.supplier_invoice_id, b.opening_item_id`;
+const KR_COLS = sql`b.id, b.kind, b.year, b.book_number, b.date::text AS date, b.description, b."column", b.expense_id, b.asset_id, b.storno, ${sql.raw(KR_FIELDS.map((k) => `b.${k}`).join(', '))}`;
 
 const today = () => new Date().toISOString().slice(0, 10);
 const nextNumber = async (tx: Tx, firmId: string, spId: string, book: 'KR' | 'KSS', year: number): Promise<number> =>
@@ -90,6 +96,53 @@ export class BooksService {
     return { year, receivables: of('RECEIVABLE'), payables: of('PAYABLE') };
   }
 
+  /* ---------- KPO opening state (26.7) ---------- */
+  async openingItems(ctx: ScopedContext, spId: string): Promise<{ items: KpoOpeningItem[] }> {
+    const r = await ctx.tx.execute(sql`SELECT id, part, party, document_number, document_date::text AS document_date, amount::text AS amount,
+      settled_on::text AS settled_on, version FROM kpo_opening_item WHERE sp_id = ${spId} ORDER BY part, document_date, document_number`);
+    return { items: (r.rows as Raw[]).map(toOpening) };
+  }
+
+  private openingValues(input: KpoOpeningInput) {
+    const amount = parseMoneyInput(input.amount);
+    if (!amount || Number(amount) <= 0) throw new AppError('VALIDATION_FAILED', undefined, { amount: 'settings.err_money' });
+    const settledOn = input.settled_on ? input.settled_on : null;
+    if (settledOn && settledOn < input.document_date) throw new AppError('VALIDATION_FAILED', undefined, { settled_on: 'kpo.err_settled' });
+    return { part: input.part, party: input.party, documentNumber: input.document_number, documentDate: input.document_date, amount, settledOn };
+  }
+
+  async createOpening(ctx: ScopedContext, spId: string, input: KpoOpeningInput): Promise<KpoOpeningItem> {
+    const v = this.openingValues(input);
+    const r = await ctx.tx.execute(sql`INSERT INTO kpo_opening_item (id, firm_id, sp_id, part, party, document_number, document_date, amount, settled_on, created_by, updated_by)
+      VALUES (gen_random_uuid(), ${ctx.firmId}, ${spId}, ${v.part}, ${v.party}, ${v.documentNumber}, ${v.documentDate}, ${v.amount}, ${v.settledOn}, ${ctx.user.id}, ${ctx.user.id})
+      RETURNING id, part, party, document_number, document_date::text AS document_date, amount::text AS amount, settled_on::text AS settled_on, version`);
+    const item = toOpening(r.rows[0] as Raw);
+    await recordAudit(ctx.tx, ctx, { action: 'kpo_opening.created', entity: 'sp', entityId: spId, spId, after: item });
+    return item;
+  }
+
+  async updateOpening(ctx: ScopedContext, spId: string, id: string, input: KpoOpeningInput & { expected_version: number }): Promise<KpoOpeningItem> {
+    const v = this.openingValues(input);
+    const r = await ctx.tx.execute(sql`UPDATE kpo_opening_item SET part = ${v.part}, party = ${v.party}, document_number = ${v.documentNumber},
+      document_date = ${v.documentDate}, amount = ${v.amount}, settled_on = ${v.settledOn}, version = version + 1, updated_at = now(), updated_by = ${ctx.user.id}
+      WHERE id = ${id} AND sp_id = ${spId} AND version = ${input.expected_version}
+      RETURNING id, part, party, document_number, document_date::text AS document_date, amount::text AS amount, settled_on::text AS settled_on, version`);
+    if (r.rows.length === 0) {
+      const exists = await ctx.tx.execute(sql`SELECT 1 FROM kpo_opening_item WHERE id = ${id} AND sp_id = ${spId}`);
+      throw new AppError(exists.rows.length > 0 ? 'VERSION_CONFLICT' : 'NOT_FOUND');
+    }
+    const item = toOpening(r.rows[0] as Raw);
+    await recordAudit(ctx.tx, ctx, { action: 'kpo_opening.updated', entity: 'sp', entityId: spId, spId, after: item });
+    return item;
+  }
+
+  async deleteOpening(ctx: ScopedContext, spId: string, id: string): Promise<{ ok: true }> {
+    const r = await ctx.tx.execute(sql`DELETE FROM kpo_opening_item WHERE id = ${id} AND sp_id = ${spId} RETURNING id, party, document_number`);
+    if (r.rows.length === 0) throw new AppError('NOT_FOUND');
+    await recordAudit(ctx.tx, ctx, { action: 'kpo_opening.deleted', entity: 'sp', entityId: spId, spId, before: r.rows[0] });
+    return { ok: true };
+  }
+
   /* ---------- KSS ---------- */
   kssEntries(ctx: ScopedContext, spId: string, input: ListInput): Promise<ListOutput<KssEntryRow>> {
     return queryList(ctx.tx, KSS_LIST, input, { select: KSS_COLS, from: sql`FROM ${kssSource(spId)}`, mapRow: toKss });
@@ -114,11 +167,23 @@ export class BooksService {
     const rate = input.rate && input.rate.trim() ? Number(input.rate.replace(',', '.')).toFixed(2) : (100 / input.useful_life_years).toFixed(2);
     const blank = (s: string | undefined) => (s && s.trim() ? s.trim() : null);
     const year = Number(input.acquired_on.slice(0, 4));
+    if (input.expense_id) {
+      // One asset per purchase; a cancelled expense cannot become an asset.
+      const e = (await ctx.tx.execute(sql`
+        SELECT e.status, EXISTS (SELECT 1 FROM fixed_asset a WHERE a.expense_id = e.id) AS taken FROM expense e WHERE e.id = ${input.expense_id} AND e.sp_id = ${spId}`)).rows[0] as Raw | undefined;
+      if (!e) throw new AppError('NOT_FOUND');
+      if (e['status'] !== 'ACTIVE' || e['taken']) throw new AppError('INVALID_STATE');
+    }
+    if (input.supplier_invoice_id) {
+      const s = (await ctx.tx.execute(sql`SELECT 1 FROM supplier_invoice WHERE id = ${input.supplier_invoice_id} AND sp_id = ${spId}`)).rows[0];
+      if (!s) throw new AppError('NOT_FOUND');
+    }
     const r = await ctx.tx.execute(sql`
       INSERT INTO fixed_asset (id, firm_id, sp_id, name, inventory_number, acquired_on, document_number, document_date, value, opening_depreciation,
-        useful_life_years, rate, note, created_by, updated_by)
+        useful_life_years, rate, note, expense_id, supplier_invoice_id, created_by, updated_by)
       VALUES (gen_random_uuid(), ${ctx.firmId}, ${spId}, ${input.name.trim()}, ${blank(input.inventory_number)}, ${input.acquired_on}, ${blank(input.document_number)},
-        ${blank(input.document_date)}, ${value}, ${opening}, ${input.useful_life_years}, ${rate}, ${blank(input.note)}, ${ctx.actor.id}, ${ctx.actor.id})
+        ${blank(input.document_date)}, ${value}, ${opening}, ${input.useful_life_years}, ${rate}, ${blank(input.note)},
+        ${input.expense_id ?? null}, ${input.supplier_invoice_id ?? null}, ${ctx.actor.id}, ${ctx.actor.id})
       RETURNING id`);
     const id = String((r.rows[0] as Raw)['id']);
     // The asset's first row: brought in with its opening depreciation, or acquired (26.8).

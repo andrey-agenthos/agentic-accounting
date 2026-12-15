@@ -5,7 +5,7 @@ import { startHarness, type Harness } from '../test/harness';
 let h: Harness;
 let firm: string, spId: string, cust: string;
 let owner: ReturnType<Harness['client']>;
-const call = (method: 'POST' | 'GET' | 'DELETE', url: string, body?: unknown) => owner.call(method, `/sp/${spId}${url}`, body);
+const call = (method: 'POST' | 'GET' | 'DELETE' | 'PUT', url: string, body?: unknown) => owner.call(method, `/sp/${spId}${url}`, body);
 const list = async (book: string, filter: unknown[] = [], extra: Record<string, unknown> = {}) =>
   (await call('POST', `/books/${book}/query`, { first: 100, filter: { and: filter }, ...extra })).body;
 const expense = (date: string, amount: string, extra: Record<string, unknown> = {}) =>
@@ -93,5 +93,91 @@ describe('Knjiga stalnih sredstava (business 26.8)', () => {
     const e27 = (await list('kss', [{ year: { eq: 2027 } }])).items as Record<string, unknown>[];
     // January-March 2027: 600; written down 10,200; gain 10,000 − 10,200 = −200.
     expect(e27.map((e) => [e['kind'], e['depreciation'], e['gain']])).toEqual([['DEPRECIATION', '600.00', null], ['DISPOSAL', '0.00', '-200.00']]);
+  });
+});
+
+describe('Expense book fields, storno and asset from an expense (business 26.6, 26.8)', () => {
+  it('keeps the book number of a cancelled manual expense, struck through with no amounts, out of the expense list', async () => {
+    const made = (await call('POST', '/expenses', { title: 'Papir', date: '2026-09-03', amount: '40.00', currency: 'BAM' })).body;
+    const before = (await call('GET', `/expenses/${made.id}`)).body;
+    expect(before).toMatchObject({ status: 'ACTIVE', effective_book_column: 'OTHER', effective_deductible_share: '1.0000' });
+    expect(before.book_number).toBeGreaterThan(0);
+    const del = await call('DELETE', `/expenses/${made.id}`);
+    expect(del.body).toEqual({ ok: true, storno: true });
+    const after = (await call('GET', `/expenses/${made.id}`)).body;
+    expect(after).toMatchObject({ status: 'STORNO', book_number: before.book_number });
+    const kr = (await list('kr', [{ year: { eq: 2026 } }])).items.find((r: { expense_id: string }) => r.expense_id === made.id);
+    expect(kr).toMatchObject({ storno: true, other: '0.00', recognized: '0.00', book_number: before.book_number });
+    const rows = (await call('POST', '/expenses/query', { first: 200 })).body.items as { id: string }[];
+    expect(rows.find((r) => r.id === made.id)).toBeUndefined();
+    // A cancelled expense is final.
+    expect((await call('DELETE', `/expenses/${made.id}`)).status).toBe(409);
+  });
+
+  it('saves the book column, share, input PDV and supplier invoice of an expense, and the category default share', async () => {
+    const cat = (await owner.call('POST', '/firm/expense-categories', { name_ba: 'Gorivo', name_en: 'Fuel', book_column: 'MATERIAL', deductible_share: '0.5' })).body;
+    expect(cat).toMatchObject({ book_column: 'MATERIAL', deductible_share: '0.5000' });
+    const e = (await call('POST', '/expenses', { title: 'Gorivo', date: '2026-10-01', amount: '117.00', currency: 'BAM', category_id: cat.id })).body;
+    expect(e).toMatchObject({ effective_book_column: 'MATERIAL', effective_deductible_share: '0.5000' });
+    const si = (await call('POST', '/supplier-invoices', { supplier_name: 'Pumpa', number: 'P-9', invoice_date: '2026-10-01', received_date: '2026-10-01', net_amount: '100', vat_amount: '17', vat_deductible: true })).body;
+    const tooMuch = await call('PUT', `/expenses/${e.id}`, { expected_version: e.version, title: e.title, category_id: cat.id, vat_amount: '200.00' });
+    expect(tooMuch.status).toBe(400);
+    const saved = (await call('PUT', `/expenses/${e.id}`, {
+      expected_version: e.version, title: e.title, category_id: cat.id, book_column: 'GOODS', deductible_share: '1', vat_amount: '17.00', supplier_invoice_id: si.id,
+    })).body;
+    expect(saved).toMatchObject({ book_column: 'GOODS', effective_book_column: 'GOODS', effective_deductible_share: '1.0000', vat_amount: '17.00', supplier_invoice_id: si.id, supplier_invoice_label: 'Pumpa · P-9' });
+    const kr = (await list('kr', [{ year: { eq: 2026 } }])).items.find((r: { expense_id: string }) => r.expense_id === e.id);
+    expect(kr).toMatchObject({ column: 'GOODS', goods: '100.00', vat: '17.00', recognized: '100.00' });
+  });
+
+  it('records a purchase as a fixed asset: the expense leaves the KR and links to the asset', async () => {
+    const e = (await call('POST', '/expenses', { title: 'Laptop', date: '2026-11-05', amount: '2400.00', currency: 'BAM' })).body;
+    const a = await call('POST', '/books/kss/assets', { name: 'Laptop', acquired_on: '2026-11-05', value: '2400', useful_life_years: 4, expense_id: e.id });
+    expect(a.status).toBe(200);
+    expect((await call('GET', `/expenses/${e.id}`)).body.fixed_asset_id).toBe(a.body.id);
+    const kr = (await list('kr', [{ year: { eq: 2026 } }])).items.find((r: { expense_id: string }) => r.expense_id === e.id);
+    expect(kr).toBeUndefined();
+    // One asset per purchase.
+    expect((await call('POST', '/books/kss/assets', { name: 'Laptop 2', acquired_on: '2026-11-05', value: '2400', useful_life_years: 4, expense_id: e.id })).status).toBe(409);
+  });
+});
+
+describe('book PDFs in the official layouts (business 26.2-26.8)', () => {
+  it('renders each book of the year as a PDF', async () => {
+    for (const [book, file] of [['KPR', 'Knjiga_prihoda_2026.pdf'], ['KR', 'Knjiga_rashoda_2026.pdf'], ['KPO', 'Knjiga_potrazivanja_i_obaveza_2026.pdf'], ['KSS', 'Knjiga_osnovnih_sredstava_2026.pdf']] as const) {
+      const r = await call('POST', '/books/pdf', { book, year: 2026 });
+      expect(r.status, book).toBe(200);
+      expect(r.body.filename).toBe(file);
+      expect(Buffer.from(r.body.data_base64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+    }    const cyr = await call('POST', '/books/pdf', { book: 'KPO', year: 2026, script: 'CYRILLIC' });
+    expect(cyr.body.filename).toBe('Knjiga_potrazivanja_i_obaveza_2026_cir.pdf');
+    if (process.env['BOOK_PDF_OUT']) (await import('node:fs')).writeFileSync(process.env['BOOK_PDF_OUT'], Buffer.from(cyr.body.data_base64, 'base64'));
+  });
+});
+
+describe('KPO opening state and write-offs (business 26.7, 12.2.5)', () => {
+  it('carries opening items into Doneseno stanje, closes them on their settled date, and prints a written-off remainder', async () => {
+    const before = (await call('POST', '/books/kpo/summary', { year: 2028 })).body.receivables.brought as string;
+    const created = await call('POST', '/books/kpo/opening', { part: 'RECEIVABLE', party: 'Stari kupac', document_number: 'F-99/2027', document_date: '2027-11-05', amount: '250,00' });
+    expect(created.status).toBe(200);
+    expect((await call('POST', '/books/kpo/opening', { part: 'RECEIVABLE', party: 'X', document_number: 'Y', document_date: '2027-11-05', amount: '1', settled_on: '2027-10-01' })).status).toBe(400);
+    expect((await call('POST', '/books/kpo/summary', { year: 2028 })).body.receivables.brought).toBe((Number(before) + 250).toFixed(2));
+    const settled = await call('PUT', `/books/kpo/opening/${created.body.id}`, { part: 'RECEIVABLE', party: 'Stari kupac', document_number: 'F-99/2027', document_date: '2027-11-05', amount: '250', settled_on: '2028-02-01', expected_version: 1 });
+    expect(settled.body).toMatchObject({ settled_on: '2028-02-01', version: 2 });
+    const opening = (await list('kpo', [{ part: { eq: 'RECEIVABLE' } }, { year: { eq: 2028 } }])).items as Record<string, string>[];
+    expect(opening.map((r) => [r['kind'], r['paid'], r['party']])).toEqual([['PAYMENT', '250.00', 'Stari kupac']]);
+    expect((await call('GET', '/books/kpo/opening')).body.items).toHaveLength(1);
+
+    const inv = (await call('POST', '/invoices', { customer_id: cust, issued_at: '2028-03-01', due_at: '2028-03-15', issue: true, income_column: 'services', lines: [{ description: 'Usluga', quantity: '1', unit_price: '1000.00' }] })).body;
+    await call('POST', `/invoices/${inv.id}/payments`, { paid_on: '2028-03-05', amount: '990.00', expected_version: inv.version });
+    await h.t.db.runCrossFirm('test fixture', (tx) => tx.update(schema.invoice).set({ writtenOffAmount: '10.00', paidAt: '2028-03-05' }).where(eq(schema.invoice.id, inv.id)));
+    const rows = (await list('kpo', [{ part: { eq: 'RECEIVABLE' } }, { year: { eq: 2028 } }, { kind: { in: ['DOCUMENT', 'PAYMENT', 'WRITE_OFF'] } }])).items as Record<string, string | null>[];
+    const mine = rows.filter((r) => r['invoice_id'] === inv.id);
+    expect(mine.map((r) => [r['kind'], r['net'], r['vat'], r['paid'], r['open_after']])).toEqual([
+      ['DOCUMENT', '1000.00', '0.00', '0.00', '1000.00'],
+      ['PAYMENT', null, null, '990.00', '10.00'],
+      ['WRITE_OFF', null, null, '10.00', '0.00'],
+    ]);
+    expect((await call('DELETE', `/books/kpo/opening/${created.body.id}`)).body).toEqual({ ok: true });
   });
 });

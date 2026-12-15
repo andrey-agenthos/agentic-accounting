@@ -4,7 +4,7 @@ import {
   expensesSummary, expensesUpdate,
   incomeBookCreate, incomeBookFromPayment, incomeBookGet, incomeBookList, incomeBookStorno, incomeBookSummary, incomeBookUpdate,
   type ExpenseCategory, type ExpenseDetail, type ExpenseInput, type ExpenseRow, type ExpenseSummary, type IncomeEntryDetail, type IncomeEntryInput,
-  type IncomeEntryRow, type IncomeSummary, type LinkCandidate, type ListInput, type ListOutput,
+  type IncomeEntryRow, type IncomeSummary, type KrColumn, type LinkCandidate, type ListInput, type ListOutput,
 } from '@sp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
@@ -27,7 +27,10 @@ export const fetchExpense = (spId: string, id: string): Promise<ExpenseDetail> =
 export const createExpense = (spId: string, input: ExpenseInput): Promise<ExpenseDetail> => api.call(expensesCreate, { params: { spId }, body: input });
 export const updateExpense = (
   spId: string, id: string, version: number,
-  input: { title: string; category_id: string | null; supplier?: string | null; notes?: string | null; date?: string; amount?: string; currency?: 'BAM' | 'EUR' | 'USD' },
+  input: {
+    title: string; category_id: string | null; supplier?: string | null; notes?: string | null; date?: string; amount?: string; currency?: 'BAM' | 'EUR' | 'USD';
+    book_column?: KrColumn | null; deductible_share?: string | null; vat_amount?: string; supplier_invoice_id?: string | null;
+  },
 ): Promise<ExpenseDetail> => api.call(expensesUpdate, { params: { spId, id }, body: { ...input, expected_version: version } });
 export const deleteExpense = (spId: string, id: string) => api.call(expensesDelete, { params: { spId, id } });
 export const categorizeExpenses = (spId: string, ids: string[], categoryId: string | null, applyToSimilar = false) =>
@@ -39,9 +42,10 @@ export const fetchLinkCandidates = async (spId: string, date: string, amount: st
 
 export const fetchCategories = async (spId: string): Promise<ExpenseCategory[]> => (await api.call(expenseCategoriesList, { params: { spId } })).items;
 export const fetchFirmCategories = async (): Promise<ExpenseCategory[]> => (await api.call(categoriesFirmList, {})).items;
-export const createCategory = (input: { name_ba: string; name_en: string; description?: string; color?: ExpenseCategory['color']; parent_id?: string | null; sp_id?: string | null }) =>
+type CategoryBook = { book_column?: KrColumn | null; deductible_share?: string | null };
+export const createCategory = (input: { name_ba: string; name_en: string; description?: string; color?: ExpenseCategory['color']; parent_id?: string | null; sp_id?: string | null } & CategoryBook) =>
   api.call(categoriesCreate, { body: { description: '', color: 'slate', ...input } });
-export const updateCategory = (c: Pick<ExpenseCategory, 'id' | 'version'>, patch: { name_ba?: string; name_en?: string; description?: string; color?: ExpenseCategory['color'] }) =>
+export const updateCategory = (c: Pick<ExpenseCategory, 'id' | 'version'>, patch: { name_ba?: string; name_en?: string; description?: string; color?: ExpenseCategory['color'] } & CategoryBook) =>
   api.call(categoriesUpdate, { params: { id: c.id }, body: { ...patch, expected_version: c.version } });
 export const archiveCategory = (c: Pick<ExpenseCategory, 'id' | 'version'>) => api.call(categoriesArchive, { params: { id: c.id }, body: { expected_version: c.version } });
 export const restoreCategory = (c: Pick<ExpenseCategory, 'id' | 'version'>) => api.call(categoriesRestore, { params: { id: c.id }, body: { expected_version: c.version } });

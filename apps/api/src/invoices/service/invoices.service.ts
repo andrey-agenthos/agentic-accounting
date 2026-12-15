@@ -15,7 +15,7 @@ import type { ScopedContext } from '../../platform/operations';
 import { IncomeBookService } from '../../income-book/service/income-book.service';
 import { InvoicesRepository, type InvoiceUpdate, type InvoiceWrite, type LineWrite } from '../repository/invoices.repository';
 import { sql } from '@sp/db';
-import { pdvRatePercent } from '../../taxes/config/rs-config';
+import { pdvRatePercent, rsConfigStore } from '../../taxes/config/rs-config';
 import { formatNumber, parseNumber, seriesYear } from './numbering';
 
 type Fields = z.infer<typeof InvoiceCreateSchema>;
@@ -39,11 +39,37 @@ const bamOf = (currency: string, total: string): string | null => (currency === 
  * total is gross; otherwise the lines have no rate and net = total. PDV is rounded per line.
  */
 export function vatTotals(lines: LineWrite[], currency: string, rate: string | null): { lines: LineWrite[]; total: string; totalBam: string | null; totalNet: string; totalVat: string; totalVatBam: string | null } {
-  const withRate = lines.map((l) => ({ ...l, vatRate: rate }));
+  // Not in PDV: no line has a rate. In PDV: a line keeps its own rate (standard or 0 with a reason), else the SP's.
+  const withRate = lines.map((l) => {
+    const own = rate === null ? null : (l.vatRate ?? rate);
+    return { ...l, vatRate: own, vatExemptReason: own !== null && Number(own) === 0 ? (l.vatExemptReason ?? null) : null };
+  });
   const totalNet = addMoney('0.00', ...withRate.map((l) => l.amount));
-  const totalVat = rate ? addMoney('0.00', ...withRate.map((l) => mulMoney(l.amount, Number(rate) / 100))) : '0.00';
+  const totalVat = rate ? addMoney('0.00', ...withRate.map((l) => mulMoney(l.amount, Number(l.vatRate ?? 0) / 100))) : '0.00';
   const total = addMoney(totalNet, totalVat);
   return { lines: withRate, total, totalBam: bamOf(currency, total), totalNet, totalVat, totalVatBam: bamOf(currency, totalVat) };
+}
+
+/** A stored line as input to `vatTotals`, keeping its PDV choice (null = no choice: the target date's rate applies). */
+const copyLine = (l: { position: number; description: string; quantity: string; unit: string | null; unitPrice: string; amount: string; vatRate: string | null; vatExemptReason: string | null }): LineWrite => ({
+  position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount,
+  ...(l.vatRate !== null ? { vatRate: l.vatRate, vatExemptReason: l.vatExemptReason } : {}),
+});
+
+/** `bih.pdv.exempt_reasons` codes on `date`. */
+const exemptReasons = (date: string): Set<string> =>
+  new Set(rsConfigStore.asOf(date).get<{ code: string }[]>('bih.pdv.exempt_reasons').map((r) => r.code));
+
+/** A line of an SP in PDV has the standard rate or 0 with a known reason (business 26.5.2). */
+function checkLineRates(lines: LineWrite[], standard: string, reasons: Set<string>): void {
+  lines.forEach((l, k) => {
+    if (l.vatRate === undefined || l.vatRate === null) return;
+    const r = Number(l.vatRate);
+    if (r !== 0 && r !== Number(standard)) throw new AppError('VALIDATION_FAILED', undefined, { [`lines.${k}.vat_rate`]: 'invoice_form.err_vat_rate' });
+    if (r === 0 && (!l.vatExemptReason || !reasons.has(l.vatExemptReason))) {
+      throw new AppError('VALIDATION_FAILED', undefined, { [`lines.${k}.vat_exempt_reason`]: 'invoice_form.err_exempt_reason' });
+    }
+  });
 }
 
 @Injectable()
@@ -174,7 +200,7 @@ export class InvoicesService {
     const dueAt = input.due_at ?? addDaysIso(issuedAt, Math.max(0, daysBetweenIso(pro.issued_at, pro.due_at)));
     if (dueAt < issuedAt) throw new AppError('VALIDATION_FAILED', undefined, { due_at: 'invoice_form.err_due' });
     const stored = (await this.repo.stored(ctx.tx, spId, id))!;
-    const copied = vatTotals((await this.repo.lines(ctx.tx, id)).map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })),
+    const copied = vatTotals((await this.repo.lines(ctx.tx, id)).map(copyLine),
       pro.currency, await this.vatRate(ctx, spId, issuedAt));
     const { lines: newLines, ...proTotals } = copied;
     const values: InvoiceWrite = {
@@ -198,7 +224,7 @@ export class InvoicesService {
     const stored = (await this.repo.stored(ctx.tx, spId, id))!;
     const today = sarajevoToday();
     const { lines: dupLines, ...dupTotals } = vatTotals(
-      (await this.repo.lines(ctx.tx, id)).map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })),
+      (await this.repo.lines(ctx.tx, id)).map(copyLine),
       src.currency, await this.vatRate(ctx, spId, today));
     const values: InvoiceWrite = {
       type: src.type, customerId: src.customer_id, issueDate: today, dueDate: addDaysIso(today, Math.max(0, daysBetweenIso(src.issued_at, src.due_at))),
@@ -224,16 +250,41 @@ export class InvoicesService {
     if (!canCredit(orig.status, orig.type)) throw new AppError('INVALID_STATE');
     const creditable = orig.net_amount;
     const stored = (await this.repo.stored(ctx.tx, spId, id))!;
-    const origRate = (await this.repo.lines(ctx.tx, id))[0]?.vatRate ?? null;
+    const origLines = await this.repo.lines(ctx.tx, id);
+    const origRate = origLines.find((l) => l.vatRate !== null)?.vatRate ?? null;
     let lines: LineWrite[];
     if (input.lines) {
-      lines = input.lines.map((l, k) => ({ position: k + 1, description: l.description.trim(), quantity: l.quantity, unit: blank(l.unit), unitPrice: l.unit_price, amount: mulMoney(l.unit_price, l.quantity) }));
+      lines = input.lines.map((l, k) => ({
+        position: k + 1, description: l.description.trim(), quantity: l.quantity, unit: blank(l.unit), unitPrice: l.unit_price, amount: mulMoney(l.unit_price, l.quantity),
+        ...(l.vat_rate !== undefined ? { vatRate: l.vat_rate } : {}), vatExemptReason: blank(l.vat_exempt_reason),
+      }));
+      if (origRate !== null) checkLineRates(lines, origRate, exemptReasons(input.issued_at));
     } else if (Number(orig.credited_amount) === 0) {
-      lines = orig.lines.map((l) => ({ position: l.position, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unit_price, amount: l.amount }));
+      lines = origLines.map(copyLine);
     } else {
-      // The rest is gross; the line is net of the invoice's PDV.
-      const restNet = origRate ? mulMoney(creditable, 100 / (100 + Number(origRate))) : creditable;
-      lines = [{ position: 1, description: translate(orig.language, 'credit_note.rest_line', { number: orig.number ?? '' }), quantity: '1', unit: null, unitPrice: restNet, amount: restNet }];
+      // The rest is gross. One net line per PDV rate of the invoice, in proportion to that rate's net, so each rate's
+      // PDV is reversed in its share: Σ restNet_r × (1 + r) = rest.
+      const label = translate(orig.language, 'credit_note.rest_line', { number: orig.number ?? '' });
+      const groups = new Map<string, { rate: string | null; reason: string | null; net: string }>();
+      for (const l of origLines) {
+        const key = `${l.vatRate ?? ''}|${l.vatExemptReason ?? ''}`;
+        const g = groups.get(key) ?? { rate: l.vatRate, reason: l.vatExemptReason, net: '0.00' };
+        g.net = addMoney(g.net, l.amount);
+        groups.set(key, g);
+      }
+      // Split the gross rest by each rate's gross share; the last line takes what rounding leaves, so the sum is exact.
+      const list = [...groups.values()].map((g) => ({ ...g, gross: Number(g.net) * (1 + Number(g.rate ?? 0) / 100) }));
+      const grossAll = list.reduce((a, g) => a + g.gross, 0) || 1;
+      let left = creditable;
+      lines = list.map((g, k) => {
+        const factor = 1 + Number(g.rate ?? 0) / 100;
+        const grossPart = k === list.length - 1 ? left : mulMoney(creditable, g.gross / grossAll);
+        let net = mulMoney(grossPart, 1 / factor);
+        // Net rounded so that net + its rounded PDV never exceeds the gross part.
+        while (compareMoney(addMoney(net, mulMoney(net, factor - 1)), grossPart) > 0) net = subMoney(net, CENT);
+        left = subMoney(left, addMoney(net, mulMoney(net, factor - 1)));
+        return { position: k + 1, description: label, quantity: '1', unit: null, unitPrice: net, amount: net, vatRate: g.rate, vatExemptReason: g.reason };
+      });
     }
     // PDV follows the original invoice: a credit note reverses its PDV (business 26.5.2).
     const credit = vatTotals(lines, orig.currency, origRate);
@@ -281,6 +332,12 @@ export class InvoicesService {
     return { ...built, number: blank(input.number) ?? next.number };
   }
 
+  /** What the invoice dialog offers per line for a document issued on `date` (business 26.5.2). */
+  async vatOptions(ctx: ScopedContext, spId: string, date: string): Promise<{ rate: string | null; exempt_reasons: { code: string; label: string }[] }> {
+    const rate = await this.vatRate(ctx, spId, date);
+    return { rate, exempt_reasons: rate === null ? [] : rsConfigStore.asOf(date).get<{ code: string; label: string }[]>('bih.pdv.exempt_reasons') };
+  }
+
   /** The PDV rate for a document of the SP issued on `date`: null unless the SP is in PDV that day (business 26.1). */
   private async vatRate(ctx: ScopedContext, spId: string, date: string): Promise<string | null> {
     const r = await ctx.tx.execute(sql`SELECT pdv_status FROM sp_regime_period WHERE sp_id = ${spId} AND valid_from <= ${date}::date AND (valid_to IS NULL OR valid_to >= ${date}::date) ORDER BY valid_from DESC LIMIT 1`);
@@ -298,9 +355,13 @@ export class InvoicesService {
       unit: blank(l.unit),
       unitPrice: l.unit_price,
       amount: mulMoney(l.unit_price, l.quantity),
+      ...(l.vat_rate !== undefined ? { vatRate: l.vat_rate } : {}),
+      vatExemptReason: blank(l.vat_exempt_reason),
     }));
     const currency = input.currency ?? (customer.currency?.trim() as 'BAM' | 'EUR' | 'USD' | undefined) ?? 'BAM';
-    const { lines, ...totals } = vatTotals(netLines, currency, await this.vatRate(ctx, spId, input.issued_at));
+    const spRate = await this.vatRate(ctx, spId, input.issued_at);
+    if (spRate !== null) checkLineRates(netLines, spRate, exemptReasons(input.issued_at));
+    const { lines, ...totals } = vatTotals(netLines, currency, spRate);
     let paymentAccountId: string | null;
     if (input.payment_account_id) {
       if (!(await this.repo.account(ctx.tx, spId, input.payment_account_id))) throw new AppError('VALIDATION_FAILED', undefined, { payment_account_id: 'errors.NOT_FOUND' });

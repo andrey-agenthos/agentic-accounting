@@ -88,6 +88,8 @@ export const invoiceLine = pgTable(
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     /** PDV rate in percent; null for a small SP (business 22.2, kept for the over-100k book). */
     vatRate: numeric('vat_rate', { precision: 5, scale: 2 }),
+    /** Code from `bih.pdv.exempt_reasons` on a 0 % line of an SP in PDV (business 26.5.2); null otherwise. */
+    vatExemptReason: text('vat_exempt_reason'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),

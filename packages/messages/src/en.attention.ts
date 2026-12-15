@@ -29,6 +29,7 @@ export const enAttention = {
   "attention.item.send_failed": "Sending obligations for {period} failed",
   "attention.item.obligations_due": "{count, plural, one {# obligation is due soon} other {# obligations are due soon}}",
   "attention.item.obligations_late": "{count, plural, one {# obligation is overdue} other {# obligations are overdue}}",
+  "attention.item.supplier_unpaid": "{count, plural, one {# unpaid supplier invoice} other {# unpaid supplier invoices}}",
   "attention.item.over_limit": "The entrepreneur is over the limit",
   "attention.item.month.missing_statement": "Statement missing for {period}",
   "attention.item.month.missing_data": "Data for slips and forms missing ({period})",

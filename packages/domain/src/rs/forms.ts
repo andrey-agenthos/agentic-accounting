@@ -45,7 +45,7 @@ export function form1007Section2(income: MoneyString, tax: MoneyString, controlT
 
 /* ---------------- payment slips (uplatnice) ---------------- */
 
-export type SlipKind = 'CONTRIBUTIONS' | 'INCOME_TAX';
+export type SlipKind = 'CONTRIBUTIONS' | 'INCOME_TAX' | 'VAT';
 
 export type SlipConfig = {
   recipientName: string;
@@ -54,6 +54,8 @@ export type SlipConfig = {
   /** Templates with `{month}` and `{year}` (business 02.6). */
   purposeContributions: string;
   purposeIncomeTax: string;
+  /** `bih.pdv.slip.purpose` (business 26.5.1); only the PDV slip reads it. */
+  purposeVat?: string;
 };
 
 export type SlipInput = {
@@ -101,7 +103,7 @@ export class SlipAccountMissingError extends Error {
   }
 }
 
-export const SLIP_TITLE: Record<SlipKind, string> = { CONTRIBUTIONS: 'Uplata doprinosa', INCOME_TAX: 'Uplata poreza' };
+export const SLIP_TITLE: Record<SlipKind, string> = { CONTRIBUTIONS: 'Uplata doprinosa', INCOME_TAX: 'Uplata poreza', VAT: 'Uplata PDV-a' };
 
 const fillTemplate = (tpl: string, year: number, month: number): string => {
   const monthName = formatMonth(year, month, 'ba').split(' ')[0]!.toLowerCase();
@@ -111,7 +113,7 @@ const fillTemplate = (tpl: string, year: number, month: number): string => {
 export function buildSlip(i: SlipInput): Slip {
   const account = i.recipientAccount.replace(/\D/g, '');
   if (account.length !== 16) throw new SlipAccountMissingError();
-  const tpl = i.kind === 'CONTRIBUTIONS' ? i.config.purposeContributions : i.config.purposeIncomeTax;
+  const tpl = i.kind === 'CONTRIBUTIONS' ? i.config.purposeContributions : i.kind === 'VAT' ? (i.config.purposeVat ?? '') : i.config.purposeIncomeTax;
   return {
     kind: i.kind,
     title: SLIP_TITLE[i.kind],
@@ -128,5 +130,44 @@ export function buildSlip(i: SlipInput): Slip {
     periodFrom: i.periodFrom,
     periodTo: i.periodTo,
     paymentDate: i.paymentDate,
+  };
+}
+
+/* ---------------- PDV payment (business 26.5.1) ---------------- */
+
+/** What the SP needs to pay a month's PDV to the UIO: the slip fields and the email's payment block. */
+export type VatPayment = {
+  recipient: string;
+  /** Sixteen digits. */
+  account: string;
+  revenueCode: string;
+  reference: string;
+  purpose: string;
+  amount: MoneyString;
+};
+
+/**
+ * The PDV payment of a month from `bih.pdv.slip.*`, or the slip fields that are still missing. The UIO account and the
+ * revenue code are not seeded until the accountant confirms them (Q-BK-09): without them there is no slip and no
+ * payment block (the 02.6.1 "missing account" rule), never an invented number.
+ */
+export function vatPayment(cfg: { get<T>(key: string): T }, i: { year: number; month: number; amount: MoneyString; pdvNumber: string | null }):
+  { payment: VatPayment; missing: [] } | { payment: null; missing: string[] } {
+  const account = String(cfg.get<string>('bih.pdv.slip.account') ?? '').replace(/\D/g, '');
+  const revenueCode = String(cfg.get<string>('bih.pdv.slip.revenue_code') ?? '').replace(/\D/g, '');
+  const pdvNumber = (i.pdvNumber ?? '').replace(/\D/g, '');
+  const reference = cfg.get<string>('bih.pdv.slip.reference').replaceAll('{pdv_number}', pdvNumber);
+  const missing = [
+    ...(account.length === 16 ? [] : ['pdv_account']),
+    ...(revenueCode ? [] : ['pdv_revenue_code']),
+    ...(reference.trim() ? [] : ['pdv_number']),
+  ];
+  if (missing.length > 0) return { payment: null, missing };
+  return {
+    payment: {
+      recipient: cfg.get<string>('bih.pdv.slip.recipient_name'), account, revenueCode, reference,
+      purpose: fillTemplate(cfg.get<string>('bih.pdv.slip.purpose'), i.year, i.month), amount: money(i.amount),
+    },
+    missing: [],
   };
 }

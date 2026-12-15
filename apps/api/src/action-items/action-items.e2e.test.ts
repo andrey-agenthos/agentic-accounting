@@ -59,15 +59,15 @@ describe('the hub', () => {
   });
 
   it('shows held mail as one unit each, and an approved one is gone (AC-6.8)', async () => {
-    await hold('ana@lanaco.ba');
-    await hold('marko@lanaco.ba');
+    await hold('ana@primjernet.ba');
+    await hold('marko@primjernet.ba');
     const s = await summary();
     expect(count(s, 'email')).toBe(2);
     expect(s.total).toBeGreaterThanOrEqual(2);
     const rows = await items(owner, 'email');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ source: 'email_held', severity: 'warning', count: 1, link: { to: '/attention', search: { tab: 'email' } } });
-    const msg = (await owner.call('POST', '/firm/email-messages/query', { first: 10 })).body.items.find((m: { from_address: string }) => m.from_address === 'ana@lanaco.ba');
+    const msg = (await owner.call('POST', '/firm/email-messages/query', { first: 10 })).body.items.find((m: { from_address: string }) => m.from_address === 'ana@primjernet.ba');
     expect((await owner.call('POST', `/firm/email-messages/${msg.id}/approve-once`)).status).toBe(200);
     expect(count(await summary(), 'email')).toBe(1);
     void provider;
@@ -106,6 +106,20 @@ describe('the hub', () => {
   it('removes an obligation item once it is paid (AC-6.12)', async () => {
     await sys((tx) => tx.execute(sql`UPDATE obligation SET paid_amount = amount, status = 'PAID' WHERE sp_id = ${sp1}`));
     expect((await items(owner)).filter((r) => r.source === 'obligations_due').map((r) => r.sp_id)).toEqual([sp2]);
+  });
+
+  it('lists a supplier invoice still unpaid 15 days after its due date, and drops it once an expense pays it (business 12.3.3)', async () => {
+    const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+    const ids = { late: newId(), fresh: newId() };
+    await sys(async (tx) => {
+      await tx.insert(schema.supplierInvoice).values({ id: ids.late, firmId: firm, spId: sp1, supplierName: 'Dobavljač', number: 'D-1', invoiceDate: day(-40), receivedDate: day(-40), dueDate: day(-20), netAmount: '100.00', vatAmount: '0.00', vatDeductible: false, total: '100.00' });
+      await tx.insert(schema.supplierInvoice).values({ id: ids.fresh, firmId: firm, spId: sp1, supplierName: 'Dobavljač', number: 'D-2', invoiceDate: day(-10), receivedDate: day(-10), dueDate: day(-10), netAmount: '50.00', vatAmount: '0.00', vatDeductible: false, total: '50.00' });
+    });
+    const row = (await items(owner)).find((r) => r.source === 'supplier_unpaid');
+    expect(row).toMatchObject({ sp_id: sp1, group: 'deadlines', count: 1, link: { to: `/sp/${sp1}/receivables-book`, search: { tab: 'payables' } } });
+    expect((await items(acc)).some((r) => r.source === 'supplier_unpaid')).toBe(true);
+    await sys((tx) => tx.insert(schema.expense).values({ firmId: firm, spId: sp1, date: day(-1), title: 'Plaćanje D-1', amount: '100.00', currency: 'BAM', amountBam: '100.00', source: 'MANUAL', supplierInvoiceId: ids.late }));
+    expect((await items(owner)).some((r) => r.source === 'supplier_unpaid')).toBe(false);
   });
 
   it('puts the most severe first and keeps summary and list in agreement', async () => {

@@ -31,7 +31,7 @@ An SP has two independent, dated attributes. Together they decide the books, the
 - `booksFor(regime, pdvStatus)` is one function in `packages/contracts`; the SP menu (group "Knjige"), the SP dashboard and the export use it. A book the SP does not keep is not in the menu and its URL shows "Ovaj preduzetnik ne vodi ovu knjigu" with a link to the category setting.
 - The **Troškovi** screen (14) stays the working list for expenses for every SP. The Knjiga rashoda is the legal view of the same rows.
 - PDV books of the UIO (KIF/KUF, e-filed to the Indirect Taxation Authority) are **not** in this slice. The data needed for them (invoice VAT, supplier invoices) is stored so they can be added later **[A: Q-BK-11]**.
-- Every book has a year selector, a screen (a `ListView`, tech 14) and a **PDF in the official layout** (taxpayer header: owner name, JMBG (masked on screen, whole in the PDF), home address; shop: name, address, activity, activity code, JIB; then the table with the form's column numbers, "Doneseno stanje" at the top of each page and "Ukupno za prenos" at the bottom). PDF script: Latin by default, Cyrillic as an option **[A: Q-BK-10]**.
+- Every book has a year selector, a screen (a `ListView`, tech 14) and a **PDF in the official layout** (taxpayer header: owner name, JMBG (masked on screen, whole in the PDF), home address; shop: name, address, activity, activity code, JIB; then the table with the form's column numbers, "Doneseno stanje" at the top of each page and "Ukupno za prenos" at the bottom). PDF script: Latin by default, Cyrillic as an option (chosen per download) **[A: Q-BK-10]**.
 
 ### Where each book's data comes from
 | Book | Columns of the form | Source | New |
@@ -60,7 +60,7 @@ Column 2 is missing from the KPR, KR and KSS forms (the numbering jumps from 1 t
 | Obligation | `SMALL_LUMP_SUM` | `STANDARD` |
 |---|---|---|
 | Doprinosi | 02.3 (unchanged) | 02.3 formula unchanged until the accountant says otherwise **[A: Q-BK-03]** |
-| Porez na dohodak | 02.4 brackets on collected income | **Akontacija** (monthly advance): a dated amount per SP typed by the accountant (e.g. the previous year's annual tax / 12), due on `rs.income_tax.due_day`. The taxes screen also shows an estimate: `rs.income_tax.standard_rate` (10 %) × (KPR col. 10 − KR col. 14) year to date, labelled "procjena". No bracket calculation runs for a `STANDARD` SP **[A: Q-BK-02]**. |
+| Porez na dohodak | 02.4 brackets on collected income | **Akontacija** (monthly advance): a dated amount per SP typed by the accountant (e.g. the previous year's annual tax / 12), due on `rs.income_tax.due_day`. The taxes screen also shows an estimate: `rs.income_tax.standard_rate` (10 %) × (KPR col. 10 − KR col. 14) year to date, labelled "procjena". No bracket calculation runs for a `STANDARD` SP **[A: Q-BK-02]**. The schedule is a list of amounts each valid from a month (Porez na dohodak → "Akontacija"); a month with no amount in force has an advance of 0. The advance has a payment slip but no 1007. |
 | PDV | – | `IN_PDV` only, 26.5 |
 | Naknada biroa | 08.1 | 08.1 |
 
@@ -80,7 +80,7 @@ Column 2 is missing from the KPR, KR and KSS forms (the numbering jumps from 1 t
 | `bih.pdv.exempt_reasons` | list | Reasons offered for a 0 % line (export, exempt supply). |
 
 ### 26.5.2 Output PDV (izlazni PDV): invoices
-- For an SP `IN_PDV` on the issue date, every invoice line has `vat_rate` (the column exists): default `bih.pdv.rate` × 100, or 0 with an exemption reason. A line amount is the **net** amount.
+- For an SP `IN_PDV` on the issue date, every invoice line has `vat_rate` (the column exists): default `bih.pdv.rate` × 100, or 0 with an exemption reason. A line amount is the **net** amount. The exemption reasons come from `bih.pdv.exempt_reasons` (code + printed label; wording to confirm **[A: Q-BK-09]**); a 0 % line prints "Oslobođeno PDV-a: {reason}" under the totals, and mixed rates print one base line per rate.
 - New invoice totals: `total_net`, `total_vat`, `total` (= gross); `total_bam` stays the gross in BAM, plus `total_vat_bam`. For an SP not in PDV, `total_net = total` and `total_vat = 0` (no change in behaviour).
 - The PDF of an `IN_PDV` invoice prints the issuer's PDV number, a PDV column per line, a totals block "Osnovica · PDV 17 % · Ukupno za naplatu", and **no** non-VAT note.
 - Credit notes reverse their invoice's PDV.
@@ -117,11 +117,11 @@ For month M of an SP that is `IN_PDV` in M:
 - Screen: a `ListView` like the income book (V2 style, form columns, figures strip with Doneseno stanje / Ukupno za prenos), with a link from each row to the expense drawer (14.3). PDF in the official layout.
 
 ## 26.7 Knjiga potraživanja i obaveza
-**Part 1, receivables** (derived, nothing new stored): for the year, one row per issued invoice (columns 2-7) and one row per collected payment (8-10, 13 = the income book number of that payment), ordered by date then invoice number; 11 = what is still open on that invoice after the row; 12 = the running total of everything open. "Doneseno stanje" = open receivables on 1 January (invoices of earlier years still unpaid, plus the onboarding opening state).
+**Part 1, receivables** (derived, nothing new stored): for the year, one row per issued invoice (columns 2-7) and one row per collected payment (8-10, 13 = the income book number of that payment), ordered by date then invoice number; 11 = what is still open on that invoice after the row; 12 = the running total of everything open. "Doneseno stanje" = open receivables on 1 January (invoices of earlier years still unpaid, plus the onboarding opening state). The **opening state** is entered once per SP ("Početno stanje": party, document number and date, amount, and the date it was settled, if it was), for receivables and payables alike; a settled item adds its collection or payment row on that date. A **written-off** remainder (12.2.8) is its own row ("otpis") that closes the invoice without a payment.
 **Part 2, payables** need a new record:
 - `supplier_invoice`: supplier name (+ JIB, optional), number, issue date, received date, due date, currency, `total_net`, `vat_amount`, `vat_deductible`, `total`, `total_bam`, `document_id` (a scanned SUPPLIER_BILL, 09), status (`OPEN`, `PAID_PARTLY`, `PAID`), notes.
 - Created by hand ("Nova ulazna faktura") or from a confirmed SUPPLIER_BILL document for a `STANDARD` SP (09.3 then creates the supplier invoice instead of an expense).
-- Paid by expenses: `expense.supplier_invoice_id`. The expense drawer offers "Poveži s ulaznom fakturom" (open supplier invoices of the same supplier and amount first). Automatic matching of bank outflows to open supplier invoices is a follow-up in 12.3 **[follow-up]**.
+- Paid by expenses: `expense.supplier_invoice_id`. The expense drawer offers "Poveži s ulaznom fakturom" (open supplier invoices of the same supplier and amount first). A bank outflow booked as an expense is linked automatically to the single open supplier invoice with the same open amount whose number is in the payment text (or, failing that, whose supplier matches the counterparty) (12.3.3).
 - Rows like part 1 (13 = the expense book number of the payment).
 - Screen: one page "Knjiga potraživanja i obaveza" with two tabs (`?tab=receivables|payables`), each a `ListView`. Supplier invoices are created and edited from the payables tab (dialog + drawer, 11.8-11.9). PDF with both parts.
 

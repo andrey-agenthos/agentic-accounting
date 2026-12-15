@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Eye, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { fetchCustomerOptions, fetchInvoice, fetchNextInvoiceNumber, fetchSpBankAccounts, openPdf, previewInvoicePdf, saveInvoice } from '@/api';
+import { fetchCustomerOptions, fetchInvoice, fetchInvoiceVatOptions, fetchNextInvoiceNumber, fetchSpBankAccounts, openPdf, previewInvoicePdf, saveInvoice } from '@/api';
 import { addDaysIso, todayIso } from '@/shared/dates';
 import { CustomerDialog } from '../customers/customer-dialog';
 import { detailToForm, emptyInvoiceForm, formToInput } from './form';
@@ -31,7 +31,6 @@ function InvoiceFormBody({ spId, id, version, initial, onClose, onSaved }: { spI
   const { fields, append, remove, move } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
   const currency = useWatch({ control, name: 'currency' }) ?? 'BAM';
-  const total = addMoney('0.00', ...lines.map((l) => mulMoney(safePrice(l.unit_price), safeQty(l.qty))));
   const type = useWatch({ control, name: 'type' }) ?? 'INVOICE';
   const issuedAt = useWatch({ control, name: 'issued_at' });
   const dueAt = useWatch({ control, name: 'due_at' });
@@ -41,6 +40,14 @@ function InvoiceFormBody({ spId, id, version, initial, onClose, onSaved }: { spI
   const [newCustomer, setNewCustomer] = useState(false);
   const { data: banks } = useQuery({ queryKey: ['sp', spId, 'bank-accounts'], queryFn: () => fetchSpBankAccounts(spId) });
   const accounts = (banks?.rows ?? []).filter((b) => b.is_active);
+  /** An SP in PDV on the issue date picks per line: the standard rate or 0 % with an exemption reason (business 26.5.2). */
+  const { data: vat } = useQuery({ queryKey: ['sp', spId, 'invoice-vat', issuedAt], queryFn: () => fetchInvoiceVatOptions(spId, issuedAt), enabled: !!issuedAt });
+  const inPdv = !!vat?.rate;
+  // Gross for an SP in PDV: each line's PDV at its own rate, rounded per line like the API (business 26.5.2).
+  const total = addMoney('0.00', ...lines.map((l) => {
+    const net = mulMoney(safePrice(l.unit_price), safeQty(l.qty));
+    return inPdv && l.vat !== '0' ? addMoney(net, mulMoney(net, Number(vat!.rate) / 100)) : net;
+  }));
 
   /** A new document starts with the next free number; typing over it wins and is never replaced silently. */
   const touched = useRef(!!initial.number);
@@ -205,6 +212,24 @@ function InvoiceFormBody({ spId, id, version, initial, onClose, onSaved }: { spI
                     <Button variant="ghost" size="icon" aria-label={t('invoice_form.move_down')} disabled={i === fields.length - 1} onClick={() => move(i, i + 1)}><ArrowDown /></Button>
                     <Button variant="ghost" size="icon" aria-label={t('common.remove')} disabled={fields.length === 1} onClick={() => remove(i)}><Trash2 /></Button>
                   </div>
+                  {inPdv ? (
+                    <div className="col-span-2 grid grid-cols-[110px_1fr] gap-2 sm:col-span-5">
+                      <Field label={t('invoice_form.vat_rate')}>
+                        <Controller control={control} name={`lines.${i}.vat`} render={({ field }) => (
+                          <Select value={field.value === '0' ? '0' : 'std'} onValueChange={(v) => field.onChange(v === '0' ? '0' : '')}
+                            options={[{ value: 'std', label: t('invoice_form.vat_standard', { rate: String(Number(vat!.rate)) }) }, { value: '0', label: t('invoice_form.vat_zero') }]} />
+                        )} />
+                      </Field>
+                      {lines[i]?.vat === '0' ? (
+                        <Field label={t('invoice_form.vat_exempt')} error={err(errors.lines?.[i]?.vat_exempt_reason?.message)}>
+                          <Controller control={control} name={`lines.${i}.vat_exempt_reason`} render={({ field }) => (
+                            <Select value={field.value || undefined} onValueChange={field.onChange} placeholder={t('invoice_form.vat_exempt')}
+                              options={vat!.exempt_reasons.map((r) => ({ value: r.code, label: r.label }))} />
+                          )} />
+                        </Field>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ))}

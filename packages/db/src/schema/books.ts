@@ -28,10 +28,13 @@ export const supplierInvoice = pgTable(
     vatDeductible: boolean('vat_deductible').notNull().default(true),
     total: numeric('total', { precision: 14, scale: 2 }).notNull(),
     note: text('note'),
+    /** The confirmed SUPPLIER_BILL document it was made from (business 09.3, 26.7); one invoice per document. */
+    documentId: uuid('document_id'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     index('supplier_invoice_sp_received_idx').on(t.spId, t.receivedDate),
+    uniqueIndex('supplier_invoice_document_uq').on(t.documentId),
     check('supplier_invoice_amounts_chk', sql`net_amount >= 0 AND vat_amount >= 0 AND total = net_amount + vat_amount`),
   ],
 );
@@ -140,5 +143,32 @@ export const fixedAssetEntry = pgTable(
     index('fixed_asset_entry_sp_year_idx').on(t.spId, t.year, t.bookNumber),
     index('fixed_asset_entry_asset_idx').on(t.assetId),
     check('fixed_asset_entry_kind_chk', sql`kind IN ('OPENING','ACQUISITION','DEPRECIATION','DISPOSAL')`),
+  ],
+);
+
+/**
+ * The onboarding opening state of Knjiga potraživanja i obaveza (business 26.7): receivables and payables that were
+ * open when the SP's books started in the app (documents the app never saw). Each is a document row on its own date,
+ * so an earlier year's item lands in "Doneseno stanje"; `settled_on` adds the row that closes it.
+ */
+export const kpoOpeningItem = pgTable(
+  'kpo_opening_item',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    part: text('part').notNull(),
+    party: text('party').notNull(),
+    documentNumber: text('document_number').notNull(),
+    documentDate: date('document_date', { mode: 'string' }).notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    settledOn: date('settled_on', { mode: 'string' }),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    index('kpo_opening_item_sp_idx').on(t.spId, t.part),
+    check('kpo_opening_item_part_chk', sql`part IN ('RECEIVABLE','PAYABLE')`),
+    check('kpo_opening_item_amount_chk', sql`amount > 0`),
+    check('kpo_opening_item_settled_chk', sql`settled_on IS NULL OR settled_on >= document_date`),
   ],
 );

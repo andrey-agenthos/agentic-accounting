@@ -88,12 +88,16 @@ export const expenseCategory = pgTable(
     seedKey: text('seed_key'),
     /** Default column of the expense book for expenses of this category (business 26.6); null = "Ostalo" (9). */
     bookColumn: text('book_column'),
+    /** Default recognised share of the category's expenses, 0..1 (business 26.6); null = 100 %. */
+    deductibleShare: numeric('deductible_share', { precision: 5, scale: 4 }),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     foreignKey({ columns: [t.parentId], foreignColumns: [t.id] }),
     index('expense_category_firm_idx').on(t.firmId, t.sortOrder),
     uniqueIndex('expense_category_seed_uq').on(t.firmId, t.seedKey).where(sql`seed_key IS NOT NULL`),
+    check('expense_category_share_chk', sql`deductible_share IS NULL OR (deductible_share >= 0 AND deductible_share <= 1)`),
+    check('expense_category_book_column_chk', sql`book_column IS NULL OR book_column IN ('GOODS','MATERIAL','PERSONAL','PRODUCTION_SERVICES','OTHER','FINANCIAL','DEPRECIATION','INVENTORY_SHORTAGE')`),
   ],
 );
 
@@ -133,6 +137,12 @@ export const expense = pgTable(
     bookNumber: integer('book_number'),
     /** The supplier invoice this expense pays (business 26.7 part 2). */
     supplierInvoiceId: uuid('supplier_invoice_id'),
+    /**
+     * `STORNO`: a manual expense of a `STANDARD` SP that was deleted (business 26.6). It keeps its book number, prints
+     * struck through in the expense book and counts nowhere.
+     */
+    status: text('status').notNull().default('ACTIVE'),
+    stornoAt: timestamp('storno_at', { withTimezone: true }),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -150,5 +160,6 @@ export const expense = pgTable(
     index('expense_supplier_invoice_idx').on(t.supplierInvoiceId),
     check('expense_one_category_chk', sql`NOT (category_id IS NOT NULL AND system_category IS NOT NULL)`),
     check('expense_amount_chk', sql`amount > 0`),
+    check('expense_status_chk', sql`status IN ('ACTIVE','STORNO')`),
   ],
 );

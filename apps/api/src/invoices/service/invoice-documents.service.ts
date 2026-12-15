@@ -8,6 +8,14 @@ import { DEFAULT_ACCENT, buildModel, type PdfData } from '../pdf/model';
 import { renderInvoicePdf } from '../pdf/render';
 import { sql } from '@sp/db';
 import { InvoicesService } from './invoices.service';
+import { rsConfigStore } from '../../taxes/config/rs-config';
+
+/** The printed label of a `bih.pdv.exempt_reasons` code on the document date; the code itself when unknown. */
+const exemptLabel = (code: string | null, date: string): string | null => {
+  if (!code) return null;
+  const list = rsConfigStore.asOf(date).get<{ code: string; label: string }[]>('bih.pdv.exempt_reasons');
+  return list.find((r) => r.code === code)?.label ?? code;
+};
 
 type Preview = z.infer<typeof InvoicePreviewSchema>;
 
@@ -44,10 +52,11 @@ export class InvoiceDocumentsService {
       const built = await this.invoices.previewValues(ctx, spId, input.draft);
       data = await this.assemble(ctx, spId, {
         kind: built.values.type, number: built.number, issueDate: built.values.issueDate, dueDate: built.values.dueDate, currency: built.values.currency,
-        total: built.values.total, totalBam: built.values.totalBam, lines: built.lines, notes: built.values.notes, fiscal: built.values.fiscalReceiptNumber,
+        total: built.values.total, totalBam: built.values.totalBam,
+        lines: built.lines.map((l) => ({ ...l, vatExemptReason: exemptLabel(l.vatExemptReason ?? null, built.values.issueDate) })), notes: built.values.notes, fiscal: built.values.fiscalReceiptNumber,
         language: built.values.language, customerId: built.values.customerId, accountId: built.values.paymentAccountId ?? null,
         template: built.values.template ?? null, accent: built.values.accentColor ?? null, creditOf: null, refundDue: null,
-        vat: built.lines[0]?.vatRate ? { net: built.values.totalNet ?? built.values.total, vat: built.values.totalVat ?? '0.00', rate: built.lines[0].vatRate } : null,
+        vat: built.lines.some((l) => l.vatRate) ? { net: built.values.totalNet ?? built.values.total, vat: built.values.totalVat ?? '0.00', rate: built.lines.find((l) => l.vatRate)!.vatRate! } : null,
       });
     } else {
       data = this.sample(issuer, settings, language);
@@ -72,10 +81,13 @@ export class InvoiceDocumentsService {
     }
     return this.assemble(ctx, spId, {
       kind: inv.type as PdfData['kind'], number: inv.number, issueDate: inv.issueDate, dueDate: inv.dueDate, currency: inv.currency.trim(), total: inv.total, totalBam: inv.totalBam,
-      lines: lines.map((l) => ({ description: l.description, quantity: String(Number(l.quantity)), unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })),
+      lines: lines.map((l) => ({
+        description: l.description, quantity: String(Number(l.quantity)), unit: l.unit, unitPrice: l.unitPrice, amount: l.amount,
+        vatRate: l.vatRate, vatExemptReason: exemptLabel(l.vatExemptReason, inv.issueDate),
+      })),
       notes: inv.notes, fiscal: inv.fiscalReceiptNumber, language: inv.language as 'ba' | 'en', customerId: inv.customerId, accountId: inv.paymentAccountId,
       template: (inv.template as 'classic' | 'modern' | null), accent: inv.accentColor, creditOf, refundDue,
-      vat: lines[0]?.vatRate ? { net: inv.totalNet, vat: inv.totalVat, rate: lines[0].vatRate } : null,
+      vat: lines.some((l) => l.vatRate !== null) ? { net: inv.totalNet, vat: inv.totalVat, rate: lines.find((l) => l.vatRate !== null)!.vatRate! } : null,
     });
   }
 

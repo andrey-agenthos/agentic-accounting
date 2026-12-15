@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, schema } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
+import { rsConfigStore } from '../taxes/config/rs-config';
 
 let h: Harness;
 let firmA: string, spPdv: string, spSmall: string, cust: string;
@@ -103,5 +104,61 @@ describe('PDV in the monthly obligations (business 26.5.6)', () => {
     const after = (await owner.call('POST', '/firm/overview/query', { first: 100, month: '2026-10' })).body.items.find((r: { id: string }) => r.id === spPdv);
     expect(after.vat_filed).toBe(true);
     expect(after.issues.map((i: { code: string }) => i.code)).not.toContain('vat_unfiled');
+  });
+});
+
+describe('PDV slip and payment block (business 26.5.1)', () => {
+  it('lists the missing UIO account while it is not configured, then adds the slip and the payment block', async () => {
+    await owner.call('POST', '/firm/obligations/generate', { month: '2026-10' });
+    const before = (await owner.call('POST', `/sp/${spPdv}/email-run/preview`, { month: '2026-10' })).body;
+    expect(before.attachments_missing).toEqual(expect.arrayContaining(['pdv_account', 'pdv_revenue_code']));
+    expect(before.text).not.toContain('Poziv na broj');
+    // Stand-in values for the accountant's confirmed ones (Q-BK-09), only for this test.
+    const original = rsConfigStore.find.bind(rsConfigStore);
+    const fake: Record<string, string> = { 'bih.pdv.slip.account': '5620990000000000', 'bih.pdv.slip.revenue_code': '717111' };
+    rsConfigStore.find = (key, date) => (key in fake ? { key, value: fake[key], valid_from: '2020-01-01' } : original(key, date));
+    try {
+      const after = (await owner.call('POST', `/sp/${spPdv}/email-run/preview`, { month: '2026-10' })).body;
+      expect(after.attachments_missing).not.toContain('pdv_account');
+      expect(after.text).toContain('562-099-00000000-00');
+      expect(after.text).toContain('717111');
+      expect(after.text).toContain('400000000011');
+      expect(after.text).toContain('PDV za oktobar 2026');
+      const slips = after.attachments.find((a: { filename: string }) => a.filename.startsWith('Uplatnice_'));
+      expect(slips).toBeTruthy();
+    } finally {
+      rsConfigStore.find = original;
+    }
+  });
+});
+
+describe('PDV per line: standard rate or 0 % with an exemption reason (business 26.5.2)', () => {
+  const body = (lines: unknown[]) => ({ customer_id: cust, issued_at: '2027-03-05', due_at: '2027-03-20', issue: true, income_column: 'services', lines });
+  it('totals each line at its own rate, prints the reason, and credits the rest per rate', async () => {
+    expect((await owner.call('POST', `/sp/${spPdv}/invoices/vat-options`, { issued_at: '2026-09-15' })).body).toEqual({ rate: null, exempt_reasons: [] });
+    const opts = (await owner.call('POST', `/sp/${spPdv}/invoices/vat-options`, { issued_at: '2027-03-05' })).body;
+    expect(Number(opts.rate)).toBe(17);
+    expect(opts.exempt_reasons.map((r: { code: string }) => r.code)).toContain('EXPORT');
+    const bad = await owner.call('POST', `/sp/${spPdv}/invoices`, body([{ description: 'A', quantity: '1', unit_price: '10.00', vat_rate: '5' }]));
+    expect(bad.status).toBe(400);
+    const noReason = await owner.call('POST', `/sp/${spPdv}/invoices`, body([{ description: 'A', quantity: '1', unit_price: '10.00', vat_rate: '0' }]));
+    expect(noReason.status).toBe(400);
+    const inv = (await owner.call('POST', `/sp/${spPdv}/invoices`, body([
+      { description: 'Usluga', quantity: '1', unit_price: '1000.00' },
+      { description: 'Izvoz', quantity: '2', unit_price: '100.00', vat_rate: '0', vat_exempt_reason: 'EXPORT' },
+    ]))).body;
+    expect(inv.amount).toBe('1370.00');
+    expect(inv.lines.map((l: { vat_rate: string; vat_exempt_reason: string | null }) => [l.vat_rate, l.vat_exempt_reason])).toEqual([['17.00', null], ['0.00', 'EXPORT']]);
+    expect((await owner.call('GET', `/sp/${spPdv}/invoices/${inv.id}/pdf`)).status).toBe(200);
+    const dup = (await owner.call('POST', `/sp/${spPdv}/invoices/${inv.id}/duplicate`)).body;
+    expect(dup.lines.map((l: { vat_rate: string }) => l.vat_rate)).toEqual(['17.00', '0.00']);
+    // A partial credit note of the exempt line, then the rest split per rate to the cent.
+    const cn1 = await owner.call('POST', `/sp/${spPdv}/invoices/${inv.id}/credit-notes`, { issued_at: '2027-03-06', expected_version: inv.version, lines: [{ description: 'Izvoz', quantity: '1', unit_price: '100.00', vat_rate: '0', vat_exempt_reason: 'EXPORT' }] });
+    expect(cn1.body.amount).toBe('100.00');
+    const cur = (await owner.call('GET', `/sp/${spPdv}/invoices/${inv.id}`)).body;
+    const cn2 = await owner.call('POST', `/sp/${spPdv}/invoices/${inv.id}/credit-notes`, { issued_at: '2027-03-07', expected_version: cur.version });
+    expect(cn2.status).toBe(200);
+    expect(cn2.body.amount).toBe('1270.00');
+    expect(cn2.body.lines.map((l: { vat_rate: string }) => l.vat_rate)).toEqual(['17.00', '0.00']);
   });
 });

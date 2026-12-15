@@ -16,7 +16,7 @@
 | `OUT_DUPLICATE` | "Isto kao ručno unesen trošak 'Internet nov.' 45,90?" | "Da, isti trošak" | Nije duplikat, proknjiži |
 | `OUT_OBLIGATION` | "Doprinosi: uplaćeno 509,74, za koji mjesec?" | the suggested month | other month · split · not an obligation |
 | `OUT_OBLIGATION_DIFF` | "Uplaćeno 500,00, obaveza 509,74" | "Djelimična uplata (ostaje 9,74)" | other month · overpayment to the next month |
-| `OUT_DOCUMENT` | "Plaćanje 230,00 Lanaco. Ulazna faktura 1450/26?" | "Da, poveži" | Druga… · Nije |
+| `OUT_DOCUMENT` | "Plaćanje 230,00 Primjer Net. Ulazna faktura 1450/26?" | "Da, poveži" | Druga… · Nije |
 | `STMT_GAP` | "Nedostaje izvod br. 6 za račun 562-…" | "Učitaj izvod" | "Nije bilo prometa" (marks the period covered) |
 | `RATE_MISSING` | "Nema kursa USD za 03.11.2026" | "Koristi kurs od 02.11." | enter a rate manually |
 

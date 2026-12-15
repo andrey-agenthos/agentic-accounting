@@ -1,0 +1,1 @@
+ALTER TABLE "invoice_line" ADD COLUMN "vat_exempt_reason" text;

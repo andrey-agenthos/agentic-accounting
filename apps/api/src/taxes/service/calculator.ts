@@ -17,7 +17,18 @@ export type CalcInput = {
   /** Months that already have an income-tax row: they are recalculated even when income dropped to zero. */
   taxMonthsWithRows: ReadonlySet<number>;
   config: RsConfig;
+  /** Tax regime of each month (the state on its last day, R-26.1.3); a month missing here is `SMALL_LUMP_SUM`. */
+  regimeByMonth?: ReadonlyMap<number, 'SMALL_LUMP_SUM' | 'STANDARD'>;
+  /** The akontacija schedule of the SP, any order (business 26.4). */
+  advances?: readonly Advance[];
 };
+
+export type Advance = { validFromMonth: string; amount: string; note: string | null };
+
+/** The schedule row in force in `YYYY-MM`: the latest that starts on or before it. */
+export function advanceFor(advances: readonly Advance[], period: string): Advance | null {
+  return [...advances].filter((a) => a.validFromMonth <= period).sort((a, b) => (a.validFromMonth < b.validFromMonth ? 1 : -1))[0] ?? null;
+}
 
 const due = (config: RsConfig, cfg: ConfigReader, year: number, month: number, dayKey: string): string => {
   const ny = month === 12 ? year + 1 : year;
@@ -57,6 +68,19 @@ export function calculateYear(input: CalcInput): { drafts: ObligationDraft[]; ov
     const income = input.incomeByMonth.get(month) ?? '0.00';
     prevYtd = ytd;
     ytd = addCents(ytd, income);
+    if (input.regimeByMonth?.get(month) === 'STANDARD') {
+      // A bigger SP pays the akontacija of its schedule; no brackets and no 100,000 limit (business 26.4, R-26.1.5).
+      const period = `${year}-${String(month).padStart(2, '0')}`;
+      const adv = advanceFor(input.advances ?? [], period);
+      if (adv || input.taxMonthsWithRows.has(month)) {
+        const amount = adv ? Number(adv.amount).toFixed(2) : '0.00';
+        const taxCfg = config.asOf(start);
+        const dueOn = due(config, taxCfg, year, month, 'rs.income_tax.due_day');
+        const breakdown: Breakdown = { kind: 'INCOME_TAX_ADVANCE', advance: amount, valid_from_month: adv?.validFromMonth ?? period, note: adv?.note ?? null, income, ytd };
+        drafts.push({ kind: 'INCOME_TAX', year, month, amount, calculatedAmount: amount, creditApplied: '0.00', dueDate: dueOn, breakdown, snapshot: taxCfg.snapshot() });
+      }
+      continue;
+    }
     if (!overLimit && (Number(income) > 0 || input.taxMonthsWithRows.has(month))) {
       const taxCfg = config.asOf(start);
       const brackets = taxCfg.get<Bracket[]>('rs.income_tax.brackets');

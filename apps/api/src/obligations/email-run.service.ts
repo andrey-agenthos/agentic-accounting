@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppError, type EmailPreview, type EmailRunStatus, type ListOutput, type OverviewListInput, type OverviewRow } from '@sp/contracts';
 import { schema, sql, type Database, type Tx } from '@sp/db';
+import { vatPayment, type VatPayment } from '@sp/domain';
 import { renderHtml } from '@sp/email';
 import { recordAudit } from '../platform/audit';
+import { rsConfigStore } from '../taxes/config/rs-config';
 import { deliverMail, type EmailTransport } from '../platform/email';
 import type { ScopedContext } from '../platform/operations';
 import { DATABASE, EMAIL, ENV } from '../platform/tokens';
@@ -61,11 +63,20 @@ export class EmailRunService {
       FROM obligation WHERE sp_id = ${row.id} AND status IN ('OPEN','PAID_PARTLY') AND (period = ${month} OR (${cfg.includeArrears} AND period < ${month}))
       ORDER BY (period < ${month}), period, array_position(ARRAY['CONTRIBUTIONS','INCOME_TAX','VAT','SERVICE_FEE']::text[], kind)`)).rows as { kind: never; period: string; amount: string; due: string; arrears: boolean }[];
     const firm = (await tx.execute(sql`SELECT name FROM firm WHERE id = ${firmId}`)).rows[0] as { name: string };
+    // The PDV payment block (business 26.5.1) for the month's open PDV; left out while the UIO account is not configured.
+    const vatLine = rows.find((r) => (r.kind as string) === 'VAT' && r.period === month && Number(r.amount) > 0);
+    let vat: VatPayment | undefined;
+    if (vatLine) {
+      const sp = (await tx.execute(sql`SELECT pdv_number FROM sp WHERE id = ${row.id}`)).rows[0] as { pdv_number: string | null };
+      const [y, m] = month.split('-').map(Number) as [number, number];
+      vat = vatPayment(rsConfigStore.asOf(`${month}-01`), { year: y, month: m, amount: vatLine.amount, pdvNumber: sp.pdv_number }).payment ?? undefined;
+    }
     // The change marker follows the month's charges whatever their status, so a payment never counts as a change.
     const built = buildObligationsEmail({
       firm: firm.name, ownerFirstName: row.owner.split(' ')[0] ?? row.owner, month, correction,
       lines: rows.map((r) => ({ kind: r.kind, period: r.period, amount: r.amount, due: r.due, arrears: Boolean(r.arrears) })),
       summary: cfg.includeSummary ? { income: row.income, expenses: row.expenses, ytd: row.limit_ytd, percent: row.limit_percent } : undefined,
+      vatPayment: vat,
     });
     return { ...built, monthAmount: row.month_amount };
   }

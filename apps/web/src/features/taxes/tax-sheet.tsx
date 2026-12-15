@@ -36,6 +36,17 @@ function Calculation({ b, t }: { b: Breakdown; t: ReturnType<typeof useT> }) {
       </div>
     );
   }
+  if (b.kind === 'INCOME_TAX_ADVANCE') {
+    return (
+      <dl>
+        <DetailRow label={t('tax_advance.calc_advance')}><Money amount={b.advance} /></DetailRow>
+        <DetailRow label={t('tax_advance.calc_from')}>{b.valid_from_month}</DetailRow>
+        {b.note ? <DetailRow label={t('tax_advance.note')}>{b.note}</DetailRow> : null}
+        <DetailRow label={t('taxes.calc_income')}><Money amount={b.income} /></DetailRow>
+        <DetailRow label={t('taxes.calc_ytd')}><Money amount={b.ytd} /></DetailRow>
+      </dl>
+    );
+  }
   return (
     <dl>
       <DetailRow label={t('taxes.calc_income')}><Money amount={b.income} /></DetailRow>
@@ -107,7 +118,9 @@ export function TaxSheet({ spId, id, onClose, onPay }: { spId: string; id: strin
                 </ul>
               )}
             </DetailSection>
-            <DetailSection title={t('taxes.sec_forms')}><FormDownloads spId={spId} obligationId={tax.id} form={form} /></DetailSection>
+            {tax.breakdown.kind === 'INCOME_TAX_ADVANCE' ? null : (
+              <DetailSection title={t('taxes.sec_forms')}><FormDownloads spId={spId} obligationId={tax.id} form={form} /></DetailSection>
+            )}
           </SheetContent>
         ) : null}
       </Sheet>

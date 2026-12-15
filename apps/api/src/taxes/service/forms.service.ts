@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError, FORM_OF_KIND, type FormFile, type FormsMonthZipOutput, type FormRow, type ListInput, type ListOutput, type TaxDetail } from '@sp/contracts';
 import { and, desc, eq, inArray, schema, sql, type Tx } from '@sp/db';
-import { addMoney, buildSlip, monthEnd, monthStart, weekdaysBetween, daysInMonth, SlipAccountMissingError, type ConfigReader, type Slip } from '@sp/domain';
+import { addMoney, buildSlip, monthEnd, monthStart, weekdaysBetween, daysInMonth, SLIP_TITLE, SlipAccountMissingError, vatPayment, type ConfigReader, type Slip } from '@sp/domain';
 import type { z } from 'zod';
 import type { FormDownloadInputSchema } from '@sp/contracts';
 import { recordAudit } from '../../platform/audit';
@@ -118,35 +118,71 @@ export class FormsService {
   async emailFilesForMonth(ctx: TaxContext, spId: string, year: number, month: number, opts: { xml: boolean }): Promise<{ slips?: Buffer; forms: { form: '1002' | '1007'; format: 'PDF' | 'XML'; bytes: Buffer }[]; missing: string[] }> {
     const sp = await this.repo.sp(ctx.tx, spId);
     if (!sp) return { forms: [], missing: [] };
+    const tax = await this.taxFilesForMonth(ctx, sp, year, month, opts);
+    // The month's PDV slip (business 26.5.1) joins the same PDF; without the UIO account it stays out and is listed.
+    const vat = await this.vatSlip(ctx.tx, sp, year, month);
+    const slips = [...tax.slips, ...(vat.slip ? [vat.slip] : [])];
+    return {
+      ...(slips.length > 0 ? { slips: await this.forms.renderSlips(slips) } : {}),
+      forms: tax.forms, missing: [...new Set([...tax.missing, ...vat.missing])],
+    };
+  }
+
+  /**
+   * The open PDV of the month as a slip, from `bih.pdv.slip.*` (business 26.5.1). `missing` names what keeps the slip
+   * from being made: the UIO account and revenue code until they are configured (Q-BK-09), or the SP's PDV number.
+   */
+  async vatSlip(tx: Tx, sp: SpRow, year: number, month: number): Promise<{ slip: Slip | null; missing: string[] }> {
+    const period = `${year}-${String(month).padStart(2, '0')}`;
+    const [row] = (await tx.execute(sql`
+      SELECT (amount - paid_amount)::numeric(14,2)::text AS amount FROM obligation
+      WHERE sp_id = ${sp.id} AND kind = 'VAT' AND period = ${period} AND status IN ('OPEN','PAID_PARTLY') AND amount - paid_amount > 0`)).rows as { amount: string }[];
+    if (!row) return { slip: null, missing: [] };
+    const r = vatPayment(this.cfg(monthStart(year, month)), { year, month, amount: row.amount, pdvNumber: sp.pdvNumber });
+    if (!r.payment) return { slip: null, missing: r.missing };
+    const p = r.payment;
+    return {
+      slip: {
+        kind: 'VAT', title: SLIP_TITLE.VAT, payer: [sp.name, sp.address ?? '', sp.phone ?? ''].filter(Boolean).join(', '), purpose: p.purpose,
+        recipient: p.recipient, recipientAccount: p.account, amount: p.amount, payerId: (sp.pdvNumber ?? '').replace(/\D/g, '') || digits(sp.jib),
+        revenueCode: p.revenueCode, municipality: municipalityCode(sp.municipality) ?? '', budgetOrg: '', reference: p.reference,
+        periodFrom: monthStart(year, month), periodTo: monthEnd(year, month), paymentDate: null,
+      },
+      missing: [],
+    };
+  }
+
+  private async taxFilesForMonth(ctx: TaxContext, sp: SpRow, year: number, month: number, opts: { xml: boolean }): Promise<{ slips: Slip[]; forms: { form: '1002' | '1007'; format: 'PDF' | 'XML'; bytes: Buffer }[]; missing: string[] }> {
+    const spId = sp.id;
     const open: TaxDetail[] = [];
     for (const kind of ['CONTRIBUTIONS', 'INCOME_TAX'] as const) {
       const found = await this.taxes.findForPeriod(ctx, spId, kind, year, month);
       if (found && Number(found.remaining) > 0) open.push(await this.taxes.get(ctx, spId, found.id));
     }
-    if (open.length === 0) return { forms: [], missing: [] };
+    if (open.length === 0) return { slips: [], forms: [], missing: [] };
     const missing = missingFormFields(sp);
-    if (missing.length > 0) return { forms: [], missing: [...missing, ...(await this.treasuryMissing(ctx.tx, spId))] };
+    if (missing.length > 0) return { slips: [], forms: [], missing: [...missing, ...(await this.treasuryMissing(ctx.tx, spId))] };
 
     const forms: { form: '1002' | '1007'; format: 'PDF' | 'XML'; bytes: Buffer }[] = [];
     const today = this.taxes.clockNow().today;
     for (const ob of open) {
       const form = FORM_OF_KIND[ob.kind] as '1002' | '1007';
+      // A bigger SP's akontacija has no 1007 return (business 26.4); it still gets its payment slip below.
+      if (form === '1007' && ob.breakdown.kind !== 'INCOME_TAX') continue;
       const built = form === '1002' ? this.forms.build1002(this.data1002(sp, ob, 'O', today)) : this.forms.build1007(this.data1007(sp, ob, 'O'));
       forms.push({ form, format: 'PDF', bytes: await this.forms.renderPdf(built.model) });
       if (opts.xml && form === '1002') forms.push({ form, format: 'XML', bytes: Buffer.from(built.xml, 'utf8') });
     }
 
     const noAccount = await this.treasuryMissing(ctx.tx, spId);
-    if (noAccount.length > 0) return { forms, missing: noAccount };
+    if (noAccount.length > 0) return { slips: [], forms, missing: noAccount };
     const account = (await this.repo.treasuryAccount(ctx.tx, spId))!;
-    let slips: Slip[];
     try {
-      slips = open.flatMap((ob) => this.buildSlips(sp, ob, account, this.cfg(monthStart(year, month))));
+      return { slips: open.flatMap((ob) => this.buildSlips(sp, ob, account, this.cfg(monthStart(year, month)))), forms, missing: [] };
     } catch (e) {
-      if (e instanceof SlipAccountMissingError) return { forms, missing: ['treasury_account'] };
+      if (e instanceof SlipAccountMissingError) return { slips: [], forms, missing: ['treasury_account'] };
       throw e;
     }
-    return { ...(slips.length > 0 ? { slips: await this.forms.renderSlips(slips) } : {}), forms, missing: [] };
   }
 
   /**

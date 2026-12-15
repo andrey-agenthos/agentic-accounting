@@ -4,7 +4,7 @@ import {
   type Currency, type ExpenseClass, type ExpenseDetail, type ExpenseRow, type ExpenseSummary, type LinkCandidate, type ListInput, type ListOutput, type SystemCategory,
 } from '@sp/contracts';
 import type { ExpenseCategorizeSchema, ExpenseCreateSchema, ExpenseUpdateSchema } from '@sp/contracts';
-import { mulMoney } from '@sp/domain';
+import { compareMoney, mulMoney, nameKey, normalizeName, subMoney } from '@sp/domain';
 import type { z } from 'zod';
 import { recordAudit } from '../../platform/audit';
 import type { ScopedContext } from '../../platform/operations';
@@ -95,10 +95,21 @@ export class ExpensesService {
     const target = await this.resolveCategory(ctx, spId, input.category_id);
     const amount = input.amount ?? before.amount;
     const currency = input.currency ?? before.currency;
+    if (before.status === 'STORNO') throw new AppError('INVALID_STATE');
+    // Input PDV is a part of the BAM amount (business 26.6).
+    const bam = hand ? toBam(amount, currency) : before.amount_bam;
+    if (input.vat_amount !== undefined && Number(input.vat_amount) > Number(bam ?? amount)) {
+      throw new AppError('VALIDATION_FAILED', undefined, { vat_amount: 'expense_form.err_vat' });
+    }
+    if (input.supplier_invoice_id && !(await this.repo.supplierInvoiceExists(ctx.tx, spId, input.supplier_invoice_id))) throw new AppError('NOT_FOUND');
     const ok = await this.repo.update(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id, input.expected_version, {
       title: input.title, ...target,
       ...(input.supplier !== undefined ? { supplier: blank(input.supplier) } : {}),
       ...(input.notes !== undefined ? { notes: blank(input.notes) } : {}),
+      ...(input.book_column !== undefined ? { bookColumn: input.book_column } : {}),
+      ...(input.deductible_share !== undefined ? { deductibleShare: input.deductible_share } : {}),
+      ...(input.vat_amount !== undefined ? { vatAmount: input.vat_amount } : {}),
+      ...(input.supplier_invoice_id !== undefined ? { supplierInvoiceId: input.supplier_invoice_id } : {}),
       ...(hand ? { date: input.date ?? before.date, amount, currency, amountBam: toBam(amount, currency) } : {}),
     });
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.repo.find(ctx.tx, spId, id) });
@@ -127,12 +138,22 @@ export class ExpensesService {
     return { count: await this.repo.similarCount(ctx.tx, spId, id, target) };
   }
 
-  /** R-14.1: a statement or document expense is never deleted here; the user changes the line decision instead. */
-  async delete(ctx: ScopedContext, spId: string, id: string): Promise<void> {
+  /**
+   * R-14.1: a statement or document expense is never deleted here; the user changes the line decision instead.
+   * A manual expense of an SP that kept business books on its date is cancelled (storno) instead of removed, so its
+   * expense-book number stays in the book (business 26.6). Returns which of the two happened.
+   */
+  async delete(ctx: ScopedContext, spId: string, id: string): Promise<{ storno: boolean }> {
     const before = await this.get(ctx, spId, id);
-    if (before.source !== 'MANUAL') throw new AppError('INVALID_STATE');
+    if (before.source !== 'MANUAL' || before.status === 'STORNO') throw new AppError('INVALID_STATE');
+    if ((await this.repo.regimeOn(ctx.tx, spId, before.date)) === 'STANDARD') {
+      await this.repo.storno(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id);
+      await recordAudit(ctx.tx, ctx, { action: 'expense.cancelled', entity: 'expense', entityId: id, spId, before, after: await this.get(ctx, spId, id) });
+      return { storno: true };
+    }
     await this.repo.remove(ctx.tx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'expense.deleted', entity: 'expense', entityId: id, spId, before });
+    return { storno: false };
   }
 
   // ── Seams for other slices ──────────────────────────────────────────────────────────────
@@ -150,13 +171,35 @@ export class ExpensesService {
     const target = system
       ? { categoryId: null, systemCategory: system }
       : given && isSystemCategory(given) ? { categoryId: null, systemCategory: given } : { categoryId: given, systemCategory: null };
+    const amountBam = toBam(input.amount, input.currency);
+    const supplierInvoice = klass === 'EXPENSE' && amountBam ? await this.supplierInvoiceFor(ctx, spId, input.statementLineId, amountBam, input.supplier ?? null) : null;
     const id = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, {
-      date: input.date, title: input.title, amount: input.amount, currency: input.currency, amountBam: toBam(input.amount, input.currency), ...target,
-      supplier: blank(input.supplier), class: klass, source: 'STATEMENT', statementLineId: input.statementLineId, notes: null,
+      date: input.date, title: input.title, amount: input.amount, currency: input.currency, amountBam, ...target,
+      supplier: blank(input.supplier) ?? supplierInvoice?.supplierName ?? null, class: klass, source: 'STATEMENT', statementLineId: input.statementLineId, notes: null,
+      ...(supplierInvoice ? { supplierInvoiceId: supplierInvoice.id } : {}),
     });
     const after = (await this.repo.find(ctx.tx, spId, id))!;
     await recordAudit(ctx.tx, ctx, { action: 'expense.created', entity: 'expense', entityId: id, spId, after });
     return after;
+  }
+
+  /**
+   * The open supplier invoice a bank outflow pays (business 12.3.3, 26.7): the amount equals what is left to pay
+   * (±0.01) and either its number is in the payment text or the supplier name key equals the counterparty's. Only a
+   * single candidate links; anything else is left for the user ("Poveži s ulaznom fakturom" in the expense drawer).
+   */
+  private async supplierInvoiceFor(ctx: LedgerContext, spId: string, lineId: string, amountBam: string, supplier: string | null): Promise<{ id: string; supplierName: string } | null> {
+    const open = (await this.repo.openSupplierInvoices(ctx.tx, spId)).filter((x) => compareMoney(subMoney(x.open, amountBam).replace('-', ''), '0.01') <= 0);
+    if (open.length === 0) return null;
+    const text = normalizeName(await this.repo.lineText(ctx.tx, lineId));
+    const party = nameKey(supplier ?? (await this.repo.counterpartyOf(ctx.tx, lineId)) ?? '');
+    const byNumber = open.filter((x) => {
+      const n = normalizeName(x.number);
+      return n.length >= 2 && ` ${text} `.includes(` ${n} `);
+    });
+    const byName = party ? open.filter((x) => nameKey(x.supplierName) === party) : [];
+    const pick = byNumber.length === 1 ? byNumber[0] : byNumber.length === 0 && byName.length === 1 ? byName[0] : undefined;
+    return pick ? { id: pick.id, supplierName: pick.supplierName } : null;
   }
 
   /** Undoing a line decision removes the expense it made (business 12, 14.1). Returns whether one existed. */

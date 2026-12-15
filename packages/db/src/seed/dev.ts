@@ -22,6 +22,8 @@ export const DEV_USERS = {
 export async function seedDev(db: Database, passwordHash: string, opts: { ownerEmail?: string } = {}): Promise<void> {
   await db.runCrossFirm('dev seed', async (tx) => {
     await tx.insert(schema.firm).values({ id: DEV_FIRM_ID, name: 'Računovodstveni biro Demo' }).onConflictDoNothing();
+    // The demo firm has finished the firm wizard, so its owner lands on the app rather than on /onboarding.
+    await tx.insert(schema.firmSettings).values({ firmId: DEV_FIRM_ID, onboardingCompletedAt: new Date() }).onConflictDoNothing();
 
     const user = async (email: string, name: string): Promise<string> => {
       const [existing] = await tx.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email));

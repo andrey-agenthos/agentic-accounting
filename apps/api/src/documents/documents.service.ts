@@ -1,3 +1,5 @@
+import { PdvService } from '../pdv/pdv.service';
+import { sarajevoToday } from '../config/today';
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import {
@@ -5,7 +7,7 @@ import {
   type ListInput, type ListOutput, type Quote,
 } from '@sp/contracts';
 import { newId, sql } from '@sp/db';
-import { addMoney, compareMoney, normalizeName } from '@sp/domain';
+import { addMoney, compareMoney, normalizeName, subMoney } from '@sp/domain';
 import { InvoicesService } from '../invoices/service/invoices.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { ScopedContext } from '../platform/operations';
@@ -32,6 +34,7 @@ export class DocumentsService {
     @Inject(DocumentProcessor) private readonly processor: DocumentProcessor,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(InvoicesService) private readonly invoices: InvoicesService,
+    @Inject(PdvService) private readonly pdv: PdvService,
   ) {}
 
   private publish(ctx: Pick<ScopedContext, 'firmId'>, spId: string, id: string, status: string): void {
@@ -209,10 +212,12 @@ export class DocumentsService {
     const dup = await this.repo.confirmedDuplicate(ctx.tx, spId, kind, input.counterparty_name, input.number, id);
     if (dup) throw new AppError('DOCUMENT_DUPLICATE', { document_id: dup });
 
-    let result: { entity: 'invoice' | 'supplier_document'; id: string | null };
+    let result: { entity: 'invoice' | 'supplier_document' | 'supplier_invoice'; id: string | null };
     if (kind === 'ISSUED_INVOICE') {
       if (!input.customer_id) throw new AppError('VALIDATION_FAILED', undefined, { customer_id: 'common.required' });
       result = { entity: 'invoice', id: await this.createInvoice(ctx, spId, doc, input) };
+    } else if (await this.isStandard(ctx, spId)) {
+      result = { entity: 'supplier_invoice', id: await this.createSupplierInvoice(ctx, spId, id, input) };
     } else {
       // The supplier bill is kept as the reviewed document; the expenses slice (14) books it and the matching slice links it to an outflow.
       result = { entity: 'supplier_document', id: null };
@@ -239,6 +244,31 @@ export class DocumentsService {
       ...(input.notes ? { notes: input.notes } : {}), lines, issue: true,
     } as Parameters<InvoicesService['create']>[2]);
     await ctx.tx.execute(sql`UPDATE invoice SET source = 'UPLOADED' WHERE id = ${created.id}`);
+    return created.id;
+  }
+
+  private async isStandard(ctx: ScopedContext, spId: string): Promise<boolean> {
+    const r = await ctx.tx.execute(sql`SELECT tax_regime FROM sp WHERE id = ${spId}`);
+    return (r.rows[0] as { tax_regime?: string } | undefined)?.tax_regime === 'STANDARD';
+  }
+
+  /**
+   * A bill of a `STANDARD` SP becomes a supplier invoice in Knjiga obaveza (business 26.7, 09.3): received today (or on
+   * its date if later), input PDV deductible when there is any. Bills in a foreign currency are refused: supplier
+   * invoices are kept in KM.
+   */
+  private async createSupplierInvoice(ctx: ScopedContext, spId: string, documentId: string, input: DocumentConfirm): Promise<string> {
+    if (input.currency !== 'BAM') throw new AppError('VALIDATION_FAILED', undefined, { currency: 'documents.err_bill_currency' });
+    const vat = input.vat_amount ?? '0.00';
+    if (compareMoney(vat, input.total) > 0) throw new AppError('VALIDATION_FAILED', undefined, { vat_amount: 'documents.err_bill_vat' });
+    const today = sarajevoToday();
+    const created = await this.pdv.createSupplierInvoice(ctx, spId, {
+      supplier_name: input.counterparty_name, ...(input.counterparty_tax_id ? { supplier_tax_id: input.counterparty_tax_id.slice(0, 20) } : {}),
+      number: input.number, invoice_date: input.issued_at, received_date: today < input.issued_at ? input.issued_at : today, due_date: input.due_at,
+      net_amount: subMoney(input.total, vat), vat_amount: vat, vat_deductible: compareMoney(vat, '0.00') > 0,
+      ...(input.notes ? { note: input.notes.slice(0, 500) } : {}),
+    });
+    await ctx.tx.execute(sql`UPDATE supplier_invoice SET document_id = ${documentId} WHERE id = ${created.id}`);
     return created.id;
   }
 

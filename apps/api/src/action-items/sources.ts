@@ -182,6 +182,38 @@ export const overLimitSource = (): ActionSource => ({
   },
 });
 
+/** `matching.out.unpaid_doc_alert_days` (business 12.3.3, seed 15). It becomes a setting when the settings slice has it. */
+export const UNPAID_SUPPLIER_DAYS = 15;
+
+/**
+ * "Neplaćena ulazna faktura" (business 12.3.3, 26.7): supplier invoices with something left to pay
+ * `UNPAID_SUPPLIER_DAYS` after their due date (or their date, without one). One row per SP, linking to its payables book.
+ */
+export const unpaidSupplierInvoicesSource = (): ActionSource => ({
+  key: 'supplier_unpaid',
+  groups: ['deadlines'],
+  permission: 'taxes:read',
+  async rows(ctx) {
+    const r = await ctx.tx.execute(sql`
+      SELECT q.sp_id::text AS sp_id, sp.name AS sp_name, count(*)::int AS n, min(q.due)::text AS due
+      FROM (
+        SELECT si.sp_id, coalesce(si.due_date, si.invoice_date) AS due
+        FROM supplier_invoice si LEFT JOIN expense e ON e.supplier_invoice_id = si.id AND e.status = 'ACTIVE'
+        GROUP BY si.id
+        HAVING si.total - coalesce(sum(e.amount_bam), 0) > 0
+          AND coalesce(si.due_date, si.invoice_date) + ${UNPAID_SUPPLIER_DAYS}::int < ${ctx.today}::date
+      ) q JOIN sp ON sp.id = q.sp_id
+      WHERE ${spScope(ctx)}
+      GROUP BY q.sp_id, sp.name ORDER BY min(q.due), sp.name`);
+    return (r.rows as { sp_id: string; sp_name: string; n: number; due: string }[]).map((m) => row({
+      id: `supplier_unpaid:${m.sp_id}`, source: 'supplier_unpaid', group: 'deadlines', severity: 'warning', sp_id: m.sp_id, sp_name: m.sp_name, count: m.n, at: m.due,
+      title_key: 'attention.item.supplier_unpaid', title_params: { count: m.n },
+      link: { to: `/sp/${m.sp_id}/receivables-book`, search: { tab: 'payables' } },
+    }));
+  },
+});
+
 export const buildSources = (deps: SourceDeps): readonly ActionSource[] => [
   linesSource(deps), heldEmailSource(), emailImportSource(deps), failedSendSource(), dueObligationsSource(), overLimitSource(), monthSource(deps),
+  unpaidSupplierInvoicesSource(),
 ];

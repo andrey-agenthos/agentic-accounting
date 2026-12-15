@@ -105,7 +105,11 @@ export type InvoiceWrite = {
   proformaId?: string | null;
   status?: InvoiceStatus;
 };
-export type LineWrite = { position: number; description: string; quantity: string; unit: string | null; unitPrice: string; amount: string; vatRate?: string | null };
+export type LineWrite = {
+  position: number; description: string; quantity: string; unit: string | null; unitPrice: string; amount: string;
+  /** Undefined = the SP's rate on the issue date (`vatTotals`); a value is the line's own choice. */
+  vatRate?: string | null; vatExemptReason?: string | null;
+};
 export type InvoiceUpdate = Partial<InvoiceWrite> & {
   statusReason?: string | null; sentAt?: Date | null; paidAt?: string | null; paidAmount?: string; creditedAmount?: string; convertedInvoiceId?: string | null;
 };
@@ -153,7 +157,10 @@ export class InvoicesRepository {
       paid_at: str(raw['paid_at']),
       sent_at: iso(raw['sent_at']),
       created_at: iso(raw['created_at'])!,
-      lines: lines.map((l) => ({ position: l.position, description: l.description, quantity: String(Number(l.quantity)), unit: l.unit, unit_price: l.unitPrice, amount: l.amount })),
+      lines: lines.map((l) => ({
+        position: l.position, description: l.description, quantity: String(Number(l.quantity)), unit: l.unit, unit_price: l.unitPrice, amount: l.amount,
+        vat_rate: l.vatRate === null ? null : Number(l.vatRate).toFixed(2), vat_exempt_reason: l.vatExemptReason,
+      })),
       payments,
     };
   }

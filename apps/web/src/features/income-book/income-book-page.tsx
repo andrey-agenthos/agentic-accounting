@@ -9,6 +9,7 @@ import { fetchIncomeSummary, listIncome } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { incomeList } from './definition';
+import { BookPdfButton } from '../books/shared';
 import { CarryStrip } from './v2/carry-strip';
 import { incomeListV2 } from './v2/definition';
 import { EntryDialog } from './entry-dialog';
@@ -97,6 +98,7 @@ export function IncomeBookPage({ spId, search, onSearch }: { spId: string; searc
             {v2 ? (
               <Select size="sm" className="w-36" value={month ? String(month) : 'all'} onValueChange={(v) => onSearch({ month: v === 'all' ? undefined : Number(v) })} options={monthOptions} />
             ) : null}
+            {v2 ? <BookPdfButton spId={spId} book="KPR" year={year} /> : null}
             <Button variant="primary" onClick={() => onSearch({ new: true })}><Plus />{t('income_book.new')}</Button>
           </>
         }

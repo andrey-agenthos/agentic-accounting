@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, inArray, queryList, schema, sql, type FieldDef, type ListSpec, type Tx } from '@sp/db';
-import type { Breakdown, FormRow, ListInput, ListOutput, TaxKind, TaxRow, TaxState } from '@sp/contracts';
+import { and, eq, inArray, queryList, schema, sql, type FieldDef, type ListSpec, type SQL, type Tx } from '@sp/db';
+import type { Breakdown, FormRow, ListInput, ListOutput, TaxAdvance, TaxKind, TaxRow, TaxState } from '@sp/contracts';
 import type { LifecycleEvent } from '@sp/domain';
 
 const o = schema.taxObligation;
@@ -162,6 +162,56 @@ export class TaxesRepository {
         AND (${window.from}::date IS NULL OR posted_at >= ${window.from}::date) AND (${window.to}::date IS NULL OR posted_at <= ${window.to}::date)
       GROUP BY 1`);
     return new Map((r.rows as { month: number; total: string }[]).map((x) => [Number(x.month), x.total]));
+  }
+
+  /**
+   * Tax regime of each month of the year: the state on the month's last day (R-26.1.3), from `sp_regime_period`, with
+   * the SP's current regime for months no period covers.
+   */
+  async regimeByMonth(tx: Tx, spId: string, year: number): Promise<Map<number, 'SMALL_LUMP_SUM' | 'STANDARD'>> {
+    const r = await tx.execute(sql`
+      SELECT m AS month, coalesce(
+        (SELECT p.tax_regime FROM sp_regime_period p
+          WHERE p.sp_id = ${spId} AND p.valid_from <= (make_date(${year}::int, m, 1) + interval '1 month - 1 day')::date
+            AND (p.valid_to IS NULL OR p.valid_to >= (make_date(${year}::int, m, 1) + interval '1 month - 1 day')::date)
+          ORDER BY p.valid_from DESC LIMIT 1),
+        (SELECT s.tax_regime FROM sp s WHERE s.id = ${spId})) AS regime
+      FROM generate_series(1, 12) AS m`);
+    return new Map((r.rows as { month: number; regime: string | null }[]).map((x) => [Number(x.month), x.regime === 'STANDARD' ? 'STANDARD' : 'SMALL_LUMP_SUM']));
+  }
+
+  async advances(tx: Tx, spId: string): Promise<TaxAdvance[]> {
+    const rows = await tx.select().from(schema.spTaxAdvance).where(eq(schema.spTaxAdvance.spId, spId)).orderBy(schema.spTaxAdvance.validFromMonth);
+    return rows.map((a) => ({ id: a.id, amount: Number(a.amount).toFixed(2), valid_from_month: a.validFromMonth, note: a.note, version: a.version }));
+  }
+
+  /** One row per SP and month: setting the same month again replaces its amount. */
+  async upsertAdvance(tx: Tx, scope: Scope, v: { validFromMonth: string; amount: string; note: string | null }): Promise<void> {
+    await tx
+      .insert(schema.spTaxAdvance)
+      .values({ firmId: scope.firmId, spId: scope.spId, amount: v.amount, validFromMonth: v.validFromMonth, note: v.note, createdBy: scope.actorId, updatedBy: scope.actorId })
+      .onConflictDoUpdate({
+        target: [schema.spTaxAdvance.spId, schema.spTaxAdvance.validFromMonth],
+        set: { amount: v.amount, note: v.note, version: sql`${schema.spTaxAdvance.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId },
+      });
+  }
+
+  async deleteAdvance(tx: Tx, spId: string, id: string): Promise<{ validFromMonth: string } | undefined> {
+    const [row] = await tx.delete(schema.spTaxAdvance).where(and(eq(schema.spTaxAdvance.id, id), eq(schema.spTaxAdvance.spId, spId))).returning({ validFromMonth: schema.spTaxAdvance.validFromMonth });
+    return row;
+  }
+
+  /**
+   * The year-to-date figures of a bigger SP's estimate (business 26.4): KPR column 10 (collected income without PDV) and
+   * KR column 14 (recognised expenses) through `to`.
+   */
+  async standardYtd(tx: Tx, spId: string, year: number, to: string, krSource: SQL): Promise<{ income: string; recognized: string }> {
+    const r = await tx.execute(sql`
+      SELECT
+        (SELECT coalesce(sum(total - pdv), 0) FROM income_entry WHERE sp_id = ${spId} AND status = 'ACTIVE' AND year = ${year} AND posted_at <= ${to}::date)::numeric(14,2)::text AS income,
+        (SELECT coalesce(sum(b.recognized), 0) FROM ${krSource} WHERE b.year = ${year} AND b.date <= ${to}::date)::numeric(14,2)::text AS recognized`);
+    const row = r.rows[0] as { income: string; recognized: string };
+    return { income: row.income, recognized: row.recognized };
   }
 
   async existing(tx: Tx, spId: string, year: number): Promise<ExistingObligation[]> {

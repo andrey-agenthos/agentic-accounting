@@ -33,7 +33,7 @@ export class FakeOcrProvider implements OcrProvider {
       result: {
         detected_kind: input.kind,
         fields: {
-          ...EMPTY, number: `${100 + (h[3]! % 900)}/26`, issued_at: `2026-11-${day}`, due_at: `2026-12-${day}`, counterparty_name: 'Lanaco d.o.o.',
+          ...EMPTY, number: `${100 + (h[3]! % 900)}/26`, issued_at: `2026-11-${day}`, due_at: `2026-12-${day}`, counterparty_name: 'Primjer Net d.o.o.',
           counterparty_tax_id: '4400000000001', currency: 'BAM', total, suggested_category: input.kind === 'SUPPLIER_BILL' ? 'Usluge' : null,
         },
         confidence: { number: 0.96, issued_at: 0.93, due_at: 0.7, counterparty_name: 0.9, counterparty_tax_id: 0.88, total: 0.97 },

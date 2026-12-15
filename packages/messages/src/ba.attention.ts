@@ -29,6 +29,7 @@ export const baAttention = {
   "attention.item.send_failed": "Slanje obaveza za {period} nije uspjelo",
   "attention.item.obligations_due": "{count, plural, one {# obaveza dospijeva uskoro} other {# obaveza dospijeva uskoro}}",
   "attention.item.obligations_late": "{count, plural, one {# obaveza kasni s plaćanjem} other {# obaveza kasni s plaćanjem}}",
+  "attention.item.supplier_unpaid": "{count, plural, one {# neplaćena ulazna faktura} few {# neplaćene ulazne fakture} other {# neplaćenih ulaznih faktura}}",
   "attention.item.over_limit": "Preduzetnik je prešao limit",
   "attention.item.month.missing_statement": "Nedostaje izvod za {period}",
   "attention.item.month.missing_data": "Nedostaju podaci za uplatnice i obrasce ({period})",

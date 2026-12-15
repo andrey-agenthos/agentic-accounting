@@ -1,7 +1,12 @@
 import { addMoney, subMoney } from '@sp/domain';
 import { BCP47, type MessageKey } from '@sp/messages';
 import { useI18n, useT } from '@sp/messages/react';
-import { Money, Select, StatStrip } from '@sp/ui';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Money, Select, StatStrip, toast } from '@sp/ui';
+import type { BookPdfKind, BookPdfScript } from '@sp/contracts';
+import { useMutation } from '@tanstack/react-query';
+import { FileDown } from 'lucide-react';
+import { fetchBookPdf, saveFormFile } from '@/api';
+import { errorText } from '@/shared/error-text';
 import type { FilterAst, ListInput } from '@sp/contracts';
 import { todayIso } from '@/shared/dates';
 
@@ -69,5 +74,25 @@ export function CarryTable<K extends string>({ columns, months, month }: { colum
         </div>
       )}
     />
+  );
+}
+
+/** Downloads the book of the year as a PDF in the official layout (business 26.2-26.8). */
+export function BookPdfButton({ spId, book, year }: { spId: string; book: BookPdfKind; year: number }) {
+  const t = useT();
+  const pdf = useMutation({
+    mutationFn: (script: BookPdfScript) => fetchBookPdf(spId, book, year, script),
+    onSuccess: (file) => saveFormFile(file),
+    onError: (e) => toast.error(errorText(t, e)),
+  });
+  // Latin by default; Cyrillic on request (business 26.2, Q-BK-10).
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button variant="secondary" size="sm" disabled={pdf.isPending}><FileDown />{t('books.pdf')}</Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => pdf.mutate('LATIN')}>{t('books.pdf_latin')}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => pdf.mutate('CYRILLIC')}>{t('books.pdf_cyrillic')}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

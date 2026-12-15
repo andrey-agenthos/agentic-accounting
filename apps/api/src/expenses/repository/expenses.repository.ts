@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { rsConfigStore } from '../../taxes/config/rs-config';
 import { and, eq, sql, queryList, schema, type FieldDef, type ListSpec, type Tx } from '@sp/db';
 import {
-  LINK_WINDOW_DAYS, SEED_CATEGORIES, SYSTEM_CATEGORIES,
-  type CategoryColor, type Currency, type ExpenseCategory, type ExpenseClass, type ExpenseDetail, type ExpenseRow, type ExpenseSource, type ExpenseSummary,
+  LINK_WINDOW_DAYS, SEED_CATEGORIES, SYSTEM_CATEGORIES, effectiveBookColumn,
+  type CategoryColor, type ExpenseStatus, type KrColumn, type Currency, type ExpenseCategory, type ExpenseClass, type ExpenseDetail, type ExpenseRow, type ExpenseSource, type ExpenseSummary,
   type LinkCandidate, type ListInput, type ListOutput, type SystemCategory,
 } from '@sp/contracts';
 
@@ -37,7 +38,12 @@ const FROM = sql`FROM expense`;
 const COLUMNS = sql`
   expense.id, expense.date::text AS date, expense.title, expense.supplier, expense.amount, expense.currency, expense.amount_bam,
   ${CATEGORY_ID} AS category_id, expense.class, expense.source, (expense.amount_bam IS NULL) AS rate_missing, expense.statement_line_id, expense.version,
-  expense.notes, expense.supplier_document_id, expense.obligation_ids, expense.created_at`;
+  expense.notes, expense.supplier_document_id, expense.obligation_ids, expense.created_at, expense.status, expense.storno_at,
+  expense.system_category, expense.book_column, expense.vat_amount, expense.deductible_share, expense.book_year, expense.book_number, expense.supplier_invoice_id,
+  (SELECT c.book_column FROM expense_category c WHERE c.id = expense.category_id) AS category_book_column,
+  (SELECT c.deductible_share FROM expense_category c WHERE c.id = expense.category_id) AS category_share,
+  (SELECT si.supplier_name || ' · ' || si.number FROM supplier_invoice si WHERE si.id = expense.supplier_invoice_id) AS supplier_invoice_label,
+  (SELECT a.id FROM fixed_asset a WHERE a.expense_id = expense.id LIMIT 1) AS fixed_asset_id`;
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
@@ -56,16 +62,34 @@ export function toRow(r: Raw): ExpenseRow {
     source: r['source'] as ExpenseSource,
     rate_missing: Boolean(r['rate_missing']),
     statement_line_id: str(r['statement_line_id']),
+    status: (r['status'] ?? 'ACTIVE') as ExpenseStatus,
     version: Number(r['version']),
   };
 }
-const toDetail = (r: Raw): ExpenseDetail => ({
+const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v));
+const share = (v: unknown): string | null => (v === null || v === undefined ? null : Number(v).toFixed(4));
+const toDetail = (r: Raw, defaults: Record<string, string>): ExpenseDetail => ({
   ...toRow(r),
   notes: str(r['notes']),
   supplier_document_id: str(r['supplier_document_id']),
   obligation_ids: (r['obligation_ids'] as string[] | null) ?? [],
-  created_at: r['created_at'] instanceof Date ? r['created_at'].toISOString() : String(r['created_at']),
+  created_at: iso(r['created_at'])!,
+  book_column: (str(r['book_column']) as KrColumn | null),
+  effective_book_column: effectiveBookColumn({
+    own: str(r['book_column']), category: str(r['category_book_column']), systemCategory: str(r['system_category']), klass: String(r['class']),
+  }, defaults),
+  vat_amount: Number(r['vat_amount'] ?? 0).toFixed(2),
+  deductible_share: share(r['deductible_share']),
+  effective_deductible_share: share(r['deductible_share']) ?? share(r['category_share']) ?? '1.0000',
+  book_year: r['book_year'] === null || r['book_year'] === undefined ? null : Number(r['book_year']),
+  book_number: r['book_number'] === null || r['book_number'] === undefined ? null : Number(r['book_number']),
+  supplier_invoice_id: str(r['supplier_invoice_id']),
+  supplier_invoice_label: str(r['supplier_invoice_label']),
+  fixed_asset_id: str(r['fixed_asset_id']),
+  storno_at: iso(r['storno_at']),
 });
+/** `books.kr.system_defaults` of today: book column per system category or class (business 26.6). */
+const krDefaults = (): Record<string, string> => rsConfigStore.asOf(new Date().toISOString().slice(0, 10)).get<Record<string, string>>('books.kr.system_defaults');
 
 export type ExpenseInsert = {
   date: string;
@@ -82,11 +106,17 @@ export type ExpenseInsert = {
   supplierDocumentId?: string | null;
   notes: string | null;
 };
-export type ExpenseUpdate = Partial<Pick<ExpenseInsert, 'date' | 'title' | 'amount' | 'currency' | 'amountBam' | 'categoryId' | 'systemCategory' | 'supplier' | 'notes'>>;
+export type ExpenseUpdate = Partial<Pick<ExpenseInsert, 'date' | 'title' | 'amount' | 'currency' | 'amountBam' | 'categoryId' | 'systemCategory' | 'supplier' | 'notes'>> & {
+  bookColumn?: KrColumn | null;
+  deductibleShare?: string | null;
+  vatAmount?: string;
+  supplierInvoiceId?: string | null;
+};
 type Scope = { firmId: string; spId: string; actorId: string | null };
 
 export type CategoryInsert = {
   nameBa: string; nameEn: string; description: string; color: CategoryColor; parentId: string | null; spId: string | null; sortOrder: number;
+  bookColumn?: KrColumn | null; deductibleShare?: string | null;
 };
 type CategoryRow = typeof cat.$inferSelect;
 
@@ -94,19 +124,44 @@ type CategoryRow = typeof cat.$inferSelect;
 @Injectable()
 export class ExpensesRepository {
   list(tx: Tx, spId: string, input: ListInput): Promise<ListOutput<ExpenseRow>> {
-    return queryList(tx, EXPENSE_LIST, input, { select: COLUMNS, from: FROM, where: sql`expense.sp_id = ${spId}`, mapRow: toRow });
+    // A storno expense (business 26.6) is only in the expense book; the working list and its totals leave it out.
+    return queryList(tx, EXPENSE_LIST, input, { select: COLUMNS, from: FROM, where: sql`expense.sp_id = ${spId} AND expense.status = 'ACTIVE'`, mapRow: toRow });
   }
 
   async find(tx: Tx, spId: string, id: string): Promise<ExpenseDetail | undefined> {
     const r = await tx.execute(sql`SELECT ${COLUMNS} ${FROM} WHERE expense.id = ${id} AND expense.sp_id = ${spId}`);
     const raw = r.rows[0] as Raw | undefined;
-    return raw ? toDetail(raw) : undefined;
+    return raw ? toDetail(raw, krDefaults()) : undefined;
+  }
+
+  /**
+   * Open supplier invoices of the SP with what is left to pay (business 26.7): total minus the live expenses that pay
+   * them. Used to link a bank outflow to its supplier invoice (business 12.3.3).
+   */
+  async openSupplierInvoices(tx: Tx, spId: string): Promise<{ id: string; supplierName: string; number: string; open: string }[]> {
+    const r = await tx.execute(sql`
+      SELECT si.id, si.supplier_name, si.number, (si.total - coalesce(sum(e.amount_bam) FILTER (WHERE e.status = 'ACTIVE'), 0))::numeric(14,2)::text AS open
+      FROM supplier_invoice si LEFT JOIN expense e ON e.supplier_invoice_id = si.id
+      WHERE si.sp_id = ${spId}
+      GROUP BY si.id
+      HAVING si.total - coalesce(sum(e.amount_bam) FILTER (WHERE e.status = 'ACTIVE'), 0) > 0`);
+    return (r.rows as { id: string; supplier_name: string; number: string; open: string }[]).map((x) => ({ id: x.id, supplierName: x.supplier_name, number: x.number, open: x.open }));
+  }
+
+  async lineText(tx: Tx, lineId: string): Promise<string> {
+    const r = await tx.execute(sql`SELECT concat_ws(' ', description, reference, counterparty_name) AS t FROM statement_line WHERE id = ${lineId}`);
+    return String((r.rows[0] as { t?: string } | undefined)?.t ?? '');
+  }
+
+  async counterpartyOf(tx: Tx, lineId: string): Promise<string | null> {
+    const r = await tx.execute(sql`SELECT counterparty_name FROM statement_line WHERE id = ${lineId}`);
+    return (r.rows[0] as { counterparty_name?: string | null } | undefined)?.counterparty_name ?? null;
   }
 
   async findByLine(tx: Tx, spId: string, lineId: string): Promise<ExpenseDetail | undefined> {
     const r = await tx.execute(sql`SELECT ${COLUMNS} ${FROM} WHERE expense.statement_line_id = ${lineId} AND expense.sp_id = ${spId}`);
     const raw = r.rows[0] as Raw | undefined;
-    return raw ? toDetail(raw) : undefined;
+    return raw ? toDetail(raw, krDefaults()) : undefined;
   }
 
   async insert(tx: Tx, scope: Scope, v: ExpenseInsert): Promise<string> {
@@ -129,6 +184,30 @@ export class ExpensesRepository {
 
   async remove(tx: Tx, spId: string, id: string): Promise<void> {
     await tx.delete(x).where(and(eq(x.id, id), eq(x.spId, spId)));
+  }
+
+  /** Storno of a manual expense of a `STANDARD` SP (business 26.6): it keeps its book number and counts nowhere. */
+  async storno(tx: Tx, scope: Scope, id: string): Promise<void> {
+    await tx
+      .update(x)
+      .set({ status: 'STORNO', stornoAt: new Date(), supplierInvoiceId: null, version: sql`${x.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId })
+      .where(and(eq(x.id, id), eq(x.spId, scope.spId)));
+  }
+
+  /** Tax regime of the SP on a day (the open `sp_regime_period` row that covers it, else the SP's current one). */
+  async regimeOn(tx: Tx, spId: string, day: string): Promise<string> {
+    const r = await tx.execute(sql`
+      SELECT coalesce(
+        (SELECT p.tax_regime FROM sp_regime_period p WHERE p.sp_id = ${spId} AND p.valid_from <= ${day}::date AND (p.valid_to IS NULL OR p.valid_to >= ${day}::date)
+          ORDER BY p.valid_from DESC LIMIT 1),
+        (SELECT s.tax_regime FROM sp s WHERE s.id = ${spId})) AS regime`);
+    return String((r.rows[0] as { regime: string | null }).regime ?? 'SMALL_LUMP_SUM');
+  }
+
+  /** A supplier invoice of this SP. */
+  async supplierInvoiceExists(tx: Tx, spId: string, id: string): Promise<boolean> {
+    const r = await tx.execute(sql`SELECT 1 FROM supplier_invoice WHERE id = ${id} AND sp_id = ${spId}`);
+    return r.rows.length === 1;
   }
 
   /** Sets the category of the given expenses, plus (optionally) other EXPENSE-class ones of the same suppliers. Returns ids changed. */
@@ -162,7 +241,7 @@ export class ExpensesRepository {
   }
 
   async summary(tx: Tx, spId: string, from: string, to: string): Promise<ExpenseSummary> {
-    const where = sql`expense.sp_id = ${spId} AND expense.date BETWEEN ${from}::date AND ${to}::date`;
+    const where = sql`expense.sp_id = ${spId} AND expense.status = 'ACTIVE' AND expense.date BETWEEN ${from}::date AND ${to}::date`;
     const head = (await tx.execute(sql`
       SELECT count(*)::int AS count, coalesce(sum(amount_bam), 0)::numeric(14,2) AS total,
         count(*) FILTER (WHERE amount_bam IS NULL)::int AS missing,
@@ -230,7 +309,7 @@ export class ExpensesRepository {
       SELECT system_category AS code, count(*)::int AS n FROM expense WHERE system_category IS NOT NULL AND ${spId ? sql`sp_id = ${spId}` : sql`TRUE`} GROUP BY 1`)).rows as { code: SystemCategory; n: number }[];
     const system = SYSTEM_CATEGORIES.map<ExpenseCategory>((code, k) => ({
       id: code, code, name_ba: '', name_en: '', description: '', color: 'slate', parent_id: null, sp_id: null, sort_order: -100 + k, archived: false, is_other: false,
-      expense_count: sys.find((s) => s.code === code)?.n ?? 0, version: 1,
+      expense_count: sys.find((s) => s.code === code)?.n ?? 0, book_column: null, deductible_share: null, version: 1,
     }));
     return [...system, ...business];
   }
@@ -287,7 +366,8 @@ export class ExpensesRepository {
     return {
       id: String(r['id']), code: null, name_ba: String(r['name_ba']), name_en: String(r['name_en']), description: String(r['description']),
       color: r['color'] as CategoryColor, parent_id: str(r['parent_id']), sp_id: str(r['sp_id']), sort_order: Number(r['sort_order']),
-      archived: Boolean(r['archived']), is_other: r['seed_key'] === 'OTHER', expense_count: count, version: Number(r['version']),
+      archived: Boolean(r['archived']), is_other: r['seed_key'] === 'OTHER', expense_count: count,
+      book_column: str(r['book_column']) as KrColumn | null, deductible_share: share(r['deductible_share']), version: Number(r['version']),
     };
   }
 }

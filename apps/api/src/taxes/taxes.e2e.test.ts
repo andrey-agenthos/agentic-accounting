@@ -304,3 +304,34 @@ describe('forms', () => {
     expect((await owner.call('POST', `/sp/${sp2}/forms/download`, { obligation_id: oct.id, format: 'XML' })).status).toBe(404);
   });
 });
+
+describe('akontacija of a bigger SP (business 26.4)', () => {
+  it('charges the schedule amount from its month instead of the brackets, and estimates the year', async () => {
+    const big = await h.fixtures.sp(firmA, 'Veći SP');
+    await updateSp(big, { ...complete, jib: '4400000000077', taxRegime: 'STANDARD', smallEntrepreneur: false });
+    // Small SP rules would charge bracket tax on this income; a bigger SP with no schedule is charged none.
+    await income(big, '2026-03-10', '20000.00');
+    await sync(owner, big);
+    expect(await rows(big, 'INCOME_TAX')).toHaveLength(0);
+    const set = await owner.call('POST', `/sp/${big}/tax-advances`, { valid_from_month: '2026-06', amount: '250,00', note: 'Porez 2025 / 12' });
+    expect(set.status).toBe(200);
+    expect(set.body.items).toEqual([expect.objectContaining({ valid_from_month: '2026-06', amount: '250.00' })]);
+    const it = await rows(big, 'INCOME_TAX');
+    // June to November (today is 18 November).
+    expect(it.map((r) => [r.period_month, r.amount])).toEqual([6, 7, 8, 9, 10, 11].map((m) => [m, '250.00']));
+    const detail = (await owner.call('GET', `/sp/${big}/taxes/${it[0]!.id}`)).body;
+    expect(detail.breakdown).toMatchObject({ kind: 'INCOME_TAX_ADVANCE', advance: '250.00', valid_from_month: '2026-06', note: 'Porez 2025 / 12' });
+    // A later change applies from its month only.
+    await owner.call('POST', `/sp/${big}/tax-advances`, { valid_from_month: '2026-10', amount: '300' });
+    expect((await rows(big, 'INCOME_TAX')).map((r) => r.amount)).toEqual(['250.00', '250.00', '250.00', '250.00', '300.00', '300.00']);
+    const s = (await owner.call('POST', `/sp/${big}/taxes/summary`, { year: 2026, kind: 'INCOME_TAX' })).body;
+    expect(s.bracket).toBeNull();
+    // 10 % × (20,000 income − 0 recognised expenses).
+    expect(s.standard).toMatchObject({ advance: '300.00', advance_from: '2026-10', income: '20000.00', recognized_expenses: '0.00', rate: '0.10', estimate: '2000.00', advances_total: '1600.00' });
+    // A small SP cannot have a schedule.
+    expect((await owner.call('POST', `/sp/${sp1}/tax-advances`, { valid_from_month: '2026-06', amount: '10' })).status).toBe(409);
+    const del = await owner.call('DELETE', `/sp/${big}/tax-advances/${set.body.items[0].id}`);
+    expect(del.body.items.map((a: { valid_from_month: string }) => a.valid_from_month)).toEqual(['2026-10']);
+    expect((await rows(big, 'INCOME_TAX')).map((r) => [r.period_month, r.amount])).toEqual([[6, '0.00'], [7, '0.00'], [8, '0.00'], [9, '0.00'], [10, '300.00'], [11, '300.00']]);
+  });
+});

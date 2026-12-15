@@ -29,10 +29,7 @@ export class ExpensesOperations implements OnModuleInit {
     r.scoped(expensesUpdate, (ctx, { params, body }) => s.update(ctx, params.spId, params.id, body));
     r.scoped(expensesCategorize, (ctx, { params, body }) => s.categorize(ctx, params.spId, body));
     r.scoped(expensesSimilar, (ctx, { params, body }) => s.similar(ctx, params.spId, params.id, body.category_id));
-    r.scoped(expensesDelete, async (ctx, { params }) => {
-      await s.delete(ctx, params.spId, params.id);
-      return { ok: true as const };
-    });
+    r.scoped(expensesDelete, async (ctx, { params }) => ({ ok: true as const, ...(await s.delete(ctx, params.spId, params.id)) }));
     r.scoped(expenseCategoriesList, (ctx, { params }) => c.listForSp(ctx, params.spId));
     r.scoped(categoriesFirmList, (ctx) => c.listForFirm(ctx));
     r.scoped(categoriesCreate, (ctx, { body }) => c.create(ctx, body));

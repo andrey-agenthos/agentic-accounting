@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { CATEGORY_COLORS, type CategoryColor, type ExpenseCategory } from '@sp/contracts';
+import { CATEGORY_COLORS, type CategoryColor, type ExpenseCategory, type KrColumn } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import {
@@ -10,7 +10,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { archiveCategory, createCategory, fetchFirmCategories, mergeCategory, restoreCategory, updateCategory } from '@/api';
+import { PICKABLE_COLUMNS, krColumnLabel, percentToShare, shareToPercent } from './book-fields';
 import { COLOR_TONE } from './categories';
+
+const DEFAULT_COLUMN = 'default';
 import { errorText } from '@/shared/error-text';
 
 export type CategoriesState = { manage: boolean; cat: string | undefined; merge: string | undefined };
@@ -33,15 +36,20 @@ function EditDialog({ spId, category, onClose }: { spId: string; category: Expen
   const [description, setDescription] = useState(category?.description ?? '');
   const [color, setColor] = useState<CategoryColor>(category?.color ?? 'slate');
   const [onlyThisSp, setOnlyThisSp] = useState(false);
+  // Expense-book defaults (business 26.6): used for SPs that keep business books.
+  const [bookColumn, setBookColumn] = useState<string>(category?.book_column ?? DEFAULT_COLUMN);
+  const [sharePct, setSharePct] = useState(shareToPercent(category?.deductible_share));
+  const share = percentToShare(sharePct);
+  const book = { book_column: bookColumn === DEFAULT_COLUMN ? null : (bookColumn as KrColumn), deductible_share: share ?? null };
   const save = useMutation({
     mutationFn: () =>
       category
-        ? updateCategory(category, { name_ba: nameBa, name_en: nameEn, description, color })
-        : createCategory({ name_ba: nameBa, name_en: nameEn, description, color, sp_id: onlyThisSp ? spId : null }),
+        ? updateCategory(category, { name_ba: nameBa, name_en: nameEn, description, color, ...book })
+        : createCategory({ name_ba: nameBa, name_en: nameEn, description, color, sp_id: onlyThisSp ? spId : null, ...book }),
     onSuccess: () => { refresh(); toast.success(t('categories.saved')); onClose(); },
     onError: fail(t),
   });
-  const valid = nameBa.trim() !== '' && nameEn.trim() !== '';
+  const valid = nameBa.trim() !== '' && nameEn.trim() !== '' && share !== undefined;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
@@ -61,6 +69,18 @@ function EditDialog({ spId, category, onClose }: { spId: string; category: Expen
           <Field label={t('categories.color')}>
             <Select value={color} onValueChange={(v) => setColor(v as CategoryColor)} options={CATEGORY_COLORS.map((c) => ({ value: c, label: <StatusBadge tone={COLOR_TONE[c]}>{t(`category_color.${c}`)}</StatusBadge> }))} />
           </Field>
+          <div className="grid grid-cols-[1fr_7rem] gap-3">
+            <Field label={t('categories.book_column')} hint={t('categories.book_hint')}>
+              <Select
+                value={bookColumn}
+                onValueChange={setBookColumn}
+                options={[{ value: DEFAULT_COLUMN, label: t('categories.book_column_default') }, ...PICKABLE_COLUMNS.map((c) => ({ value: c, label: t(krColumnLabel(c)) }))]}
+              />
+            </Field>
+            <Field label={t('categories.share')} error={share === undefined ? t('expense_form.err_share') : undefined}>
+              <Input inputMode="decimal" className="text-right font-figures" placeholder="100" value={sharePct} onChange={(e) => setSharePct(e.target.value)} />
+            </Field>
+          </div>
           {!category ? (
             <label className="flex items-center justify-between gap-3 text-[13.5px]">
               <span>{t('categories.only_this_sp')}</span>

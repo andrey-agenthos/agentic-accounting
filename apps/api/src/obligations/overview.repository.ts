@@ -99,7 +99,7 @@ export function overviewFrom(p: OverviewParams): SQL {
         (sent.id IS NOT NULL AND sent.month_amount <> ob.month_amount) AS changed_after_send
       FROM sp
       LEFT JOIN LATERAL (SELECT coalesce(sum(total), 0)::numeric(14,2) AS income FROM income_entry WHERE sp_id = sp.id AND status = 'ACTIVE' AND posted_at BETWEEN ${from}::date AND ${to}::date) inc ON TRUE
-      LEFT JOIN LATERAL (SELECT coalesce(sum(amount_bam), 0)::numeric(14,2) AS expenses FROM expense WHERE sp_id = sp.id AND date BETWEEN ${from}::date AND ${to}::date) exp ON TRUE
+      LEFT JOIN LATERAL (SELECT coalesce(sum(amount_bam), 0)::numeric(14,2) AS expenses FROM expense WHERE sp_id = sp.id AND status = 'ACTIVE' AND date BETWEEN ${from}::date AND ${to}::date) exp ON TRUE
       LEFT JOIN LATERAL (SELECT coalesce(sum(total), 0)::numeric(14,2) AS ytd FROM income_entry WHERE sp_id = sp.id AND status = 'ACTIVE' AND posted_at BETWEEN ${ys}::date AND ${to}::date) ytd ON TRUE
       LEFT JOIN LATERAL (
         SELECT count(*)::int AS issued, coalesce(sum(CASE WHEN currency = 'BAM' THEN total ELSE coalesce(total_bam, 0) END), 0)::numeric(14,2) AS issued_amount

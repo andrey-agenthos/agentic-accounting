@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { FixedAssetInputSchema, type FixedAssetInput, type FixedAssetRow, type KssEntryRow } from '@sp/contracts';
+import { FixedAssetInputSchema, type ExpenseDetail, type FixedAssetInput, type FixedAssetRow, type KssEntryRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import {
@@ -11,12 +11,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calculator, Landmark, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { createAsset, deleteAsset, disposeAsset, fetchAsset, listAssets, listKssEntries, runDepreciation } from '@/api';
+import { createAsset, deleteAsset, disposeAsset, fetchAsset, fetchExpense, listAssets, listKssEntries, runDepreciation } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { errorText } from '@/shared/error-text';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { DetailRow, DetailSection } from '../shared/detail';
-import { YearSelect, inPeriod, thisYear, type BookSearch } from './shared';
+import { BookPdfButton, YearSelect, inPeriod, thisYear, type BookSearch } from './shared';
 
 const ENTRY_KINDS = {
   OPENING: { label: 'kss.kind.opening', tone: 'neutral' }, ACQUISITION: { label: 'kss.kind.acquisition', tone: 'info' },
@@ -84,7 +84,9 @@ export const assetsList = (): ListDefinition<FixedAssetRow> => ({
 });
 
 /** Knjiga stalnih sredstava (business 26.8): the book rows of a year, and the assets. */
-export function KssPage({ spId, search, onSearch }: { spId: string; search: ListSearch & BookSearch; onSearch: (p: Partial<ListSearch & BookSearch>) => void }) {
+export type KssSearch = ListSearch & BookSearch & { from_expense?: string | undefined };
+
+export function KssPage({ spId, search, onSearch }: { spId: string; search: KssSearch; onSearch: (p: Partial<KssSearch>) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const year = search.year ?? thisYear();
@@ -107,6 +109,7 @@ export function KssPage({ spId, search, onSearch }: { spId: string; search: List
   const actions = (
     <>
       {assets ? null : <YearSelect year={year} onChange={(y) => onSearch({ year: y })} />}
+      {assets ? null : <BookPdfButton spId={spId} book="KSS" year={year} />}
       {assets ? null : <Button variant="secondary" onClick={() => setConfirmRun(true)}><Calculator />{t('kss.run_depreciation', { year })}</Button>}
       <Button variant="primary" onClick={() => onSearch({ new: true })}><Plus />{t('kss.new_asset')}</Button>
     </>
@@ -139,7 +142,7 @@ export function KssPage({ spId, search, onSearch }: { spId: string; search: List
         />
       )}
       <AssetSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} />
-      <AssetDialog spId={spId} open={!!search.new} onClose={() => onSearch({ new: undefined })} />
+      <AssetDialog spId={spId} open={!!search.new} fromExpense={search.from_expense} onClose={() => onSearch({ new: undefined, from_expense: undefined })} />
       <ConfirmDialog
         open={confirmRun}
         onOpenChange={setConfirmRun}
@@ -154,17 +157,25 @@ export function KssPage({ spId, search, onSearch }: { spId: string; search: List
   );
 }
 
-function AssetDialog({ spId, open, onClose }: { spId: string; open: boolean; onClose: () => void }) {
-  if (!open) return null;
-  return <AssetForm spId={spId} onClose={onClose} />;
+function AssetDialog({ spId, open, fromExpense, onClose }: { spId: string; open: boolean; fromExpense: string | undefined; onClose: () => void }) {
+  const { data: expense, isLoading } = useQuery({ queryKey: ['sp', spId, 'expense', fromExpense], queryFn: () => fetchExpense(spId, fromExpense!), enabled: open && !!fromExpense });
+  if (!open || (fromExpense && isLoading)) return null;
+  return <AssetForm key={expense?.id ?? 'new'} spId={spId} expense={expense} onClose={onClose} />;
 }
 
-function AssetForm({ spId, onClose }: { spId: string; onClose: () => void }) {
+/** Net BAM value of a purchase: the amount without its deductible input PDV. */
+const netOf = (e: ExpenseDetail): string => (Number(e.amount_bam ?? e.amount) - Number(e.vat_amount)).toFixed(2).replace('.', ',');
+
+function AssetForm({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail | undefined; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const { control, register, handleSubmit, setError, formState: { errors } } = useForm<FixedAssetInput>({
     resolver: zodResolver(FixedAssetInputSchema),
-    defaultValues: { name: '', inventory_number: '', acquired_on: todayIso(), document_number: '', document_date: '', value: '', opening_depreciation: '', useful_life_years: 5, rate: '', note: '' },
+    defaultValues: {
+      name: expense?.title ?? '', inventory_number: '', acquired_on: expense?.date ?? todayIso(), document_number: '', document_date: '',
+      value: expense ? netOf(expense) : '', opening_depreciation: '', useful_life_years: 5, rate: '', note: '',
+      ...(expense ? { expense_id: expense.id, ...(expense.supplier_invoice_id ? { supplier_invoice_id: expense.supplier_invoice_id } : {}) } : {}),
+    },
   });
   const save = useMutation({
     mutationFn: (v: FixedAssetInput) => createAsset(spId, v),
@@ -182,7 +193,7 @@ function AssetForm({ spId, onClose }: { spId: string; onClose: () => void }) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         title={t('kss.new_asset')}
-        description={t('kss.new_asset_hint')}
+        description={expense ? t('kss.from_expense_hint', { title: expense.title }) : t('kss.new_asset_hint')}
         footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" form="asset-form" disabled={save.isPending}>{t('common.save')}</Button></>}
       >
         <form noValidate id="asset-form" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>

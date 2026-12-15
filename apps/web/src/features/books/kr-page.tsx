@@ -9,7 +9,7 @@ import { fetchKrSummary, listKr } from '@/api';
 import { ExpenseDialog } from '../expenses/expense-dialog';
 import { ExpenseSheet } from '../expenses/expense-sheet';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
-import { CarryTable, MonthSelect, YearSelect, inPeriod, thisYear, type BookSearch } from './shared';
+import { BookPdfButton, CarryTable, MonthSelect, YearSelect, inPeriod, thisYear, type BookSearch } from './shared';
 
 type Amount = 'goods' | 'material' | 'personal' | 'production_services' | 'other' | 'financial' | 'depreciation' | 'shortage' | 'vat' | 'recognized' | 'unrecognized';
 /** Columns 5-15 of the official form (business 26.6), in its order. */
@@ -67,7 +67,7 @@ export function KrPage({ spId, search, onSearch }: { spId: string; search: ListS
       fetchPage={(input) => listKr(spId, inPeriod(input, year, search.month, 'date'))}
       queryScope={['sp', spId, 'kr', year, search.month ?? 0]}
       onOpenRow={(r) => { if (r.expense_id) onSearch({ item: r.expense_id }); }}
-      actions={<><YearSelect year={year} onChange={(y) => onSearch({ year: y })} /><MonthSelect month={search.month} onChange={(m) => onSearch({ month: m })} /></>}
+      actions={<><YearSelect year={year} onChange={(y) => onSearch({ year: y })} /><MonthSelect month={search.month} onChange={(m) => onSearch({ month: m })} /><BookPdfButton spId={spId} book="KR" year={year} /></>}
     />
     <ExpenseSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} onEdit={(id) => onSearch({ edit: id })} />
     <ExpenseDialog spId={spId} open={!!search.edit} id={search.edit} onClose={() => onSearch({ edit: undefined })} />

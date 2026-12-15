@@ -114,3 +114,26 @@ export const generatedDocument = pgTable(
     check('generated_document_type_chk', sql`return_type IN ('O','I')`),
   ],
 );
+
+/**
+ * Akontacija schedule of a `STANDARD` SP (business 26.4, tech 14): the monthly income-tax advance the accountant sets,
+ * dated like the fee schedule. The latest `valid_from_month` <= the month wins; a month before the first row has none.
+ */
+export const spTaxAdvance = pgTable(
+  'sp_tax_advance',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    validFromMonth: text('valid_from_month').notNull(),
+    /** Why the amount was chosen (e.g. "Porez za 2025 / 12"). */
+    note: text('note'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    uniqueIndex('sp_tax_advance_sp_from_uq').on(t.spId, t.validFromMonth),
+    check('sp_tax_advance_amount_chk', sql`amount >= 0`),
+    check('sp_tax_advance_month_chk', sql`valid_from_month ~ '^\\d{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);

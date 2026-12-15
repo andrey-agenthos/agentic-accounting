@@ -58,6 +58,13 @@ export const InvoiceLineInputSchema = z.object({
   quantity,
   unit: z.string().trim().max(20).optional(),
   unit_price: price,
+  /**
+   * For an SP in PDV on the issue date (business 26.5.2): the line's PDV rate in percent, the standard `bih.pdv.rate`
+   * (the default when absent) or `0` with an exemption reason. Ignored for an SP not in PDV.
+   */
+  vat_rate: z.string().regex(/^\d{1,2}(\.\d{1,2})?$/, msg('invoice_form.err_vat_rate')).optional(),
+  /** A code of `bih.pdv.exempt_reasons`; required when `vat_rate` is 0. */
+  vat_exempt_reason: z.string().trim().max(40).optional(),
 });
 
 /** A credit note is created from an invoice (`invoices.create_credit_note`), never from the form. */
@@ -135,6 +142,9 @@ export const InvoiceLineSchema = z.object({
   unit: z.string().nullable(),
   unit_price: MoneyStringSchema,
   amount: MoneyStringSchema,
+  /** PDV rate in percent of an SP in PDV; null otherwise. */
+  vat_rate: z.string().nullable(),
+  vat_exempt_reason: z.string().nullable(),
 });
 export const InvoicePaymentSchema = z.object({ id: IdSchema, paid_on: z.string(), amount: MoneyStringSchema, source: z.enum(['MANUAL', 'STATEMENT']) });
 export type InvoicePayment = z.infer<typeof InvoicePaymentSchema>;
@@ -247,6 +257,17 @@ export const InvoiceNextNumberOutputSchema = z.object({ number: z.string() });
 export const invoicesNextNumber = defineOperation({
   name: 'invoices.next_number', method: 'POST', path: '/sp/:spId/invoices/next-number', scope: 'sp', permission: 'invoices:read',
   params: SpParamsSchema, body: InvoiceNextNumberSchema, output: InvoiceNextNumberOutputSchema, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'],
+});
+
+/** PDV choices for a document of the SP issued on `issued_at` (business 26.5.2): null rate = not in PDV that day. */
+export const InvoiceVatOptionsSchema = z.object({
+  rate: z.string().nullable(),
+  exempt_reasons: z.array(z.object({ code: z.string(), label: z.string() })),
+});
+export type InvoiceVatOptions = z.infer<typeof InvoiceVatOptionsSchema>;
+export const invoicesVatOptions = defineOperation({
+  name: 'invoices.vat_options', method: 'POST', path: '/sp/:spId/invoices/vat-options', scope: 'sp', permission: 'invoices:read',
+  params: SpParamsSchema, body: z.object({ issued_at: date }), output: InvoiceVatOptionsSchema, read: true, errors: ['FORBIDDEN'],
 });
 
 /** "Napravi fakturu": copies a proforma into a new invoice and links both ways (AC-17.2.5). */

@@ -197,6 +197,22 @@ describe('categorising', () => {
 });
 
 describe('seam for matching', () => {
+  it('links an outflow to the one open supplier invoice it pays: exact amount and its number in the text (business 12.3.3, 26.7)', async () => {
+    const si = (await owner.call('POST', `/sp/${spA2}/supplier-invoices`, { supplier_name: 'Elektro Doboj', number: 'UF-2025/77', invoice_date: '2026-11-20', received_date: '2026-11-21', net_amount: '100', vat_amount: '17', vat_deductible: true })).body;
+    await owner.call('POST', `/sp/${spA2}/supplier-invoices`, { supplier_name: 'Drugi', number: 'X-9', invoice_date: '2026-11-20', received_date: '2026-11-21', net_amount: '100', vat_amount: '17', vat_deductible: true });
+    const other = await bankLine(h, firmA, spA2, { direction: 'OUT', amount: '117.00', postedAt: '2026-12-06', description: 'Uplata po racunu' });
+    const none = await asSystem((ctx) => service().createFromStatementLine(ctx, spA2, { statementLineId: other, date: '2026-12-06', title: 'Uplata', amount: '117.00', currency: 'BAM' }));
+    // Two invoices of 117.00 and neither number nor supplier in the text: not linked.
+    expect(none.supplier_invoice_id).toBeNull();
+    const line = await bankLine(h, firmA, spA2, { direction: 'OUT', amount: '117.00', postedAt: '2026-12-07', description: 'Placanje fakture UF-2025/77' });
+    const e = await asSystem((ctx) => service().createFromStatementLine(ctx, spA2, { statementLineId: line, date: '2026-12-07', title: 'Placanje', amount: '117.00', currency: 'BAM' }));
+    expect(e).toMatchObject({ supplier_invoice_id: si.id, supplier: 'Elektro Doboj' });
+    // Paid: a second payment of the same amount does not link to it again.
+    const again = await bankLine(h, firmA, spA2, { direction: 'OUT', amount: '117.00', postedAt: '2026-12-08', description: 'UF-2025/77' });
+    const e2 = await asSystem((ctx) => service().createFromStatementLine(ctx, spA2, { statementLineId: again, date: '2026-12-08', title: 'x', amount: '117.00', currency: 'BAM' }));
+    expect(e2.supplier_invoice_id).toBeNull();
+  });
+
   it('files taxes and contributions under "Porezi i doprinosi", never a business category (AC-14.3)', async () => {
     const line = await bankLine(h, firmA, spA1, { direction: 'OUT', amount: '320.00', postedAt: '2026-12-05' });
     const e = await asSystem((ctx) => service().createFromStatementLine(ctx, spA1, {

@@ -96,13 +96,13 @@ describe('contract mapping (the assumed VorxOS shape)', () => {
   it('maps an invoice job to extracted fields with translated confidence keys', () => {
     const o = toOcrOutcome({ id: 'j', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: {
       document_kind: 'INVOICE_RECEIVED', number: '77/26', issue_date: '2026-11-03', due_date: '2026-12-03', currency: 'BAM', total: '117.00', vat_amount: 17,
-      counterparty: { name: 'Lanaco d.o.o.', tax_id: '4400000000001' }, items: [{ description: 'Usluge', quantity: 1, unit_price: '100.00', amount: '100.00' }],
+      counterparty: { name: 'Primjer Net d.o.o.', tax_id: '4400000000001' }, items: [{ description: 'Usluge', quantity: 1, unit_price: '100.00', amount: '100.00' }],
       confidence: { total: 0.97, issue_date: 0.5, 'counterparty.name': 0.9, unknown_field: 1 },
     } }] });
     expect(o.status).toBe('COMPLETED');
     if (o.status !== 'COMPLETED') return;
     expect(o.detected).toBe('SUPPLIER_BILL');
-    expect(o.fields).toMatchObject({ number: '77/26', issued_at: '2026-11-03', total: '117.00', vat_amount: '17.00', counterparty_name: 'Lanaco d.o.o.', counterparty_address: null });
+    expect(o.fields).toMatchObject({ number: '77/26', issued_at: '2026-11-03', total: '117.00', vat_amount: '17.00', counterparty_name: 'Primjer Net d.o.o.', counterparty_address: null });
     expect(o.confidence).toEqual({ total: 0.97, issued_at: 0.5, counterparty_name: 0.9 });
     expect(o.lines).toEqual([{ description: 'Usluge', quantity: '1', unit_price: '100.00', amount: '100.00' }]);
     expect(toOcrOutcome({ id: 'j', status: 'FAILED', failure_reason: 'PASSWORD_PROTECTED', documents: [] })).toEqual({ status: 'FAILED', reason: 'FILE_CORRUPTED' });
@@ -240,7 +240,7 @@ describe('webhook', () => {
 
 describe('VorxosOcrProvider', () => {
   const storage = new MemoryStorage('s'.repeat(32), 'https://files.example.test');
-  const invoice = { document_kind: 'INVOICE_RECEIVED', number: '1/26', issue_date: '2026-11-03', currency: 'BAM', total: '50.00', counterparty: { name: 'Lanaco d.o.o.' }, items: [], confidence: { total: 0.9 } };
+  const invoice = { document_kind: 'INVOICE_RECEIVED', number: '1/26', issue_date: '2026-11-03', currency: 'BAM', total: '50.00', counterparty: { name: 'Primjer Net d.o.o.' }, items: [], confidence: { total: 0.9 } };
   const input = { kind: 'SUPPLIER_BILL' as const, fileName: 'r.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([1]), idempotencyKey: 'sp:doc', storageKey: 'k/r.pdf' };
 
   it('creates an INVOICE_RECEIVED job and waits through QUEUED/PROCESSING to the fields', async () => {

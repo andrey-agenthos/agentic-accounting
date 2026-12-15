@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  AppError, type Breakdown, type TaxDetail, type TaxKind, type TaxRow, type TaxSummary, type TaxSyncOutput, type ListInput, type ListOutput,
+  AppError, type Breakdown, type TaxAdvance, type TaxDetail, type TaxKind, type TaxRow, type TaxSummary, type TaxSyncOutput, type ListInput, type ListOutput,
 } from '@sp/contracts';
-import { addMoney, applyCredits, monthStart, subMoney, type Bracket, type LifecycleEvent } from '@sp/domain';
+import { sql } from '@sp/db';
+import { addMoney, applyCredits, monthStart, parseMoneyInput, subMoney, type Bracket, type LifecycleEvent } from '@sp/domain';
+import { krSource } from '../../books/books.sql';
 import { translate } from '@sp/messages';
 import type { z } from 'zod';
 import type { MarkTaxPaidSchema } from '@sp/contracts';
@@ -11,7 +13,7 @@ import type { ScopedContext } from '../../platform/operations';
 import { asAppError, RsConfig } from '../config/rs-config';
 import { TaxClock } from '../config/clock';
 import { TaxesRepository, type Clock, type ExistingObligation, type ObligationDraft } from '../repository/taxes.repository';
-import { calculateYear } from './calculator';
+import { advanceFor, calculateYear } from './calculator';
 
 export type TaxContext = Pick<ScopedContext, 'tx' | 'firmId' | 'actor' | 'requestId'>;
 
@@ -78,8 +80,68 @@ export class TaxesService {
       year, years: [...new Set([currentYear, ...found])].sort((a, b) => b - a),
       owed_now: String(totals['owed_now']), paid_this_year: String(totals['paid']), total_this_year: String(totals['total']),
       next_deadline: next ? { due_date: String(next['due_date']), amount: String(next['amount']), kind: next['kind'] as TaxKind } : null,
-      bracket, over_limit: overLimit, missing: missingForTaxes(sp), count: Number(totals['count']),
+      bracket: sp.taxRegime === 'STANDARD' ? null : bracket, over_limit: sp.taxRegime === 'STANDARD' ? false : overLimit,
+      missing: missingForTaxes(sp), count: Number(totals['count']),
+      standard: sp.taxRegime === 'STANDARD' ? await this.standardSummary(ctx, spId, year, clock.today) : null,
     };
+  }
+
+  /** The akontacija in force and the year's estimate of a bigger SP (business 26.4). */
+  private async standardSummary(ctx: ScopedContext, spId: string, year: number, today: string): Promise<NonNullable<TaxSummary['standard']>> {
+    const to = today.slice(0, 4) === String(year) ? today : `${year}-12-31`;
+    const cfg = this.config.asOf(to);
+    let rate: string;
+    let defaults: Record<string, string>;
+    try {
+      rate = cfg.get<string>('rs.income_tax.standard_rate');
+      defaults = cfg.get<Record<string, string>>('books.kr.system_defaults');
+    } catch (e) {
+      throw asAppError(e);
+    }
+    const { income, recognized } = await this.repo.standardYtd(ctx.tx, spId, year, to, krSource(spId, defaults));
+    const base = subMoney(income, recognized);
+    const estimate = Number(base) > 0 ? (Math.round(Number(base) * Number(rate) * 100) / 100).toFixed(2) : '0.00';
+    const adv = advanceFor((await this.repo.advances(ctx.tx, spId)).map((a) => ({ validFromMonth: a.valid_from_month, amount: a.amount, note: a.note })), to.slice(0, 7));
+    const total = await ctx.tx.execute(sql`
+      SELECT coalesce(sum(amount), 0)::numeric(14,2)::text AS t FROM tax_obligation
+      WHERE sp_id = ${spId} AND kind = 'INCOME_TAX' AND period_year = ${year} AND breakdown->>'kind' = 'INCOME_TAX_ADVANCE'`);
+    return {
+      advance: adv?.amount ?? null, advance_from: adv?.validFromMonth ?? null, income, recognized_expenses: recognized, rate,
+      estimate, advances_total: String((total.rows[0] as { t: string }).t),
+    };
+  }
+
+  /* ---------- Akontacija schedule (business 26.4) ---------- */
+
+  async advances(ctx: TaxContext, spId: string): Promise<{ items: TaxAdvance[] }> {
+    return { items: await this.repo.advances(ctx.tx, spId) };
+  }
+
+  /** Sets the advance from a month and recalculates that year through the current one. Only for a bigger SP. */
+  async setAdvance(ctx: TaxContext, spId: string, input: { valid_from_month: string; amount: string; note?: string | undefined }): Promise<{ items: TaxAdvance[] }> {
+    const sp = await this.repo.sp(ctx.tx, spId);
+    if (!sp) throw new AppError('NOT_FOUND');
+    if (sp.taxRegime !== 'STANDARD') throw new AppError('INVALID_STATE');
+    const amount = parseMoneyInput(input.amount);
+    if (!amount) throw new AppError('VALIDATION_FAILED', undefined, { amount: 'settings.err_money' });
+    const note = input.note && input.note.trim() ? input.note.trim() : null;
+    await this.repo.upsertAdvance(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, { validFromMonth: input.valid_from_month, amount, note });
+    await recordAudit(ctx.tx, ctx, { action: 'tax_advance.set', entity: 'sp', entityId: spId, spId, after: { valid_from_month: input.valid_from_month, amount, note } });
+    await this.resyncFrom(ctx, spId, Number(input.valid_from_month.slice(0, 4)));
+    return this.advances(ctx, spId);
+  }
+
+  async deleteAdvance(ctx: TaxContext, spId: string, id: string): Promise<{ items: TaxAdvance[] }> {
+    const gone = await this.repo.deleteAdvance(ctx.tx, spId, id);
+    if (!gone) throw new AppError('NOT_FOUND');
+    await recordAudit(ctx.tx, ctx, { action: 'tax_advance.deleted', entity: 'sp', entityId: spId, spId, before: { valid_from_month: gone.validFromMonth } });
+    await this.resyncFrom(ctx, spId, Number(gone.validFromMonth.slice(0, 4)));
+    return this.advances(ctx, spId);
+  }
+
+  private async resyncFrom(ctx: TaxContext, spId: string, fromYear: number): Promise<void> {
+    const thisYear = Number(this.clock.today().slice(0, 4));
+    for (let y = fromYear; y <= thisYear; y++) await this.sync(ctx, spId, y);
   }
 
   /**
@@ -99,12 +161,17 @@ export class TaxesService {
     const close = lifecycle.filter((e) => e.kind === 'CLOSE').map((e) => e.on).sort()[0] ?? null;
     const existing = await this.repo.existing(ctx.tx, spId, year);
     const incomeByMonth = await this.repo.monthlyIncome(ctx.tx, spId, year, { from: sp.registrationDate, to: close });
+    const regimeByMonth = await this.repo.regimeByMonth(ctx.tx, spId, year);
+    const advances = [...regimeByMonth.values()].includes('STANDARD')
+      ? (await this.repo.advances(ctx.tx, spId)).map((a) => ({ validFromMonth: a.valid_from_month, amount: a.amount, note: a.note }))
+      : [];
 
     let drafts: ObligationDraft[];
     try {
       const r = calculateYear({
         year, today: this.clock.today(), registrationDate: sp.registrationDate, events: lifecycle, incomeByMonth,
         taxMonthsWithRows: new Set(existing.filter((e) => e.kind === 'INCOME_TAX').map((e) => e.month)), config: this.config,
+        regimeByMonth, advances,
       });
       drafts = r.drafts;
       out.over_limit = r.overLimit;

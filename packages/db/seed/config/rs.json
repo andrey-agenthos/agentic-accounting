@@ -4,7 +4,9 @@
     "1: initial seed from business spec 02 (needs accountant sign-off, Q-RS-05)",
     "2: payment slip values (business 02.6) for the official slips",
     "3: PDV keys for SPs in the PDV system (business 26.5.1; needs accountant sign-off, Q-BK-09)",
-    "4: expense book defaults and the fixed-asset limit (business 26.6, 26.8; needs accountant sign-off, Q-BK-05, Q-BK-06)"
+    "4: expense book defaults and the fixed-asset limit (business 26.6, 26.8; needs accountant sign-off, Q-BK-05, Q-BK-06)",
+    "5: income tax rate of a bigger SP's estimate and the PDV slip account, revenue code and reference (business 26.4, 26.5.1; the account and code stay empty until the accountant gives them, Q-BK-02, Q-BK-09)",
+    "6: bih.pdv.exempt_reasons, reasons offered for a 0 % invoice line (business 26.5.2); wording to be confirmed by the accountant (Q-BK-09)."
   ],
   "entries": [
     {
@@ -194,6 +196,12 @@
       "valid_to": null
     },
     {
+      "key": "rs.income_tax.standard_rate",
+      "value": "0.10",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
       "key": "rs.obligations.due_soon_days",
       "value": 15,
       "valid_from": "2020-01-01",
@@ -332,6 +340,43 @@
     {
       "key": "bih.pdv.slip.purpose",
       "value": "PDV za {month} {year}",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.slip.account",
+      "value": "",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.slip.revenue_code",
+      "value": "",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.slip.reference",
+      "value": "{pdv_number}",
+      "valid_from": "2020-01-01",
+      "valid_to": null
+    },
+    {
+      "key": "bih.pdv.exempt_reasons",
+      "value": [
+        {
+          "code": "EXPORT",
+          "label": "Izvoz dobara i usluga, oslobođeno PDV-a"
+        },
+        {
+          "code": "EXEMPT_SUPPLY",
+          "label": "Promet oslobođen PDV-a"
+        },
+        {
+          "code": "OUT_OF_SCOPE",
+          "label": "Promet koji nije predmet oporezivanja PDV-om"
+        }
+      ],
       "valid_from": "2020-01-01",
       "valid_to": null
     },

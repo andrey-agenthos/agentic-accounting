@@ -18,7 +18,9 @@ function registerFonts(): void {
   fontsReady = true;
 }
 
-const COL = { pos: '7%', description: '43%', qty: '10%', unit: '9%', price: '15%', amount: '16%' } as const;
+const COL = { pos: '7%', description: '43%', qty: '10%', unit: '9%', price: '15%', amount: '16%', vat: '0%' } as const;
+/** With a PDV column (an SP in PDV) the description gives up the room. */
+const COL_VAT = { pos: '6%', description: '37%', qty: '9%', unit: '8%', price: '14%', amount: '16%', vat: '10%' } as const;
 const s = StyleSheet.create({
   page: { paddingTop: 36, paddingBottom: 54, paddingHorizontal: 36, fontFamily: 'DejaVu', fontSize: 8.5, color: '#111', lineHeight: 1.35 },
   top: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 },
@@ -47,18 +49,20 @@ const s = StyleSheet.create({
 function Table({ m }: { m: PdfModel }) {
   const modern = m.template === 'modern';
   const head = modern ? { backgroundColor: m.accent, color: '#fff' } : { borderBottomWidth: 1.2, borderBottomColor: m.accent };
+  const cols = m.columns.vat ? COL_VAT : COL;
   const cell = (key: keyof typeof COL, text: string, right = false, bold = false) => (
-    <Text key={key} style={[{ width: COL[key] }, right ? s.right : {}, bold ? { fontWeight: 'bold' } : {}]}>{text}</Text>
+    <Text key={key} style={[{ width: cols[key] }, right ? s.right : {}, bold ? { fontWeight: 'bold' } : {}]}>{text}</Text>
   );
   return (
     <View>
       <View fixed style={[s.th, head]}>
         {cell('pos', m.columns.pos, false, true)}{cell('description', m.columns.description, false, true)}{cell('qty', m.columns.qty, true, true)}
-        {cell('unit', m.columns.unit, false, true)}{cell('price', m.columns.price, true, true)}{cell('amount', m.columns.amount, true, true)}
+        {cell('unit', m.columns.unit, false, true)}{cell('price', m.columns.price, true, true)}
+        {m.columns.vat ? cell('vat', m.columns.vat, true, true) : null}{cell('amount', m.columns.amount, true, true)}
       </View>
       {m.rows.map((r) => (
         <View key={r.pos} wrap={false} style={s.tr}>
-          {cell('pos', r.pos)}{cell('description', r.description)}{cell('qty', r.qty, true)}{cell('unit', r.unit)}{cell('price', r.price, true)}{cell('amount', r.amount, true)}
+          {cell('pos', r.pos)}{cell('description', r.description)}{cell('qty', r.qty, true)}{cell('unit', r.unit)}{cell('price', r.price, true)}{r.vat !== undefined ? cell('vat', r.vat, true) : null}{cell('amount', r.amount, true)}
         </View>
       ))}
     </View>

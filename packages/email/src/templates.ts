@@ -136,6 +136,8 @@ export type ObligationsEmailInput = {
   lines: EmailLine[];
   /** Month figures for the optional summary (business 8.3). */
   summary?: { income: string; expenses: string; ytd: string; percent: number } | undefined;
+  /** How to pay the month's PDV to the UIO (business 26.5.1); absent until the slip account is configured. */
+  vatPayment?: { recipient: string; account: string; revenueCode: string; reference: string; purpose: string; amount: string } | undefined;
   correction: boolean;
 };
 export type ObligationsEmail = Composed & { total: string; monthAmount: string };
@@ -165,6 +167,23 @@ export function obligationsEmail(i: ObligationsEmailInput, locale: Locale = 'ba'
       align: ['left', 'left', 'left', 'right'],
     }),
   ];
+  if (i.vatPayment) {
+    const v = i.vatPayment;
+    const acct = v.account.replace(/^(\d{3})(\d{3})(\d{8})(\d{2})$/, '$1-$2-$3-$4');
+    blocks.push(para(tr(locale, 'email.obligations.vat_payment')));
+    blocks.push(table({
+      head: [tr(locale, 'email.obligations.vat_field'), tr(locale, 'email.obligations.vat_value')],
+      rows: [
+        [tr(locale, 'email.obligations.vat_recipient'), v.recipient],
+        [tr(locale, 'email.obligations.vat_account'), acct],
+        [tr(locale, 'email.obligations.vat_revenue_code'), v.revenueCode],
+        [tr(locale, 'email.obligations.vat_reference'), v.reference],
+        [tr(locale, 'email.obligations.vat_purpose'), v.purpose],
+        [tr(locale, 'email.obligations.vat_amount'), formatMoney(v.amount)],
+      ],
+      align: ['left', 'left'],
+    }));
+  }
   if (i.summary) {
     blocks.push(para(tr(locale, 'email.obligations.summary', { income: formatMoney(i.summary.income), expenses: formatMoney(i.summary.expenses), ytd: formatMoney(i.summary.ytd), percent: formatPercent(i.summary.percent) })));
   }

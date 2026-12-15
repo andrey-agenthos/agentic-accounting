@@ -11,7 +11,10 @@ export const InvoiceLineFormSchema = z.object({
   qty: z.string().regex(/^\d+([.,]\d{1,3})?$/, msg('invoice_form.err_qty')).refine((v) => Number(v.replace(',', '.')) > 0, msg('invoice_form.err_qty')),
   unit: z.string().trim().max(20).optional(),
   unit_price: decimal,
-});
+  /** SP in PDV only: '' = the standard rate, '0' = exempt with `vat_exempt_reason`. */
+  vat: z.enum(['', '0']).optional(),
+  vat_exempt_reason: z.string().optional(),
+}).refine((l) => l.vat !== '0' || !!l.vat_exempt_reason, { message: 'invoice_form.err_exempt_reason', path: ['vat_exempt_reason'] });
 
 export const InvoiceFormSchema = z
   .object({
@@ -42,6 +45,8 @@ export const DocumentReviewFormSchema = z
     due_at: z.string().min(1, msg('common.required')),
     currency: z.enum(['BAM', 'EUR', 'USD']),
     total: z.string().regex(/^\d+([.,]\d{1,2})?$/, msg('invoice_form.err_price')),
+    /** A bill of a `STANDARD` SP: the PDV included in the total (business 26.5.3). */
+    vat_amount: z.string().regex(/^(\d+([.,]\d{1,2})?)?$/, msg('invoice_form.err_price')).optional(),
     counterparty_name: z.string().trim().min(1, msg('common.required')).max(200),
     counterparty_tax_id: z.string().trim().max(40).optional(),
     counterparty_account: z.string().trim().max(60).optional(),

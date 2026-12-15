@@ -7,7 +7,7 @@ import {
 } from './customers';
 import {
   invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList,
-  invoicesNextNumber, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
+  invoicesNextNumber, invoicesPdf, invoicesVatOptions, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
 } from './invoices';
 import {
   spsActivate, spsCategoryHistory, spsCreate, spsDelete, spsGet, spsList, spsSetCategory, spsUpdate,
@@ -42,7 +42,7 @@ import {
   expenseCategoriesList, expensesCategorize, expensesCreate, expensesDelete, expensesGet, expensesLinkCandidates, expensesList, expensesSimilar,
   expensesSummary, expensesUpdate,
 } from './expenses';
-import { formsDownload, formsList, formsMonthZip, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from './taxes';
+import { formsDownload, formsList, formsMonthZip, formsSlips, taxAdvancesDelete, taxAdvancesList, taxAdvancesSet, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from './taxes';
 import {
   creditsBuyPack, creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
   documentsRegister, documentsScan, documentsUploadUrls,
@@ -57,7 +57,7 @@ import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd
 import { actionItemsList, actionItemsSummary } from './action-items';
 import { emailMessagesApproveAndAdd, emailMessagesApproveOnce, emailMessagesDecline, emailMessagesDeclineAndBlock, emailMessagesList, emailMessagesWaiting } from './email-messages';
 import { pdvSetAdjustment, pdvYear, supplierInvoicesCreate, supplierInvoicesDelete, supplierInvoicesGet, supplierInvoicesList, supplierInvoicesUpdate } from './pdv';
-import { kpoList, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries } from './business-books';
+import { booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries } from './business-books';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -66,10 +66,10 @@ export const operations: readonly AnyOperation[] = [
   platformPublicConfig, accessRequestsSubmit, accessRequestsReviewPreview, accessRequestsDecide, accessRequestsSignupPreview,
   customersList, customersGet, customersCreate, customersUpdate, customersArchive, customersUnarchive, customersDelete,
   invoicesList, invoicesGet, invoicesCreate, invoicesUpdate, invoicesSetStatus, invoicesRecordPayment, invoicesDeletePayment, invoicesDelete,
-  invoicesNextNumber, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
+  invoicesNextNumber, invoicesVatOptions, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
   spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete, spsSetCategory, spsCategoryHistory,
   pdvYear, pdvSetAdjustment, supplierInvoicesList, supplierInvoicesGet, supplierInvoicesCreate, supplierInvoicesUpdate, supplierInvoicesDelete,
-  krList, krSummary, kpoList, kpoSummary, kssEntries, kssAssets, kssAssetGet, kssAssetCreate, kssAssetDispose, kssAssetDelete, kssDepreciate,
+  booksPdf, krList, krSummary, kpoList, kpoSummary, kpoOpeningList, kpoOpeningCreate, kpoOpeningUpdate, kpoOpeningDelete, kssEntries, kssAssets, kssAssetGet, kssAssetCreate, kssAssetDispose, kssAssetDelete, kssDepreciate,
   spUsersInvite, spUsersResend, spUsersRevoke, spUsersDisable, spUsersEnable,
   teamList, teamInvite, teamResend, teamRevoke, teamChangeRole, teamDisable, teamEnable, teamRemove, teamAssign,
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,
@@ -86,7 +86,7 @@ export const operations: readonly AnyOperation[] = [
   incomeBookList, incomeBookSummary, incomeBookGet, incomeBookCreate, incomeBookFromPayment, incomeBookUpdate, incomeBookStorno,
   expensesList, expensesSummary, expensesLinkCandidates, expensesGet, expensesCreate, expensesUpdate, expensesCategorize, expensesSimilar, expensesDelete,
   expenseCategoriesList, categoriesFirmList, categoriesCreate, categoriesUpdate, categoriesArchive, categoriesRestore, categoriesMerge,
-  taxesList, taxesSummary, taxesGet, taxesSync, taxesMarkPaid, taxesUnmarkPaid, formsList, formsDownload, formsSlips, formsMonthZip,
+  taxesList, taxesSummary, taxesGet, taxesSync, taxesMarkPaid, taxesUnmarkPaid, taxAdvancesList, taxAdvancesSet, taxAdvancesDelete, formsList, formsDownload, formsSlips, formsMonthZip,
   documentsUploadUrls, documentsRegister, documentsQuote, documentsScan, documentsManual, documentsList, documentsGet, documentsConfirm, documentsDiscard,
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,

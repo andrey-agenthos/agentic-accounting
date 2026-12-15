@@ -21,6 +21,24 @@ export const KR_COLUMN_FIELDS = {
 } as const satisfies Record<KrColumn, string>;
 type KrAmountField = (typeof KR_COLUMN_FIELDS)[KrColumn];
 
+/**
+ * The book column an expense lands in (business 26.6): its own, else its category's, else the
+ * `books.kr.system_defaults` entry of its system category or class, else "Ostali rashodi" (9).
+ * The SQL of the expense book applies the same order.
+ */
+export function effectiveBookColumn(
+  e: { own: string | null; category: string | null; systemCategory: string | null; klass: string },
+  defaults: Record<string, string>,
+): KrColumn {
+  const ok = (v: string | null | undefined): v is KrColumn => !!v && (KR_COLUMNS as readonly string[]).includes(v);
+  if (ok(e.own)) return e.own;
+  if (ok(e.category)) return e.category;
+  const sys = e.systemCategory ? defaults[e.systemCategory] : undefined;
+  if (ok(sys)) return sys;
+  const byClass = defaults[e.klass];
+  return ok(byClass) ? byClass : 'OTHER';
+}
+
 const krAmounts = Object.fromEntries(Object.values(KR_COLUMN_FIELDS).map((k) => [k, MoneyStringSchema])) as Record<KrAmountField, typeof MoneyStringSchema>;
 export const KrRowSchema = z.object({
   id: z.string(),
@@ -38,6 +56,8 @@ export const KrRowSchema = z.object({
   unrecognized: MoneyStringSchema,
   expense_id: IdSchema.nullable(),
   asset_id: IdSchema.nullable(),
+  /** A deleted manual expense: kept with its number, amounts 0, printed struck through (business 26.6). */
+  storno: z.boolean(),
 });
 export type KrRow = z.infer<typeof KrRowSchema>;
 const KR_TOTAL_KEYS = [...Object.values(KR_COLUMN_FIELDS), 'vat', 'recognized', 'unrecognized'] as const;
@@ -55,6 +75,7 @@ export const KR_LIST_FIELDS = {
   description: { type: 'text', sortable: true, filterable: true },
   column: { type: 'enum', filterable: true },
   kind: { type: 'enum', filterable: true },
+  storno: { type: 'boolean', filterable: true },
   ...Object.fromEntries(KR_TOTAL_KEYS.map((k) => [k, money])),
 } as Record<string, ListFieldSpec>;
 
@@ -62,17 +83,26 @@ export const KR_LIST_FIELDS = {
 
 export const KPO_PARTS = ['RECEIVABLE', 'PAYABLE'] as const;
 export type KpoPart = (typeof KPO_PARTS)[number];
+export const KPO_ROW_KINDS = ['DOCUMENT', 'PAYMENT', 'WRITE_OFF', 'OPENING'] as const;
 export const KpoRowSchema = z.object({
   id: z.string(),
   part: z.enum(KPO_PARTS),
-  /** A document (invoice issued / received) or a payment of it. */
-  kind: z.enum(['DOCUMENT', 'PAYMENT']),
+  /**
+   * A document (invoice issued / received), a payment of it, a written-off remainder (closed by a statement decision,
+   * business 12.2.5) or an item of the onboarding opening state.
+   */
+  kind: z.enum(KPO_ROW_KINDS),
   date: z.string(),
   document_number: z.string(),
   document_date: z.string(),
   party: z.string(),
   /** Columns 5-7: the document amount. */
   amount: MoneyStringSchema,
+  /** Columns 5-6 of a document: without PDV and the PDV (null on other rows and on opening items). */
+  net: MoneyStringSchema.nullable(),
+  vat: MoneyStringSchema.nullable(),
+  /** Column 8: the bank statement number of a payment booked from a statement. */
+  statement_number: z.string().nullable(),
   /** Columns 8-10: the payment amount. */
   paid: MoneyStringSchema,
   /** Column 11: what is still open on this document after the row. */
@@ -83,6 +113,7 @@ export const KpoRowSchema = z.object({
   book_number: z.number().int().nullable(),
   invoice_id: IdSchema.nullable(),
   supplier_invoice_id: IdSchema.nullable(),
+  opening_item_id: IdSchema.nullable(),
 });
 export type KpoRow = z.infer<typeof KpoRowSchema>;
 const KpoPartSummary = z.object({ brought: MoneyStringSchema, documents: MoneyStringSchema, payments: MoneyStringSchema, carried: MoneyStringSchema });
@@ -95,7 +126,8 @@ export const KPO_LIST_FIELDS = {
   date: { type: 'date', sortable: true, filterable: true },
   document_number: { type: 'text', sortable: true, filterable: true },
   party: { type: 'text', sortable: true, filterable: true },
-  amount: money, paid: money, open_after: money, open_total: money,
+  amount: money, paid: money, open_after: money, open_total: money, net: money, vat: money,
+  statement_number: { type: 'text', sortable: true, filterable: true },
 } as const satisfies Record<string, ListFieldSpec>;
 
 /* ---------------- Knjiga stalnih sredstava (26.8) ---------------- */
@@ -135,6 +167,9 @@ export const FixedAssetInputSchema = z.object({
   /** Empty = 100 / life. */
   rate: z.string().trim().regex(/^(\d{1,3}([.,]\d{1,2})?)?$/, msg('kss.err_rate')).optional(),
   note: z.string().trim().max(500).optional(),
+  /** "Evidentiraj kao stalno sredstvo" from an expense: that expense leaves the expense book (business 26.8). */
+  expense_id: IdSchema.optional(),
+  supplier_invoice_id: IdSchema.optional(),
 });
 export type FixedAssetInput = z.infer<typeof FixedAssetInputSchema>;
 export const FixedAssetDisposeSchema = z.object({ disposed_on: DateSchema, sale_value: AmountInputSchema, expected_version: z.number().int().min(1) });
@@ -150,6 +185,8 @@ export const KssEntryRowSchema = z.object({
   inventory_number: z.string().nullable(),
   document: z.string().nullable(),
   acquisition_value: MoneyStringSchema,
+  /** Column 8: the asset's useful life in years. */
+  useful_life_years: z.number().int(),
   rate: z.string().nullable(),
   depreciation: MoneyStringSchema,
   accumulated: MoneyStringSchema,
@@ -210,7 +247,7 @@ export const kssAssetGet = defineOperation({
 });
 export const kssAssetCreate = defineOperation({
   name: 'books.kss.asset_create', method: 'POST', path: '/sp/:spId/books/kss/assets', scope: 'sp', permission: 'expenses:write',
-  params: SpParamsSchema, body: FixedAssetInputSchema, output: FixedAssetRowSchema, read: false, errors: ['VALIDATION_FAILED', 'NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.created'],
+  params: SpParamsSchema, body: FixedAssetInputSchema, output: FixedAssetRowSchema, read: false, errors: ['VALIDATION_FAILED', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.created'],
 });
 export const kssAssetDispose = defineOperation({
   name: 'books.kss.asset_dispose', method: 'POST', path: '/sp/:spId/books/kss/assets/:id/dispose', scope: 'sp', permission: 'expenses:write',
@@ -226,4 +263,62 @@ export const kssDepreciate = defineOperation({
   name: 'books.kss.depreciate', method: 'POST', path: '/sp/:spId/books/kss/depreciate', scope: 'sp', permission: 'expenses:write',
   params: SpParamsSchema, body: z.object({ year: YearSchema }), output: KssDepreciationOutputSchema, read: false,
   errors: ['NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.depreciated'],
+});
+
+/* ---------------- Book PDFs in the official layouts (26.2-26.8) ---------------- */
+
+export const BOOK_PDF_KINDS = ['KPR', 'KR', 'KPO', 'KSS'] as const;
+export type BookPdfKind = (typeof BOOK_PDF_KINDS)[number];
+/** Latin by default, Cyrillic on request (business 26.2, Q-BK-10). */
+export const BOOK_PDF_SCRIPTS = ['LATIN', 'CYRILLIC'] as const;
+export type BookPdfScript = (typeof BOOK_PDF_SCRIPTS)[number];
+export const BookPdfFileSchema = z.object({ filename: z.string(), content_type: z.string(), data_base64: z.string() });
+export type BookPdfFile = z.infer<typeof BookPdfFileSchema>;
+export const booksPdf = defineOperation({
+  name: 'books.pdf', method: 'POST', path: '/sp/:spId/books/pdf', scope: 'sp', permission: 'income_book:read',
+  params: SpParamsSchema, body: z.object({ book: z.enum(BOOK_PDF_KINDS), year: YearSchema, script: z.enum(BOOK_PDF_SCRIPTS).default('LATIN') }), output: BookPdfFileSchema, read: true,
+  errors: ['NOT_FOUND', 'FORBIDDEN'],
+});
+
+/* ---------------- KPO opening state (26.7) ---------------- */
+
+/** An item that was open when the SP's books started in the app: in "Doneseno stanje" until it is settled. */
+export const KpoOpeningItemSchema = z.object({
+  id: IdSchema,
+  part: z.enum(KPO_PARTS),
+  party: z.string(),
+  document_number: z.string(),
+  document_date: z.string(),
+  amount: MoneyStringSchema,
+  settled_on: z.string().nullable(),
+  version: z.number().int(),
+});
+export type KpoOpeningItem = z.infer<typeof KpoOpeningItemSchema>;
+export const KpoOpeningInputSchema = z.object({
+  part: z.enum(KPO_PARTS),
+  party: z.string().trim().min(1, msg('kpo.err_party')).max(200),
+  document_number: z.string().trim().min(1, msg('kpo.err_document')).max(60),
+  document_date: DateSchema,
+  amount: AmountInputSchema,
+  settled_on: DateSchema.or(z.literal('')).optional(),
+});
+export type KpoOpeningInput = z.infer<typeof KpoOpeningInputSchema>;
+const OpeningParams = SpParamsSchema.extend({ id: IdSchema });
+const OpeningList = z.object({ items: z.array(KpoOpeningItemSchema) });
+export const kpoOpeningList = defineOperation({
+  name: 'books.kpo.opening_list', method: 'GET', path: '/sp/:spId/books/kpo/opening', scope: 'sp', permission: 'income_book:read',
+  params: SpParamsSchema, output: OpeningList, read: true, errors: ['NOT_FOUND', 'FORBIDDEN'],
+});
+export const kpoOpeningCreate = defineOperation({
+  name: 'books.kpo.opening_create', method: 'POST', path: '/sp/:spId/books/kpo/opening', scope: 'sp', permission: 'expenses:write',
+  params: SpParamsSchema, body: KpoOpeningInputSchema, output: KpoOpeningItemSchema, read: false, errors: ['VALIDATION_FAILED', 'NOT_FOUND', 'FORBIDDEN'], events: ['kpo_opening.created'],
+});
+export const kpoOpeningUpdate = defineOperation({
+  name: 'books.kpo.opening_update', method: 'PUT', path: '/sp/:spId/books/kpo/opening/:id', scope: 'sp', permission: 'expenses:write',
+  params: OpeningParams, body: KpoOpeningInputSchema.extend({ expected_version: z.number().int().min(1) }), output: KpoOpeningItemSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'NOT_FOUND', 'FORBIDDEN'], events: ['kpo_opening.updated'],
+});
+export const kpoOpeningDelete = defineOperation({
+  name: 'books.kpo.opening_delete', method: 'DELETE', path: '/sp/:spId/books/kpo/opening/:id', scope: 'sp', permission: 'expenses:delete',
+  params: OpeningParams, output: z.object({ ok: z.literal(true) }), read: false, errors: ['NOT_FOUND', 'FORBIDDEN'], events: ['kpo_opening.deleted'],
 });

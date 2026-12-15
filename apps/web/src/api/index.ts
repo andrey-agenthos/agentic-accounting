@@ -1,8 +1,8 @@
 import {
   customersList,
   invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList,
-  invoicesNextNumber, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
-  type CustomerRow, type InvoiceDetail, type InvoiceRow, type InvoiceSendDefaults, type InvoiceType, type ListInput, type ListOutput, type ManualStatus,
+  invoicesNextNumber, invoicesVatOptions, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
+  type CustomerRow, type InvoiceDetail, type InvoiceRow, type InvoiceSendDefaults, type InvoiceType, type InvoiceVatOptions, type ListInput, type ListOutput, type ManualStatus,
 } from '@sp/contracts';
 import type { z } from 'zod';
 import type { CreditNoteInputSchema, InvoiceCreateSchema, InvoicePreviewSchema, InvoiceSendSchema } from '@sp/contracts';
@@ -30,6 +30,8 @@ export const deleteInvoice = (spId: string, id: string) => api.call(invoicesDele
 /* ---------------- invoices part 2: numbering, convert, duplicate, credit notes, PDF, email (business 17.2) ---------------- */
 export const fetchNextInvoiceNumber = (spId: string, type: InvoiceType, issuedAt: string): Promise<string> =>
   api.call(invoicesNextNumber, { params: { spId }, body: { type, issued_at: issuedAt } }).then((r) => r.number);
+export const fetchInvoiceVatOptions = (spId: string, issuedAt: string): Promise<InvoiceVatOptions> =>
+  api.call(invoicesVatOptions, { params: { spId }, body: { issued_at: issuedAt } });
 export const convertProforma = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>): Promise<InvoiceDetail> =>
   api.call(invoicesConvert, { params: { spId, id: inv.id }, body: { expected_version: inv.version } });
 export const duplicateInvoice = (spId: string, id: string): Promise<InvoiceDetail> => api.call(invoicesDuplicate, { params: { spId, id } });

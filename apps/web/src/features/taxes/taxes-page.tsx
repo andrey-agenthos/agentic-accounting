@@ -4,7 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import { Button, ListView, Money, Select, StatNote, StatStrip, StatTile, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { CalendarClock, RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { fetchTax, fetchTaxSummary, listTaxes, syncTaxes } from '@/api';
 import { formatDate } from '@sp/domain';
@@ -13,16 +13,44 @@ import { todayIso } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useCan } from '../statements/use-role';
 import { taxList } from './definition';
+import { AdvancesDialog, monthLabel } from './advances-dialog';
 import { PayDialog } from './pay-dialog';
 import { TaxSheet } from './tax-sheet';
 import { errorText } from '@/shared/error-text';
 
-export type TaxesSearch = ListSearch & { year?: number | undefined };
+export type TaxesSearch = ListSearch & { year?: number | undefined; /** The akontacija dialog of a bigger SP (business 26.4). */ advances?: boolean | undefined };
 
 const scoped = (input: ListInput, year: number, kind: TaxKind): ListInput => {
   const filter: FilterAst = { and: [{ period_year: { eq: year } }, { kind: { eq: kind } }, ...(input.filter?.and ?? [])] };
   return { ...input, filter };
 };
+
+/** Income tax of a bigger SP (business 26.4): the akontacija in force and the year's estimate. */
+function StandardSummary({ s, onAdvances }: { s: NonNullable<TaxSummary['standard']>; onAdvances: () => void }) {
+  const { t, locale } = useI18n();
+  return (
+    <StatStrip
+      footer={(
+        <StatNote>
+          {t('tax_advance.estimate_text', {
+            rate: pct(s.rate), income: s.income.replace('.', ','), expenses: s.recognized_expenses.replace('.', ','), paid: s.advances_total.replace('.', ','),
+          })}
+        </StatNote>
+      )}
+    >
+      <StatTile
+        tone={s.advance ? 'info' : 'warning'}
+        label={t('tax_advance.card')}
+        value={s.advance ? <Money amount={s.advance} /> : '—'}
+        hint={s.advance && s.advance_from ? t('tax_advance.from', { month: monthLabel(s.advance_from, locale) }) : t('tax_advance.none')}
+        hintTone="info"
+        onClick={onAdvances}
+      />
+      <StatTile dot={false} label={t('tax_advance.card_total')} value={<Money amount={s.advances_total} />} />
+      <StatTile tone="muted" label={t('tax_advance.card_estimate')} value={<Money amount={s.estimate} />} hint={t('tax_advance.estimate_label')} />
+    </StatStrip>
+  );
+}
 
 function Summary({ summary, kind }: { summary: TaxSummary; kind: TaxKind }) {
   const { t } = useI18n();
@@ -79,7 +107,11 @@ export function TaxesPage({ spId, kind, search, onSearch }: { spId: string; kind
   return (
     <>
       <ListView
-        summary={summary ? <Summary summary={summary} kind={kind} /> : null}
+        summary={summary ? (
+          kind === 'INCOME_TAX' && summary.standard
+            ? <StandardSummary s={summary.standard} onAdvances={() => onSearch({ advances: true })} />
+            : <Summary summary={summary} kind={kind} />
+        ) : null}
         definition={definition}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
@@ -89,6 +121,9 @@ export function TaxesPage({ spId, kind, search, onSearch }: { spId: string; kind
         actions={
           <>
             <Select className="w-24" value={String(year)} onValueChange={(v) => onSearch({ year: Number(v) })} options={years} />
+            {kind === 'INCOME_TAX' && summary?.standard ? (
+              <Button variant="secondary" onClick={() => onSearch({ advances: true })}><CalendarClock />{t('tax_advance.title')}</Button>
+            ) : null}
             {can('taxes:write') ? (
               <Button variant={empty ? 'primary' : 'secondary'} disabled={sync.isPending} onClick={() => sync.mutate()}>
                 <RefreshCw />{empty ? t('taxes.create_year', { year }) : t('taxes.sync')}
@@ -99,6 +134,7 @@ export function TaxesPage({ spId, kind, search, onSearch }: { spId: string; kind
       />
       <TaxSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} onPay={(id) => onSearch({ edit: id })} />
       {editing ? <PayDialog spId={spId} tax={editing} onClose={() => onSearch({ edit: undefined })} /> : null}
+      <AdvancesDialog spId={spId} open={!!search.advances} onClose={() => onSearch({ advances: undefined })} />
     </>
   );
 }

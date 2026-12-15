@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList, invoicesNextNumber,
+  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList, invoicesNextNumber, invoicesVatOptions,
   invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
 } from '@sp/contracts';
 import { OperationRegistry } from '../../platform/operations';
@@ -29,6 +29,7 @@ export class InvoicesOperations implements OnModuleInit {
     r.scoped(invoicesRecordPayment, (ctx, { params, body }) => s.recordPayment(ctx, params.spId, params.id, body));
     r.scoped(invoicesDeletePayment, (ctx, { params }) => s.deletePayment(ctx, params.spId, params.id, params.paymentId));
     r.scoped(invoicesNextNumber, (ctx, { params, body }) => s.nextNumber(ctx, params.spId, body));
+    r.scoped(invoicesVatOptions, (ctx, { params, body }) => s.vatOptions(ctx, params.spId, body.issued_at));
     r.scoped(invoicesConvert, (ctx, { params, body }) => s.convert(ctx, params.spId, params.id, body));
     r.scoped(invoicesDuplicate, (ctx, { params }) => s.duplicate(ctx, params.spId, params.id));
     r.scoped(invoicesCreateCreditNote, (ctx, { params, body }) => s.createCreditNote(ctx, params.spId, params.id, body));

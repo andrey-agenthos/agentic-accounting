@@ -104,8 +104,8 @@ describe('the VorxOS email webhook', () => {
 
 describe('held mail from an unknown sender', () => {
   it('is held, creates nothing, then approve once imports it and does not add a sender', async () => {
-    await arrive('ana@lanaco.ba');
-    const [msg] = await byFrom('ana@lanaco.ba');
+    await arrive('ana@primjernet.ba');
+    const [msg] = await byFrom('ana@primjernet.ba');
     expect(msg).toMatchObject({ status: 'HELD', reason: 'UNVERIFIED_SENDER' });
     const res = await acc.call('POST', `/firm/email-messages/${msg!.id}/approve-once`);
     expect(res.status).toBe(200);
@@ -113,8 +113,8 @@ describe('held mail from an unknown sender', () => {
     expect(provider.decisions.at(-1)).toMatchObject({ decision: 'APPROVE' });
     expect((await owner.call('GET', '/firm/email-intake')).body.senders).toEqual([]);
     // Once: the next mail from the same address is held again.
-    await arrive('ana@lanaco.ba');
-    expect((await byFrom('ana@lanaco.ba')).map((m) => m.status).sort()).toEqual(['HELD', 'IMPORTED']);
+    await arrive('ana@primjernet.ba');
+    expect((await byFrom('ana@primjernet.ba')).map((m) => m.status).sort()).toEqual(['HELD', 'IMPORTED']);
     // A decided message cannot be decided again.
     expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/approve-once`)).status).toBe(409);
     expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/decline`)).status).toBe(409);
@@ -141,11 +141,11 @@ describe('held mail from an unknown sender', () => {
     expect((await byFrom('x@gmail.com'))[0]!.status).toBe('HELD');
     expect((await owner.call('POST', `/firm/email-messages/${pub!.id}/approve-and-add`, { kind: 'EMAIL' })).status).toBe(200);
 
-    await arrive('a@lanaco.ba');
-    const [msg] = await byFrom('a@lanaco.ba');
+    await arrive('a@primjernet.ba');
+    const [msg] = await byFrom('a@primjernet.ba');
     expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/approve-and-add`, { kind: 'DOMAIN' })).status).toBe(200);
-    await arrive('someone.else@lanaco.ba');
-    expect((await byFrom('someone.else@lanaco.ba'))[0]!.status).toBe('IMPORTED');
+    await arrive('someone.else@primjernet.ba');
+    expect((await byFrom('someone.else@primjernet.ba'))[0]!.status).toBe('IMPORTED');
   });
 
   it('an accountant binds a sender only to an assigned SP; a sender already listed is not added twice', async () => {

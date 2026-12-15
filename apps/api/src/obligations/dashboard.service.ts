@@ -35,7 +35,7 @@ export class DashboardService {
     const sum = async (table: 'income' | 'expenses', from: string, to: string): Promise<string> => {
       const q = table === 'income'
         ? sql`SELECT coalesce(sum(total), 0) AS v FROM income_entry WHERE sp_id = ${spId} AND status = 'ACTIVE' AND posted_at BETWEEN ${from}::date AND ${to}::date`
-        : sql`SELECT coalesce(sum(amount_bam), 0) AS v FROM expense WHERE sp_id = ${spId} AND date BETWEEN ${from}::date AND ${to}::date`;
+        : sql`SELECT coalesce(sum(amount_bam), 0) AS v FROM expense WHERE sp_id = ${spId} AND status = 'ACTIVE' AND date BETWEEN ${from}::date AND ${to}::date`;
       return n2(((await tx.execute(q)).rows[0] as { v: string }).v);
     };
     const [income, expenses, ytd, ytdExpenses] = await Promise.all([
@@ -86,7 +86,7 @@ export class DashboardService {
     add('INVOICES_OVERDUE', overdue.length, n2(overdue.reduce((a, r) => a + Number(r['remaining_bam']), 0)), { oldest: overdue.reduce((m, r) => Math.max(m, late(r)), 0) });
     const unsent = (await tx.execute(sql`SELECT count(*)::int AS n FROM invoice i WHERE i.sp_id = ${spId} AND i.type = 'INVOICE' AND i.status = 'ISSUED' AND i.issue_date < ${addDays(today, -3)}::date`)).rows[0] as { n: number };
     add('INVOICES_NOT_SENT', Number(unsent.n), null);
-    const unc = (await tx.execute(sql`SELECT count(*)::int AS n, coalesce(sum(amount_bam), 0) AS total FROM expense WHERE sp_id = ${spId} AND category_id IS NULL AND system_category IS NULL AND date >= ${yearStart}::date`)).rows[0] as Raw;
+    const unc = (await tx.execute(sql`SELECT count(*)::int AS n, coalesce(sum(amount_bam), 0) AS total FROM expense WHERE sp_id = ${spId} AND status = 'ACTIVE' AND category_id IS NULL AND system_category IS NULL AND date >= ${yearStart}::date`)).rows[0] as Raw;
     add('EXPENSES_UNCATEGORIZED', Number(unc['n']), n2(unc['total']));
     add('LIMIT_THRESHOLD', percent >= 80 ? 1 : 0, null, { percent: Math.floor(percent) });
     const missing = missingSpFields({
@@ -96,7 +96,7 @@ export class DashboardService {
       has_jmbg: Boolean(spRow['has_jmbg']), contact_email: spRow['contact_email'] as string | null,
     });
     add('SP_DATA_MISSING', missing.length, null, { count: missing.length });
-    const noRate = (await tx.execute(sql`SELECT (SELECT count(*) FROM expense WHERE sp_id = ${spId} AND amount_bam IS NULL)::int
+    const noRate = (await tx.execute(sql`SELECT (SELECT count(*) FROM expense WHERE sp_id = ${spId} AND status = 'ACTIVE' AND amount_bam IS NULL)::int
       + (SELECT count(*) FROM invoice WHERE sp_id = ${spId} AND type = 'INVOICE' AND status NOT IN ('DRAFT','CANCELLED') AND currency <> 'BAM' AND total_bam IS NULL)::int AS n`)).rows[0] as { n: number };
     add('RATE_MISSING', Number(noRate.n), null);
 
@@ -105,7 +105,7 @@ export class DashboardService {
     const series = (await tx.execute(sql`
       SELECT to_char(m, 'YYYY-MM') AS month,
         (SELECT coalesce(sum(total), 0) FROM income_entry WHERE sp_id = ${spId} AND status = 'ACTIVE' AND posted_at >= m AND posted_at < m + interval '1 month') AS income,
-        (SELECT coalesce(sum(amount_bam), 0) FROM expense WHERE sp_id = ${spId} AND date >= m AND date < m + interval '1 month') AS expenses,
+        (SELECT coalesce(sum(amount_bam), 0) FROM expense WHERE sp_id = ${spId} AND status = 'ACTIVE' AND date >= m AND date < m + interval '1 month') AS expenses,
         (SELECT coalesce(sum(total), 0) FROM income_entry WHERE sp_id = ${spId} AND status = 'ACTIVE' AND posted_at >= date_trunc('year', m) AND posted_at < m + interval '1 month') AS ytd
       FROM generate_series(${monthStart(first)}::date, ${monthStart(thisMonth)}::date, interval '1 month') AS m ORDER BY m`)).rows as Raw[];
     const customers = (await tx.execute(sql`
@@ -114,7 +114,7 @@ export class DashboardService {
     const topCustomers = customers.slice(0, 5);
     const categories = (await tx.execute(sql`
       SELECT coalesce(c.id::text, e.system_category) AS category, c.name_ba, c.name_en, sum(e.amount_bam) AS total
-      FROM expense e LEFT JOIN expense_category c ON c.id = e.category_id WHERE e.sp_id = ${spId} AND e.date >= ${yearStart}::date AND e.amount_bam IS NOT NULL
+      FROM expense e LEFT JOIN expense_category c ON c.id = e.category_id WHERE e.sp_id = ${spId} AND e.status = 'ACTIVE' AND e.date >= ${yearStart}::date AND e.amount_bam IS NOT NULL
       GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1`)).rows as Raw[];
 
     /* ---- year in numbers ---- */

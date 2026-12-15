@@ -34,6 +34,7 @@ export class CategoriesService {
     const sortOrder = (await this.repo.maxSort(ctx.tx, ctx.firmId)) + 10;
     const id = await this.repo.insertCategory(ctx.tx, ctx.firmId, ctx.actor.id, {
       nameBa: input.name_ba, nameEn: input.name_en, description: input.description, color: input.color, parentId: input.parent_id ?? null, spId: input.sp_id ?? null, sortOrder,
+      bookColumn: input.book_column ?? null, deductibleShare: input.deductible_share ?? null,
     });
     const after = await this.view(ctx, id);
     await recordAudit(ctx.tx, ctx, { action: 'category.created', entity: 'expense_category', entityId: id, spId: after.sp_id, after });
@@ -50,6 +51,8 @@ export class CategoriesService {
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.color !== undefined ? { color: input.color } : {}),
       ...(input.sort_order !== undefined ? { sortOrder: input.sort_order } : {}),
+      ...(input.book_column !== undefined ? { bookColumn: input.book_column } : {}),
+      ...(input.deductible_share !== undefined ? { deductibleShare: input.deductible_share } : {}),
     });
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.view(ctx, id) });
     const after = await this.view(ctx, id);

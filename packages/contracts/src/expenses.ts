@@ -12,6 +12,12 @@ const positiveMoney = z.string().regex(/^\d{1,12}\.\d{2}$/, msg('invoice_form.er
 export const EXPENSE_CLASSES = ['EXPENSE', 'BANK_FEE', 'CONTRIBUTION_PAYMENT', 'INCOME_TAX_PAYMENT', 'OTHER_PUBLIC_REVENUE', 'SERVICE_FEE_PAYMENT'] as const;
 export type ExpenseClass = (typeof EXPENSE_CLASSES)[number];
 export const EXPENSE_SOURCES = ['STATEMENT', 'MANUAL', 'DOCUMENT'] as const;
+export const EXPENSE_STATUSES = ['ACTIVE', 'STORNO'] as const;
+export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number];
+/** Expense book columns 5-12 (business 26.6); the same list as `KR_COLUMNS` in business-books. */
+const BOOK_COLUMNS = ['GOODS', 'MATERIAL', 'PERSONAL', 'PRODUCTION_SERVICES', 'OTHER', 'FINANCIAL', 'DEPRECIATION', 'INVENTORY_SHORTAGE'] as const;
+const ShareSchema = z.string().regex(/^(0(\.\d{1,4})?|1(\.0{1,4})?)$/, msg('expense_form.err_share'));
+const vatMoney = z.string().regex(/^\d{1,12}\.\d{2}$/, msg('invoice_form.err_price'));
 export type ExpenseSource = (typeof EXPENSE_SOURCES)[number];
 
 /** Fixed categories (business 14.2): never renamed or deleted. Their names are message keys, not data. */
@@ -53,6 +59,9 @@ export const ExpenseCategorySchema = z.object({
   /** Set for the seed's "other" category: it sorts last. */
   is_other: z.boolean(),
   expense_count: z.number().int(),
+  /** Expense book defaults of the category (business 26.6); null = "Ostali rashodi" (9) and 100 %. */
+  book_column: z.enum(BOOK_COLUMNS).nullable(),
+  deductible_share: z.string().nullable(),
   version: z.number().int(),
 });
 export type ExpenseCategory = z.infer<typeof ExpenseCategorySchema>;
@@ -65,6 +74,8 @@ export const CategoryFieldsSchema = z.object({
   parent_id: IdSchema.nullable().optional(),
   /** Set for a per-SP extra. */
   sp_id: IdSchema.nullable().optional(),
+  book_column: z.enum(BOOK_COLUMNS).nullable().optional(),
+  deductible_share: ShareSchema.nullable().optional(),
 });
 export const CategoryUpdateSchema = z.object({
   expected_version: z.number().int().min(1),
@@ -73,6 +84,8 @@ export const CategoryUpdateSchema = z.object({
   description: z.string().trim().max(300).optional(),
   color: z.enum(CATEGORY_COLORS).optional(),
   sort_order: z.number().int().min(0).max(10000).optional(),
+  book_column: z.enum(BOOK_COLUMNS).nullable().optional(),
+  deductible_share: ShareSchema.nullable().optional(),
 });
 const VersionBody = z.object({ expected_version: z.number().int().min(1) });
 const CategoryParams = z.object({ id: IdSchema });
@@ -92,6 +105,8 @@ export const ExpenseRowSchema = z.object({
   /** A foreign-currency expense with no rate: excluded from totals, never counted as BAM (R-14.3). */
   rate_missing: z.boolean(),
   statement_line_id: IdSchema.nullable(),
+  /** `STORNO`: a deleted manual expense of a `STANDARD` SP, kept for the expense book (business 26.6). */
+  status: z.enum(EXPENSE_STATUSES),
   version: z.number().int(),
 });
 export type ExpenseRow = z.infer<typeof ExpenseRowSchema>;
@@ -101,6 +116,21 @@ export const ExpenseDetailSchema = ExpenseRowSchema.extend({
   supplier_document_id: IdSchema.nullable(),
   obligation_ids: z.array(IdSchema),
   created_at: z.string(),
+  /** Book fields (business 26.6): the expense's own column (null = its category's default) and the one the book uses. */
+  book_column: z.enum(BOOK_COLUMNS).nullable(),
+  effective_book_column: z.enum(BOOK_COLUMNS),
+  /** Deductible input PDV inside the BAM amount (PDV payers). */
+  vat_amount: MoneyStringSchema,
+  /** The expense's own recognised share (null = its category's default) and the one the book uses. */
+  deductible_share: z.string().nullable(),
+  effective_deductible_share: z.string(),
+  book_year: z.number().int().nullable(),
+  book_number: z.number().int().nullable(),
+  supplier_invoice_id: IdSchema.nullable(),
+  supplier_invoice_label: z.string().nullable(),
+  /** The fixed asset this purchase became (then it is not in the expense book, its depreciation is). */
+  fixed_asset_id: IdSchema.nullable(),
+  storno_at: z.string().nullable(),
 });
 export type ExpenseDetail = z.infer<typeof ExpenseDetailSchema>;
 
@@ -127,6 +157,11 @@ export const ExpenseUpdateSchema = z.object({
   date: date.optional(),
   amount: positiveMoney.optional(),
   currency: CurrencySchema.optional(),
+  /** Book fields of a `STANDARD` SP (business 26.6); null clears the override back to the category default. */
+  book_column: z.enum(BOOK_COLUMNS).nullable().optional(),
+  deductible_share: ShareSchema.nullable().optional(),
+  vat_amount: vatMoney.optional(),
+  supplier_invoice_id: IdSchema.nullable().optional(),
 });
 
 export const ExpenseCategorizeSchema = z.object({
@@ -211,10 +246,13 @@ export const expensesSimilar = defineOperation({
   params: ExpenseParams, body: z.object({ category_id: z.string().nullable() }), output: z.object({ count: z.number().int() }), read: true,
   errors: ['NOT_FOUND', 'FORBIDDEN'],
 });
-/** Only a manual expense is deleted: a statement expense follows its line decision (R-14.1). */
+/**
+ * Only a manual expense is deleted: a statement expense follows its line decision (R-14.1). For an SP that keeps
+ * business books on the expense date it becomes a storno row instead (`storno: true`, business 26.6).
+ */
 export const expensesDelete = defineOperation({
   name: 'expenses.delete', method: 'DELETE', path: '/sp/:spId/expenses/:id', scope: 'sp', permission: 'expenses:delete',
-  params: ExpenseParams, output: OkSchema, read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['expense.deleted'],
+  params: ExpenseParams, output: OkSchema.extend({ storno: z.boolean() }), read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['expense.deleted'],
 });
 
 // ── Categories ────────────────────────────────────────────────────────────────────────────────

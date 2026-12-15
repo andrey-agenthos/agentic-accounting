@@ -1,6 +1,6 @@
 import {
-  kpoList, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries,
-  type FixedAssetInput, type FixedAssetRow, type KpoRow, type KpoSummary, type KrRow, type KrSummary, type KssEntryRow, type ListInput, type ListOutput,
+  booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries,
+  type BookPdfFile, type BookPdfScript, type KpoOpeningInput, type KpoOpeningItem, type BookPdfKind, type FixedAssetInput, type FixedAssetRow, type KpoRow, type KpoSummary, type KrRow, type KrSummary, type KssEntryRow, type ListInput, type ListOutput,
 } from '@sp/contracts';
 import { api } from './client';
 
@@ -17,3 +17,13 @@ export const disposeAsset = (spId: string, id: string, version: number, body: { 
   api.call(kssAssetDispose, { params: { spId, id }, body: { ...body, expected_version: version } });
 export const deleteAsset = (spId: string, id: string) => api.call(kssAssetDelete, { params: { spId, id } });
 export const runDepreciation = (spId: string, year: number) => api.call(kssDepreciate, { params: { spId }, body: { year } });
+
+/** A book of the year as a PDF in the official layout (business 26.2-26.8). */
+export const fetchBookPdf = (spId: string, book: BookPdfKind, year: number, script: BookPdfScript = 'LATIN'): Promise<BookPdfFile> => api.call(booksPdf, { params: { spId }, body: { book, year, script } });
+
+/** The opening state of Knjiga potraživanja i obaveza (business 26.7). */
+export const fetchKpoOpening = (spId: string): Promise<{ items: KpoOpeningItem[] }> => api.call(kpoOpeningList, { params: { spId } });
+export const createKpoOpening = (spId: string, body: KpoOpeningInput): Promise<KpoOpeningItem> => api.call(kpoOpeningCreate, { params: { spId }, body });
+export const updateKpoOpening = (spId: string, item: KpoOpeningItem, body: KpoOpeningInput): Promise<KpoOpeningItem> =>
+  api.call(kpoOpeningUpdate, { params: { spId, id: item.id }, body: { ...body, expected_version: item.version } });
+export const deleteKpoOpening = (spId: string, id: string): Promise<{ ok: true }> => api.call(kpoOpeningDelete, { params: { spId, id } });

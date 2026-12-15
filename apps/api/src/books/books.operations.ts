@@ -1,7 +1,8 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { kpoList, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries } from '@sp/contracts';
+import { booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
 import { BooksService } from './books.service';
+import { BookPdfService } from './pdf/book-pdf.service';
 
 /** Handlers hold no business logic: validate (done by the registrar) → authorize → call the service (tech spec 02 §2.1). */
 @Injectable()
@@ -9,11 +10,17 @@ export class BooksOperations implements OnModuleInit {
   constructor(
     @Inject(OperationRegistry) private readonly registry: OperationRegistry,
     @Inject(BooksService) private readonly service: BooksService,
+    @Inject(BookPdfService) private readonly pdf: BookPdfService,
   ) {}
 
   onModuleInit(): void {
     const r = this.registry;
     const s = this.service;
+    r.scoped(booksPdf, (ctx, { params, body }) => this.pdf.render(ctx, params.spId, body.book, body.year, body.script));
+    r.scoped(kpoOpeningList, (ctx, { params }) => s.openingItems(ctx, params.spId));
+    r.scoped(kpoOpeningCreate, (ctx, { params, body }) => s.createOpening(ctx, params.spId, body));
+    r.scoped(kpoOpeningUpdate, (ctx, { params, body }) => s.updateOpening(ctx, params.spId, params.id, body));
+    r.scoped(kpoOpeningDelete, (ctx, { params }) => s.deleteOpening(ctx, params.spId, params.id));
     r.scoped(krList, (ctx, { params, body }) => s.krList(ctx, params.spId, body));
     r.scoped(krSummary, (ctx, { params, body }) => s.krSummary(ctx, params.spId, body.year));
     r.scoped(kpoList, (ctx, { params, body }) => s.kpoList(ctx, params.spId, body));

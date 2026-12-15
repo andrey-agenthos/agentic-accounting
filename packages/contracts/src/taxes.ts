@@ -41,7 +41,20 @@ export const IncomeTaxBreakdownSchema = z.object({
   cum_prev: MoneyStringSchema,
   bracket: z.object({ from: z.number(), to: z.number(), fixed: z.number().optional(), rate: z.number().optional() }),
 });
-export const BreakdownSchema = z.discriminatedUnion('kind', [ContributionBreakdownSchema, IncomeTaxBreakdownSchema]);
+/**
+ * Income tax of a `STANDARD` SP (business 26.4): the akontacija (monthly advance) of the schedule valid for the month,
+ * not the brackets. `income` and `ytd` are still recorded so the row reads like the small SP's.
+ */
+export const IncomeTaxAdvanceBreakdownSchema = z.object({
+  kind: z.literal('INCOME_TAX_ADVANCE'),
+  advance: MoneyStringSchema,
+  /** `YYYY-MM` of the schedule row used. */
+  valid_from_month: z.string(),
+  note: z.string().nullable(),
+  income: MoneyStringSchema,
+  ytd: MoneyStringSchema,
+});
+export const BreakdownSchema = z.discriminatedUnion('kind', [ContributionBreakdownSchema, IncomeTaxBreakdownSchema, IncomeTaxAdvanceBreakdownSchema]);
 export type Breakdown = z.infer<typeof BreakdownSchema>;
 
 export const TaxRowSchema = z.object({
@@ -98,6 +111,19 @@ export const TaxSummarySchema = z.object({
   /** Data the SP is missing before obligations can be calculated (registration date, activity type). */
   missing: z.array(z.string()),
   count: z.number().int(),
+  /**
+   * A `STANDARD` SP (business 26.4): the akontacija in force and the "procjena" of the year's tax,
+   * `rs.income_tax.standard_rate` × (KPR col. 10 − KR col. 14) since 1 January. Null for a small SP.
+   */
+  standard: z.object({
+    advance: MoneyStringSchema.nullable(),
+    advance_from: z.string().nullable(),
+    income: MoneyStringSchema,
+    recognized_expenses: MoneyStringSchema,
+    rate: z.string(),
+    estimate: MoneyStringSchema,
+    advances_total: MoneyStringSchema,
+  }).nullable(),
 });
 export type TaxSummary = z.infer<typeof TaxSummarySchema>;
 
@@ -113,6 +139,24 @@ export const MarkTaxPaidSchema = z.object({
   amount: z.string().regex(/^\d{1,12}\.\d{2}$/).refine((v) => Number(v) > 0).optional(),
   expected_version: z.number().int().min(1),
 });
+
+/* ---------------- Akontacija schedule (business 26.4, Q-BK-02) ---------------- */
+
+const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'tax_advance.err_month' });
+export const TaxAdvanceSchema = z.object({
+  id: IdSchema,
+  amount: MoneyStringSchema,
+  valid_from_month: z.string(),
+  note: z.string().nullable(),
+  version: z.number().int(),
+});
+export type TaxAdvance = z.infer<typeof TaxAdvanceSchema>;
+export const TaxAdvanceInputSchema = z.object({
+  valid_from_month: MonthSchema,
+  amount: z.string().trim().regex(/^\d{1,10}([.,]\d{1,2})?$/, { message: 'settings.err_money' }),
+  note: z.string().trim().max(200).optional(),
+});
+const TaxAdvanceParams = SpParamsSchema.extend({ id: IdSchema });
 
 export const TAX_LIST_FIELDS = {
   kind: { type: 'enum', filterable: true },
@@ -235,4 +279,21 @@ export const formsMonthZip = defineOperation({
   name: 'forms.month_zip', method: 'POST', path: '/firm/forms/month-zip', scope: 'firm', permission: 'forms:download',
   body: FormsMonthZipInputSchema, output: FormsMonthZipOutputSchema, read: false,
   errors: ['VALIDATION_FAILED', 'INVALID_STATE', 'FORBIDDEN'], events: ['form.downloaded'],
+});
+
+/** The akontacija schedule of a `STANDARD` SP: the latest row from a month on sets that month's income tax. */
+export const taxAdvancesList = defineOperation({
+  name: 'tax_advances.list', method: 'GET', path: '/sp/:spId/tax-advances', scope: 'sp', permission: 'taxes:read',
+  params: SpParamsSchema, output: z.object({ items: z.array(TaxAdvanceSchema) }), read: true, errors: ['NOT_FOUND', 'FORBIDDEN'], mcp: { expose: true },
+});
+/** Sets the advance from a month (replacing a row of the same month) and recalculates the year of that month. */
+export const taxAdvancesSet = defineOperation({
+  name: 'tax_advances.set', method: 'POST', path: '/sp/:spId/tax-advances', scope: 'sp', permission: 'taxes:write',
+  params: SpParamsSchema, body: TaxAdvanceInputSchema, output: z.object({ items: z.array(TaxAdvanceSchema) }), read: false,
+  errors: ['VALIDATION_FAILED', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN', 'CONFIG_MISSING'], events: ['tax_advance.set'],
+});
+export const taxAdvancesDelete = defineOperation({
+  name: 'tax_advances.delete', method: 'DELETE', path: '/sp/:spId/tax-advances/:id', scope: 'sp', permission: 'taxes:write',
+  params: TaxAdvanceParams, output: z.object({ items: z.array(TaxAdvanceSchema) }), read: false,
+  errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFIG_MISSING'], events: ['tax_advance.deleted'],
 });

@@ -114,7 +114,8 @@ export const DocumentDetailSchema = DocumentRowSchema.extend({
   extraction: ExtractionSchema.nullable(),
   /** A customer of this SP found by tax id or name (business 9.3.5); null for a bill or no match. */
   suggested_customer_id: IdSchema.nullable(),
-  result: z.object({ entity: z.enum(['invoice', 'supplier_document']), id: IdSchema.nullable() }).nullable(),
+  /** `supplier_invoice` for a bill of a `STANDARD` SP (business 26.7), `supplier_document` for a small SP's bill. */
+  result: z.object({ entity: z.enum(['invoice', 'supplier_document', 'supplier_invoice']), id: IdSchema.nullable() }).nullable(),
   history: z.array(DocumentHistoryItemSchema),
 });
 export type DocumentDetail = z.infer<typeof DocumentDetailSchema>;
@@ -155,6 +156,8 @@ export const DocumentConfirmSchema = z.object({
   notes: z.string().trim().max(2000).optional(),
   /** Required for an issued invoice: the matched or newly created customer (business 9.3.5). */
   customer_id: IdSchema.optional(),
+  /** A bill of a `STANDARD` SP: the PDV in `total`, the input PDV of the supplier invoice (business 26.5.3). */
+  vat_amount: PriceSchema.optional(),
 });
 export type DocumentConfirm = z.input<typeof DocumentConfirmSchema>;
 

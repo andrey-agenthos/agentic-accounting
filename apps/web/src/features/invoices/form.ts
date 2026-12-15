@@ -24,6 +24,7 @@ export function formToInput(form: InvoiceForm, issue: boolean): InvoiceInput {
     ...(form.fiscal_receipt_number?.trim() ? { fiscal_receipt_number: form.fiscal_receipt_number.trim() } : {}),
     lines: form.lines.map((l) => ({
       description: l.description, quantity: dot(l.qty), ...(l.unit?.trim() ? { unit: l.unit.trim() } : {}), unit_price: parseMoneyInput(l.unit_price) ?? '0.00',
+      ...(l.vat === '0' ? { vat_rate: '0', ...(l.vat_exempt_reason ? { vat_exempt_reason: l.vat_exempt_reason } : {}) } : {}),
     })),
     issue,
   };
@@ -41,5 +42,8 @@ export const detailToForm = (d: InvoiceDetail): InvoiceForm => ({
   template: d.template ?? '',
   payment_account_id: d.payment_account_id ?? '',
   fiscal_receipt_number: d.fiscal_receipt_number ?? '',
-  lines: d.lines.map((l) => ({ description: l.description, qty: l.quantity, unit: l.unit ?? '', unit_price: l.unit_price })),
+  lines: d.lines.map((l) => ({
+    description: l.description, qty: l.quantity, unit: l.unit ?? '', unit_price: l.unit_price,
+    ...(l.vat_rate !== null && Number(l.vat_rate) === 0 ? { vat: '0' as const, vat_exempt_reason: l.vat_exempt_reason ?? '' } : {}),
+  })),
 });

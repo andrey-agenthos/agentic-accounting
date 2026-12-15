@@ -1,6 +1,7 @@
 import {
-  formsDownload, formsList, formsMonthZip, formsSlips, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid,
-  type FormFile, type FormRow, type ListInput, type ListOutput, type TaxDetail, type TaxKind, type TaxRow, type TaxSummary, type TaxSyncOutput,
+  formsDownload, formsList, formsMonthZip, formsSlips, taxAdvancesDelete, taxAdvancesList, taxAdvancesSet, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync,
+  taxesUnmarkPaid,
+  type FormFile, type TaxAdvance, type FormRow, type ListInput, type ListOutput, type TaxDetail, type TaxKind, type TaxRow, type TaxSummary, type TaxSyncOutput,
 } from '@sp/contracts';
 import { api } from './client';
 
@@ -45,3 +46,9 @@ export function saveFormFile(file: { filename: string; content_type: string; dat
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+/** Akontacija schedule of a bigger SP (business 26.4). */
+export const fetchTaxAdvances = (spId: string): Promise<{ items: TaxAdvance[] }> => api.call(taxAdvancesList, { params: { spId } });
+export const setTaxAdvance = (spId: string, body: { valid_from_month: string; amount: string; note?: string }): Promise<{ items: TaxAdvance[] }> =>
+  api.call(taxAdvancesSet, { params: { spId }, body });
+export const deleteTaxAdvance = (spId: string, id: string): Promise<{ items: TaxAdvance[] }> => api.call(taxAdvancesDelete, { params: { spId, id } });

@@ -2,15 +2,22 @@ import type { KpoRow, KpoSummary } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
 import { Button, ListTabs, ListView, Money, StatStrip, StatTile, type ListDefinition } from '@sp/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Scale } from 'lucide-react';
+import { History, Plus, Scale } from 'lucide-react';
 import { useMemo } from 'react';
 import { fetchKpoSummary, listKpo } from '@/api';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { SupplierInvoiceDialog } from '../pdv/supplier-invoice-dialog';
-import { YearSelect, inPeriod, thisYear, type BookSearch } from './shared';
+import { KpoOpeningDialog } from './kpo-opening-dialog';
+import { BookPdfButton, YearSelect, inPeriod, thisYear, type BookSearch } from './shared';
 
-const KINDS = { DOCUMENT: { label: 'kpo.kind.document', tone: 'neutral' }, PAYMENT: { label: 'kpo.kind.payment', tone: 'success' } } as const;
-const money = (key: string, header: 'kpo.col.amount' | 'kpo.col.paid' | 'kpo.col.open_after' | 'kpo.col.open_total', aggregate = true) =>
+const KINDS = {
+  DOCUMENT: { label: 'kpo.kind.document', tone: 'neutral' }, PAYMENT: { label: 'kpo.kind.payment', tone: 'success' },
+  WRITE_OFF: { label: 'kpo.kind.write_off', tone: 'warning' }, OPENING: { label: 'kpo.kind.opening', tone: 'info' },
+} as const;
+
+/** The page's URL state: year, tab, and the open "Početno stanje" dialog. */
+export type KpoSearch = BookSearch & { opening?: boolean | undefined };
+const money = (key: string, header: 'kpo.col.amount' | 'kpo.col.paid' | 'kpo.col.open_after' | 'kpo.col.open_total' | 'kpo.col.net' | 'kpo.col.vat', aggregate = true) =>
   ({ key, header, type: 'money' as const, width: { default: 130, min: 100 }, sortable: true, align: 'end' as const, ...(aggregate ? { aggregate: 'sum' as const } : {}) });
 
 export const kpoList = (payables: boolean): ListDefinition<KpoRow> => ({
@@ -27,7 +34,10 @@ export const kpoList = (payables: boolean): ListDefinition<KpoRow> => ({
     { key: 'document_number', header: 'kpo.col.document', type: 'code', width: { default: 130, min: 90 }, sortable: true },
     { key: 'party', header: payables ? 'kpo.col.supplier' : 'kpo.col.customer', type: 'text', width: { default: 220, min: 140 }, sortable: true },
     { key: 'kind', header: 'kpo.col.kind', type: 'status', width: { default: 120, min: 100 }, statuses: KINDS },
+    { ...money('net', 'kpo.col.net'), hidden: true },
+    { ...money('vat', 'kpo.col.vat'), hidden: true },
     money('amount', 'kpo.col.amount'),
+    { key: 'statement_number', header: 'kpo.col.statement', type: 'code', width: { default: 110, min: 80 }, hidden: true },
     money('paid', 'kpo.col.paid'),
     money('open_after', 'kpo.col.open_after', false),
     money('open_total', 'kpo.col.open_total', false),
@@ -54,7 +64,7 @@ function Summary({ s }: { s: KpoSummary['receivables'] }) {
 }
 
 /** Knjiga potraživanja i obaveza (business 26.7): receivables and payables, two tabs of one page. */
-export function KpoPage({ spId, search, onSearch }: { spId: string; search: ListSearch & BookSearch; onSearch: (p: Partial<ListSearch & BookSearch>) => void }) {
+export function KpoPage({ spId, search, onSearch }: { spId: string; search: ListSearch & KpoSearch; onSearch: (p: Partial<ListSearch & KpoSearch>) => void }) {
   const t = useT();
   const year = search.year ?? thisYear();
   const payables = search.tab === 'payables';
@@ -81,12 +91,15 @@ export function KpoPage({ spId, search, onSearch }: { spId: string; search: List
       actions={(
         <>
           <YearSelect year={year} onChange={(y) => onSearch({ year: y })} />
+          <BookPdfButton spId={spId} book="KPO" year={year} />
+          <Button variant="secondary" size="sm" onClick={() => onSearch({ opening: true })}><History />{t('kpo.opening')}</Button>
           {payables ? <Button variant="primary" onClick={() => onSearch({ new: true })}><Plus />{t('pdv.supplier_new')}</Button> : null}
         </>
       )}
     />
     {/* Supplier invoices are recorded here for every bigger SP, in PDV or not (26.7 part 2). */}
     <SupplierInvoiceDialog spId={spId} invoice={undefined} open={payables && !!search.new} onClose={() => onSearch({ new: undefined })} />
+    <KpoOpeningDialog spId={spId} open={!!search.opening} part={payables ? 'PAYABLE' : 'RECEIVABLE'} onClose={() => onSearch({ opening: undefined })} />
     </>
   );
 }

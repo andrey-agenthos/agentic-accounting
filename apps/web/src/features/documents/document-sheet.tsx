@@ -24,7 +24,7 @@ const toForm = (d: DocumentDetail): DocumentReviewForm => {
   return {
     number: x?.number ?? '', issued_at: x?.issued_at ?? '', due_at: x?.due_at ?? x?.issued_at ?? '', currency: x?.currency ?? 'BAM', total: x?.total ?? '',
     counterparty_name: x?.counterparty_name ?? '', counterparty_tax_id: x?.counterparty_tax_id ?? '', counterparty_account: x?.counterparty_account ?? '',
-    payment_reference: x?.payment_reference ?? '', category: x?.suggested_category ?? '', notes: x?.notes ?? '',
+    payment_reference: x?.payment_reference ?? '', category: x?.suggested_category ?? '', notes: x?.notes ?? '', vat_amount: x?.vat_amount ?? '',
     customer_id: d.suggested_customer_id ?? NEW_CUSTOMER,
   };
 };
@@ -63,6 +63,7 @@ function ReviewForm({ spId, doc, onDone }: { spId: string; doc: DocumentDetail; 
         ...(f.counterparty_tax_id ? { counterparty_tax_id: f.counterparty_tax_id } : {}), ...(f.counterparty_account ? { counterparty_account: f.counterparty_account } : {}),
         ...(f.payment_reference ? { payment_reference: f.payment_reference } : {}), ...(f.category ? { category: f.category } : {}), ...(f.notes ? { notes: f.notes } : {}),
         ...(customerId ? { customer_id: customerId } : {}),
+        ...(!invoice && f.vat_amount && parseMoneyInput(f.vat_amount) ? { vat_amount: parseMoneyInput(f.vat_amount)! } : {}),
       };
       return confirmDocument(spId, doc.id, body);
     },
@@ -105,6 +106,9 @@ function ReviewForm({ spId, doc, onDone }: { spId: string; doc: DocumentDetail; 
       </div>
       {invoice ? null : (
         <>
+          <Field label={t('documents.vat_amount')} hint={t('documents.vat_amount_hint')} error={err(errors.vat_amount?.message)}>
+            <Input inputMode="decimal" className={flag('vat_amount')} {...register('vat_amount')} />
+          </Field>
           <Field label={t('documents.review.reference')}><Input {...register('payment_reference')} /></Field>
           <Field label={t('documents.review.category')}><Input className={flag('suggested_category')} {...register('category')} /></Field>
         </>
@@ -166,7 +170,9 @@ export function DocumentSheet({ spId, id, onClose }: { spId: string; id: string 
               <DetailSection title={t('documents.review.result_' + (doc.result.entity === 'invoice' ? 'invoice' : 'bill') as MessageKey)}>
                 {doc.result.entity === 'invoice' && doc.result.id
                   ? <Link to="/sp/$spId/invoices" params={{ spId }} search={{ item: doc.result.id }} className="text-[13px] text-accent underline">{t('documents.review.open_invoice')}</Link>
-                  : null}
+                  : doc.result.entity === 'supplier_invoice'
+                    ? <Link to="/sp/$spId/receivables-book" params={{ spId }} search={{ tab: 'payables' }} className="text-[13px] text-accent underline">{t('documents.result_supplier_invoice')}</Link>
+                    : null}
               </DetailSection>
             ) : null}
             <DetailSection title={t('documents.review.history')}>
