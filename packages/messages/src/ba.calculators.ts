@@ -3,7 +3,7 @@ export const baCalculators = {
   "calculators.description_firm": "Orijentacioni obračuni za male i veće preduzetnike u Republici Srpskoj i za PDV.",
   "calculators.group_small": "Mali preduzetnik",
   "calculators.group_all": "Svi preduzetnici",
-  "calculators.group_books": "Veći preduzetnik (vodi poslovne knjige)",
+  "calculators.group_books": "Veći preduzetnik",
   "calculators.group_pdv": "PDV",
   "calculators.tab_compare": "Paušal ili knjige",
   "calculators.tab_compare_sub": "Koja kategorija plaća manje poreza",

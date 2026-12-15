@@ -33,7 +33,7 @@ Values come from config like the rest: `rs.income_tax.standard_rate`, `bih.pdv.r
 **Which calculators are shown** (`calculatorsFor` in `packages/contracts`, decided by the product owner 2026-12-15):
 | Page | Tabs |
 |---|---|
-| Firm (`/calculators`, the accountant) | All ten, in labelled groups: Mali preduzetnik (Limit, Neto, Razredi) · Svi preduzetnici (Doprinosi, Paušal ili knjige) · Veći preduzetnik (Porez na dobit, Amortizacija) · PDV (Iznos, Mjesečni PDV, Prag) |
+| Firm (`/calculators`, the accountant) | All ten, one group at a time behind a group switcher: Mali preduzetnik (Limit, Neto, Razredi) · Svi preduzetnici (Doprinosi, Paušal ili knjige) · Veći preduzetnik (Porez na dobit, Amortizacija) · PDV (Iznos, Mjesečni PDV, Prag) |
 | SP, `SMALL_LUMP_SUM` | Limit, Doprinosi, Neto, Razredi, Paušal ili knjige |
 | SP, `STANDARD`, not in PDV | Doprinosi, Porez na dobit, Paušal ili knjige, Prag za PDV, Amortizacija |
 | SP, `STANDARD`, in PDV | Doprinosi, Porez na dobit, Iznos sa PDV-om, Mjesečni PDV, Amortizacija |

@@ -4,7 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import {
   CalculatorLayout, CalculatorShareBar, CalculatorTabsList, Field, Input, MoneyInput, Money, Percent, ResultEmpty, ResultHeadline, ResultRows,
-  Select, Tabs, TabsContent, cn, type CalculatorTabGroup,
+  Select, Tabs, TabsContent, cn, type CalculatorTabGroups,
 } from '@sp/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeftRight, CalendarRange, Gauge, Landmark, Layers, Percent as PercentIcon, PiggyBank, Receipt, Scale, Warehouse, type LucideIcon } from 'lucide-react';
@@ -605,7 +605,15 @@ function Calculators({ initial, years, tab, onTab }: { initial: Initial; years: 
     ? GROUPS.flatMap((g) => TABS.filter((x) => x.group === g.key && initial.kinds.includes(x.key)))
     : initial.kinds.flatMap((k) => TABS.filter((x) => x.key === k));
   const current = tabs.some((x) => x.key === tab) ? tab! : tabs[0]!.key;
-  const groups: CalculatorTabGroup[] | undefined = initial.grouped ? GROUPS.map((g) => ({ key: g.key, label: t(g.label) })) : undefined;
+  // The firm page shows one group at a time; the group follows the selected calculator, so `?tab=` stays the one state.
+  const group = tabs.find((x) => x.key === current)!.group;
+  const groups: CalculatorTabGroups | undefined = initial.grouped
+    ? {
+      items: GROUPS.map((g) => ({ key: g.key, label: t(g.label) })),
+      value: group,
+      onValueChange: (next) => onTab(tabs.find((x) => x.group === next)!.key),
+    }
+    : undefined;
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 py-5 md:px-6">
       <header>

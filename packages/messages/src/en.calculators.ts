@@ -5,7 +5,7 @@ export const enCalculators: Record<keyof typeof baCalculators, string> = {
   "calculators.description_firm": "Indicative calculations for small and bigger sole proprietors in Republika Srpska, and for VAT.",
   "calculators.group_small": "Small entrepreneur",
   "calculators.group_all": "All entrepreneurs",
-  "calculators.group_books": "Bigger entrepreneur (keeps business books)",
+  "calculators.group_books": "Bigger entrepreneur",
   "calculators.group_pdv": "VAT",
   "calculators.tab_compare": "Lump sum or books",
   "calculators.tab_compare_sub": "Which category pays less tax",

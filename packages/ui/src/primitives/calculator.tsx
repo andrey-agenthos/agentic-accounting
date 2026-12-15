@@ -2,6 +2,7 @@ import * as TabsPrimitive from '@radix-ui/react-tabs';
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../cn';
+import { Tabs, TabsList, TabsTrigger } from './misc';
 
 /**
  * Calculator page building blocks (tech spec 11.10): icon tab cards, inputs on the left and a
@@ -35,34 +36,34 @@ function CalculatorTabCard({ value, icon: Icon, title, subtitle }: CalculatorTab
 
 const gridClass = (count: number) => cn('grid w-full grid-cols-2 gap-2 sm:gap-3', count >= 4 ? 'xl:grid-cols-4' : 'lg:grid-cols-3');
 
+/** The group switcher above the cards: which groups exist, the one shown and how to change it. */
+export type CalculatorTabGroups = { items: CalculatorTabGroup[]; value: string; onValueChange: (group: string) => void };
+
 /**
  * Rounded tab cards with an icon, a title and a one-line subtitle (hidden on phones, where the cards are a compact
- * 2-column grid); the active card gets an accent ring. With `groups`, the cards are laid out in labelled sections
- * (each item names its `group`); groups without items are left out.
+ * 2-column grid); the active card gets an accent ring. With `groups`, a segmented switcher (the `TabsList` strip) sits
+ * above the cards and only the cards of the selected group are shown; groups without items are left out of it.
+ * The switcher is its own tab list with no panels: picking a group is the caller's cue to select that group's
+ * first calculator, so the selection still lives in one place (`?tab=`).
  */
-export function CalculatorTabsList({ items, groups, className }: { items: CalculatorTabItem[]; groups?: CalculatorTabGroup[]; className?: string }) {
-  if (!groups) {
-    return (
-      <TabsPrimitive.List className={cn(gridClass(items.length), className)}>
-        {items.map((item) => <CalculatorTabCard key={item.value} {...item} />)}
-      </TabsPrimitive.List>
-    );
-  }
-  return (
-    <TabsPrimitive.List className={cn('flex w-full flex-col gap-4', className)}>
-      {groups.map((g) => {
-        const mine = items.filter((i) => i.group === g.key);
-        if (!mine.length) return null;
-        return (
-          <section key={g.key} className="flex flex-col gap-2" aria-label={typeof g.label === 'string' ? g.label : undefined}>
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-fg-faint">{g.label}</p>
-            <div className={gridClass(Math.max(mine.length, 4))}>
-              {mine.map((item) => <CalculatorTabCard key={item.value} {...item} />)}
-            </div>
-          </section>
-        );
-      })}
+export function CalculatorTabsList({ items, groups, className }: { items: CalculatorTabItem[]; groups?: CalculatorTabGroups; className?: string }) {
+  const shown = groups ? items.filter((i) => i.group === groups.value) : items;
+  const cards = (
+    <TabsPrimitive.List className={cn(gridClass(groups ? 4 : shown.length), className)}>
+      {shown.map((item) => <CalculatorTabCard key={item.value} {...item} />)}
     </TabsPrimitive.List>
+  );
+  if (!groups) return cards;
+  const present = groups.items.filter((g) => items.some((i) => i.group === g.key));
+  return (
+    <div className="flex flex-col gap-3">
+      <Tabs value={groups.value} onValueChange={groups.onValueChange}>
+        <TabsList>
+          {present.map((g) => <TabsTrigger key={g.key} value={g.key}>{g.label}</TabsTrigger>)}
+        </TabsList>
+      </Tabs>
+      {cards}
+    </div>
   );
 }
 
