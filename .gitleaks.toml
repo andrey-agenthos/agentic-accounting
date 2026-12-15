@@ -1,0 +1,8 @@
+# Gitleaks config for the CI secret scan: the default rules, plus an allowlist
+# for known false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Tax config keys such as rs.salary.avg_gross_monthly.2024 are names, not secrets"
+regexes = ['''^rs\.salary\.avg_gross_monthly\.\d{4}$''']
