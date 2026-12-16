@@ -17,8 +17,13 @@ export const test = base.extend<Options & Fixtures>({
   lang: ['ba', { option: true }],
   t: async ({ lang }, use) => use(createT(lang)),
   page: async ({ page, lang }, use) => {
-    // Only the first load: a test that switches the language keeps its choice across reloads.
-    await page.addInitScript((l) => { if (!window.localStorage.getItem('sp.locale')) window.localStorage.setItem('sp.locale', l); }, lang);
+    // The project's language on the page's first load (a saved session carries the language of the setup run); a test
+    // that switches the language keeps its choice across reloads, as the tab's sessionStorage remembers it was set.
+    await page.addInitScript((l) => {
+      if (window.sessionStorage.getItem('e2e.locale')) return;
+      window.sessionStorage.setItem('e2e.locale', l);
+      window.localStorage.setItem('sp.locale', l);
+    }, lang);
     await use(page);
   },
   pageErrors: [
@@ -79,3 +84,6 @@ export async function signIn(page: Page, t: TFunction, email: string, password: 
   await page.getByLabel(t('login.password'), { exact: true }).fill(password);
   await page.getByRole('button', { name: t('login.submit') }).click();
 }
+
+/** A 13-digit JIB-shaped number unique enough for one run. */
+export const uniqJib = () => `44${String(Date.now()).slice(-8)}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`;
