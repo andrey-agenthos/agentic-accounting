@@ -490,7 +490,12 @@
   .trust li { display: flex; gap: 14px; font-size: 16px; color: var(--muted); }
   .trust b { color: var(--fg); font-weight: 600; }
   .chat-setup { margin-top: 24px; font-size: 15px; color: var(--muted); }
-  .chatwin { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px -24px rgba(20,21,26,.25); overflow: hidden; }
+  /* Shown at an angle so it reads as a picture of a screen, not a chat box on our page. */
+  .chat-stage { perspective: 1800px; padding: 12px 0 24px; }
+  .chatwin { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+    transform: rotateY(-14deg) rotateX(5deg) rotateZ(1deg); transform-origin: 30% 50%;
+    box-shadow: 40px 50px 80px -30px rgba(20,21,26,.35), 0 2px 6px rgba(20,21,26,.06);
+    pointer-events: none; user-select: none; -webkit-user-select: none; }
   .chatwin .bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--subtle); font-size: 14px; color: var(--muted); }
   .chatwin .dots { display: flex; gap: 6px; } .chatwin .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
   .chatwin .conn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--green-soft); color: var(--green); font-size: 12.5px; font-weight: 600; }
@@ -536,6 +541,8 @@
     .chatwin .body { padding: 16px 14px; } .chatwin .input { margin: 0 14px 14px; }
     .chatwin .bar span:nth-child(2) { white-space: nowrap; } .chatwin .conn { white-space: nowrap; }
     .msg-ai .av { display: none; }
+    .chat-stage { perspective: 1200px; padding: 8px 6px 20px; }
+    .chatwin { transform: rotateY(-8deg) rotateX(6deg) scale(.94); transform-origin: 50% 40%; box-shadow: 18px 30px 50px -24px rgba(20,21,26,.35); }
     .msg-me { max-width: 92%; }
     .msg-ai th:nth-child(3), .msg-ai td:nth-child(3) { display: none; }
     .msg-ai th, .msg-ai td { padding: 8px 10px; }
@@ -975,7 +982,7 @@
         <p class="chat-setup">Povezivanje traje minut: u asistentu dodate adresu TABULE i prijavite se kao i inače.</p>
       </div>
 
-      <div class="chatwin" role="img" aria-label="Primjer razgovora: knjigovođa pita koji SP-ovi nisu platili doprinose za mart, a asistent odgovara tabelom sa četiri SP-a i ukupnim iznosom.">
+      <div class="chat-stage"><div class="chatwin" role="img" aria-label="Primjer razgovora: knjigovođa pita koji SP-ovi nisu platili doprinose za mart, a asistent odgovara tabelom sa četiri SP-a i ukupnim iznosom.">
         <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>Vaš AI asistent</span><span class="conn">TABULA povezana</span></div>
         <div class="body">
           <div class="msg-me">Koji SP-ovi još nisu platili doprinose za mart?</div>
@@ -1001,7 +1008,7 @@
           </div>
         </div>
         <div class="input"><span>Pitajte nešto o svojim SP-ovima…</span><i aria-hidden="true"></i></div>
-      </div>
+      </div></div>
     </div>
   </div>
 </section>
