@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  AppError, KR_COLUMN_FIELDS, type FixedAssetInput, type FixedAssetRow, type KpoOpeningInput, type KpoOpeningItem, type KpoRow, type KpoSummary, type KrRow, type KrSummary,
+  AppError, KR_COLUMN_FIELDS, type FixedAssetInput, type FixedAssetRow, type FixedAssetUpdate, type KpoOpeningInput, type KpoOpeningItem, type KpoRow, type KpoSummary, type KrRow, type KrSummary,
   type KssEntryRow, type ListInput, type ListOutput,
 } from '@sp/contracts';
 import { addMoney, capitalGain, parseMoneyInput, subMoney, yearlyDepreciation } from '@sp/domain';
@@ -57,6 +57,16 @@ const KPO_COLS = sql`b.id, b.part, b.kind, b.date::text AS date, b.document_numb
 const KR_COLS = sql`b.id, b.kind, b.year, b.book_number, b.date::text AS date, b.description, b."column", b.expense_id, b.asset_id, b.storno, ${sql.raw(KR_FIELDS.map((k) => `b.${k}`).join(', '))}`;
 
 const today = () => new Date().toISOString().slice(0, 10);
+const blank = (s: string | undefined) => (s && s.trim() ? s.trim() : null);
+/** Value, opening depreciation and rate of the asset dialog, checked (26.8). */
+function assetAmounts(input: Pick<FixedAssetInput, 'value' | 'opening_depreciation' | 'rate' | 'useful_life_years'>): { value: string; opening: string; rate: string } {
+  const value = parseMoneyInput(input.value) ?? '0.00';
+  const opening = input.opening_depreciation ? (parseMoneyInput(input.opening_depreciation) ?? '0.00') : '0.00';
+  if (Number(value) <= 0) throw new AppError('VALIDATION_FAILED', undefined, { value: 'settings.err_money' });
+  if (Number(opening) > Number(value)) throw new AppError('VALIDATION_FAILED', undefined, { opening_depreciation: 'kss.err_opening' });
+  const rate = input.rate && input.rate.trim() ? Number(input.rate.replace(',', '.')).toFixed(2) : (100 / input.useful_life_years).toFixed(2);
+  return { value, opening, rate };
+}
 const nextNumber = async (tx: Tx, firmId: string, spId: string, book: 'KR' | 'KSS', year: number): Promise<number> =>
   Number(((await tx.execute(sql`SELECT next_book_number(${firmId}::uuid, ${spId}::uuid, ${book}, ${year}) AS n`)).rows[0] as { n: number }).n);
 
@@ -160,12 +170,7 @@ export class BooksService {
   }
 
   async createAsset(ctx: ScopedContext, spId: string, input: FixedAssetInput): Promise<FixedAssetRow> {
-    const value = parseMoneyInput(input.value) ?? '0.00';
-    const opening = input.opening_depreciation ? (parseMoneyInput(input.opening_depreciation) ?? '0.00') : '0.00';
-    if (Number(value) <= 0) throw new AppError('VALIDATION_FAILED', undefined, { value: 'settings.err_money' });
-    if (Number(opening) > Number(value)) throw new AppError('VALIDATION_FAILED', undefined, { opening_depreciation: 'kss.err_opening' });
-    const rate = input.rate && input.rate.trim() ? Number(input.rate.replace(',', '.')).toFixed(2) : (100 / input.useful_life_years).toFixed(2);
-    const blank = (s: string | undefined) => (s && s.trim() ? s.trim() : null);
+    const { value, opening, rate } = assetAmounts(input);
     const year = Number(input.acquired_on.slice(0, 4));
     if (input.expense_id) {
       // One asset per purchase; a cancelled expense cannot become an asset.
@@ -193,6 +198,44 @@ export class BooksService {
         ${await nextNumber(ctx.tx, ctx.firmId, spId, 'KSS', year)}, ${input.acquired_on}, ${value}, ${rate}, ${opening}, ${subMoney(value, opening)}, ${ctx.actor.id}, ${ctx.actor.id})`);
     const after = await this.asset(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'fixed_asset.created', entity: 'fixed_asset', entityId: id, spId, after });
+    return after;
+  }
+
+  /**
+   * Edits an asset (26.8). Name, inventory number, document and note always; amounts and dates only while it is active: its
+   * first book row takes the new values and the depreciation of every year already calculated is calculated again, as a rerun
+   * of "Obračunaj amortizaciju" would (new KSS and KR numbers for those rows).
+   */
+  async updateAsset(ctx: ScopedContext, spId: string, id: string, input: FixedAssetUpdate): Promise<FixedAssetRow> {
+    const before = await this.asset(ctx, spId, id);
+    if (before.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: before });
+    const { value, opening, rate } = assetAmounts(input);
+    const changed = value !== before.value || opening !== before.opening_depreciation || rate !== before.rate
+      || input.useful_life_years !== before.useful_life_years || input.acquired_on !== before.acquired_on;
+    if (changed && before.status !== 'ACTIVE') throw new AppError('INVALID_STATE');
+    await ctx.tx.execute(sql`
+      UPDATE fixed_asset SET name = ${input.name.trim()}, inventory_number = ${blank(input.inventory_number)}, acquired_on = ${input.acquired_on},
+        document_number = ${blank(input.document_number)}, document_date = ${blank(input.document_date)}, value = ${value}, opening_depreciation = ${opening},
+        useful_life_years = ${input.useful_life_years}, rate = ${rate}, note = ${blank(input.note)},
+        version = version + 1, updated_at = now(), updated_by = ${ctx.actor.id}
+      WHERE id = ${id} AND sp_id = ${spId}`);
+    if (changed) {
+      const first = (await ctx.tx.execute(sql`SELECT id, year FROM fixed_asset_entry WHERE asset_id = ${id} AND kind IN ('OPENING','ACQUISITION') LIMIT 1`)).rows[0] as Raw | undefined;
+      const year = Number(input.acquired_on.slice(0, 4));
+      if (first) {
+        // A row that moves to another year takes that year's next number; its old number is not reused.
+        const number = Number(first['year']) === year ? null : await nextNumber(ctx.tx, ctx.firmId, spId, 'KSS', year);
+        await ctx.tx.execute(sql`
+          UPDATE fixed_asset_entry SET kind = ${Number(opening) > 0 ? 'OPENING' : 'ACQUISITION'}, year = ${year}, book_number = coalesce(${number}::int, book_number),
+            entry_date = ${input.acquired_on}, acquisition_value = ${value}, rate = ${rate}, accumulated = ${opening}, written_down = ${subMoney(value, opening)},
+            updated_at = now(), updated_by = ${ctx.actor.id}
+          WHERE id = ${String(first['id'])}`);
+      }
+      const years = (await ctx.tx.execute(sql`SELECT DISTINCT year FROM fixed_asset_entry WHERE asset_id = ${id} AND kind = 'DEPRECIATION' ORDER BY year`)).rows as Raw[];
+      for (const y of years) await this.depreciateAsset(ctx, spId, id, Number(y['year']));
+    }
+    const after = await this.asset(ctx, spId, id);
+    await recordAudit(ctx.tx, ctx, { action: 'fixed_asset.updated', entity: 'fixed_asset', entityId: id, spId, before, after });
     return after;
   }
 

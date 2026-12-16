@@ -132,6 +132,7 @@ For month M of an SP that is `IN_PDV` in M:
 - Disposal: sale value → column 13 = sale value − written-down value (capital gain or loss).
 - Small items under `books.kss.small_value_limit` (seed 1,000.00 KM **[A]**) are expensed directly and offered no asset.
 - Recording an asset: "Novo stalno sredstvo" (dialog), or from an expense / supplier invoice drawer ("Evidentiraj kao stalno sredstvo"), which takes that expense out of the KR.
+- Editing an asset ("Uredi" in the asset drawer, `?edit={id}`, the same dialog): name, inventory number, document and note at any time. Acquisition date, value, opening depreciation, useful life and rate only while the asset is `ACTIVE`: its first row (`OPENING` / `ACQUISITION`) takes the new values (a new number when it moves to another year) and the depreciation of every year already calculated is recalculated, as a rerun would. A disposed asset keeps them, since its gain is booked. The link to the purchase expense or supplier invoice does not change.
 - Screen: `ListView` of the book rows for the year, with an "Sredstva" tab listing the assets (`?tab=entries|assets`), asset drawer with its rows. PDF in the official layout.
 
 ## 26.9 Changes in other slices

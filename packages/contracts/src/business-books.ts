@@ -172,6 +172,12 @@ export const FixedAssetInputSchema = z.object({
   supplier_invoice_id: IdSchema.optional(),
 });
 export type FixedAssetInput = z.infer<typeof FixedAssetInputSchema>;
+/**
+ * Editing an asset (business 26.8): every field of the dialog. Amounts and dates of a disposed asset are locked; for an active
+ * asset they rewrite its first book row and redo the depreciation of the years already calculated. The purchase link stays.
+ */
+export const FixedAssetUpdateSchema = FixedAssetInputSchema.omit({ expense_id: true, supplier_invoice_id: true }).extend({ expected_version: z.number().int().min(1) });
+export type FixedAssetUpdate = z.infer<typeof FixedAssetUpdateSchema>;
 export const FixedAssetDisposeSchema = z.object({ disposed_on: DateSchema, sale_value: AmountInputSchema, expected_version: z.number().int().min(1) });
 
 export const KssEntryRowSchema = z.object({
@@ -248,6 +254,11 @@ export const kssAssetGet = defineOperation({
 export const kssAssetCreate = defineOperation({
   name: 'books.kss.asset_create', method: 'POST', path: '/sp/:spId/books/kss/assets', scope: 'sp', permission: 'expenses:write',
   params: SpParamsSchema, body: FixedAssetInputSchema, output: FixedAssetRowSchema, read: false, errors: ['VALIDATION_FAILED', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.created'],
+});
+export const kssAssetUpdate = defineOperation({
+  name: 'books.kss.asset_update', method: 'PUT', path: '/sp/:spId/books/kss/assets/:id', scope: 'sp', permission: 'expenses:write',
+  params: AssetParams, body: FixedAssetUpdateSchema, output: FixedAssetRowSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.updated'],
 });
 export const kssAssetDispose = defineOperation({
   name: 'books.kss.asset_dispose', method: 'POST', path: '/sp/:spId/books/kss/assets/:id/dispose', scope: 'sp', permission: 'expenses:write',

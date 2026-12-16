@@ -181,3 +181,34 @@ describe('KPO opening state and write-offs (business 26.7, 12.2.5)', () => {
     expect((await call('DELETE', `/books/kpo/opening/${created.body.id}`)).body).toEqual({ ok: true });
   });
 });
+
+describe('Editing a fixed asset (business 26.8)', () => {
+  it('edits the description at any time, and the amounts of an active asset by recalculating its depreciation', async () => {
+    const created = (await call('POST', '/books/kss/assets', { name: 'Strug', acquired_on: '2029-03-10', value: '6000', useful_life_years: 5 })).body;
+    // April-December: 6,000 × 20 % × 9 / 12.
+    await call('POST', '/books/kss/depreciate', { year: 2029 });
+    expect((await call('GET', `/books/kss/assets/${created.id}`)).body).toMatchObject({ accumulated: '900.00' });
+    const fields = { name: 'Strug', acquired_on: '2029-03-10', value: '6000', useful_life_years: 5 };
+
+    const renamed = await call('PUT', `/books/kss/assets/${created.id}`, { ...fields, name: 'Strug TOS', inventory_number: 'OS-9', document_number: 'R-1', expected_version: created.version });
+    expect(renamed.body).toMatchObject({ name: 'Strug TOS', inventory_number: 'OS-9', document_number: 'R-1', version: created.version + 1, accumulated: '900.00' });
+    expect((await call('PUT', `/books/kss/assets/${created.id}`, { ...fields, expected_version: created.version })).status).toBe(409);
+
+    const dearer = (await call('PUT', `/books/kss/assets/${created.id}`, { ...fields, name: 'Strug TOS', value: '12000,00', acquired_on: '2029-06-15', expected_version: renamed.body.version })).body;
+    // July-December: 12,000 × 20 % × 6 / 12.
+    expect(dearer).toMatchObject({ value: '12000.00', acquired_on: '2029-06-15', accumulated: '1200.00', written_down: '10800.00' });
+    const entries = (await list('kss', [{ year: { eq: 2029 } }, { asset_id: { eq: created.id } }])).items as Record<string, unknown>[];
+    expect(entries.map((e) => [e['kind'], e['entry_date'], e['acquisition_value'], e['depreciation'], e['name']])).toEqual([
+      ['ACQUISITION', '2029-06-15', '12000.00', '0.00', 'Strug TOS'],
+      ['DEPRECIATION', '2029-12-31', '0.00', '1200.00', 'Strug TOS'],
+    ]);
+    const kr = (await list('kr', [{ kind: { eq: 'DEPRECIATION' } }, { year: { eq: 2029 } }])).items as Record<string, unknown>[];
+    expect(kr.filter((r) => r['asset_id'] === created.id).map((r) => [r['depreciation'], r['book_number']])).toEqual([['1200.00', entries[1]!['kr_number']]]);
+
+    // A disposed asset keeps its amounts and dates; its description can still change.
+    const sold = (await call('POST', `/books/kss/assets/${created.id}/dispose`, { disposed_on: '2029-12-31', sale_value: '9000', expected_version: dearer.version })).body;
+    const sale = { ...fields, name: 'Strug TOS', value: '12000', acquired_on: '2029-06-15', expected_version: sold.version };
+    expect((await call('PUT', `/books/kss/assets/${created.id}`, { ...sale, value: '11000' })).status).toBe(409);
+    expect((await call('PUT', `/books/kss/assets/${created.id}`, { ...sale, note: 'Prodat' })).body).toMatchObject({ note: 'Prodat', value: '12000.00', status: 'DISPOSED' });
+  });
+});

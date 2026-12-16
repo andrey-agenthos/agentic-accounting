@@ -8,10 +8,10 @@ import {
 } from '@sp/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, Landmark, Plus, Trash2 } from 'lucide-react';
+import { Calculator, Landmark, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { createAsset, deleteAsset, disposeAsset, fetchAsset, fetchExpense, listAssets, listKssEntries, runDepreciation } from '@/api';
+import { createAsset, deleteAsset, disposeAsset, fetchAsset, fetchExpense, listAssets, listKssEntries, runDepreciation, updateAsset } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { errorText } from '@/shared/error-text';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
@@ -141,8 +141,9 @@ export function KssPage({ spId, search, onSearch }: { spId: string; search: KssS
           actions={actions}
         />
       )}
-      <AssetSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} />
+      <AssetSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} onEdit={(id) => onSearch({ edit: id })} />
       <AssetDialog spId={spId} open={!!search.new} fromExpense={search.from_expense} onClose={() => onSearch({ new: undefined, from_expense: undefined })} />
+      <AssetEditDialog spId={spId} id={search.edit} onClose={() => onSearch({ edit: undefined })} />
       <ConfirmDialog
         open={confirmRun}
         onOpenChange={setConfirmRun}
@@ -163,23 +164,42 @@ function AssetDialog({ spId, open, fromExpense, onClose }: { spId: string; open:
   return <AssetForm key={expense?.id ?? 'new'} spId={spId} expense={expense} onClose={onClose} />;
 }
 
+function AssetEditDialog({ spId, id, onClose }: { spId: string; id: string | undefined; onClose: () => void }) {
+  const { data: asset } = useQuery({ queryKey: ['sp', spId, 'asset', id], queryFn: () => fetchAsset(spId, id!), enabled: !!id });
+  if (!id || !asset) return null;
+  return <AssetForm key={`${asset.id}:${asset.version}`} spId={spId} expense={undefined} asset={asset} onClose={onClose} />;
+}
+
+/** Money of the API (`1234.50`) as typed in the dialog (`1234,50`). */
+const typed = (v: string): string => v.replace('.', ',');
+
 /** Net BAM value of a purchase: the amount without its deductible input PDV. */
 const netOf = (e: ExpenseDetail): string => (Number(e.amount_bam ?? e.amount) - Number(e.vat_amount)).toFixed(2).replace('.', ',');
 
-function AssetForm({ spId, expense, onClose }: { spId: string; expense: ExpenseDetail | undefined; onClose: () => void }) {
+/** "Novo stalno sredstvo", or editing `asset`: a disposed asset keeps its amounts and dates (business 26.8). */
+function AssetForm({ spId, expense, asset, onClose }: { spId: string; expense: ExpenseDetail | undefined; asset?: FixedAssetRow; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
+  const locked = asset?.status === 'DISPOSED';
   const { control, register, handleSubmit, setError, formState: { errors } } = useForm<FixedAssetInput>({
     resolver: zodResolver(FixedAssetInputSchema),
-    defaultValues: {
+    defaultValues: asset ? {
+      name: asset.name, inventory_number: asset.inventory_number ?? '', acquired_on: asset.acquired_on, document_number: asset.document_number ?? '',
+      document_date: asset.document_date ?? '', value: typed(asset.value), opening_depreciation: Number(asset.opening_depreciation) > 0 ? typed(asset.opening_depreciation) : '',
+      useful_life_years: asset.useful_life_years, rate: typed(asset.rate), note: asset.note ?? '',
+    } : {
       name: expense?.title ?? '', inventory_number: '', acquired_on: expense?.date ?? todayIso(), document_number: '', document_date: '',
       value: expense ? netOf(expense) : '', opening_depreciation: '', useful_life_years: 5, rate: '', note: '',
       ...(expense ? { expense_id: expense.id, ...(expense.supplier_invoice_id ? { supplier_invoice_id: expense.supplier_invoice_id } : {}) } : {}),
     },
   });
   const save = useMutation({
-    mutationFn: (v: FixedAssetInput) => createAsset(spId, v),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('kss.saved')); onClose(); },
+    mutationFn: (v: FixedAssetInput) => {
+      if (!asset) return createAsset(spId, v);
+      const { expense_id: _e, supplier_invoice_id: _s, ...fields } = v;
+      return updateAsset(spId, asset.id, { ...fields, expected_version: asset.version });
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t(asset ? 'kss.updated' : 'kss.saved')); onClose(); },
     onError: (e) => {
       if (e instanceof ApiError && e.fieldErrors) {
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof FixedAssetInput, { message: key });
@@ -192,8 +212,8 @@ function AssetForm({ spId, expense, onClose }: { spId: string; expense: ExpenseD
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title={t('kss.new_asset')}
-        description={expense ? t('kss.from_expense_hint', { title: expense.title }) : t('kss.new_asset_hint')}
+        title={t(asset ? 'kss.edit_asset' : 'kss.new_asset')}
+        description={asset ? t(locked ? 'kss.edit_locked_hint' : 'kss.edit_hint') : expense ? t('kss.from_expense_hint', { title: expense.title }) : t('kss.new_asset_hint')}
         footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" form="asset-form" disabled={save.isPending}>{t('common.save')}</Button></>}
       >
         <form noValidate id="asset-form" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
@@ -203,9 +223,9 @@ function AssetForm({ spId, expense, onClose }: { spId: string; expense: ExpenseD
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('kss.col.acquired_on')} error={err(errors.acquired_on?.message)}>
-              <Controller control={control} name="acquired_on" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('kss.col.acquired_on')} />} />
+              <Controller control={control} name="acquired_on" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder={t('kss.col.acquired_on')} disabled={locked} />} />
             </Field>
-            <Field label={t('kss.col.acquisition_value')} error={err(errors.value?.message)}><Input inputMode="decimal" className="text-right font-figures" {...register('value')} /></Field>
+            <Field label={t('kss.col.acquisition_value')} error={err(errors.value?.message)}><Input inputMode="decimal" className="text-right font-figures" disabled={locked} {...register('value')} /></Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('kss.document_number')}><Input {...register('document_number')} /></Field>
@@ -214,11 +234,11 @@ function AssetForm({ spId, expense, onClose }: { spId: string; expense: ExpenseD
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t('kss.useful_life')} error={err(errors.useful_life_years?.message)}><Input inputMode="numeric" className="text-right font-figures" {...register('useful_life_years', { valueAsNumber: true })} /></Field>
-            <Field label={t('kss.col.rate')} hint={t('kss.rate_hint')} error={err(errors.rate?.message)}><Input inputMode="decimal" className="text-right font-figures" {...register('rate')} /></Field>
+            <Field label={t('kss.useful_life')} error={err(errors.useful_life_years?.message)}><Input inputMode="numeric" className="text-right font-figures" disabled={locked} {...register('useful_life_years', { valueAsNumber: true })} /></Field>
+            <Field label={t('kss.col.rate')} hint={t('kss.rate_hint')} error={err(errors.rate?.message)}><Input inputMode="decimal" className="text-right font-figures" disabled={locked} {...register('rate')} /></Field>
           </div>
           <Field label={t('kss.opening_depreciation')} hint={t('kss.opening_hint')} error={err(errors.opening_depreciation?.message)}>
-            <Input inputMode="decimal" className="text-right font-figures" {...register('opening_depreciation')} />
+            <Input inputMode="decimal" className="text-right font-figures" disabled={locked} {...register('opening_depreciation')} />
           </Field>
           <Field label={t('pdv.note')}><Textarea rows={2} {...register('note')} /></Field>
         </form>
@@ -227,7 +247,7 @@ function AssetForm({ spId, expense, onClose }: { spId: string; expense: ExpenseD
   );
 }
 
-function AssetSheet({ spId, id, onClose }: { spId: string; id: string | undefined; onClose: () => void }) {
+function AssetSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const { data: asset } = useQuery({ queryKey: ['sp', spId, 'asset', id], queryFn: () => fetchAsset(spId, id!), enabled: !!id });
@@ -245,6 +265,7 @@ function AssetSheet({ spId, id, onClose }: { spId: string; id: string | undefine
           <SheetContent
             title={asset.name}
             description={asset.inventory_number ? <Figure>{asset.inventory_number}</Figure> : undefined}
+            actions={<Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(asset.id)}><Pencil /></Button>}
             footer={asset.status === 'ACTIVE' ? (
               <>
                 <Button variant="secondary" className="flex-1" onClick={() => setDispose(true)}>{t('kss.dispose')}</Button>
@@ -267,6 +288,7 @@ function AssetSheet({ spId, id, onClose }: { spId: string; id: string | undefine
                 <DetailRow label={t('kss.col.accumulated')}><Money amount={asset.accumulated} /></DetailRow>
                 <DetailRow label={t('kss.col.written_down')}><Money amount={asset.written_down} /></DetailRow>
                 {asset.document_number ? <DetailRow label={t('kss.document_number')}>{asset.document_number}</DetailRow> : null}
+                {asset.document_date ? <DetailRow label={t('kss.document_date')}><DateText value={asset.document_date} /></DetailRow> : null}
                 {asset.disposed_on ? <DetailRow label={t('kss.disposed_on')}><DateText value={asset.disposed_on} /></DetailRow> : null}
                 {asset.sale_value ? <DetailRow label={t('kss.col.sale_value')}><Money amount={asset.sale_value} /></DetailRow> : null}
                 {asset.note ? <DetailRow label={t('pdv.note')}>{asset.note}</DetailRow> : null}

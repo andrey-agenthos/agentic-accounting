@@ -1,6 +1,6 @@
 import {
-  booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries,
-  type BookPdfFile, type BookPdfScript, type KpoOpeningInput, type KpoOpeningItem, type BookPdfKind, type FixedAssetInput, type FixedAssetRow, type KpoRow, type KpoSummary, type KrRow, type KrSummary, type KssEntryRow, type ListInput, type ListOutput,
+  booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssetUpdate, kssAssets, kssDepreciate, kssEntries,
+  type BookPdfFile, type BookPdfScript, type KpoOpeningInput, type KpoOpeningItem, type BookPdfKind, type FixedAssetInput, type FixedAssetRow, type FixedAssetUpdate, type KpoRow, type KpoSummary, type KrRow, type KrSummary, type KssEntryRow, type ListInput, type ListOutput,
 } from '@sp/contracts';
 import { api } from './client';
 
@@ -15,6 +15,7 @@ export const fetchAsset = (spId: string, id: string): Promise<FixedAssetRow> => 
 export const createAsset = (spId: string, body: FixedAssetInput): Promise<FixedAssetRow> => api.call(kssAssetCreate, { params: { spId }, body });
 export const disposeAsset = (spId: string, id: string, version: number, body: { disposed_on: string; sale_value: string }): Promise<FixedAssetRow> =>
   api.call(kssAssetDispose, { params: { spId, id }, body: { ...body, expected_version: version } });
+export const updateAsset = (spId: string, id: string, body: FixedAssetUpdate): Promise<FixedAssetRow> => api.call(kssAssetUpdate, { params: { spId, id }, body });
 export const deleteAsset = (spId: string, id: string) => api.call(kssAssetDelete, { params: { spId, id } });
 export const runDepreciation = (spId: string, year: number) => api.call(kssDepreciate, { params: { spId }, body: { year } });
 

@@ -22,12 +22,14 @@ export function DatePicker({
   placeholder,
   className,
   id,
+  disabled,
 }: {
   value: string | undefined;
   onChange: (value: string) => void;
   placeholder: string;
   className?: string;
   id?: string;
+  disabled?: boolean;
 }) {
   // Inside a Field (usually through a react-hook-form Controller) the trigger takes the label's id and description.
   const control = useFieldProps<{ id?: string | undefined; 'aria-invalid'?: boolean; 'aria-describedby'?: string | undefined }>({ id });
@@ -41,8 +43,9 @@ export function DatePicker({
           aria-invalid={control['aria-invalid'] ? true : undefined}
           aria-describedby={control['aria-describedby']}
           type="button"
+          disabled={disabled}
           className={cn(
-            'inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-3 text-left focus-visible:border-accent',
+            'inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-3 text-left focus-visible:border-accent disabled:opacity-50',
             className,
           )}
         >

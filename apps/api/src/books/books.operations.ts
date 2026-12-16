@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssets, kssDepreciate, kssEntries } from '@sp/contracts';
+import { booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssetUpdate, kssAssets, kssDepreciate, kssEntries } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
 import { BooksService } from './books.service';
 import { BookPdfService } from './pdf/book-pdf.service';
@@ -29,6 +29,7 @@ export class BooksOperations implements OnModuleInit {
     r.scoped(kssAssets, (ctx, { params, body }) => s.kssAssets(ctx, params.spId, body));
     r.scoped(kssAssetGet, (ctx, { params }) => s.asset(ctx, params.spId, params.id));
     r.scoped(kssAssetCreate, (ctx, { params, body }) => s.createAsset(ctx, params.spId, body));
+    r.scoped(kssAssetUpdate, (ctx, { params, body }) => s.updateAsset(ctx, params.spId, params.id, body));
     r.scoped(kssAssetDispose, (ctx, { params, body }) => s.disposeAsset(ctx, params.spId, params.id, body));
     r.scoped(kssAssetDelete, (ctx, { params }) => s.deleteAsset(ctx, params.spId, params.id));
     r.scoped(kssDepreciate, (ctx, { params, body }) => s.depreciate(ctx, params.spId, body.year));
