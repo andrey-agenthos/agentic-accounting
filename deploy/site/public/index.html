@@ -488,6 +488,38 @@
   footer .bottom { grid-column: 1 / -1; border-top: 1px solid var(--ink-line); padding-top: 20px; display: flex; justify-content: space-between; }
 
   /* ---------- responsive ---------- */
+  /* ---------- chat with your books ---------- */
+  .chat-grid { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; margin-top: 56px; }
+  .chat-copy .asks-h { font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin-bottom: 12px; }
+  .asks { display: flex; flex-direction: column; gap: 8px; }
+  .asks span { display: inline-block; align-self: flex-start; padding: 9px 14px; border-radius: 12px 12px 12px 4px; background: var(--surface); border: 1px solid var(--line); font-size: 15px; }
+  .trust { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-top: 32px; }
+  .trust li { display: flex; gap: 14px; font-size: 16px; color: var(--muted); }
+  .trust b { color: var(--fg); font-weight: 600; }
+  .chat-setup { margin-top: 24px; font-size: 15px; color: var(--muted); }
+  .chatwin { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px -24px rgba(20,21,26,.25); overflow: hidden; }
+  .chatwin .bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--subtle); font-size: 14px; color: var(--muted); }
+  .chatwin .dots { display: flex; gap: 6px; } .chatwin .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
+  .chatwin .conn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--green-soft); color: var(--green); font-size: 12.5px; font-weight: 600; }
+  .chatwin .conn::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .chatwin .body { padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+  .msg-me { align-self: flex-end; max-width: 80%; background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 16px 16px 4px 16px; font-size: 15.5px; }
+  .msg-ai { display: flex; gap: 12px; }
+  .msg-ai .av { width: 30px; height: 30px; border-radius: 9px; background: var(--amber-soft); color: var(--amber-ink); display: flex; align-items: center; justify-content: center; flex: none; }
+  .msg-ai .av svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .msg-ai .txt { min-width: 0; flex: 1; font-size: 15.5px; }
+  .msg-ai .tbl { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+  .msg-ai table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .msg-ai th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--muted); background: var(--subtle); padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .msg-ai td { padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .msg-ai tr:last-child td { border-bottom: 0; }
+  .msg-ai .r { text-align: right; }
+  .msg-ai tfoot td { font-weight: 600; background: var(--subtle); border-top: 1px solid var(--line-strong); }
+  .msg-ai .st { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--amber-soft); color: var(--amber-ink); }
+  .msg-ai .st.part { background: var(--accent-soft); color: var(--accent); }
+  .msg-ai .src { margin-top: 10px; font-size: 12.5px; color: var(--faint); }
+  .chatwin .input { margin: 0 22px 22px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 12px; color: var(--faint); font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .chatwin .input i { width: 28px; height: 28px; border-radius: 8px; background: var(--ink); display: inline-block; }
   @media (max-width: 1023px) {
     :root { --gap-sec: 96px; }
     h1 { font-size: 56px; } h2 { font-size: 38px; }
@@ -501,13 +533,19 @@
     .steps4 { grid-template-columns: 1fr 1fr; gap: 12px; }
     .steps4 .s { border-radius: 16px !important; border-left: 1px solid var(--ink-line) !important; }
     .steps4 .s:not(:last-child)::after { display: none; }
-    .ai-grid, .worker, .sp-box, .faq-wrap { grid-template-columns: 1fr; gap: 24px; }
+    .ai-grid, .worker, .sp-box, .faq-wrap, .chat-grid { grid-template-columns: 1fr; gap: 24px; }
     .start-steps { grid-template-columns: 1fr 1fr; }
     .incl .list { grid-template-columns: 1fr 1fr; }
     .tiers { grid-template-columns: 1fr; }
     .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
   }
   @media (max-width: 767px) {
+    .chatwin .body { padding: 16px 14px; } .chatwin .input { margin: 0 14px 14px; }
+    .chatwin .bar span:nth-child(2) { white-space: nowrap; } .chatwin .conn { white-space: nowrap; }
+    .msg-ai .av { display: none; }
+    .msg-me { max-width: 92%; }
+    .msg-ai th:nth-child(3), .msg-ai td:nth-child(3) { display: none; }
+    .msg-ai th, .msg-ai td { padding: 8px 10px; }
     :root { --pad: 20px; --gap-sec: 72px; }
     body { font-size: 16px; }
     h1 { font-size: 40px; } h2 { font-size: 30px; } h3 { font-size: 18px; }
@@ -612,7 +650,7 @@
   <div class="wrap">
     <a href="#pocetak" aria-label="TABULA, na početak"><svg class="logo" viewBox="0 0 234 64" role="img" aria-label="tabula"><use href="#logo"/></svg></a>
     <nav class="links" aria-label="Glavni meni">
-      <a href="#funkcije">Funkcije</a><a href="#ai">AI</a><a href="#podaci">Podaci</a><a href="#cijene">Cijene</a><a href="#pitanja">Pitanja</a>
+      <a href="#funkcije">Funkcije</a><a href="#ai">AI</a><a href="#razgovor">Razgovor</a><a href="#podaci">Podaci</a><a href="#cijene">Cijene</a><a href="#pitanja">Pitanja</a>
     </nav>
     <div class="right">
       <a class="login" href="https://app.tabula.ba/login">Prijava</a>
@@ -627,7 +665,7 @@
     <button class="burger" type="button" aria-label="Zatvori meni" id="close" style="display:inline-flex;color:#fff;background:none;border:0;width:40px;height:40px;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <nav>
-    <a href="#funkcije">Funkcije</a><a href="#ai">AI kolega</a><a href="#podaci">Vaši podaci</a><a href="#cijene">Cijene</a><a href="#pitanja">Pitanja</a>
+    <a href="#funkcije">Funkcije</a><a href="#ai">AI kolega</a><a href="#razgovor">Razgovor sa knjigama</a><a href="#podaci">Vaši podaci</a><a href="#cijene">Cijene</a><a href="#pitanja">Pitanja</a>
   </nav>
   <a class="btn btn-primary" href="https://app.tabula.ba/request-access?izvor=sajt-meni">Zatražite pristup</a>
   <a class="login" href="https://app.tabula.ba/login">Prijava</a>
@@ -916,6 +954,61 @@
     <div class="two">
       <div class="card"><div class="ico"><svg><use href="#i-undo"/></svg></div><div><h3>Poništite jednim klikom.</h3><p>Poništavanje vraća sve: fakturu, knjigu prihoda, trošak, obavezu. Pravilo koje je pogriješilo prestaje da radi samo, dok ga ponovo ne potvrdite.</p></div></div>
       <div class="card"><div class="ico"><svg><use href="#i-bolt"/></svg></div><div><h3>Kad AI nije dostupan, posao ide dalje.</h3><p>Pravila i brojevi rade i bez njega. Dobićete samo nešto više pitanja, bez greške i bez čekanja.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5b. CHAT WITH YOUR BOOKS ============ -->
+<section id="razgovor">
+  <div class="wrap">
+    <div class="eyebrow">Razgovor sa knjigama</div>
+    <h2>Pitajte svoje knjige. Odgovor stiže kao tabela.</h2>
+    <p class="lead">Povežite TABULU sa AI asistentom koji već koristite, kao što su Claude ili ChatGPT, i pitajte običnim jezikom, kao kolegu. Bez traženja po ekranima i bez izvoza u Excel.</p>
+
+    <div class="chat-grid">
+      <div class="chat-copy">
+        <div class="asks-h">Na primjer</div>
+        <div class="asks">
+          <span>Koje fakture kupca Primjer Net još nisu plaćene?</span>
+          <span>Koliko je Marko Marković SP fakturisao od januara?</span>
+          <span>Za koje SP-ove još nije stigao izvod za mart?</span>
+          <span>Uporedi troškove po mjesecima za ovu godinu.</span>
+        </div>
+        <ul class="trust">
+          <li><div class="ico"><svg><use href="#i-lock"/></svg></div><span><b>Samo čita.</b> Asistent ne može ništa knjižiti, mijenjati ni slati.</span></li>
+          <li><div class="ico"><svg><use href="#i-shield"/></svg></div><span><b>Lični podaci ostaju zaštićeni.</b> JMBG i brojevi računa drugih lica stižu skraćeni.</span></li>
+          <li><div class="ico"><svg><use href="#i-key"/></svg></div><span><b>Pristup odobravate vi,</b> za jedan biro ili jednog SP-a, i ukidate ga jednim klikom.</span></li>
+        </ul>
+        <p class="chat-setup">Povezivanje traje minut: u asistentu dodate adresu TABULE i prijavite se kao i inače.</p>
+      </div>
+
+      <div class="chatwin" role="img" aria-label="Primjer razgovora: knjigovođa pita koji SP-ovi nisu platili doprinose za mart, a asistent odgovara tabelom sa četiri SP-a i ukupnim iznosom.">
+        <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>Vaš AI asistent</span><span class="conn">TABULA povezana</span></div>
+        <div class="body">
+          <div class="msg-me">Koji SP-ovi još nisu platili doprinose za mart?</div>
+          <div class="msg-ai">
+            <div class="av"><svg><use href="#i-chat"/></svg></div>
+            <div class="txt">
+              Četiri SP-a još nisu izmirila doprinose za mart. Rok je bio <span class="fig">15.04.</span>
+              <div class="tbl">
+                <table>
+                  <thead><tr><th>SP</th><th class="r">Duguje (KM)</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <tr><td>Marko Marković SP</td><td class="r fig">821,60</td><td><span class="st">Nije plaćeno</span></td></tr>
+                    <tr><td>Frizerski salon Jelena</td><td class="r fig">640,80</td><td><span class="st">Nije plaćeno</span></td></tr>
+                    <tr><td>Auto servis Kovač</td><td class="r fig">512,00</td><td><span class="st part">Djelimično</span></td></tr>
+                    <tr><td>IT usluge Petrović</td><td class="r fig">512,00</td><td><span class="st">Nije plaćeno</span></td></tr>
+                  </tbody>
+                  <tfoot><tr><td>Ukupno</td><td class="r fig">2.486,40</td><td></td></tr></tfoot>
+                </table>
+              </div>
+              Auto servis Kovač je uplatio <span class="fig">128,00</span> KM, pa je u tabeli ostatak. Želite li isti pregled za porez?
+              <div class="src">Podaci iz TABULE · samo čitanje</div>
+            </div>
+          </div>
+        </div>
+        <div class="input"><span>Pitajte nešto o svojim SP-ovima…</span><i aria-hidden="true"></i></div>
+      </div>
     </div>
   </div>
 </section>
