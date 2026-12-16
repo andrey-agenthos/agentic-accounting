@@ -56,6 +56,16 @@ test.describe('invoices @phone @en', () => {
     await expect(dialog(page).getByText(t('invoices.detail_open')).first()).toBeVisible();
     await expect(dialog(page).getByText(shown(2 * p)).first()).toBeVisible();
 
+    // Correct that payment: twice as much; what is open follows.
+    await dialog(page).getByRole('button', { name: t('invoices.payment_edit_title') }).click();
+    const fix = dialog(page);
+    await expect(fix.getByLabel(t('invoices.pay_amount'), { exact: true })).toHaveValue(comma(p));
+    await fix.getByLabel(t('invoices.pay_amount'), { exact: true }).fill(comma(2 * p));
+    await fix.getByRole('button', { name: t('common.save') }).click();
+    await toastShown(page, t('invoices.payment_updated'));
+    await expect(dialog(page).getByText(shown(2 * p)).first()).toBeVisible();
+    await expect(dialog(page).getByText(shown(p)).first()).toBeVisible();
+
     await action(page, t, t('invoices.detail_mark_paid'));
     await dialog(page).getByRole('button', { name: t('invoices.pay_confirm') }).click();
     await toastShown(page, t('invoices.paid_recorded'));
@@ -104,6 +114,15 @@ test.describe('invoice documents', () => {
     await expect(dialog(page).getByText(t('invoices.credit_of'))).toBeVisible();
     await expect(dialog(page).getByText(number)).toBeVisible();
     await expect(dialog(page).getByText(shown(p)).first()).toBeVisible();
+
+    // Correct the credit note: two units instead of one; its number stays.
+    await dialog(page).getByRole('button', { name: t('common.edit') }).click();
+    const fix = dialog(page);
+    await expect(fix.getByLabel(t('invoice_form.qty'), { exact: true }).first()).toHaveValue('1');
+    await fix.getByLabel(t('invoice_form.qty'), { exact: true }).first().fill('2');
+    await fix.getByRole('button', { name: t('common.save') }).click();
+    await toastShown(page, t('invoices.credit_updated'));
+    await expect(dialog(page).getByText(shown(2 * p)).first()).toBeVisible();
   });
 
   test('proforma converts to an invoice', async ({ page, t }) => {
