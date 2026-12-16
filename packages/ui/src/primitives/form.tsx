@@ -4,7 +4,7 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import { useT } from '@sp/messages/react';
 import { Check, ChevronDown, Eye, EyeOff, Minus } from 'lucide-react';
-import { cloneElement, createContext, isValidElement, useContext, useId, useState, type ComponentProps, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { cloneElement, createContext, isValidElement, useContext, useId, useRef, useState, type ComponentProps, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../cn';
 
 const field =
@@ -15,11 +15,15 @@ const field =
  * around an input and its suffix): a control of this package below it that has no id of its own takes the label's id
  * and the error/hint description, so every control is reachable by its label.
  */
-type FieldControl = { id: string; invalid: boolean; describedBy: string | undefined };
+type FieldControl = { id: string; invalid: boolean; describedBy: string | undefined; owner: { current: string | null } };
 const FieldContext = createContext<FieldControl | null>(null);
 export function useFieldProps<P extends { id?: string | undefined; 'aria-invalid'?: unknown; 'aria-describedby'?: string | undefined }>(props: P): P {
   const ctx = useContext(FieldContext);
+  const self = useId();
   if (!ctx || props.id) return props;
+  // Only the first control below the Field takes its id (a Field may also hold a button or a second input).
+  if (ctx.owner.current === null) ctx.owner.current = self;
+  if (ctx.owner.current !== self) return props;
   return {
     ...props,
     id: ctx.id,
@@ -84,7 +88,8 @@ export function Field({
   const wrapper = element && typeof element.type === 'string' && !['input', 'select', 'textarea', 'button'].includes(element.type);
   const child = wrapper ? null : element;
   // The label points at the control: reuse the control's own id when it has one, else give it a generated one.
-  const controlId = child ? (child.props.id ?? generated) : wrapper ? `${generated}-control` : undefined;
+  const controlId = child ? (child.props.id ?? generated) : `${generated}-control`;
+  const owner = useRef<string | null>(null);
   const noteId = `${generated}-note`;
   const describedBy = error || hint ? noteId : undefined;
   const control = child
@@ -97,7 +102,7 @@ export function Field({
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label {...(controlId ? { htmlFor: controlId } : {})}>{label}</Label>
-      {controlId ? <FieldContext.Provider value={{ id: controlId, invalid: !!error, describedBy }}>{control}</FieldContext.Provider> : control}
+      <FieldContext.Provider value={{ id: controlId, invalid: !!error, describedBy, owner }}>{control}</FieldContext.Provider>
       {error ? <p id={noteId} role="alert" className="text-[12px] text-danger">{error}</p> : hint ? <p id={noteId} className="text-[12px] text-fg-faint">{hint}</p> : null}
     </div>
   );

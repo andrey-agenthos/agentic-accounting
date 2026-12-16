@@ -16,10 +16,12 @@ export type ListSearch = {
 };
 
 const str = (v: unknown) => (typeof v === 'string' && v.length > 0 ? v : undefined);
+/** Free text: the router turns `?q=1234.56` into a number, which is still the text the user searched for. */
+const text = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : str(v));
 
 export function validateListSearch(raw: Record<string, unknown>): ListSearch {
   return {
-    q: str(raw['q']),
+    q: text(raw['q']),
     sort: str(raw['sort']),
     filter: str(raw['filter']),
     match: raw['match'] === 'any' ? 'any' : undefined,

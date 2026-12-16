@@ -52,3 +52,10 @@ describe('toListState and toSearchPatch', () => {
     expect(toSearchPatch({ q: 'x' })).toEqual({ q: 'x' });
   });
 });
+
+describe('numeric search text from the URL', () => {
+  it('keeps a query the router parsed to a number', () => {
+    expect(validateListSearch({ q: 19468.71 }).q).toBe('19468.71');
+    expect(validateListSearch({ q: 4400000000001 }).q).toBe('4400000000001');
+  });
+});

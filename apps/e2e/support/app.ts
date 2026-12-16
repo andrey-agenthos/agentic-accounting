@@ -24,6 +24,14 @@ export async function openRow(page: Page, text: string): Promise<void> {
   await row.first().click();
 }
 
+/** Opens the first data row of the list (after a search narrowed it down). */
+export async function openFirstRow(page: Page): Promise<void> {
+  const row = isPhone(page)
+    ? page.locator('main [role="button"][tabindex]').first()
+    : page.getByRole('row').filter({ has: page.getByRole('gridcell') }).first();
+  await row.click();
+}
+
 /** Confirms the open confirmation dialog with the given button label. */
 export async function confirm(page: Page, label: string): Promise<void> {
   const box = page.getByRole('alertdialog').or(page.getByRole('dialog')).last();

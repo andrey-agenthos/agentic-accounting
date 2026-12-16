@@ -102,6 +102,12 @@ describe('Field', () => {
     expect(screen.getByLabelText('Date')).toHaveAccessibleDescription('When');
   });
 
+  it('labels only the first control when the Field holds several children', () => {
+    render(<Field label="Customer"><Input placeholder="first" /><Input placeholder="second" /><Button>New</Button></Field>);
+    expect(screen.getByLabelText('Customer')).toHaveAttribute('placeholder', 'first');
+    expect(screen.getByPlaceholderText('second')).not.toHaveAttribute('id');
+  });
+
   it('leaves the control alone without an error', () => {
     render(<Field label="Name" hint="h"><Input aria-label="n" /></Field>);
     expect(screen.getByLabelText('n')).not.toHaveAttribute('aria-invalid');
