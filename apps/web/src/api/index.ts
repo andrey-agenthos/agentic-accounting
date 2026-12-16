@@ -57,3 +57,4 @@ export * from './documents';
 export * from './email-intake';
 export * from './email-messages';
 export * from './action-items';
+export * from './oauth';

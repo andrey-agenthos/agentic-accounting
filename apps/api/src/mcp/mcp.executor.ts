@@ -9,7 +9,8 @@ import type { Env } from '../env';
 import { maskOutput, maskPolicyFor } from './mcp.mask';
 import type { McpTool } from './mcp.tools';
 
-export type McpCaller = { user: UserContext['user']; headers: Headers; requestId: string };
+/** `context` is the one the user bound the connection to on the consent screen; the call never leaves it. */
+export type McpCaller = { user: UserContext['user']; context: { firmId: string; spId: string | null }; headers: Headers; requestId: string };
 
 /**
  * Runs one read operation the way the HTTP pipeline does (tech spec 02 §2.3): context, permission, SP access, scoped
@@ -24,7 +25,8 @@ export async function callTool(db: Database, env: Env, tool: McpTool, caller: Mc
   const { firm_id: firmHint, body, ...params } = parsed.data as { firm_id?: string; body?: unknown } & Record<string, unknown>;
   const spId = op.scope === 'sp' ? ((params as { spId?: string }).spId ?? null) : null;
 
-  const contexts = await loadContexts(db, caller.user.id);
+  // Narrowed to the bound context, checked against the live memberships: leaving the firm or losing the SP ends access.
+  const contexts = (await loadContexts(db, caller.user.id)).filter((c) => c.firm_id === caller.context.firmId && c.sp_id === caller.context.spId);
   if (contexts.length === 0) throw new AppError('FORBIDDEN');
   const active = chooseContext(contexts, firmHint, spId);
   if (!active) throw new AppError('NOT_FOUND');

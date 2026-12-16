@@ -2,6 +2,7 @@ import { baBooks } from './ba.books';
 import { baCalculators } from './ba.calculators';
 import { baOverLimit } from './ba.overlimit';
 import { baSecurity } from './ba.security';
+import { baOauth } from './ba.oauth';
 import { baInvoices2 } from './ba.invoices2';
 import { baObligations } from './ba.obligations';
 import { baDocuments } from './ba.documents';
@@ -1254,6 +1255,7 @@ export const ba = {
   ...baObligations,
   ...baOverLimit,
   ...baSecurity,
+  ...baOauth,
   ...baTransactions,
   ...baAttention,
   ...baEmailIntake,

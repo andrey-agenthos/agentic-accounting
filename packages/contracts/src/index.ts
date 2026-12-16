@@ -24,6 +24,7 @@ export * from './business-books';
 export * from './sps';
 export * from './team';
 export * from './auth';
+export * from './oauth';
 export * from './access-requests';
 export * from './registry';
 export * from './openapi';

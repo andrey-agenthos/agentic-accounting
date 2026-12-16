@@ -4,6 +4,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { eq, schema, sql } from '@sp/db';
 import { operations } from '@sp/contracts';
 import { PASSWORD, startHarness, type Harness } from '../test/harness';
+import { oauthTokens } from '../test/oauth-flow';
 import { bankLine } from '../test/ledger-fixtures';
 
 let h: Harness;
@@ -18,11 +19,13 @@ const OWN_ACCOUNT = '5620000000000013';
 const tokens: Record<string, string> = {};
 const clients: Client[] = [];
 
-async function token(email: string): Promise<string> {
+/** The web session token: what the endpoint used to take and must now refuse. */
+async function sessionToken(email: string): Promise<string> {
   const res = await h.fastify.inject({ method: 'POST', url: '/api/auth/sign-in', payload: { email, password: PASSWORD } });
   const cookie = (res.headers['set-cookie'] as string[]).map((c) => c.split(';')[0]!).find((c) => c.startsWith('sp.session_token='))!;
-  return cookie.slice('sp.session_token='.length);
+  return decodeURIComponent(cookie.slice('sp.session_token='.length));
 }
+const token = async (email: string) => (await oauthTokens(h, email)).access;
 
 async function connect(who: string): Promise<Client> {
   const client = new Client({ name: 'test', version: '1.0.0' });
@@ -39,9 +42,9 @@ async function call(c: Client, name: string, args: Record<string, unknown> = {})
 
 beforeAll(async () => {
   // One user makes well over the production limit of MCP requests here; the limit itself is tested below.
-  h = await startHarness({ env: { MCP_RATE_LIMIT_PER_MIN: '1000' } });
+  h = await startHarness({ env: { MCP_RATE_LIMIT_PER_MIN: '1000', RATE_LIMIT_AUTH_PER_MIN: '1000' } });
   await h.app.listen(0, '127.0.0.1');
-  url = new URL('/mcp', await h.app.getUrl());
+  url = new URL('/api/mcp', await h.app.getUrl());
   firmA = await h.fixtures.firm('Biro A');
   firmB = await h.fixtures.firm('Biro B');
   spA1 = await h.fixtures.sp(firmA, 'SP A1');
@@ -92,14 +95,20 @@ describe('endpoint authentication', () => {
   const post = (headers: Record<string, string>) =>
     fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
 
-  it('rejects a request without a token', async () => {
-    expect((await post({})).status).toBe(401);
+  it('rejects a request without a token and points at the discovery document', async () => {
+    const res = await post({});
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toBe('Bearer resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/api/mcp"');
   });
   it('rejects a bad token', async () => {
-    expect((await post({ authorization: 'Bearer nope' })).status).toBe(401);
+    const res = await post({ authorization: 'Bearer nope' });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toContain('error="invalid_token"');
   });
-  it('ignores the session cookie, so a browser cannot drive the endpoint', async () => {
-    expect((await post({ cookie: `sp.session_token=${tokens.owner}` })).status).toBe(401);
+  it('refuses a web session, as a cookie or as a bearer token', async () => {
+    const session = await sessionToken('owner@a.test');
+    expect((await post({ cookie: `sp.session_token=${encodeURIComponent(session)}` })).status).toBe(401);
+    expect((await post({ authorization: `Bearer ${session}` })).status).toBe(401);
   });
   it('rejects a foreign browser origin', async () => {
     expect((await post({ authorization: `Bearer ${tokens.owner}`, origin: 'https://evil.example' })).status).toBe(403);

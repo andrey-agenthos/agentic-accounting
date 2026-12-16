@@ -1,6 +1,6 @@
 import { hash, verify } from '@node-rs/argon2';
 import { betterAuth } from 'better-auth';
-import { bearer, emailOTP } from 'better-auth/plugins';
+import { emailOTP } from 'better-auth/plugins';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { schema, newId, type Database } from '@sp/db';
 import type { Env } from '../env';
@@ -23,9 +23,8 @@ export function createAuth(db: Database, env: Env) {
       provider: 'pg',
       schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
     }),
-    // Bearer session tokens are how the read-only MCP endpoint authenticates (tech spec 04 §4.6).
+    // No bearer plugin: a session is a cookie only. The MCP endpoint takes its own OAuth access tokens (tech spec 04 §4.6).
     plugins: [
-      bearer(),
       // 6-digit email verification code, hashed at rest, 10 minutes, 5 attempts (tech spec 04 §4.8). Sending goes through
       // `createVerificationOTP` + our transport, never through this callback.
       emailOTP({

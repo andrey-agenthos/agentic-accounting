@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import { deleteAccount, exportAccount, fetchAccount, saveAccount, saveAccountPreferences } from '@/api';
 import { signOut } from '@/api/auth';
 import { Card, TabbedPage, downloadFile, fieldError, trimOrNull, useErrorToast } from './common';
+import { ConnectedAppsCard } from './connected-apps';
 
 type Form = z.input<typeof AccountUpdateSchema>;
 
@@ -101,6 +102,7 @@ export function AccountPage({ tab, onTab }: { tab: string | undefined; onTab: (t
     { key: 'profile', label: 'account.tab_profile' as const, content: <ProfileCard key={data.name + data.phone} account={data} /> },
     { key: 'preferences', label: 'account.tab_preferences' as const, content: <PreferencesCard account={data} /> },
     { key: 'data', label: 'account.tab_data' as const, content: <DataCard account={data} /> },
+    { key: 'apps', label: 'account.tab_apps' as const, content: <ConnectedAppsCard /> },
   ] : [{ key: 'profile', label: 'account.tab_profile' as const, content: null }];
   return <TabbedPage title="account.title" tabs={tabs} tab={tab} onTab={onTab} />;
 }

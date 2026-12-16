@@ -57,7 +57,8 @@ export function installSecurityHooks(app: FastifyInstance, env: Env, security: S
     const path = req.url.split('?')[0]!;
     if (UNLIMITED.has(path)) return;
     const pending = [security.limiter.hit(`gen:${req.ip}`, env.RATE_LIMIT_GENERAL_PER_MIN, MINUTE)];
-    if (req.method === 'POST' && path === '/api/auth/sign-in') pending.push(security.limiter.hit(`auth:${req.ip}`, env.RATE_LIMIT_AUTH_PER_MIN, MINUTE));
+    // Client registration and the token endpoint are unauthenticated too: same per-IP budget as sign-in.
+    if (req.method === 'POST' && (path === '/api/auth/sign-in' || path === '/api/oauth/register' || path === '/api/oauth/token')) pending.push(security.limiter.hit(`auth:${req.ip}`, env.RATE_LIMIT_AUTH_PER_MIN, MINUTE));
     const blocked = (await Promise.all(pending)).find((h) => !h.allowed);
     if (blocked) {
       void reply.header('retry-after', String(blocked.retryAfterSec));

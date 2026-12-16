@@ -2,6 +2,7 @@ import { enBooks } from './en.books';
 import { enCalculators } from './en.calculators';
 import { enOverLimit } from './en.overlimit';
 import { enSecurity } from './en.security';
+import { enOauth } from './en.oauth';
 import { enInvoices2 } from './en.invoices2';
 import { enObligations } from './en.obligations';
 import { enDocuments } from './en.documents';
@@ -1256,6 +1257,7 @@ export const en: Record<keyof typeof ba, string> = {
   ...enObligations,
   ...enOverLimit,
   ...enSecurity,
+  ...enOauth,
   ...enTransactions,
   ...enAttention,
   ...enEmailIntake,

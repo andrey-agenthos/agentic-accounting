@@ -27,6 +27,7 @@ import { Route as RequestAccessRouteImport } from './routes/request-access'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsAdvancedRouteImport } from './routes/settings.advanced'
 import { Route as SettingsBankRouteImport } from './routes/settings.bank'
@@ -146,6 +147,11 @@ const SignupRoute = SignupRouteImport.update({
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -318,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
@@ -367,6 +374,7 @@ export interface FileRoutesByTo {
   '/request-access': typeof RequestAccessRoute
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
@@ -418,6 +426,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
   '/settings/credits': typeof SettingsCreditsRoute
@@ -470,6 +479,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/verify'
+    | '/oauth/authorize'
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
@@ -519,6 +529,7 @@ export interface FileRouteTypes {
     | '/request-access'
     | '/signup'
     | '/verify'
+    | '/oauth/authorize'
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
@@ -569,6 +580,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/verify'
+    | '/oauth/authorize'
     | '/settings/advanced'
     | '/settings/bank'
     | '/settings/credits'
@@ -620,6 +632,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   SignupRoute: typeof SignupRoute
   VerifyRoute: typeof VerifyRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
   SpSpIdAssetsBookRoute: typeof SpSpIdAssetsBookRoute
   SpSpIdCalculatorsRoute: typeof SpSpIdCalculatorsRoute
@@ -770,6 +783,13 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/verify'
       preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/': {
@@ -1030,6 +1050,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   SignupRoute: SignupRoute,
   VerifyRoute: VerifyRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
   SpSpIdAssetsBookRoute: SpSpIdAssetsBookRoute,
   SpSpIdCalculatorsRoute: SpSpIdCalculatorsRoute,

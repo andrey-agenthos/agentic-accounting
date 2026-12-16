@@ -3,8 +3,8 @@ import { AuthGate } from '@/app/auth-gate';
 import { Providers } from '@/app/providers';
 import { Shell } from '@/app/shell';
 
-/** Screens that work without a session: the invitation link is its own credential, sign-up and the code screen create the session. */
-const PUBLIC_PATHS = new Set(['/invite', '/signup', '/verify', '/request-access', '/access-review']);
+/** Screens that work without the shell: the invitation link is its own credential, sign-up and the code screen create the session, and the OAuth consent screen signs in on its own page. */
+const PUBLIC_PATHS = new Set(['/invite', '/signup', '/verify', '/request-access', '/access-review', '/oauth/authorize']);
 
 export const Route = createRootRoute({
   component: function Root() {
