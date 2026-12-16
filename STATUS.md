@@ -14,7 +14,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 
 "Done" is never granted out of generosity. If a slice has both a stand-in and an unchecked screen, it shows **Stub** and lists both. Every screen was opened in a browser once (`docs/ui-verification.md`), but create/save flows and several phone layouts were not exercised, a second pass (see `docs/ui-verification.md`) submitted most create/save flows on desktop and several on phone, but none is fully exercised on both widths and in both languages, so every screen stays `/UI-partial`; what remains per screen is listed there under "Still unverified".
 
-- Last updated: 2026-12-15
+- Last updated: 2026-12-16
 - Integration branch: `claude/parallel-session-workflow-a06a9c`, pushed to `origin/main` at `49aa89f` (`git@github.com:andrey-agenthos/agentic-accounting.git`, GitHub user `andrey-agenthos`). The local `main` branch is old and not in sync.
 - Health of the integration branch: typecheck 9/9 packages green. `pnpm test` passes across the workspace (api 378, plus domain, contracts, db, email, api-client, messages, ui and web suites). Web now has a small test setup. Nothing has been run against a real third-party service.
 
@@ -189,3 +189,4 @@ Finished branches are merged into the integration branch only after the user agr
 | 2026-12-16 | Website `site` redeployed (`railway up --service site`) from `d1bb482`: www.tabula.ba has the new "Razgovor sa knjigama" section (chat mockup where the assistant answers with a table; read-only, masked data, access granted and revoked by the accountant). Checked live: section and nav links present, page 200. |
 | 2026-12-16 | Website `site` redeployed (`railway up --service site`) from `82a4207`: the chat mockup in "Razgovor sa knjigama" is tilted in perspective and ignores clicks, so visitors see it as a screenshot rather than a chat box. Checked live. |
 | 2026-12-16 | Website `site` redeployed (`railway up --service site`) from `43d883b`: chat section heading now "Pitajte svoje knjige. Odgovor dobijete za par sekundi." (the assistant, not TABULA, decides whether the answer is a table). Checked live. |
+| 2026-12-16 | `claude/e2e-suite` fast-forwarded to `origin/main` (Playwright e2e suite, statement income booked into the income book, book test data seed `db:seed:sp-books <spId>` that fills KPR, KR, KPO, KSS and the next year's PDV through the API, and the "PDF knjige" menu on the V1 income book: the PDF is the official form for both layouts, spec 26.3 updated). Not deployed. |
