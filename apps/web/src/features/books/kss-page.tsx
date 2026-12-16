@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calculator, Landmark, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { createAsset, deleteAsset, disposeAsset, fetchAsset, fetchExpense, listAssets, listKssEntries, runDepreciation, updateAsset } from '@/api';
+import { createAsset, deleteAsset, disposeAsset, fetchAsset, fetchExpense, listAssets, listKssEntries, runDepreciation, undisposeAsset, updateAsset } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { errorText } from '@/shared/error-text';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
@@ -253,6 +253,12 @@ function AssetSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | 
   const { data: asset } = useQuery({ queryKey: ['sp', spId, 'asset', id], queryFn: () => fetchAsset(spId, id!), enabled: !!id });
   const [confirm, setConfirm] = useState(false);
   const [dispose, setDispose] = useState(false);
+  const [undo, setUndo] = useState(false);
+  const undispose = useMutation({
+    mutationFn: () => undisposeAsset(spId, asset!.id, asset!.version),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); setUndo(false); toast.success(t('kss.undisposed')); },
+    onError: (e) => { setUndo(false); toast.error(errorText(t, e)); },
+  });
   const remove = useMutation({
     mutationFn: () => deleteAsset(spId, id!),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); setConfirm(false); onClose(); toast(t('kss.deleted')); },
@@ -271,7 +277,7 @@ function AssetSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | 
                 <Button variant="secondary" className="flex-1" onClick={() => setDispose(true)}>{t('kss.dispose')}</Button>
                 <Button variant="secondary" className="text-danger" aria-label={t('common.delete')} onClick={() => setConfirm(true)}><Trash2 /></Button>
               </>
-            ) : undefined}
+            ) : <Button variant="secondary" className="flex-1" onClick={() => setUndo(true)}>{t('kss.undispose')}</Button>}
           >
             <DetailSection>
               <div className="flex items-end justify-between gap-3">
@@ -298,6 +304,16 @@ function AssetSheet({ spId, id, onClose, onEdit }: { spId: string; id: string | 
         ) : null}
       </Sheet>
       {asset && dispose ? <DisposeDialog spId={spId} asset={asset} onClose={() => setDispose(false)} /> : null}
+      <ConfirmDialog
+        open={undo}
+        onOpenChange={setUndo}
+        title={t('kss.undispose_title')}
+        description={t('kss.undispose_body')}
+        confirmLabel={t('kss.undispose')}
+        cancelLabel={t('common.cancel')}
+        pending={undispose.isPending}
+        onConfirm={() => undispose.mutate()}
+      />
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}

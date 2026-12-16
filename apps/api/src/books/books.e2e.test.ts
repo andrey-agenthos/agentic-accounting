@@ -212,3 +212,28 @@ describe('Editing a fixed asset (business 26.8)', () => {
     expect((await call('PUT', `/books/kss/assets/${created.id}`, { ...sale, note: 'Prodat' })).body).toMatchObject({ note: 'Prodat', value: '12000.00', status: 'DISPOSED' });
   });
 });
+
+describe('Undoing a disposal (business 26.8)', () => {
+  it('makes the asset active again, drops the disposal row and the depreciation of a year nobody ran, and lets it be disposed again', async () => {
+    const created = (await call('POST', '/books/kss/assets', { name: 'Viljuškar', acquired_on: '2031-06-15', value: '12000', useful_life_years: 5 })).body;
+    await call('POST', '/books/kss/depreciate', { year: 2031 });
+    const ran = (await call('GET', `/books/kss/assets/${created.id}`)).body;
+    expect(ran).toMatchObject({ accumulated: '1200.00' });
+    expect((await call('POST', `/books/kss/assets/${created.id}/undispose`, { expected_version: ran.version })).status).toBe(409);
+
+    const sold = (await call('POST', `/books/kss/assets/${created.id}/dispose`, { disposed_on: '2032-03-31', sale_value: '5000', expected_version: ran.version })).body;
+    expect(sold).toMatchObject({ status: 'DISPOSED', accumulated: '1800.00' });
+    expect((await call('POST', `/books/kss/assets/${created.id}/undispose`, { expected_version: ran.version })).status).toBe(409);
+
+    const back = (await call('POST', `/books/kss/assets/${created.id}/undispose`, { expected_version: sold.version })).body;
+    expect(back).toMatchObject({ status: 'ACTIVE', disposed_on: null, sale_value: null, accumulated: '1200.00', version: sold.version + 1 });
+    const rows = (await list('kss', [{ asset_id: { eq: created.id } }])).items as Record<string, unknown>[];
+    expect(rows.map((e) => [e['kind'], e['year']])).toEqual([['ACQUISITION', 2031], ['DEPRECIATION', 2031]]);
+
+    const again = (await call('POST', `/books/kss/assets/${created.id}/dispose`, { disposed_on: '2032-06-30', sale_value: '9000', expected_version: back.version })).body;
+    // January-June 2032: 1,200; written down 9,600; gain 9,000 − 9,600 = −600.
+    const y32 = (await list('kss', [{ year: { eq: 2032 } }, { asset_id: { eq: created.id } }])).items as Record<string, unknown>[];
+    expect(again).toMatchObject({ status: 'DISPOSED', disposed_on: '2032-06-30' });
+    expect(y32.map((e) => [e['kind'], e['depreciation'], e['gain']])).toEqual([['DEPRECIATION', '1200.00', null], ['DISPOSAL', '0.00', '-600.00']]);
+  });
+});

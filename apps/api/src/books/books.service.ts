@@ -259,6 +259,29 @@ export class BooksService {
     return after;
   }
 
+  /**
+   * Undoes a disposal (26.8), the way to correct its date or sale value: the asset is active again, its DISPOSAL row is deleted
+   * (its number is not reused) and the depreciation of the disposal year and later is recalculated for every year already run
+   * for this SP; a year nobody has run keeps no row for it.
+   */
+  async undisposeAsset(ctx: ScopedContext, spId: string, id: string, expectedVersion: number): Promise<FixedAssetRow> {
+    const before = await this.asset(ctx, spId, id);
+    if (before.status !== 'DISPOSED' || !before.disposed_on) throw new AppError('INVALID_STATE');
+    if (before.version !== expectedVersion) throw new AppError('VERSION_CONFLICT', { current: before });
+    const from = Number(before.disposed_on.slice(0, 4));
+    await ctx.tx.execute(sql`DELETE FROM fixed_asset_entry WHERE asset_id = ${id} AND kind = 'DISPOSAL'`);
+    await ctx.tx.execute(sql`UPDATE fixed_asset SET status = 'ACTIVE', disposed_on = NULL, sale_value = NULL, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.id} WHERE id = ${id} AND sp_id = ${spId}`);
+    const run = (await ctx.tx.execute(sql`
+      SELECT DISTINCT year FROM fixed_asset_entry WHERE sp_id = ${spId} AND kind = 'DEPRECIATION' AND year >= ${from} AND asset_id <> ${id} ORDER BY year`)).rows as Raw[];
+    const ran = new Set(run.map((y) => Number(y['year'])));
+    const own = (await ctx.tx.execute(sql`SELECT DISTINCT year FROM fixed_asset_entry WHERE asset_id = ${id} AND kind = 'DEPRECIATION' AND year >= ${from}`)).rows as Raw[];
+    for (const y of own) if (!ran.has(Number(y['year']))) await ctx.tx.execute(sql`DELETE FROM fixed_asset_entry WHERE asset_id = ${id} AND kind = 'DEPRECIATION' AND year = ${Number(y['year'])}`);
+    for (const year of [...ran].sort()) await this.depreciateAsset(ctx, spId, id, year);
+    const after = await this.asset(ctx, spId, id);
+    await recordAudit(ctx.tx, ctx, { action: 'fixed_asset.undisposed', entity: 'fixed_asset', entityId: id, spId, before, after });
+    return after;
+  }
+
   async deleteAsset(ctx: ScopedContext, spId: string, id: string): Promise<{ ok: true }> {
     const before = await this.asset(ctx, spId, id);
     const used = await ctx.tx.execute(sql`SELECT 1 FROM fixed_asset_entry WHERE asset_id = ${id} AND kind IN ('DEPRECIATION','DISPOSAL') LIMIT 1`);

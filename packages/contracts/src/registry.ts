@@ -58,7 +58,7 @@ import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd
 import { actionItemsList, actionItemsSummary } from './action-items';
 import { emailMessagesApproveAndAdd, emailMessagesApproveOnce, emailMessagesDecline, emailMessagesDeclineAndBlock, emailMessagesList, emailMessagesWaiting } from './email-messages';
 import { pdvSetAdjustment, pdvYear, supplierInvoicesCreate, supplierInvoicesDelete, supplierInvoicesGet, supplierInvoicesList, supplierInvoicesUpdate } from './pdv';
-import { booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssetUpdate, kssAssets, kssDepreciate, kssEntries } from './business-books';
+import { booksPdf, kpoList, kpoOpeningCreate, kpoOpeningDelete, kpoOpeningList, kpoOpeningUpdate, kpoSummary, krList, krSummary, kssAssetCreate, kssAssetDelete, kssAssetDispose, kssAssetGet, kssAssetUndispose, kssAssetUpdate, kssAssets, kssDepreciate, kssEntries } from './business-books';
 import type { AnyOperation } from './operation';
 
 /** Every operation of the API. Routes, OpenAPI, the typed client and (read-only) MCP tools are generated from this list. */
@@ -71,7 +71,7 @@ export const operations: readonly AnyOperation[] = [
   invoicesNextNumber, invoicesVatOptions, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
   spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete, spsSetCategory, spsCategoryHistory,
   pdvYear, pdvSetAdjustment, supplierInvoicesList, supplierInvoicesGet, supplierInvoicesCreate, supplierInvoicesUpdate, supplierInvoicesDelete,
-  booksPdf, krList, krSummary, kpoList, kpoSummary, kpoOpeningList, kpoOpeningCreate, kpoOpeningUpdate, kpoOpeningDelete, kssEntries, kssAssets, kssAssetGet, kssAssetCreate, kssAssetUpdate, kssAssetDispose, kssAssetDelete, kssDepreciate,
+  booksPdf, krList, krSummary, kpoList, kpoSummary, kpoOpeningList, kpoOpeningCreate, kpoOpeningUpdate, kpoOpeningDelete, kssEntries, kssAssets, kssAssetGet, kssAssetCreate, kssAssetUpdate, kssAssetDispose, kssAssetUndispose, kssAssetDelete, kssDepreciate,
   spUsersInvite, spUsersResend, spUsersRevoke, spUsersDisable, spUsersEnable,
   teamList, teamInvite, teamResend, teamRevoke, teamChangeRole, teamDisable, teamEnable, teamRemove, teamAssign,
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,

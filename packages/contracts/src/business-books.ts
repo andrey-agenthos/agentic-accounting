@@ -265,6 +265,12 @@ export const kssAssetDispose = defineOperation({
   params: AssetParams, body: FixedAssetDisposeSchema, output: FixedAssetRowSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.disposed'],
 });
+/** "Poništi otuđenje" (26.8): the asset is active again; its disposal row goes and its depreciation is recalculated. */
+export const kssAssetUndispose = defineOperation({
+  name: 'books.kss.asset_undispose', method: 'POST', path: '/sp/:spId/books/kss/assets/:id/undispose', scope: 'sp', permission: 'expenses:write',
+  params: AssetParams, body: z.object({ expected_version: z.number().int().min(1) }), output: FixedAssetRowSchema, read: false,
+  errors: ['VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.undisposed'],
+});
 export const kssAssetDelete = defineOperation({
   name: 'books.kss.asset_delete', method: 'DELETE', path: '/sp/:spId/books/kss/assets/:id', scope: 'sp', permission: 'expenses:delete',
   params: AssetParams, output: z.object({ ok: z.literal(true) }), read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['fixed_asset.deleted'],
