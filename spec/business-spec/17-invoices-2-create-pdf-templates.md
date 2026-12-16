@@ -50,6 +50,7 @@ Order of fields:
 - **Refund:** if the credited amount was already paid, the credit note shows "Za povrat: 300,00 KM". When the refund leaves the bank, the outflow line is matched as `REFUND_OUT` to the credit note (12.1). That creates a **negative income book entry** dated on the bank date (decided Q-MA-04), which lowers the YTD income, the limit and the income tax from that month on. A refund with no credit note goes to review with the option "Kreiraj knjižno odobrenje".
 - Lines of an invoice with payments are still never edited in place. A credit note is the correction path.
 - Credit notes can be emailed to the customer (17.2.5, counts toward the quota).
+- A credit note can be corrected (pencil in its drawer, the same dialog prefilled) until a refund is booked against it: date, reason and what it credits, with the same limit (the invoice's net plus this note). Its number stays. The invoice is recomputed; one the note had cancelled is `ISSUED` (or `SENT`) again when something is left to pay.
 
 ## 17.2.6 Acceptance
 - AC-17.2.1 A new invoice on 2026-12-07 for an SP whose last number is 041/2026 auto-fills 042/2026. The first invoice of 2027 auto-fills 001/2027.

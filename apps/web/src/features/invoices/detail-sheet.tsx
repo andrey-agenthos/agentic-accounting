@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { CREDIT_NOTE_REASON, canConvert, canCredit, canPay, canSend, canSetStatus, isEditable, type InvoiceDetail, type ManualStatus } from '@sp/contracts';
+import { CREDIT_NOTE_REASON, canConvert, canEditCreditNote, canCredit, canPay, canSend, canSetStatus, isEditable, type InvoiceDetail, type ManualStatus } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import {
@@ -11,7 +11,7 @@ import { Download, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { convertProforma, deleteInvoice, deleteInvoicePayment, duplicateInvoice, fetchInvoice, fetchInvoicePdf, openPdf, saveFormFile, setInvoiceStatus } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
-import { CreditNoteDialog } from './credit-note-dialog';
+import { CreditNoteDialog, CreditNoteEditDialog } from './credit-note-dialog';
 import { INVOICE_STATUSES } from './definition';
 import { OverdueBadge } from './overdue-badge';
 import { PayDialog } from './pay-dialog';
@@ -19,7 +19,7 @@ import { ReasonDialog } from './reason-dialog';
 import { SendDialog } from './send-dialog';
 import { errorText } from '@/shared/error-text';
 
-type Dialogs = { kind: 'send'; mail: 'INVOICE' | 'REMINDER' } | { kind: 'credit' } | { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | { kind: 'edit_payment'; id: string } | null;
+type Dialogs = { kind: 'send'; mail: 'INVOICE' | 'REMINDER' } | { kind: 'credit' } | { kind: 'edit_credit' } | { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | { kind: 'edit_payment'; id: string } | null;
 
 export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void; onOpen: (id: string) => void; onBack?: (() => void) | undefined }) {
   const t = useT();
@@ -75,7 +75,9 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
             onBack={onBack} backLabel={onBack ? t('common.back') : undefined}
             title={<Figure>{inv.number ?? t('invoices.number_draft')}</Figure>}
             description={inv.customer}
-            actions={!isNote && isEditable(inv.status, hasPayments, inv.credited_amount) ? <Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(inv.id)}><Pencil /></Button> : undefined}
+            actions={!isNote && isEditable(inv.status, hasPayments, inv.credited_amount)
+              ? <Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(inv.id)}><Pencil /></Button>
+              : isNote && canEditCreditNote(inv) ? <Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => setDialog({ kind: 'edit_credit' })}><Pencil /></Button> : undefined}
             footer={
               <>
                 {inv.status !== 'DRAFT' ? <Button variant="secondary" size="icon" aria-label={t('invoices.action_pdf')} disabled={pdf.isPending} onClick={() => pdf.mutate('save')}><Download /></Button> : null}
@@ -225,6 +227,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
       </Sheet>
       <SendDialog spId={spId} invoice={inv && dialog?.kind === 'send' ? inv : null} kind={dialog?.kind === 'send' ? dialog.mail : 'INVOICE'} onClose={() => setDialog(null)} />
       <CreditNoteDialog spId={spId} invoice={inv && dialog?.kind === 'credit' ? inv : null} onClose={() => setDialog(null)} onCreated={onOpen} />
+      <CreditNoteEditDialog spId={spId} note={inv && dialog?.kind === 'edit_credit' ? inv : null} onClose={() => setDialog(null)} />
       <PayDialog spId={spId} invoice={inv && dialog?.kind === 'pay' ? inv : null} onClose={() => setDialog(null)} />
       <PayDialog
         spId={spId}

@@ -7,7 +7,7 @@ import {
   customersArchive, customersCreate, customersDelete, customersGet, customersList, customersUnarchive, customersUpdate,
 } from './customers';
 import {
-  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesUpdatePayment, invoicesGet, invoicesList,
+  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesUpdateCreditNote, invoicesUpdatePayment, invoicesGet, invoicesList,
   invoicesNextNumber, invoicesPdf, invoicesVatOptions, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
 } from './invoices';
 import {
@@ -68,7 +68,7 @@ export const operations: readonly AnyOperation[] = [
   platformPublicConfig, accessRequestsSubmit, accessRequestsReviewPreview, accessRequestsDecide, accessRequestsSignupPreview,
   customersList, customersGet, customersCreate, customersUpdate, customersArchive, customersUnarchive, customersDelete,
   invoicesList, invoicesGet, invoicesCreate, invoicesUpdate, invoicesSetStatus, invoicesRecordPayment, invoicesUpdatePayment, invoicesDeletePayment, invoicesDelete,
-  invoicesNextNumber, invoicesVatOptions, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
+  invoicesNextNumber, invoicesVatOptions, invoicesConvert, invoicesDuplicate, invoicesCreateCreditNote, invoicesUpdateCreditNote, invoicesPdf, invoicesPreviewPdf, invoicesSend, invoicesSendDefaults,
   spsList, spsCreate, spsGet, spsUpdate, spsActivate, spsDelete, spsSetCategory, spsCategoryHistory,
   pdvYear, pdvSetAdjustment, supplierInvoicesList, supplierInvoicesGet, supplierInvoicesCreate, supplierInvoicesUpdate, supplierInvoicesDelete,
   booksPdf, krList, krSummary, kpoList, kpoSummary, kpoOpeningList, kpoOpeningCreate, kpoOpeningUpdate, kpoOpeningDelete, kssEntries, kssAssets, kssAssetGet, kssAssetCreate, kssAssetUpdate, kssAssetDispose, kssAssetUndispose, kssAssetDelete, kssDepreciate,

@@ -1,6 +1,6 @@
 import {
   customersList,
-  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList,
+  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesUpdateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList,
   invoicesNextNumber, invoicesVatOptions, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate, invoicesUpdatePayment,
   type CustomerRow, type InvoiceDetail, type InvoiceRow, type InvoiceSendDefaults, type InvoiceType, type InvoiceVatOptions, type ListInput, type ListOutput, type ManualStatus,
 } from '@sp/contracts';
@@ -39,6 +39,8 @@ export const convertProforma = (spId: string, inv: Pick<InvoiceRow, 'id' | 'vers
 export const duplicateInvoice = (spId: string, id: string): Promise<InvoiceDetail> => api.call(invoicesDuplicate, { params: { spId, id } });
 export const createCreditNote = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, input: Omit<z.input<typeof CreditNoteInputSchema>, 'expected_version'>): Promise<InvoiceDetail> =>
   api.call(invoicesCreateCreditNote, { params: { spId, id: inv.id }, body: { ...input, expected_version: inv.version } });
+export const updateCreditNote = (spId: string, note: Pick<InvoiceRow, 'id' | 'version'>, input: Omit<z.input<typeof CreditNoteInputSchema>, 'expected_version'>): Promise<InvoiceDetail> =>
+  api.call(invoicesUpdateCreditNote, { params: { spId, id: note.id }, body: { ...input, expected_version: note.version } });
 export const fetchInvoicePdf = (spId: string, id: string) => api.call(invoicesPdf, { params: { spId, id } });
 export const previewInvoicePdf = (spId: string, body: z.input<typeof InvoicePreviewSchema>) => api.call(invoicesPreviewPdf, { params: { spId }, body });
 export const fetchSendDefaults = (spId: string, id: string, kind: 'INVOICE' | 'REMINDER'): Promise<InvoiceSendDefaults> =>

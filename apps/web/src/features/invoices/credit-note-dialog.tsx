@@ -4,40 +4,61 @@ import { addMoney, mulMoney, parseMoneyInput } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, DatePicker, Dialog, DialogContent, Field, Input, Money, RadioGroup, RadioItem, Textarea, toast } from '@sp/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { createCreditNote } from '@/api';
+import { createCreditNote, fetchInvoice, updateCreditNote } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { errorText } from '@/shared/error-text';
 
 const dot = (v: string) => v.trim().replace(',', '.');
 
-function CreditForm({ spId, invoice, onClose, onCreated }: { spId: string; invoice: InvoiceDetail; onClose: () => void; onCreated: (id: string) => void }) {
+/** Quantities of an existing note per line of its invoice, when each of its lines is one of them (else null: it credits "the rest"). */
+function noteQuantities(invoice: InvoiceDetail, note: InvoiceDetail): string[] | null {
+  const qty = invoice.lines.map(() => '');
+  for (const l of note.lines) {
+    const i = invoice.lines.findIndex((o, k) => !qty[k] && o.description === l.description && o.unit_price === l.unit_price);
+    if (i < 0) return null;
+    qty[i] = l.quantity.replace('.', ',');
+  }
+  return qty;
+}
+
+function CreditForm({ spId, invoice, note, onClose, onCreated }: { spId: string; invoice: InvoiceDetail; note?: InvoiceDetail | undefined; onClose: () => void; onCreated: (id: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const [mode, setMode] = useState<'whole' | 'partial'>('whole');
-  const [issued, setIssued] = useState(todayIso());
-  const [reason, setReason] = useState('');
+  const prefill = note ? noteQuantities(invoice, note) : null;
+  const wholeNow = note ? addMoney(invoice.net_amount, note.amount) : invoice.net_amount;
+  const [mode, setMode] = useState<'whole' | 'partial'>(prefill && note && note.amount !== wholeNow ? 'partial' : 'whole');
+  const [issued, setIssued] = useState(note?.issued_at ?? todayIso());
+  const [reason, setReason] = useState(note?.notes ?? '');
   /** Quantity to credit per line (the unit price stays the invoice's). */
-  const [qty, setQty] = useState<string[]>(invoice.lines.map(() => ''));
+  const [qty, setQty] = useState<string[]>(prefill ?? invoice.lines.map(() => ''));
   const chosen = invoice.lines.map((l, i) => ({ l, q: dot(qty[i] ?? '') })).filter((x) => /^\d+(\.\d{1,3})?$/.test(x.q) && Number(x.q) > 0);
   const partialTotal = addMoney('0.00', ...chosen.map((x) => mulMoney(x.l.unit_price, x.q)));
   const create = useMutation({
-    mutationFn: () => createCreditNote(spId, invoice, {
-      issued_at: issued,
-      ...(reason.trim() ? { reason: reason.trim() } : {}),
-      ...(mode === 'partial' ? { lines: chosen.map((x) => ({ description: x.l.description, quantity: x.q, ...(x.l.unit ? { unit: x.l.unit } : {}), unit_price: parseMoneyInput(x.l.unit_price) ?? x.l.unit_price })) } : {}),
-    }),
-    onSuccess: (note) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('invoices.credit_created')); onCreated(note.id); onClose(); },
+    mutationFn: () => {
+      const body = {
+        issued_at: issued,
+        ...(reason.trim() ? { reason: reason.trim() } : {}),
+        ...(mode === 'partial' ? { lines: chosen.map((x) => ({ description: x.l.description, quantity: x.q, ...(x.l.unit ? { unit: x.l.unit } : {}), unit_price: parseMoneyInput(x.l.unit_price) ?? x.l.unit_price })) } : {}),
+      };
+      return note ? updateCreditNote(spId, note, body) : createCreditNote(spId, invoice, body);
+    },
+    onSuccess: (saved) => {
+      void qc.invalidateQueries({ queryKey: ['sp', spId] });
+      toast.success(t(note ? 'invoices.credit_updated' : 'invoices.credit_created'));
+      if (!note) onCreated(saved.id);
+      onClose();
+    },
     onError: (e) => toast.error(errorText(t, e)),
   });
   const disabled = create.isPending || !issued || (mode === 'partial' && chosen.length === 0);
   return (
     <DialogContent
       width="md"
-      title={t('credit_note.title')}
-      description={<>{t('credit_note.creditable')}: <Money amount={invoice.net_amount} currency={invoice.currency} /></>}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={disabled} onClick={() => create.mutate()}>{t('credit_note.submit')}</Button></>}
+      title={note ? t('credit_note.edit_title', { number: note.number ?? '' }) : t('credit_note.title')}
+      description={<>{t('credit_note.creditable')}: <Money amount={wholeNow} currency={invoice.currency} /></>}
+      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button disabled={disabled} onClick={() => create.mutate()}>{t(note ? 'common.save' : 'credit_note.submit')}</Button></>}
     >
       <div className="flex flex-col gap-4">
         <RadioGroup value={mode} onValueChange={(v) => setMode(v as 'whole' | 'partial')} className="flex flex-col gap-2">
@@ -68,4 +89,16 @@ function CreditForm({ spId, invoice, onClose, onCreated }: { spId: string; invoi
 export function CreditNoteDialog({ spId, invoice, onClose, onCreated }: { spId: string; invoice: InvoiceDetail | null; onClose: () => void; onCreated: (id: string) => void }) {
   if (!invoice) return null;
   return <Dialog open onOpenChange={(o) => !o && onClose()}><CreditForm spId={spId} invoice={invoice} onClose={onClose} onCreated={onCreated} /></Dialog>;
+}
+
+/** Correcting a credit note: the same form on the invoice it corrects, prefilled with the note. */
+export function CreditNoteEditDialog({ spId, note, onClose }: { spId: string; note: InvoiceDetail | null; onClose: () => void }) {
+  const origId = note?.credit_of?.id;
+  const { data: invoice } = useQuery({ queryKey: ['sp', spId, 'invoice', origId], queryFn: () => fetchInvoice(spId, origId!), enabled: !!origId });
+  if (!note || !invoice) return null;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <CreditForm key={`${note.id}:${note.version}`} spId={spId} invoice={invoice} note={note} onClose={onClose} onCreated={() => undefined} />
+    </Dialog>
+  );
 }

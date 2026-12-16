@@ -273,9 +273,53 @@ export class InvoicesService {
     const orig = await this.get(ctx, spId, id);
     if (orig.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: orig });
     if (!canCredit(orig.status, orig.type)) throw new AppError('INVALID_STATE');
-    const creditable = orig.net_amount;
     const stored = (await this.repo.stored(ctx.tx, spId, id))!;
-    const origLines = await this.repo.lines(ctx.tx, id);
+    const { values, lines, total } = await this.creditNote(ctx, orig, input, orig.net_amount, orig.credited_amount, stored.paymentAccountId);
+    const numbering = await this.withNumber(ctx, spId, values, undefined);
+    const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
+    const creditId = await this.repo.insert(ctx.tx, scope, { ...values, ...numbering, status: 'ISSUED' }, lines);
+    const credited = addMoney(orig.credited_amount, total);
+    await this.write(ctx, spId, id, input.expected_version, { creditedAmount: credited, ...(await this.settled(ctx, spId, orig, credited)) });
+    const after = await this.get(ctx, spId, creditId);
+    await recordAudit(ctx.tx, ctx, { action: 'invoice.credit_note_created', entity: 'invoice', entityId: creditId, spId, before: orig, after });
+    return after;
+  }
+
+  /**
+   * Corrects a credit note (business 17.2.5a): date, reason and what it credits, with the same rules as creating one and
+   * its number kept. Not once a refund was booked against it. The invoice it corrects is recomputed; one this note had
+   * cancelled opens again when something is left to pay.
+   */
+  async updateCreditNote(ctx: ScopedContext, spId: string, id: string, input: z.infer<typeof CreditNoteInputSchema>): Promise<InvoiceDetail> {
+    const note = await this.get(ctx, spId, id);
+    if (note.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: note });
+    if (note.type !== 'CREDIT_NOTE' || !note.credit_of || note.status === 'CANCELLED') throw new AppError('INVALID_STATE');
+    const refunded = await ctx.tx.execute(sql`SELECT 1 FROM income_entry WHERE credit_note_id = ${id} AND status = 'ACTIVE' LIMIT 1`);
+    if (compareMoney(note.paid_amount, '0.00') > 0 || refunded.rows.length > 0) throw new AppError('INVALID_STATE');
+    const orig = await this.get(ctx, spId, note.credit_of.id);
+    const others = subMoney(orig.credited_amount, note.amount);
+    const stored = (await this.repo.stored(ctx.tx, spId, id))!;
+    const { values, lines, total } = await this.creditNote(ctx, orig, input, addMoney(orig.net_amount, note.amount), others, stored.paymentAccountId);
+    const { type: _type, ...rest } = values;
+    await this.write(ctx, spId, id, input.expected_version, rest, lines);
+    const credited = addMoney(others, total);
+    const settled = await this.settled(ctx, spId, orig, credited);
+    const reopen = orig.status === 'CANCELLED' && orig.status_reason === CREDIT_NOTE_REASON && !settled.status
+      ? { status: orig.sent_at ? 'SENT' as const : 'ISSUED' as const, statusReason: null } : {};
+    await this.write(ctx, spId, orig.id, orig.version, { creditedAmount: credited, ...settled, ...reopen });
+    const after = await this.get(ctx, spId, id);
+    await recordAudit(ctx.tx, ctx, { action: 'invoice.credit_note_updated', entity: 'invoice', entityId: id, spId, before: note, after });
+    return after;
+  }
+
+  /**
+   * The values and lines of a credit note on `orig`: chosen lines, or the whole rest. `creditable` is the most it may
+   * credit; `creditedByOthers` what other credit notes already took.
+   */
+  private async creditNote(
+    ctx: ScopedContext, orig: InvoiceDetail, input: z.infer<typeof CreditNoteInputSchema>, creditable: string, creditedByOthers: string, paymentAccountId: string | null,
+  ): Promise<{ values: InvoiceWrite; lines: LineWrite[]; total: string }> {
+    const origLines = await this.repo.lines(ctx.tx, orig.id);
     const origRate = origLines.find((l) => l.vatRate !== null)?.vatRate ?? null;
     let lines: LineWrite[];
     if (input.lines) {
@@ -284,7 +328,7 @@ export class InvoicesService {
         ...(l.vat_rate !== undefined ? { vatRate: l.vat_rate } : {}), vatExemptReason: blank(l.vat_exempt_reason),
       }));
       if (origRate !== null) checkLineRates(lines, origRate, exemptReasons(input.issued_at));
-    } else if (Number(orig.credited_amount) === 0) {
+    } else if (Number(creditedByOthers) === 0) {
       lines = origLines.map(copyLine);
     } else {
       // The rest is gross. One net line per PDV rate of the invoice, in proportion to that rate's net, so each rate's
@@ -313,7 +357,6 @@ export class InvoicesService {
     }
     // PDV follows the original invoice: a credit note reverses its PDV (business 26.5.2).
     const credit = vatTotals(lines, orig.currency, origRate);
-    lines = credit.lines;
     const total = credit.total;
     if (compareMoney(total, '0.00') <= 0 || compareMoney(total, creditable) > 0) {
       throw new AppError('VALIDATION_FAILED', undefined, { lines: 'invoice_credit.err_over' });
@@ -321,16 +364,9 @@ export class InvoicesService {
     const values: InvoiceWrite = {
       type: 'CREDIT_NOTE', customerId: orig.customer_id, issueDate: input.issued_at, dueDate: input.issued_at, currency: orig.currency, total, totalBam: credit.totalBam, totalNet: credit.totalNet, totalVat: credit.totalVat, totalVatBam: credit.totalVatBam,
       incomeColumn: orig.income_column, language: orig.language, notes: blank(input.reason), fiscalReceiptNumber: null,
-      template: orig.template, accentColor: orig.accent_color, paymentAccountId: stored.paymentAccountId, creditOfInvoiceId: id,
+      template: orig.template, accentColor: orig.accent_color, paymentAccountId, creditOfInvoiceId: orig.id,
     };
-    const numbering = await this.withNumber(ctx, spId, values, undefined);
-    const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
-    const creditId = await this.repo.insert(ctx.tx, scope, { ...values, ...numbering, status: 'ISSUED' }, lines);
-    const credited = addMoney(orig.credited_amount, total);
-    await this.write(ctx, spId, id, input.expected_version, { creditedAmount: credited, ...(await this.settled(ctx, spId, orig, credited)) });
-    const after = await this.get(ctx, spId, creditId);
-    await recordAudit(ctx.tx, ctx, { action: 'invoice.credit_note_created', entity: 'invoice', entityId: creditId, spId, before: orig, after });
-    return after;
+    return { values, lines: credit.lines, total };
   }
 
   /** Status of an invoice after its credited amount changed (AC-17.2.6, AC-17.2.7). */

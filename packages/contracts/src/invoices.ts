@@ -308,6 +308,15 @@ export const invoicesCreateCreditNote = defineOperation({
   params: InvoiceParamsSchema, body: CreditNoteInputSchema, output: InvoiceDetailSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.credit_note_created'],
 });
+/** Correcting a credit note (business 17.2.5a): `:id` is the credit note; same body as creating one. */
+export const invoicesUpdateCreditNote = defineOperation({
+  name: 'invoices.update_credit_note', method: 'PUT', path: '/sp/:spId/credit-notes/:id', scope: 'sp', permission: 'invoices:write',
+  params: InvoiceParamsSchema, body: CreditNoteInputSchema, output: InvoiceDetailSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.credit_note_updated'],
+});
+/** A credit note can be corrected until a refund is booked against it (business 17.2.5a). */
+export const canEditCreditNote = (inv: { type: InvoiceType; status: InvoiceStatus; paid_amount: string }): boolean =>
+  inv.type === 'CREDIT_NOTE' && inv.status !== 'CANCELLED' && Number(inv.paid_amount) === 0;
 
 export const InvoicePdfSchema = z.object({ filename: z.string(), content_type: z.literal('application/pdf'), data_base64: z.string() });
 export type InvoicePdf = z.infer<typeof InvoicePdfSchema>;

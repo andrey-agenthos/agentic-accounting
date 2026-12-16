@@ -232,6 +232,28 @@ describe('credit notes (AC-17.2.6, AC-17.2.7)', () => {
     expect((await get(inv.id)).status).toBe('PAID');
     expect((await get(note.body.id)).refund_due).toBe('0.00');
     expect(Number((await summary()).totals.total)).toBeCloseTo(Number(incomeBefore) - 300, 2);
+    // Refunded: the credit note can no longer be corrected.
+    const refunded = await get(note.body.id);
+    const late = await owner.call('PUT', `/sp/${spA1}/credit-notes/${note.body.id}`, { issued_at: '2026-12-12', lines: [line('Povrat dijela', '1', '200.00')], expected_version: refunded.version });
+    expect(late.body.error?.code).toBe('INVALID_STATE');
+  });
+
+  it('corrects a credit note: number kept, the invoice it had cancelled opens again for what is left', async () => {
+    const inv = await issue({ lines: [line('Za ispravku', '2', '250.00')] });
+    const note = (await owner.call('POST', `/sp/${spA1}/invoices/${inv.id}/credit-notes`, { issued_at: '2026-12-08', expected_version: inv.version })).body;
+    expect((await get(inv.id)).status).toBe('CANCELLED');
+    const url = `/sp/${spA1}/credit-notes/${note.id}`;
+    expect((await owner.call('PUT', url, { issued_at: '2026-12-09', lines: [line('Za ispravku', '3', '250.00')], expected_version: note.version })).status).toBe(400);
+    expect((await owner.call('PUT', url, { issued_at: '2026-12-09', expected_version: note.version + 5 })).status).toBe(409);
+    const fixed = await owner.call('PUT', url, { issued_at: '2026-12-09', reason: 'Jedna stavka', lines: [line('Za ispravku', '1', '250.00')], expected_version: note.version });
+    expect(fixed.status).toBe(200);
+    expect(fixed.body).toMatchObject({ type: 'CREDIT_NOTE', number: note.number, amount: '250.00', issued_at: '2026-12-09', notes: 'Jedna stavka' });
+    expect(await get(inv.id)).toMatchObject({ status: 'ISSUED', status_reason: null, credited_amount: '250.00', net_amount: '250.00', open_amount: '250.00' });
+    // Back to the whole invoice: cancelled again.
+    const whole = (await owner.call('PUT', url, { issued_at: '2026-12-09', expected_version: fixed.body.version })).body;
+    expect(whole.amount).toBe('500.00');
+    expect((await get(inv.id)).status).toBe('CANCELLED');
+    expect((await owner.call('PUT', `/sp/${spA1}/credit-notes/${inv.id}`, { issued_at: '2026-12-09', expected_version: 1 })).status).toBe(409);
   });
 });
 

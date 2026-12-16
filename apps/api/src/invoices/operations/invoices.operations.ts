@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList, invoicesNextNumber, invoicesVatOptions,
+  invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesUpdateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList, invoicesNextNumber, invoicesVatOptions,
   invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesUpdatePayment, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
 } from '@sp/contracts';
 import { OperationRegistry } from '../../platform/operations';
@@ -34,6 +34,7 @@ export class InvoicesOperations implements OnModuleInit {
     r.scoped(invoicesConvert, (ctx, { params, body }) => s.convert(ctx, params.spId, params.id, body));
     r.scoped(invoicesDuplicate, (ctx, { params }) => s.duplicate(ctx, params.spId, params.id));
     r.scoped(invoicesCreateCreditNote, (ctx, { params, body }) => s.createCreditNote(ctx, params.spId, params.id, body));
+    r.scoped(invoicesUpdateCreditNote, (ctx, { params, body }) => s.updateCreditNote(ctx, params.spId, params.id, body));
     r.scoped(invoicesPdf, (ctx, { params }) => this.documents.pdf(ctx, params.spId, params.id));
     r.scoped(invoicesPreviewPdf, (ctx, { params, body }) => this.documents.preview(ctx, params.spId, body));
     r.scoped(invoicesSend, (ctx, { params, body }) => this.mail.send(ctx, params.spId, params.id, body));
