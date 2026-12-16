@@ -98,7 +98,7 @@ export function IncomeBookPage({ spId, search, onSearch }: { spId: string; searc
             {v2 ? (
               <Select size="sm" className="w-36" value={month ? String(month) : 'all'} onValueChange={(v) => onSearch({ month: v === 'all' ? undefined : Number(v) })} options={monthOptions} />
             ) : null}
-            {v2 ? <BookPdfButton spId={spId} book="KPR" year={year} /> : null}
+            <BookPdfButton spId={spId} book="KPR" year={year} />
             <Button variant="primary" onClick={() => onSearch({ new: true })}><Plus />{t('income_book.new')}</Button>
           </>
         }

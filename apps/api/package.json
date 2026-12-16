@@ -16,7 +16,8 @@
     "access:decline": "tsx --env-file-if-exists=.env src/cli/access.ts decline",
     "access:delete": "tsx --env-file-if-exists=.env src/cli/access.ts delete",
     "worker": "tsx --env-file-if-exists=.env src/worker.ts",
-    "dev:worker": "tsx watch --env-file-if-exists=.env src/worker.ts"
+    "dev:worker": "tsx watch --env-file-if-exists=.env src/worker.ts",
+    "db:seed:sp-books": "tsx --env-file-if-exists=.env src/cli/seed-sp-books.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1186.0",

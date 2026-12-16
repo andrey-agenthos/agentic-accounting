@@ -45,7 +45,7 @@ An SP has two independent, dated attributes. Together they decide the books, the
 Column 2 is missing from the KPR, KR and KSS forms (the numbering jumps from 1 to 3); the app prints the numbers exactly as the form does.
 
 ## 26.3 Knjiga prihoda V1 and V2 (same data, two layouts)
-- **V1** is today's screen (13.5): Rb., Datum, Opis, only the non-zero amount columns, Ukupno, Izvor, Status, the figures strip with 12 months. Its PDF is the own-layout export of 13.5 (not built yet; built with V2, same renderer).
+- **V1** is today's screen (13.5): Rb., Datum, Opis, only the non-zero amount columns, Ukupno, Izvor, Status, the figures strip with 12 months. Its PDF is the official form of V2 (26.2), from the same "PDF knjige" menu: a V1 own-layout export (13.5) is not built.
 - **V2** follows the official form:
   - Columns in the form's order and with the form's numbers in the header ("5 · Proizvoda"), grouped under "Naplaćeni prihodi od prodaje" (5-7). **All** amount columns are shown, PDV included (0,00 for a small SP).
   - Column 10 "Ukupno naplaćeni prihodi" = 5+6+7+8+9 (without PDV); column 11 "Obračunati PDV" = `pdv`. For an SP not in PDV, V1 "Ukupno" and V2 column 10 are the same number **[A: Q-BK-04]**.
