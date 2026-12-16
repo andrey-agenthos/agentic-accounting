@@ -17,7 +17,8 @@ export const test = base.extend<Options & Fixtures>({
   lang: ['ba', { option: true }],
   t: async ({ lang }, use) => use(createT(lang)),
   page: async ({ page, lang }, use) => {
-    await page.addInitScript((l) => window.localStorage.setItem('sp.locale', l), lang);
+    // Only the first load: a test that switches the language keeps its choice across reloads.
+    await page.addInitScript((l) => { if (!window.localStorage.getItem('sp.locale')) window.localStorage.setItem('sp.locale', l); }, lang);
     await use(page);
   },
   pageErrors: [
@@ -47,7 +48,8 @@ export function as(role: Role) {
 
 /** The newest mail to `to` printed by the log email driver, as its text. */
 export function lastMail(to: string): string | undefined {
-  const log = readFileSync(API_LOG, 'utf8');
+  // eslint-disable-next-line no-control-regex
+  const log = readFileSync(API_LOG, 'utf8').replace(/\u001b\[[0-9;]*m/g, '');
   const marker = `to=${to} `;
   const at = log.lastIndexOf(marker);
   if (at < 0) return undefined;

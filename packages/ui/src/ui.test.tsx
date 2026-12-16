@@ -87,6 +87,21 @@ describe('Field', () => {
     expect(screen.getByLabelText('Name')).toHaveAttribute('id', 'mine');
   });
 
+  it('labels an input nested in a wrapper (input with a suffix)', () => {
+    render(<Field label="Alias" error="Taken"><div><Input /><span>@in.example</span></div></Field>);
+    const input = screen.getByLabelText('Alias');
+    expect(input.tagName).toBe('INPUT');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Taken');
+  });
+
+  it('labels a control rendered by a component in between (react-hook-form Controller)', () => {
+    const Indirect = (_: { id?: string }) => <DatePicker value={undefined} onChange={() => {}} placeholder="pick" />;
+    render(<Field label="Date" hint="When"><Indirect /></Field>);
+    expect(screen.getByLabelText('Date').tagName).toBe('BUTTON');
+    expect(screen.getByLabelText('Date')).toHaveAccessibleDescription('When');
+  });
+
   it('leaves the control alone without an error', () => {
     render(<Field label="Name" hint="h"><Input aria-label="n" /></Field>);
     expect(screen.getByLabelText('n')).not.toHaveAttribute('aria-invalid');

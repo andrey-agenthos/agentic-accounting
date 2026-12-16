@@ -6,6 +6,7 @@ import 'react-day-picker/style.css';
 import { formatDate, isoDate } from '@sp/domain';
 import { cn } from '../cn';
 import { Popover, PopoverContent, PopoverTrigger } from './overlay';
+import { useFieldProps } from './form';
 
 function parse(iso: string | undefined): Date | undefined {
   if (!iso) return undefined;
@@ -28,13 +29,17 @@ export function DatePicker({
   className?: string;
   id?: string;
 }) {
+  // Inside a Field (usually through a react-hook-form Controller) the trigger takes the label's id and description.
+  const control = useFieldProps<{ id?: string | undefined; 'aria-invalid'?: boolean; 'aria-describedby'?: string | undefined }>({ id });
   const [open, setOpen] = useState(false);
   const selected = parse(value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          id={id}
+          id={control.id}
+          aria-invalid={control['aria-invalid'] ? true : undefined}
+          aria-describedby={control['aria-describedby']}
           type="button"
           className={cn(
             'inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-3 text-left focus-visible:border-accent',
