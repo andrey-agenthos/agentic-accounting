@@ -1113,6 +1113,7 @@ export const en: Record<keyof typeof ba, string> = {
   "matching.evidence.PAYER_SHARED": "The payer is a shared intermediary (several customers)",
   "matching.evidence.AI_SUGGESTION": "Suggested by the AI assistant",
   "matching.evidence.AI_AGREES": "The AI assistant agrees",
+  "matching.income_statement": "Statement {number}",
   "matching.expense_title_contributions": "Contributions {periods}",
   "matching.expense_title_income_tax": "Income tax {periods}",
   "matching.evidence.REVENUE_CODE": "Revenue code {code} in the payment text",

@@ -1111,6 +1111,7 @@ export const ba = {
   "matching.evidence.PAYER_SHARED": "Platilac je dijeljeni posrednik (više kupaca)",
   "matching.evidence.AI_SUGGESTION": "Prijedlog vještačke inteligencije",
   "matching.evidence.AI_AGREES": "Vještačka inteligencija se slaže",
+  "matching.income_statement": "Izvod {number}",
   "matching.expense_title_contributions": "Doprinosi {periods}",
   "matching.expense_title_income_tax": "Porez na dohodak {periods}",
   "matching.evidence.REVENUE_CODE": "Vrsta prihoda {code} u tekstu uplate",

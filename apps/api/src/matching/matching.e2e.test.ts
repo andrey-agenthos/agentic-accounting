@@ -58,6 +58,8 @@ const invoice = async (key: string) => (await owner.call('GET', `/sp/${spA1}/inv
 const decide = (c: typeof owner, l: { id: string; version: number }, body: Record<string, unknown>) =>
   c.call('POST', `/sp/${spA1}/transactions/${l.id}/decide`, { expected_version: l.version, ...body });
 const book = async (s: { id: string; version: number }) => accountant.call('POST', `/sp/${spA1}/statements/${s.id}/book`, { expected_version: s.version });
+/** Live income-book entries of SP A1 (business 13.3.1: every booked inflow is one entry per payment). */
+const entries = async () => (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT total::text AS total, source, description, posted_at::text AS posted_at, invoice_payment_id FROM income_entry WHERE sp_id = ${spA1} AND status = 'ACTIVE' ORDER BY entry_number`))).rows as any[];
 const payments = async () => (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT source, amount, line_id FROM invoice_payment WHERE sp_id = ${spA1} ORDER BY created_at`))).rows as any[];
 
 beforeAll(async () => {
@@ -122,9 +124,15 @@ describe('inflows: decide, book, undo (AC-12.2.1 to 12.2.7)', () => {
     const rows = await payments();
     expect(rows).toHaveLength(4);
     expect(rows.every((p) => p.source === 'STATEMENT' && p.line_id)).toBe(true);
+    // Each payment is an income-book entry in BAM on the bank date, with no click (AC-13.1); the EUR invoice is booked at the BAM line amount.
+    const book1 = await entries();
+    expect(book1.map((e) => e.total).sort()).toEqual(['1200.00', '300.00', '300.00', '977.92']);
+    expect(book1.every((e) => e.source === 'STATEMENT' && e.invoice_payment_id)).toBe(true);
+    expect(book1.find((e) => e.total === '1200.00')).toMatchObject({ posted_at: '2026-10-05', description: '2026-014 · Acme d.o.o. · Izvod 10/2026' });
     // Idempotent: re-running the engine creates nothing new.
     await accountant.call('POST', `/sp/${spA1}/matching/run`);
     expect(await payments()).toHaveLength(4);
+    expect(await entries()).toHaveLength(4);
   });
 
   it('a small shortfall is closed with a difference (AC-12.2.3); a partial amount leaves the invoice open', async () => {
@@ -140,12 +148,15 @@ describe('inflows: decide, book, undo (AC-12.2.1 to 12.2.7)', () => {
     const partial = await decide(accountant, delta, { action: 'CHOOSE', class: 'CUSTOMER_PAYMENT', allocations: [{ invoice_id: inv['40'], amount: '250.00' }] });
     expect(partial.status).toBe(200);
     expect(await invoice('40')).toMatchObject({ status: 'PARTIALLY_PAID', paid_amount: '250.00', open_amount: '750.00' });
+    expect((await entries()).map((e) => e.total)).toEqual(expect.arrayContaining(['1165.00', '250.00']));
+    expect(await entries()).toHaveLength(6);
   });
 
   it('validates allocations: an invoice that is not open, or more than the line, is refused', async () => {
     const delta = await lineOf('10/2026', 'DELTA');
     const undo = await decide(accountant, delta, { action: 'UNDO' });
     expect(undo.body.resolution).toBe('REVIEW');
+    expect(await entries()).toHaveLength(5);
     const tooMuch = await decide(accountant, undo.body, { action: 'CHOOSE', class: 'CUSTOMER_PAYMENT', allocations: [{ invoice_id: inv['40'], amount: '300.00' }] });
     expect(tooMuch.status).toBe(400);
     const paid = await decide(accountant, undo.body, { action: 'CHOOSE', class: 'CUSTOMER_PAYMENT', allocations: [{ invoice_id: inv['14'], amount: '10.00' }] });
@@ -163,19 +174,45 @@ describe('inflows: decide, book, undo (AC-12.2.1 to 12.2.7)', () => {
     await decide(accountant, beta, { action: 'UNDO' });
     expect(await invoice('20')).toMatchObject({ status: 'ISSUED' });
     expect(await invoice('21')).toMatchObject({ status: 'ISSUED' });
+    // Undo storno-es the line's entries (business 13.4), both halves of a split.
+    expect((await entries()).map((e) => e.total).sort()).toEqual(['1165.00', '977.92']);
 
     // A human accepting the returned suggestion in the booked statement acts at once.
     const again = await decide(accountant, undone.body, { action: 'ACCEPT' });
     expect(again.body.resolution).toBe('CONFIRMED');
     expect(await invoice('14')).toMatchObject({ status: 'PAID' });
+    expect(await entries()).toHaveLength(3);
+  });
+
+  it('income without an invoice is one entry in the SP default column; undo storno-es it', async () => {
+    const delta = await lineOf('10/2026', 'DELTA');
+    const chosen = await decide(accountant, delta, { action: 'CHOOSE', class: 'INCOME_NO_INVOICE' });
+    expect(chosen.status).toBe(200);
+    expect((await entries()).find((e) => e.total === '250.00')).toMatchObject({ source: 'STATEMENT', description: 'DELTA DOO · Izvod 10/2026', invoice_payment_id: null });
+    await decide(accountant, chosen.body, { action: 'UNDO' });
+    expect((await entries()).some((e) => e.total === '250.00')).toBe(false);
   });
 
   it('deleting the statement reverses what its lines did', async () => {
     const del = await accountant.call('DELETE', `/sp/${spA1}/statements/${s1.id}`);
     expect(del.status).toBe(200);
     expect(await payments()).toHaveLength(0);
+    expect(await entries()).toHaveLength(0);
     for (const k of ['14', '30', '40', '50']) expect((await invoice(k)).status).toBe('ISSUED');
     expect((await invoice('50')).paid_amount).toBe('0.00');
+  });
+
+  it('income without an invoice decided before booking is written when the statement is booked', async () => {
+    const s = await importStatement(statement([{ posted_at: '2026-11-03', amount: '75.50', counterparty_name: 'NEPOZNAT UPLATILAC', description: 'Uplata' }], '11/2026', '2026-11'), 's-income');
+    const line = await lineOf('11/2026', 'NEPOZNAT');
+    expect((await decide(accountant, line, { action: 'CHOOSE', class: 'INCOME_NO_INVOICE' })).status).toBe(200);
+    expect(await entries()).toHaveLength(0);
+    const fresh = (await accountant.call('POST', `/sp/${spA1}/statements/query`, { first: 50 })).body.items.find((x: any) => x.id === s.id);
+    expect((await book(fresh)).status).toBe(200);
+    expect(await entries()).toEqual([expect.objectContaining({ total: '75.50', posted_at: '2026-11-03', description: 'NEPOZNAT UPLATILAC · Izvod 11/2026' })]);
+    const after = (await accountant.call('POST', `/sp/${spA1}/statements/query`, { first: 50 })).body.items.find((x: any) => x.id === s.id);
+    expect((await accountant.call('DELETE', `/sp/${spA1}/statements/${after.id}`)).status).toBe(200);
+    expect(await entries()).toHaveLength(0);
   });
 });
 

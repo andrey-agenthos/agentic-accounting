@@ -36,7 +36,8 @@ export const incomeEntry = pgTable(
     status: text('status').notNull().default('ACTIVE'),
     stornoAt: timestamp('storno_at', { withTimezone: true }),
     stornoReason: text('storno_reason'),
-    statementLineId: uuid('statement_line_id').references(() => statementLine.id),
+    /** Null once the statement is deleted: a storno entry keeps its number and amount, not the gone line (business 13.4). */
+    statementLineId: uuid('statement_line_id').references(() => statementLine.id, { onDelete: 'set null' }),
     invoicePaymentId: uuid('invoice_payment_id').references(() => invoicePayment.id, { onDelete: 'set null' }),
     invoiceId: uuid('invoice_id').references(() => invoice.id),
     customerId: uuid('customer_id').references(() => customer.id),

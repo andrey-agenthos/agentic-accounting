@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, schema, sql, type Tx } from '@sp/db';
 import { addMoney, compareMoney, convertAtPeg, subMoney } from '@sp/domain';
+import type { IncomeBookColumn } from '@sp/contracts';
 import { translate } from '@sp/messages';
 import { ExpensesService } from '../expenses/service/expenses.service';
 import { IncomeBookService } from '../income-book/service/income-book.service';
@@ -48,6 +49,7 @@ export class EffectsService implements LineEffectsPort {
     const [line] = await tx.select().from(schema.statementLine).where(eq(schema.statementLine.id, lineId));
     if (line?.class === 'REFUND_OUT') return this.applyRefund(tx, scope, line);
     if (line && OBLIGATION_CLASSES.includes(line.class ?? '')) return this.applyObligationWhole(tx, scope, line);
+    if (line?.class === 'INCOME_NO_INVOICE' && line.direction === 'IN') return this.applyIncome(tx, scope, line);
     if (!line || line.class !== 'CUSTOMER_PAYMENT') return true;
     const allocations = line.allocations as Alloc[];
     if (allocations.length === 0) return true;
@@ -87,10 +89,49 @@ export class EffectsService implements LineEffectsPort {
       }
       p.alloc.written_off = p.writtenOff;
       await this.recompute(tx, p.invoice.id, scope.actorId);
+      // One payment, one income entry (business 13.3.1), in BAM on the bank date.
+      const bam = convertAtPeg(p.alloc.amount, currency, 'BAM');
+      if (bam !== undefined) {
+        const [customer] = p.invoice.customerId
+          ? await tx.select({ name: schema.customer.name }).from(schema.customer).where(eq(schema.customer.id, p.invoice.customerId))
+          : [];
+        await this.incomeBook.createFromStatementLine(this.ledger(tx, scope), scope.spId, {
+          statementLineId: lineId, postedAt: line.postedAt, amount: bam,
+          description: [p.invoice.number, customer?.name, await this.statementLabel(tx, line.statementId)].filter(Boolean).join(' · '),
+          column: p.invoice.incomeColumn as IncomeBookColumn, invoiceId: p.invoice.id, invoicePaymentId: payment!.id, customerId: p.invoice.customerId,
+        });
+      }
     }
     // The amounts actually written off are remembered on the line, for undo.
     await tx.update(schema.statementLine).set({ allocations: plan.map((p) => ({ ...p.alloc, amount: p.alloc.amount })) }).where(eq(schema.statementLine.id, lineId));
     return true;
+  }
+
+  /**
+   * Income without an invoice (business 13.3.1): one entry for the line on the bank date, in the SP's default column.
+   * Idempotent per line; a line in a currency without a peg to BAM cannot be booked and is left for a manual entry.
+   */
+  private async applyIncome(tx: Tx, scope: EffectScope, line: typeof schema.statementLine.$inferSelect): Promise<boolean> {
+    const amount = convertAtPeg(line.amount, line.currency.trim(), 'BAM');
+    if (amount === undefined || compareMoney(amount, '0.00') <= 0) return true;
+    const [settings] = await tx.select({ column: schema.spSettings.defaultIncomeColumn }).from(schema.spSettings).where(eq(schema.spSettings.spId, scope.spId));
+    await this.incomeBook.createFromStatementLine(this.ledger(tx, scope), scope.spId, {
+      statementLineId: line.id, postedAt: line.postedAt, amount,
+      description: [line.counterpartyName, await this.statementLabel(tx, line.statementId)].filter(Boolean).join(' · '),
+      column: (settings?.column as IncomeBookColumn | undefined) ?? 'services', customerId: line.matchedCustomerId ?? null,
+    });
+    return true;
+  }
+
+  /** "Izvod 14" for the entry description; the file name stands in when the bank printed no number. */
+  private async statementLabel(tx: Tx, statementId: string): Promise<string | null> {
+    const [st] = await tx.select({ number: schema.statement.statementNumber }).from(schema.statement).where(eq(schema.statement.id, statementId));
+    return st?.number ? translate('ba', 'matching.income_statement', { number: st.number }) : null;
+  }
+
+  /** Storno of every live income entry the line made (a line split over invoices made one per invoice). */
+  private async stornoIncome(tx: Tx, scope: EffectScope, lineId: string): Promise<void> {
+    while (await this.incomeBook.stornoFor(this.ledger(tx, scope), scope.spId, { statementLineId: lineId }, 'LINE_UNDONE') > 0) { /* next entry */ }
   }
 
   /**
@@ -227,6 +268,8 @@ export class EffectsService implements LineEffectsPort {
   async reverse(tx: Tx, scope: EffectScope, lineId: string): Promise<void> {
     const all = await tx.select().from(schema.matchEffect).where(eq(schema.matchEffect.lineId, lineId));
     if (all.some((e) => e.kind === 'OBLIGATION_PAYMENT' || e.kind === 'OBLIGATION_CLAIM' || e.kind === 'EXPENSE')) return this.reverseObligation(tx, scope, all, lineId);
+    // Income entries first: they point at the payments removed below.
+    await this.stornoIncome(tx, scope, lineId);
     const refunds = all.filter((e) => e.kind === 'INCOME_REFUND');
     if (refunds.length > 0) await this.reverseRefund(tx, scope, refunds, lineId);
     const effects = all.filter((e) => e.kind !== 'INCOME_REFUND');

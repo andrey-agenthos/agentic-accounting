@@ -83,8 +83,12 @@ export class MatchingRepository {
   async decidedWithoutEffects(tx: Tx, statementId: string): Promise<LineRow[]> {
     const r = await tx.execute(sql`
       SELECT l.id FROM statement_line l
-      WHERE l.statement_id = ${statementId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND l.class IN ('CUSTOMER_PAYMENT','REFUND_OUT','CONTRIBUTION_PAYMENT','INCOME_TAX_PAYMENT')
-        AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)
+      WHERE l.statement_id = ${statementId} AND l.resolution IN ('AUTO','CONFIRMED','MANUAL') AND (
+        (l.class IN ('CUSTOMER_PAYMENT','REFUND_OUT','CONTRIBUTION_PAYMENT','INCOME_TAX_PAYMENT')
+          AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id))
+        -- Income without an invoice has no allocations: its effect is one income-book entry (business 13.3.1).
+        OR (l.class = 'INCOME_NO_INVOICE' AND l.direction = 'IN'
+          AND NOT EXISTS (SELECT 1 FROM income_entry x WHERE x.statement_line_id = l.id AND x.status = 'ACTIVE')))
       ORDER BY l.posted_at, l.row_index`);
     const ids = (r.rows as { id: string }[]).map((x) => x.id);
     return ids.length === 0 ? [] : tx.select().from(ln).where(inArray(ln.id, ids)).orderBy(asc(ln.postedAt), asc(ln.rowIndex));

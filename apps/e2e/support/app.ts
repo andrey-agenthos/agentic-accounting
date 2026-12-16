@@ -19,9 +19,13 @@ export async function search(page: Page, text: string): Promise<void> {
 }
 
 /** Opens a list row (desktop grid row or phone card) by text in it. */
-export async function openRow(page: Page, text: string): Promise<void> {
-  const row = page.getByRole('row').filter({ hasText: text }).or(page.locator('[role="button"]').filter({ hasText: text }));
-  await row.first().click();
+/** A list row (desktop grid) or card (phone) containing the text. */
+export function listRow(page: Page, text: string | RegExp): Locator {
+  return page.getByRole('row').filter({ hasText: text }).or(page.locator('main [role="button"][tabindex]').filter({ hasText: text }));
+}
+
+export async function openRow(page: Page, text: string | RegExp): Promise<void> {
+  await listRow(page, text).first().click();
 }
 
 /** Opens the first data row of the list (after a search narrowed it down). */
