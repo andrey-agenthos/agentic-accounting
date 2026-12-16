@@ -141,7 +141,23 @@ describe('SP settings and restricted rows (19.3, tech spec 90.2)', () => {
     expect(fee.body.fee_schedule[0]).toMatchObject({ amount: '60.50' });
     const settings = await owner.call('PUT', `/sp/${sp1}/settings`, { treasury_account: '5620000000000099', expected_version: fee.body.version });
     expect(settings.body.treasury_account).toBe('5620000000000099');
-    expect((await owner.call('DELETE', `/sp/${sp1}/fee-schedule/${fee.body.fee_schedule[0].id}`)).body.fee_schedule).toHaveLength(0);
+    // Correcting an entry: new date and amount; a date another entry already has is a field error.
+    const feeId = fee.body.fee_schedule[0].id;
+    const later = (await owner.call('POST', `/sp/${sp1}/fee-schedule`, { valid_from: '2026-07-01', amount: '70' })).body.fee_schedule;
+    expect(later).toHaveLength(2);
+    expect((await spUser.call('PUT', `/sp/${sp1}/fee-schedule/${feeId}`, { valid_from: '2026-02-01', amount: '65' })).status).toBe(403);
+    const clash = await owner.call('PUT', `/sp/${sp1}/fee-schedule/${feeId}`, { valid_from: '2026-07-01', amount: '65' });
+    expect(clash.status).toBe(400);
+    expect(clash.body.error.field_errors).toMatchObject({ valid_from: 'settings.err_fee_date_taken' });
+    const moved = (await owner.call('PUT', `/sp/${sp1}/fee-schedule/${feeId}`, { valid_from: '2026-02-01', amount: '65,00' })).body.fee_schedule;
+    expect(moved.find((f: { id: string }) => f.id === feeId)).toMatchObject({ valid_from: '2026-02-01', amount: '65.00' });
+    await owner.call('DELETE', `/sp/${sp1}/fee-schedule/${later.find((f: { id: string }) => f.id !== feeId).id}`);
+    expect((await owner.call('DELETE', `/sp/${sp1}/fee-schedule/${feeId}`)).body.fee_schedule).toHaveLength(0);
+    // An SP account nothing uses can be deleted; not by the SP user.
+    expect((await spUser.call('DELETE', `/sp/${sp1}/bank-accounts/${eur.body.id}`)).status).toBe(403);
+    expect((await owner.call('DELETE', `/sp/${sp1}/bank-accounts/${eur.body.id}`)).body).toEqual({ ok: true });
+    expect((await owner.call('GET', `/sp/${sp1}/bank-accounts`)).body.rows.map((r: { id: string }) => r.id)).not.toContain(eur.body.id);
+    expect((await owner.call('DELETE', `/sp/${sp1}/bank-accounts/${eur.body.id}`)).status).toBe(404);
   });
 
   it('keeps the SP user out of other SPs', async () => {

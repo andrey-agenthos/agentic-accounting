@@ -32,7 +32,7 @@
 |---|---|
 | Poslovni podaci | Name, JIB, activity code (+ secondary), activity type (dated changes with history), registration date, municipality, address, category and PDV status (dated changes, "Od kog datuma?", slice 26.1; PDV number when in PDV), small-SP status (derived, small SPs only), expected income band, lifecycle (pause/close). |
 | Vlasnik | Name, JMBG (masked; reveal is logged), contact email(s), phone, home address. |
-| Bankovni računi | Business accounts (add, default, deactivate), each domestic or foreign with its own fields (11.7), the treasury bank choice for slips. |
+| Bankovni računi | Business accounts (add, edit, default, deactivate; delete only while no statement or invoice uses the account), each domestic or foreign with its own fields (11.7), the treasury bank choice for slips. |
 | Fakturisanje | Numbering patterns, default payment terms, default income column, template, colour, logo, language, notes, footer, place of issue, "valid without stamp" line, the non-VAT note text. |
 | Naknada biroa | Fee schedule (dated), assigned accountant. |
 | Automatizacija | Opt-in auto-apply of HIGH per class (12.1.5), SP-specific category extras. The income book is always automatic (no switch). |

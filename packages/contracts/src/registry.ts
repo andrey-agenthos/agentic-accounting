@@ -25,7 +25,7 @@ import {
 import {
   accountDelete, accountExport, accountGet, accountPreferences, accountUpdate,
   firmBankAccountsCreate, firmBankAccountsDelete, firmBankAccountsList, firmBankAccountsUpdate, firmSettingsGet, firmSettingsUpdate,
-  spBankAccountsCreate, spBankAccountsList, spBankAccountsUpdate, spFeeAdd, spFeeRemove, spSettingsGet, spSettingsUpdate,
+  spBankAccountsCreate, spBankAccountsDelete, spBankAccountsList, spBankAccountsUpdate, spFeeAdd, spFeeRemove, spFeeUpdate, spSettingsGet, spSettingsUpdate,
 } from './settings';
 import { billingCancel, billingCheckout, billingGet, billingPortal, billingResume, billingSetPlan, billingWebhook } from './billing';
 import {
@@ -80,7 +80,7 @@ export const operations: readonly AnyOperation[] = [
   // settings, billing, export, deletion, calculators
   accountGet, accountUpdate, accountPreferences, accountExport, accountDelete,
   firmSettingsGet, firmSettingsUpdate, firmBankAccountsList, firmBankAccountsCreate, firmBankAccountsUpdate, firmBankAccountsDelete,
-  spSettingsGet, spSettingsUpdate, spFeeAdd, spFeeRemove, spBankAccountsList, spBankAccountsCreate, spBankAccountsUpdate,
+  spSettingsGet, spSettingsUpdate, spFeeAdd, spFeeRemove, spFeeUpdate, spBankAccountsList, spBankAccountsCreate, spBankAccountsUpdate, spBankAccountsDelete,
   billingGet, billingSetPlan, billingCancel, billingResume, billingCheckout, billingPortal, billingWebhook,
   spExportsRequest, spExportsList, spExportsLink, firmExportsRequest, firmExportsList, firmExportsLink, spsEnd, firmClose,
   calculatorsConfig, calculatorsCalculate, calculatorsSpContext,

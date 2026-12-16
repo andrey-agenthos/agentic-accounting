@@ -3,7 +3,7 @@
 > Depends on: 05, 06, 10, 15. As-is: an email queue exists (summary table, retries) but with no slips, no forms and no XML. The fee is set after onboarding, and **all** unpaid fee charges are added. This slice is the target behaviour.
 
 ## 8.1 Service fee charges
-- Each ACTIVE SP has a fee schedule: `amount, currency (BAM), valid_from_month, valid_to_month`. Changes are dated, and history is kept.
+- Each ACTIVE SP has a fee schedule: `amount, currency (BAM), valid_from_month, valid_to_month`. Changes are dated, and history is kept. In SP settings an entry is added, corrected (date and amount, in a dialog; a date another entry has is refused) or removed.
 - A charge (`obligation` kind SERVICE_FEE) is generated for every month on the 1st of the **following** month, i.e. **in arrears** (decided Q-FE-01: the October charge is created on 1 November and emailed together with October's taxes), for ACTIVE SPs and PAUSED SPs (a paused SP is still charged, decided Q-FE-02).
 - Charge status: OPEN, PAID, PAID_PARTLY, WAIVED (OWNER can waive with a reason).
 - Payment detection: from the SP's statement (12.3.5), or "Označi kao plaćeno" (date, amount; e.g. paid in cash or from a private account).

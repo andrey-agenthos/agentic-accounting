@@ -109,6 +109,11 @@ export class SettingsRepository {
     return row;
   }
 
+  async updateFee(tx: Tx, scope: { spId: string; actorId: string | null }, id: string, validFrom: string, amount: string): Promise<void> {
+    await tx.update(schema.spFeeSchedule).set({ validFrom, amount, updatedAt: new Date(), updatedBy: scope.actorId })
+      .where(and(eq(schema.spFeeSchedule.spId, scope.spId), eq(schema.spFeeSchedule.id, id)));
+  }
+
   async deleteFee(tx: Tx, spId: string, id: string): Promise<void> {
     await tx.delete(schema.spFeeSchedule).where(and(eq(schema.spFeeSchedule.spId, spId), eq(schema.spFeeSchedule.id, id)));
   }
@@ -127,6 +132,18 @@ export class SettingsRepository {
   // ── SP bank accounts (the statements slice's table) ─────────────────────────────────────────
   spAccounts(tx: Tx, spId: string): Promise<(typeof schema.bankAccount.$inferSelect)[]> {
     return tx.select().from(schema.bankAccount).where(eq(schema.bankAccount.spId, spId)).orderBy(desc(schema.bankAccount.isDefault), asc(schema.bankAccount.createdAt));
+  }
+
+  /** Whether a statement or an invoice points to the account, so deleting it would break them. */
+  async spAccountUsed(tx: Tx, spId: string, id: string): Promise<boolean> {
+    const r = await tx.execute(sql`
+      SELECT EXISTS (SELECT 1 FROM statement WHERE sp_id = ${spId} AND bank_account_id = ${id})
+          OR EXISTS (SELECT 1 FROM invoice WHERE sp_id = ${spId} AND payment_account_id = ${id}) AS used`);
+    return Boolean((r.rows[0] as { used: boolean }).used);
+  }
+
+  async deleteSpAccount(tx: Tx, spId: string, id: string): Promise<void> {
+    await tx.delete(schema.bankAccount).where(and(eq(schema.bankAccount.spId, spId), eq(schema.bankAccount.id, id)));
   }
 
   async spAccount(tx: Tx, spId: string, id: string): Promise<typeof schema.bankAccount.$inferSelect | undefined> {

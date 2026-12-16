@@ -1,16 +1,17 @@
+import { ApiError } from '@sp/api-client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AUTO_APPLY_CLASSES, INCOME_COLUMN_VALUES, INVOICE_TEMPLATES, LANGUAGES, SP_EMAIL_TYPES, SpSettingsFormSchema, type SpSettings,
 } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Checkbox, Combobox, ConfirmDialog, DateText, Field, FileDrop, Input, Money, RadioCard, RadioGroup, Select, Switch, Textarea, toast } from '@sp/ui';
-import { Check, ImageIcon } from 'lucide-react';
+import { Button, Checkbox, Combobox, ConfirmDialog, DatePicker, DateText, Dialog, DialogContent, Field, FileDrop, Input, Money, RadioCard, RadioGroup, Select, Switch, Textarea, toast } from '@sp/ui';
+import { Check, ImageIcon, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
-import { addSpFee, endSp, fetchLocations, fetchSp, fetchSpSettings, fileToBlob, previewInvoicePdf, removeSpFee, saveSpSettings } from '@/api';
+import { addSpFee, endSp, fetchLocations, fetchSp, fetchSpSettings, fileToBlob, previewInvoicePdf, removeSpFee, saveSpSettings, updateSpFee } from '@/api';
 import { useCan } from '../statements/use-role';
 import { BankAccounts } from './bank-accounts';
 import { Card, TabbedPage, fieldError, numberExample, useErrorToast } from './common';
@@ -230,34 +231,72 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
   );
 }
 
+type FeeRow = SpSettings['fee_schedule'][number];
+
 function FeeCard({ spId, settings }: { spId: string; settings: SpSettings }) {
   const t = useT();
   const qc = useQueryClient();
   const onError = useErrorToast();
-  const [from, setFrom] = useState('');
-  const [amount, setAmount] = useState('');
-  const refresh = () => qc.invalidateQueries({ queryKey: ['sp', spId, 'settings'] });
-  const add = useMutation({ mutationFn: () => addSpFee(spId, { valid_from: from, amount }), onSuccess: () => { void refresh(); setFrom(''); setAmount(''); toast.success(t('common.saved')); }, onError });
-  const remove = useMutation({ mutationFn: (id: string) => removeSpFee(spId, id), onSuccess: () => void refresh(), onError });
+  const [editing, setEditing] = useState<FeeRow | 'new' | null>(null);
+  const remove = useMutation({ mutationFn: (id: string) => removeSpFee(spId, id), onSuccess: () => void qc.invalidateQueries({ queryKey: ['sp', spId, 'settings'] }), onError });
   const ro = settings.restricted_read_only;
   return (
-    <Card title={t('settings.fee_title')} hint={ro ? t('settings.restricted_hint') : t('settings.fee_hint')}>
+    <Card
+      title={t('settings.fee_title')}
+      hint={ro ? t('settings.restricted_hint') : t('settings.fee_hint')}
+      actions={ro ? undefined : <Button size="sm" onClick={() => setEditing('new')}><Plus />{t('common.add')}</Button>}
+    >
       <ul className="divide-y divide-line">
         {settings.fee_schedule.map((f) => (
           <li key={f.id} className="flex items-center justify-between py-2.5 text-[13.5px]">
             <span>{t('settings.fee_from')} <DateText value={f.valid_from} /></span>
-            <span className="flex items-center gap-3"><Money amount={f.amount} />{ro ? null : <Button variant="ghost" size="sm" onClick={() => remove.mutate(f.id)}>{t('common.remove')}</Button>}</span>
+            <span className="flex items-center gap-3">
+              <Money amount={f.amount} />
+              {ro ? null : (
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(f)}>{t('common.edit')}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => remove.mutate(f.id)}>{t('common.remove')}</Button>
+                </>
+              )}
+            </span>
           </li>
         ))}
       </ul>
-      {ro ? null : (
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label={t('settings.fee_from')}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-          <Field label={t('settings.fee_amount')}><Input value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-          <Button variant="primary" disabled={!from || !amount || add.isPending} onClick={() => add.mutate()}>{t('common.add')}</Button>
-        </div>
-      )}
+      {editing ? <FeeDialog spId={spId} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </Card>
+  );
+}
+
+/** Adds or corrects one entry of the fee schedule (business 08, "Changes are dated"): from which date, and the monthly amount. */
+function FeeDialog({ spId, row, onClose }: { spId: string; row: FeeRow | null; onClose: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const onError = useErrorToast();
+  const [from, setFrom] = useState(row?.valid_from ?? '');
+  const [amount, setAmount] = useState(row ? row.amount.replace('.', ',') : '');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () => (row ? updateSpFee(spId, row.id, { valid_from: from, amount }) : addSpFee(spId, { valid_from: from, amount })),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sp', spId, 'settings'] }); toast.success(t('common.saved')); onClose(); },
+    onError: (e) => (e instanceof ApiError && e.fieldErrors ? setErrors(e.fieldErrors) : onError(e)),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        width="sm"
+        title={t(row ? 'settings.fee_edit_title' : 'settings.fee_add_title')}
+        footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!from || !amount || save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button></>}
+      >
+        <div className="flex flex-col gap-4">
+          <Field label={t('settings.fee_from')} error={fieldError(t, errors['valid_from'])}>
+            <DatePicker value={from} onChange={(v) => { setFrom(v); setErrors({}); }} placeholder={t('settings.fee_from')} />
+          </Field>
+          <Field label={t('settings.fee_amount')} error={fieldError(t, errors['amount'])}>
+            <Input inputMode="decimal" className="text-right font-figures" value={amount} onChange={(e) => { setAmount(e.target.value); setErrors({}); }} />
+          </Field>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -4,8 +4,8 @@ import {
   calculatorsCalculate, calculatorsConfig, calculatorsSpContext,
   firmBankAccountsCreate, firmBankAccountsDelete, firmBankAccountsList, firmBankAccountsUpdate,
   firmClose, firmExportsLink, firmExportsList, firmExportsRequest, firmSettingsGet, firmSettingsUpdate,
-  spBankAccountsCreate, spBankAccountsList, spBankAccountsUpdate, spExportsLink, spExportsList, spExportsRequest,
-  spFeeAdd, spFeeRemove, spSettingsGet, spSettingsUpdate, spsEnd,
+  spBankAccountsCreate, spBankAccountsDelete, spBankAccountsList, spBankAccountsUpdate, spExportsLink, spExportsList, spExportsRequest,
+  spFeeAdd, spFeeRemove, spFeeUpdate, spSettingsGet, spSettingsUpdate, spsEnd,
   type BillingInterval, type CalculateInput, type PaymentMethod,
 } from '@sp/contracts';
 import type { z } from 'zod';
@@ -30,9 +30,11 @@ export const deleteFirmBankAccount = (id: string) => api.call(firmBankAccountsDe
 export const fetchSpSettings = (spId: string) => api.call(spSettingsGet, { params: { spId } });
 export const saveSpSettings = (spId: string, body: z.input<typeof SpSettingsUpdateSchema>) => api.call(spSettingsUpdate, { params: { spId }, body });
 export const addSpFee = (spId: string, body: { valid_from: string; amount: string }) => api.call(spFeeAdd, { params: { spId }, body });
+export const updateSpFee = (spId: string, id: string, body: { valid_from: string; amount: string }) => api.call(spFeeUpdate, { params: { spId, id }, body });
 export const removeSpFee = (spId: string, id: string) => api.call(spFeeRemove, { params: { spId, id } });
 export const fetchSpBankAccounts = (spId: string) => api.call(spBankAccountsList, { params: { spId } });
 export const createSpBankAccount = (spId: string, body: z.input<typeof SpBankAccountInputSchema>) => api.call(spBankAccountsCreate, { params: { spId }, body });
+export const deleteSpBankAccount = (spId: string, id: string) => api.call(spBankAccountsDelete, { params: { spId, id } });
 export const updateSpBankAccount = (spId: string, id: string, version: number, body: z.input<typeof SpBankAccountInputSchema>) =>
   api.call(spBankAccountsUpdate, { params: { spId, id }, body: { ...body, expected_version: version } });
 

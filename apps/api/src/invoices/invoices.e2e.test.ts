@@ -215,3 +215,13 @@ describe('tenancy and audit', () => {
     expect(actions).toEqual(new Set(['invoice.created', 'invoice.status_changed', 'invoice.payment_recorded', 'invoice.payment_updated', 'invoice.payment_deleted', 'invoice.updated', 'invoice.deleted']));
   });
 });
+
+describe('SP bank account in use (business 19)', () => {
+  it('an account an invoice pays into cannot be deleted', async () => {
+    const acc = (await owner.call('POST', `/sp/${spA1}/bank-accounts`, { kind: 'DOMESTIC', account_number: '5620000000000021', currency: 'BAM' })).body;
+    await issue(spA1, custA1, { payment_account_id: acc.id });
+    const del = await owner.call('DELETE', `/sp/${spA1}/bank-accounts/${acc.id}`);
+    expect(del.status).toBe(409);
+    expect(del.body.error.code).toBe('INVALID_STATE');
+  });
+});

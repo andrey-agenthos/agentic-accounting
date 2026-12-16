@@ -183,6 +183,23 @@ export class SettingsService {
     return this.getSp(ctx, spId);
   }
 
+  /** Corrects one entry of the fee schedule; another entry from the same date is a field error, not a silent merge. */
+  async updateFee(ctx: ScopedContext, spId: string, id: string, input: z.infer<typeof FeeEntryInputSchema>): Promise<SpSettings> {
+    const row = await this.repo.feeEntry(ctx.tx, spId, id);
+    if (!row) throw new AppError('NOT_FOUND');
+    const amount = parseMoneyInput(input.amount);
+    if (!amount) throw fieldError('amount', 'settings.err_money');
+    const clash = (await this.repo.feeSchedule(ctx.tx, spId)).some((f) => f.id !== id && f.validFrom === input.valid_from);
+    if (clash) throw fieldError('valid_from', 'settings.err_fee_date_taken');
+    await this.repo.updateFee(ctx.tx, { spId, actorId: ctx.actor.id }, id, input.valid_from, amount);
+    await this.repo.syncCurrentFee(ctx.tx, spId, sarajevoToday());
+    await recordAudit(ctx.tx, ctx, {
+      action: 'sp_fee.updated', entity: 'sp_fee_schedule', entityId: id, spId,
+      before: { valid_from: row.validFrom, amount: row.amount }, after: { valid_from: input.valid_from, amount },
+    });
+    return this.getSp(ctx, spId);
+  }
+
   async removeFee(ctx: ScopedContext, spId: string, id: string): Promise<SpSettings> {
     const row = await this.repo.feeEntry(ctx.tx, spId, id);
     if (!row) throw new AppError('NOT_FOUND');
@@ -210,6 +227,15 @@ export class SettingsService {
     const after = toSpAccount((await this.repo.spAccount(ctx.tx, spId, id))!);
     await recordAudit(ctx.tx, ctx, { action: 'bank_account.created', entity: 'bank_account', entityId: id, spId, after });
     return after;
+  }
+
+  /** An account nothing uses yet can go; one a statement or an invoice points to stays (deactivate it instead). */
+  async deleteSpAccount(ctx: ScopedContext, spId: string, id: string): Promise<void> {
+    const row = await this.repo.spAccount(ctx.tx, spId, id);
+    if (!row) throw new AppError('NOT_FOUND');
+    if (await this.repo.spAccountUsed(ctx.tx, spId, id)) throw new AppError('INVALID_STATE');
+    await this.repo.deleteSpAccount(ctx.tx, spId, id);
+    await recordAudit(ctx.tx, ctx, { action: 'bank_account.deleted', entity: 'bank_account', entityId: id, spId, before: toSpAccount(row) });
   }
 
   async updateSpAccount(ctx: ScopedContext, spId: string, id: string, input: SpAccountInput & { expected_version: number }): Promise<SpBankAccount> {

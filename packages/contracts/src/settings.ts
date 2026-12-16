@@ -236,6 +236,11 @@ export const spBankAccountsUpdate = defineOperation({
   params: SpBankParams, body: SpBankAccountUpdateSchema, output: SpBankAccountSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'BANK_ACCOUNT_DUPLICATE', 'READ_ONLY', 'NOT_FOUND', 'FORBIDDEN'], events: ['bank_account.updated'],
 });
+/** Deletes an SP account nothing points to yet; one used by a statement or an invoice is refused (business 19). */
+export const spBankAccountsDelete = defineOperation({
+  name: 'sp_bank_accounts.delete', method: 'DELETE', path: '/sp/:spId/bank-accounts/:id', scope: 'sp', permission: 'sp_restricted:write',
+  params: SpBankParams, output: OkSchema, read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['bank_account.deleted'],
+});
 
 // ── SP settings (business 19.3) ─────────────────────────────────────────────────────────────────
 export const INCOME_COLUMN_VALUES = ['services', 'goods', 'products', 'other'] as const;
@@ -325,6 +330,11 @@ export const spFeeAdd = defineOperation({
   name: 'sp_fee.add', method: 'POST', path: '/sp/:spId/fee-schedule', scope: 'sp', permission: 'sp_restricted:write',
   params: SpParamsSchema, body: FeeEntryInputSchema, output: SpSettingsSchema, read: false,
   errors: ['VALIDATION_FAILED', 'READ_ONLY', 'NOT_FOUND', 'FORBIDDEN'], events: ['sp_fee.added'],
+});
+export const spFeeUpdate = defineOperation({
+  name: 'sp_fee.update', method: 'PUT', path: '/sp/:spId/fee-schedule/:id', scope: 'sp', permission: 'sp_restricted:write',
+  params: SpParamsSchema.extend({ id: IdSchema }), body: FeeEntryInputSchema, output: SpSettingsSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'READ_ONLY', 'NOT_FOUND', 'FORBIDDEN'], events: ['sp_fee.updated'],
 });
 export const spFeeRemove = defineOperation({
   name: 'sp_fee.remove', method: 'DELETE', path: '/sp/:spId/fee-schedule/:id', scope: 'sp', permission: 'sp_restricted:write',

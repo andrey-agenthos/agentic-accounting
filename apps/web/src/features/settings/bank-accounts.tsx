@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import {
-  createFirmBankAccount, createSpBankAccount, deleteFirmBankAccount, fetchFirmBankAccounts, fetchSpBankAccounts, updateFirmBankAccount, updateSpBankAccount,
+  createFirmBankAccount, createSpBankAccount, deleteFirmBankAccount, deleteSpBankAccount, fetchFirmBankAccounts, fetchSpBankAccounts, updateFirmBankAccount, updateSpBankAccount,
 } from '@/api';
 import { Card, fieldError, useErrorToast } from './common';
 
@@ -30,7 +30,7 @@ export function BankAccounts({ scope, readOnly }: { scope: { kind: 'firm' } | { 
   const [editing, setEditing] = useState<Row | 'new' | null>(null);
   const [removing, setRemoving] = useState<Row | null>(null);
   const remove = useMutation({
-    mutationFn: (id: string) => deleteFirmBankAccount(id),
+    mutationFn: (id: string) => (scope.kind === 'firm' ? deleteFirmBankAccount(id) : deleteSpBankAccount(scope.spId, id)),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: key }); toast.success(t('settings.bank_deleted')); setRemoving(null); },
     onError,
   });
@@ -65,7 +65,7 @@ export function BankAccounts({ scope, readOnly }: { scope: { kind: 'firm' } | { 
             {readOnly ? null : (
               <div className="flex gap-1">
                 <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>{t('common.edit')}</Button>
-                {scope.kind === 'firm' ? <Button variant="ghost" size="sm" onClick={() => setRemoving(r)}>{t('common.delete')}</Button> : null}
+                <Button variant="ghost" size="sm" onClick={() => setRemoving(r)}>{t('common.delete')}</Button>
               </div>
             )}
           </li>
@@ -74,7 +74,7 @@ export function BankAccounts({ scope, readOnly }: { scope: { kind: 'firm' } | { 
       {editing ? <BankDialog scope={scope} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} queryKey={key} /> : null}
       <ConfirmDialog
         open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} destructive pending={remove.isPending}
-        title={t('settings.bank_delete_title')} description={t('settings.bank_delete_body')} confirmLabel={t('common.delete')} cancelLabel={t('common.cancel')}
+        title={t('settings.bank_delete_title')} description={t(scope.kind === 'firm' ? 'settings.bank_delete_body' : 'settings.bank_delete_body_sp')} confirmLabel={t('common.delete')} cancelLabel={t('common.cancel')}
         onConfirm={() => removing && remove.mutate(removing.id)}
       />
     </Card>
