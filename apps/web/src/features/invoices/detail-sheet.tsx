@@ -19,7 +19,7 @@ import { ReasonDialog } from './reason-dialog';
 import { SendDialog } from './send-dialog';
 import { errorText } from '@/shared/error-text';
 
-type Dialogs = { kind: 'send'; mail: 'INVOICE' | 'REMINDER' } | { kind: 'credit' } | { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | null;
+type Dialogs = { kind: 'send'; mail: 'INVOICE' | 'REMINDER' } | { kind: 'credit' } | { kind: 'pay' } | { kind: 'reason'; target: 'CANCELLED' | 'DECLINED' } | { kind: 'delete' } | { kind: 'payment'; id: string } | { kind: 'edit_payment'; id: string } | null;
 
 export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }: { spId: string; id: string | undefined; onClose: () => void; onEdit: (id: string) => void; onOpen: (id: string) => void; onBack?: (() => void) | undefined }) {
   const t = useT();
@@ -176,7 +176,10 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
                         <div className="flex items-center gap-2">
                           <Money amount={p.amount} currency={inv.currency} />
                           {p.source === 'MANUAL' ? (
+                            <>
+                            <Button variant="ghost" size="icon-sm" aria-label={t('invoices.payment_edit_title')} onClick={() => setDialog({ kind: 'edit_payment', id: p.id })}><Pencil /></Button>
                             <Button variant="ghost" size="icon-sm" aria-label={t('invoices.payment_remove')} onClick={() => setDialog({ kind: 'payment', id: p.id })}><Trash2 /></Button>
+                            </>
                           ) : null}
                         </div>
                       </li>
@@ -223,6 +226,12 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
       <SendDialog spId={spId} invoice={inv && dialog?.kind === 'send' ? inv : null} kind={dialog?.kind === 'send' ? dialog.mail : 'INVOICE'} onClose={() => setDialog(null)} />
       <CreditNoteDialog spId={spId} invoice={inv && dialog?.kind === 'credit' ? inv : null} onClose={() => setDialog(null)} onCreated={onOpen} />
       <PayDialog spId={spId} invoice={inv && dialog?.kind === 'pay' ? inv : null} onClose={() => setDialog(null)} />
+      <PayDialog
+        spId={spId}
+        invoice={inv && dialog?.kind === 'edit_payment' ? inv : null}
+        payment={dialog?.kind === 'edit_payment' ? inv?.payments.find((p) => p.id === dialog.id) : undefined}
+        onClose={() => setDialog(null)}
+      />
       <ReasonDialog spId={spId} invoice={inv && dialog?.kind === 'reason' ? inv : null} target={dialog?.kind === 'reason' ? dialog.target : 'CANCELLED'} onClose={() => setDialog(null)} />
       <ConfirmDialog
         open={dialog?.kind === 'delete'}

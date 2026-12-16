@@ -29,6 +29,7 @@ Allowed transitions (UI and server):
 - PAID/PARTIALLY_PAID → back to open: **only by removing payments**. If any payment comes from a statement, the dropdown item is disabled with the tooltip "Plaćeno izvodom {n}: poništi uparivanje na izvodu". If payments are manual, a confirmation lists the effects ("Biće obrisane 1 uplata (1.200,00), 1 unos u knjizi prihoda; porez za Novembar će se preračunati").
 - CANCELLED/DECLINED → ISSUED (reopen).
 - Editing the lines of an invoice with payments is blocked. Issue a credit note instead (17.2.5a) or remove the payments.
+- A manual payment can be corrected (pencil on the payment in the drawer, the same dialog as "Označi plaćeno" without the income book switch): new date and amount, never more than was open before it. The status and paid date follow the new total; the payment's live income book entry takes the new date and amount (a date in another year storno-es it and books a new one). Payments from a statement are corrected through the bank line.
 
 ## 17.1.3 List screen
 - Header: title "Fakture", **period selector filtering by issue date with the default "Ove godine", but open invoices from earlier years are always included in the "Otvorene" and "Kasne" views** (fixes the current blind spot), primary button "Nova faktura", secondary "Učitaj fakturu" (slice 09).

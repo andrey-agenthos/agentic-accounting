@@ -1,7 +1,7 @@
 import {
   customersList,
   invoicesConvert, invoicesCreate, invoicesCreateCreditNote, invoicesDelete, invoicesDeletePayment, invoicesDuplicate, invoicesGet, invoicesList,
-  invoicesNextNumber, invoicesVatOptions, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate,
+  invoicesNextNumber, invoicesVatOptions, invoicesPdf, invoicesPreviewPdf, invoicesRecordPayment, invoicesSend, invoicesSendDefaults, invoicesSetStatus, invoicesUpdate, invoicesUpdatePayment,
   type CustomerRow, type InvoiceDetail, type InvoiceRow, type InvoiceSendDefaults, type InvoiceType, type InvoiceVatOptions, type ListInput, type ListOutput, type ManualStatus,
 } from '@sp/contracts';
 import type { z } from 'zod';
@@ -24,6 +24,8 @@ export const setInvoiceStatus = (spId: string, inv: Pick<InvoiceRow, 'id' | 'ver
   api.call(invoicesSetStatus, { params: { spId, id: inv.id }, body: { status, ...(reason ? { reason } : {}), expected_version: inv.version } });
 export const recordInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, paidOn: string, amount?: string, addToBook = true): Promise<InvoiceDetail> =>
   api.call(invoicesRecordPayment, { params: { spId, id: inv.id }, body: { paid_on: paidOn, ...(amount ? { amount } : {}), add_to_book: addToBook, expected_version: inv.version } });
+export const updateInvoicePayment = (spId: string, inv: Pick<InvoiceRow, 'id' | 'version'>, paymentId: string, paidOn: string, amount: string): Promise<InvoiceDetail> =>
+  api.call(invoicesUpdatePayment, { params: { spId, id: inv.id, paymentId }, body: { paid_on: paidOn, amount, expected_version: inv.version } });
 export const deleteInvoicePayment = (spId: string, id: string, paymentId: string): Promise<InvoiceDetail> =>
   api.call(invoicesDeletePayment, { params: { spId, id, paymentId } });
 export const deleteInvoice = (spId: string, id: string) => api.call(invoicesDelete, { params: { spId, id } });

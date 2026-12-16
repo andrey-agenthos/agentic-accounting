@@ -268,6 +268,11 @@ export class InvoicesRepository {
     return row!.id;
   }
 
+  async updatePayment(tx: Tx, actorId: string | null, invoiceId: string, paymentId: string, paidOn: string, amount: string): Promise<void> {
+    await tx.update(schema.invoicePayment).set({ paidOn, amount, updatedAt: new Date(), updatedBy: actorId })
+      .where(and(eq(schema.invoicePayment.id, paymentId), eq(schema.invoicePayment.invoiceId, invoiceId)));
+  }
+
   async deletePayment(tx: Tx, invoiceId: string, paymentId: string): Promise<void> {
     await tx.delete(schema.invoicePayment).where(and(eq(schema.invoicePayment.id, paymentId), eq(schema.invoicePayment.invoiceId, invoiceId)));
   }

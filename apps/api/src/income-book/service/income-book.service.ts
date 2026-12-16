@@ -165,6 +165,30 @@ export class IncomeBookService {
     });
   }
 
+  /**
+   * A manual invoice payment was corrected (business 17.1.2): its live entry takes the new date and amount in its column.
+   * A date in another year storno-es the entry and books a new one in that year (entries never change year).
+   */
+  async syncFromPayment(ctx: LedgerContext, spId: string, paymentId: string): Promise<void> {
+    const live = await this.repo.findLive(ctx.tx, spId, { invoicePaymentId: paymentId });
+    if (!live) return;
+    const p = await this.repo.payment(ctx.tx, spId, paymentId);
+    if (!p) throw new AppError('NOT_FOUND');
+    const amount = p.currency === 'BAM' ? p.amount : p.currency === 'EUR' ? mulMoney(p.amount, EUR_BAM_RATE) : undefined;
+    if (amount === undefined) return;
+    if (yearOf(p.paidOn) !== live.year) {
+      await this.stornoRow(ctx, spId, live, 'PAYMENT_CHANGED');
+      await this.createFromPayment(ctx, spId, paymentId, { optional: true });
+      return;
+    }
+    const column = INCOME_BOOK_COLUMNS.find((c) => Number(live[c]) !== 0) ?? ((p.incomeColumn as IncomeBookColumn) ?? 'services');
+    const ok = await this.repo.update(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, live.id, live.version, { postedAt: p.paidOn, amounts: amountsOf(column, amount) });
+    if (!ok) throw new AppError('VERSION_CONFLICT');
+    const after = (await this.repo.find(ctx.tx, spId, live.id))!;
+    await recordAudit(ctx.tx, ctx, { action: 'income_entry.updated', entity: 'income_entry', entityId: live.id, spId, before: live, after });
+    await this.recheckLimit(ctx, spId, live.year);
+  }
+
   /** Undoing a line decision or deleting a manual payment storno-es its live entries (business 13.4). Returns how many. */
   async stornoFor(ctx: LedgerContext, spId: string, by: { invoicePaymentId: string } | { statementLineId: string }, reason: string): Promise<number> {
     const row = await this.repo.findLive(ctx.tx, spId, by);

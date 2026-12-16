@@ -5,7 +5,7 @@ import {
 } from '@sp/contracts';
 import type { z } from 'zod';
 import type {
-  CreditNoteInputSchema, InvoiceConvertSchema, InvoiceCreateSchema, InvoiceNextNumberSchema, InvoicePaymentInputSchema, InvoiceStatusChangeSchema, InvoiceUpdateSchema,
+  CreditNoteInputSchema, InvoiceConvertSchema, InvoiceCreateSchema, InvoiceNextNumberSchema, InvoicePaymentInputSchema, InvoicePaymentUpdateSchema, InvoiceStatusChangeSchema, InvoiceUpdateSchema,
 } from '@sp/contracts';
 import { addMoney, compareMoney, mulMoney, subMoney } from '@sp/domain';
 import { translate } from '@sp/messages';
@@ -161,6 +161,31 @@ export class InvoicesService {
     if (input.add_to_book) await this.incomeBook.createFromPayment(ctx, spId, paymentId, { optional: true });
     const after = await this.get(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'invoice.payment_recorded', entity: 'invoice', entityId: id, spId, before, after });
+    return after;
+  }
+
+  /**
+   * Corrects the date or amount of a manual payment (business 17.1.2). The amount is capped by what was open before it;
+   * the status follows the new paid total and the payment's live income book entry follows the payment.
+   */
+  async updatePayment(ctx: ScopedContext, spId: string, id: string, paymentId: string, input: z.infer<typeof InvoicePaymentUpdateSchema>): Promise<InvoiceDetail> {
+    const before = await this.get(ctx, spId, id);
+    if (before.version !== input.expected_version) throw new AppError('VERSION_CONFLICT', { current: before });
+    const payment = before.payments.find((p) => p.id === paymentId);
+    if (!payment) throw new AppError('NOT_FOUND');
+    if (payment.source !== 'MANUAL') throw new AppError('INVALID_STATE');
+    const room = addMoney(before.open_amount, payment.amount);
+    if (compareMoney(input.amount, '0.00') <= 0 || compareMoney(input.amount, room) > 0) {
+      throw new AppError('VALIDATION_FAILED', undefined, { amount: 'invoice_form.err_price' });
+    }
+    await this.repo.updatePayment(ctx.tx, ctx.actor.id, id, paymentId, input.paid_on, input.amount);
+    const paid = addMoney(subMoney(before.paid_amount, payment.amount), input.amount);
+    const full = compareMoney(paid, before.net_amount) >= 0;
+    const last = before.payments.map((p) => (p.id === paymentId ? input.paid_on : p.paid_on)).sort().at(-1) ?? input.paid_on;
+    await this.write(ctx, spId, id, input.expected_version, { status: full ? 'PAID' : 'PARTIALLY_PAID', paidAmount: paid, paidAt: full ? last : null });
+    await this.incomeBook.syncFromPayment(ctx, spId, paymentId);
+    const after = await this.get(ctx, spId, id);
+    await recordAudit(ctx.tx, ctx, { action: 'invoice.payment_updated', entity: 'invoice', entityId: id, spId, before, after });
     return after;
   }
 

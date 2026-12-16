@@ -157,6 +157,22 @@ describe('status transitions and payments', () => {
     expect(back2.body).toMatchObject({ status: 'ISSUED', paid_amount: '0.00', open_amount: '1200.00' });
   });
 
+  it('corrects a manual payment: status, paid date and its income book entry follow (business 17.1.2)', async () => {
+    const inv = await issue(spA1, custA1, { lines: [line('Ispravka', '1', '1000.00')] });
+    const part = (await owner.call('POST', `/sp/${spA1}/invoices/${inv.id}/payments`, { paid_on: '2026-12-10', amount: '400.00', expected_version: inv.version })).body;
+    const [pay] = part.payments;
+    const url = `/sp/${spA1}/invoices/${inv.id}/payments/${pay.id}`;
+    expect((await owner.call('PUT', url, { paid_on: '2026-12-12', amount: '1000.01', expected_version: part.version })).status).toBe(400);
+    expect((await owner.call('PUT', url, { paid_on: '2026-12-12', amount: '1000.00', expected_version: inv.version })).status).toBe(409);
+    const full = (await owner.call('PUT', url, { paid_on: '2026-12-12', amount: '1000.00', expected_version: part.version })).body;
+    expect(full).toMatchObject({ status: 'PAID', paid_amount: '1000.00', open_amount: '0.00', paid_at: '2026-12-12' });
+    expect(full.payments).toEqual([expect.objectContaining({ id: pay.id, paid_on: '2026-12-12', amount: '1000.00' })]);
+    const entries = (await owner.call('POST', `/sp/${spA1}/income-book/query`, { first: 50 })).body.items.filter((e: { invoice_id: string; status: string }) => e.invoice_id === inv.id && e.status === 'ACTIVE');
+    expect(entries.map((e: { posted_at: string; total: string }) => [e.posted_at, e.total])).toEqual([['2026-12-12', '1000.00']]);
+    const less = (await owner.call('PUT', url, { paid_on: '2026-12-12', amount: '300.00', expected_version: full.version })).body;
+    expect(less).toMatchObject({ status: 'PARTIALLY_PAID', paid_amount: '300.00', open_amount: '700.00', paid_at: null });
+  });
+
   it('a draft and a proforma take no payments', async () => {
     const draft = (await create(owner, spA1, draftBody(custA1))).body;
     const res = await owner.call('POST', `/sp/${spA1}/invoices/${draft.id}/payments`, { paid_on: '2026-12-10', expected_version: draft.version });
@@ -196,6 +212,6 @@ describe('tenancy and audit', () => {
   it('writes an audit event for each change', async () => {
     const events = await h.t.db.runCrossFirm('test assert', (tx) => tx.execute(`SELECT action FROM audit_event WHERE entity = 'invoice'` as never));
     const actions = new Set((events.rows as { action: string }[]).map((r) => r.action));
-    expect(actions).toEqual(new Set(['invoice.created', 'invoice.status_changed', 'invoice.payment_recorded', 'invoice.payment_deleted', 'invoice.updated', 'invoice.deleted']));
+    expect(actions).toEqual(new Set(['invoice.created', 'invoice.status_changed', 'invoice.payment_recorded', 'invoice.payment_updated', 'invoice.payment_deleted', 'invoice.updated', 'invoice.deleted']));
   });
 });

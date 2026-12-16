@@ -111,6 +111,9 @@ export const InvoicePaymentInputSchema = z.object({
   expected_version: z.number().int().min(1),
 });
 
+/** Correcting a manual payment: the new date and amount (business 17.1.2). */
+export const InvoicePaymentUpdateSchema = z.object({ paid_on: date, amount: price, expected_version: z.number().int().min(1) });
+
 export const InvoiceRowSchema = z.object({
   id: IdSchema,
   type: z.enum(INVOICE_TYPES),
@@ -238,6 +241,11 @@ export const invoicesRecordPayment = defineOperation({
   name: 'invoices.record_payment', method: 'POST', path: '/sp/:spId/invoices/:id/payments', scope: 'sp', permission: 'invoices:write',
   params: InvoiceParamsSchema, body: InvoicePaymentInputSchema, output: InvoiceDetailSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.payment_recorded'],
+});
+export const invoicesUpdatePayment = defineOperation({
+  name: 'invoices.update_payment', method: 'PUT', path: '/sp/:spId/invoices/:id/payments/:paymentId', scope: 'sp', permission: 'invoices:write',
+  params: InvoiceParamsSchema.extend({ paymentId: IdSchema }), body: InvoicePaymentUpdateSchema, output: InvoiceDetailSchema, read: false,
+  errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['invoice.payment_updated'],
 });
 export const invoicesDeletePayment = defineOperation({
   name: 'invoices.delete_payment', method: 'DELETE', path: '/sp/:spId/invoices/:id/payments/:paymentId', scope: 'sp', permission: 'invoices:write',

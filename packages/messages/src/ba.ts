@@ -752,6 +752,8 @@ export const ba = {
   "invoices.payment_remove": "Ukloni uplatu",
   "invoices.payment_remove_title": "Ukloniti uplatu?",
   "invoices.payment_remove_body": "Faktura se vraća u otvoreno stanje, a uplata se briše.",
+  "invoices.payment_edit_title": "Ispravi uplatu",
+  "invoices.payment_updated": "Uplata je ispravljena",
   "invoices.detail_mark_sent": "Označi kao poslatu",
   "invoices.detail_mark_paid": "Označi kao plaćenu",
   "invoices.detail_issue": "Izdaj",

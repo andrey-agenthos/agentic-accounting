@@ -754,6 +754,8 @@ export const en: Record<keyof typeof ba, string> = {
   "invoices.payment_remove": "Remove payment",
   "invoices.payment_remove_title": "Remove this payment?",
   "invoices.payment_remove_body": "The invoice goes back to open and the payment is deleted.",
+  "invoices.payment_edit_title": "Edit payment",
+  "invoices.payment_updated": "Payment updated",
   "invoices.detail_mark_sent": "Mark as sent",
   "invoices.detail_mark_paid": "Mark as paid",
   "invoices.detail_issue": "Issue",
