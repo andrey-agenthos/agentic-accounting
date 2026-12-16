@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@9.15.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm --filter @sp/web dev",
     "build": "turbo run build",
@@ -12,7 +14,8 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && turbo run typecheck test build"
+    "check": "pnpm format:check && turbo run typecheck test build",
+    "e2e": "pnpm --filter @sp/e2e e2e"
   },
   "devDependencies": {
     "prettier": "3.10.2",
