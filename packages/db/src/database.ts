@@ -19,6 +19,15 @@ export type DatabaseOptions = {
   /** `app_system`: BYPASSRLS, for `runCrossFirm` only. */
   systemUrl?: string | undefined;
   max?: number;
+  /**
+   * Called when an idle pooled connection fails (Postgres restarted, network dropped). pg already discards the
+   * client; without a listener the pool's `error` event would crash the process. Defaults to `console.error`.
+   */
+  onPoolError?: (err: Error, pool: 'user' | 'system') => void;
+};
+
+const defaultPoolError = (err: Error, pool: 'user' | 'system'): void => {
+  console.error(`postgres ${pool} pool: idle client error: ${err.message}`);
 };
 
 /**
@@ -32,10 +41,13 @@ export class Database {
   private readonly systemDb: Db | undefined;
 
   constructor(opts: DatabaseOptions) {
+    const onPoolError = opts.onPoolError ?? defaultPoolError;
     this.pool = new Pool({ connectionString: opts.url, max: opts.max ?? 10 });
+    this.pool.on('error', (err) => onPoolError(err, 'user'));
     this.db = drizzle(this.pool, { schema });
     if (opts.systemUrl) {
       this.systemPool = new Pool({ connectionString: opts.systemUrl, max: 3 });
+      this.systemPool.on('error', (err) => onPoolError(err, 'system'));
       this.systemDb = drizzle(this.systemPool, { schema });
     }
   }
@@ -92,6 +104,7 @@ export class Database {
 /** Applies the committed migrations as `app_owner` (tech spec 03 §3.1). */
 export async function migrateDatabase(ownerUrl: string): Promise<void> {
   const pool = new Pool({ connectionString: ownerUrl, max: 1 });
+  pool.on('error', (err) => defaultPoolError(err, 'user'));
   try {
     await migrate(drizzle(pool), { migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)) });
   } finally {

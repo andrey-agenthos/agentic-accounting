@@ -1,4 +1,4 @@
-import { Global, Inject, Injectable, Module, type DynamicModule, type OnModuleDestroy } from '@nestjs/common';
+import { Global, Inject, Injectable, Logger, Module, type DynamicModule, type OnModuleDestroy } from '@nestjs/common';
 import { Database } from '@sp/db';
 import type { Env } from '../env';
 import { runsBackground } from '../env';
@@ -32,7 +32,18 @@ export class PlatformModule {
       module: PlatformModule,
       providers: [
         { provide: ENV, useValue: env },
-        { provide: DATABASE, inject: [ENV], useFactory: (e: Env) => new Database({ url: e.DATABASE_URL, systemUrl: e.DATABASE_SYSTEM_URL }) },
+        {
+          provide: DATABASE,
+          inject: [ENV],
+          useFactory: (e: Env) => {
+            const log = new Logger('Database');
+            return new Database({
+              url: e.DATABASE_URL,
+              systemUrl: e.DATABASE_SYSTEM_URL,
+              onPoolError: (err, pool) => log.warn(`${pool} pool: idle client error: ${err.message}`),
+            });
+          },
+        },
         { provide: AUTH, inject: [DATABASE, ENV], useFactory: (db: Database, e: Env) => createAuth(db, e) },
         {
           provide: EMAIL,
