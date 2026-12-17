@@ -139,8 +139,8 @@ export const dueObligationsSource = (): ActionSource => ({
 const MONTH_ITEMS = {
   // What stops the month's send lives in Slanje: the Izvodi tab lists statement lines only (business 6.3.2).
   missing_statement: { group: 'send', search: { tab: 'send', task: 'statement.upload' } },
-  missing_data: { group: 'send', search: { tab: 'send', task: 'sp.edit' } },
-  no_contact: { group: 'send', search: { tab: 'send', task: 'sp.edit' } },
+  missing_data: { group: 'send', search: { tab: 'send' } },
+  no_contact: { group: 'send', search: { tab: 'send' } },
   tax_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
   contributions_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
   vat_unfiled: { group: 'deadlines', search: { tab: 'deadlines' } },
