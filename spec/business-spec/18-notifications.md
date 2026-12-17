@@ -51,6 +51,8 @@ Email import types (`email_held`, `email_unassigned`, `email_imported`, `email_n
 ## 18.4 In-app center
 Bell with an unread count. Tabs: Sve · Nepročitano. Actions: mark read, dismiss, open. Realtime updates. The full page "Obavještenja" has filters.
 
+**The bell is news for firm members (decided 2026-12-17, built).** A notification of a type that describes an open state already shown as an item in "Čeka vas" is neither listed nor counted in the app for a firm member (OWNER, ACCOUNTANT, ...): `review_items_waiting`, `statement_missing`, `obligations_email_failed`, `obligation_due_soon`, `obligation_late`, `limit_exceeded`, `email_held`. The preferences dialog shows "u Čeka vas" instead of the in-app switch for them. Emails and the digest are unchanged, and an SP user (no "Čeka vas") still sees every type. Types whose open state has no source in "Čeka vas" yet (a change after the email, the 80/90 percent limit warnings, credits, quota, trial, payments) stay in the bell; each moves to the hidden list when its source is built.
+
 Notifications are news ("what happened"); "Čeka vas" (business 6.3) is the work ("what is open"). A notification has no "done" of its own: anything that needs a person is an item in "Čeka vas", and the notification points there or to the place where it is fixed. `DONE` ("Riješeno") is set only automatically, when the cause is fixed. For a firm member, opening a notification about an entrepreneur never leaves the firm screens: the entrepreneur panel opens over the list, with the task that fixes it (business 6.7).
 
 ## 18.5 Email

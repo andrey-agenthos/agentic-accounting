@@ -53,6 +53,17 @@ export const NOTIFICATION_CATALOGUE = {
   security_new_login: c('WARNING', ['U'], false, true),
 } as const satisfies Record<string, CatalogueEntry>;
 export type NotificationType = keyof typeof NOTIFICATION_CATALOGUE;
+
+/**
+ * Types that describe a state "Čeka vas" already shows as an open item (tech 13). In the app a firm member sees them
+ * there, not in the bell: they are neither listed nor counted for anyone but an SP user, who has no "Čeka vas". Emails and
+ * the digest are unchanged. Types whose action source is not built yet (a change after the email, the 80/90 % limit
+ * warnings, credits, quota, trial, payments) stay in the bell, otherwise the signal would be lost.
+ */
+export const OPEN_STATE_NOTIFICATION_TYPES = [
+  'review_items_waiting', 'statement_missing', 'obligations_email_failed', 'obligation_due_soon', 'obligation_late', 'limit_exceeded', 'email_held',
+] as const satisfies readonly NotificationType[];
+export const isOpenStateNotification = (type: string): boolean => (OPEN_STATE_NOTIFICATION_TYPES as readonly string[]).includes(type);
 export const NOTIFICATION_TYPES = Object.keys(NOTIFICATION_CATALOGUE) as NotificationType[];
 export const NotificationTypeSchema = z.enum(NOTIFICATION_TYPES as [NotificationType, ...NotificationType[]]);
 

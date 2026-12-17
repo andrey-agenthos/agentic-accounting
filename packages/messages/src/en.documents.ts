@@ -159,6 +159,7 @@ export const enDocuments = {
   "notifications.prefs.title": "What you get and how",
   "notifications.prefs.hint": "Critical notifications are always on in the app. Emails can be switched off per type.",
   "notifications.prefs.type": "Type",
+  "notifications.prefs.in_attention": "in Waiting for you",
   "notifications.prefs.in_app": "In app",
   "notifications.prefs.email": "Email",
   "notifications.prefs.saved": "Preferences saved",

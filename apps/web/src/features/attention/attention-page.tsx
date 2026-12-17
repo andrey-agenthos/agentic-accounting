@@ -1,13 +1,14 @@
-import { DUE_SOON_DAYS, type ActionGroup, type ActionItemsSummary } from '@sp/contracts';
+import { DUE_SOON_DAYS, type ActionItemsSummary, type FilingKind } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { ListTabs, ListView } from '@sp/ui';
+import { Button, ListTabs, ListView, toast, type GridColumn, type ListDefinition } from '@sp/ui';
 import { Banknote, PiggyBank, ReceiptText } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { fetchObligations, listActionItems, markObligationPaid, unmarkObligationPaid } from '@/api';
 import { runList } from '@/api/local-list';
+import { errorText } from '@/shared/error-text';
 import { UNDO_TOAST_MS } from '@/shared/config';
 import { addDaysIso, todayIso } from '@/shared/dates';
 import { toListState, toSearchPatch } from '@/shared/list-search';
@@ -15,27 +16,49 @@ import { useSetFiling } from '../overview/issues';
 import { useCan } from '../statements/use-role';
 import { EmailInboxPage } from '../email-inbox/email-inbox-page';
 import { FirmTransactionsPage, type FirmTransactionsSearch } from '../firm-transactions/firm-transactions-page';
-import { actionItemList, GROUP_LABEL, MODULE_LABEL, moduleTabs, SEVERITY_RANK, SEVERITY_TONE, toModule, type ActionRow, type Module } from './definition';
+import { actionItemList, badgeCount, GROUP_LABEL, MODULE_LABEL, MODULE_OF, MONTH_GROUPS, moduleTabs, SEVERITY_RANK, SEVERITY_TONE, toModule, type ActionRow, type Module } from './definition';
 import { ACTION_ITEMS_KEY, useActionSummary } from './use-action-items';
 
-/** The one tab row next to the title: a tab per module that has something open, its count in the module's colour (business 6.3.3). */
+/** The one tab row next to the title: Stavke, Dokumenti, Mjesec, each with its count in the colour of its worst item; an empty one is muted at 0 (business 6.3.3). */
 function Header({ summary, tab, onTab }: { summary: ActionItemsSummary; tab: Module | undefined; onTab: (tab: Module) => void }) {
   const t = useT();
   const open = moduleTabs(summary);
-  // The module the user is inside stays in the row, even at 0, until they leave it.
-  const shown = tab && !open.some((m) => m.module === tab) ? [...open, { module: tab, count: 0, severity: 'info' as const }] : open;
-  if (shown.length === 0) return null;
+  if (open.length === 0) return null;
   return (
     <ListTabs
       value={tab ?? ''}
       onValueChange={(v) => onTab(v as Module)}
-      tabs={shown.map((m) => ({ value: m.module, label: t(MODULE_LABEL[m.module]), count: m.count, tone: m.count > 0 ? SEVERITY_TONE[m.severity] : ('muted' as const) }))}
+      tabs={open.map((m) => ({ value: m.module, label: t(MODULE_LABEL[m.module]), count: m.count, tone: m.count > 0 ? SEVERITY_TONE[m.severity] : ('muted' as const) }))}
     />
   );
 }
 
-/** The modules without a screen of their own (and the empty hub): one row per action item; a row opens the place where it is fixed. */
-function ItemList({ group, search, onSearch, tabs }: { group: ActionGroup | undefined; search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; tabs: ReactNode }) {
+/** The one-click button of a row; its toast offers the undo, like the bulk actions. Clicking it does not open the row. */
+function RowAction({ label, run }: { label: MessageKey; run: () => Promise<(() => Promise<void>) | void> }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      size="sm" variant="secondary" disabled={busy}
+      onClick={(e) => {
+        e.stopPropagation();
+        setBusy(true);
+        run().then((undo) => {
+          if (typeof undo !== 'function') return toast(t('bulk.done', { count: 1 }));
+          toast(t('bulk.done', { count: 1 }), {
+            duration: UNDO_TOAST_MS,
+            action: { label: t('bulk.undo'), onClick: () => { void undo().then(() => toast(t('bulk.undone'))).catch(() => toast.error(t('bulk.undo_failed'))); } },
+          });
+        }).catch((e: unknown) => toast.error(errorText(t, e))).finally(() => setBusy(false));
+      }}
+    >
+      {t(label)}
+    </Button>
+  );
+}
+
+/** The "Mjesec" tab (and the empty hub): one row per action item of the sending, deadlines and limit groups; a row opens the place where it is fixed, some resolve in one click. */
+function ItemList({ search, onSearch, tabs }: { search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; tabs: ReactNode }) {
   const t = useT();
   const navigate = useNavigate();
   const can = useCan();
@@ -47,7 +70,8 @@ function ItemList({ group, search, onSearch, tabs }: { group: ActionGroup | unde
    */
   const spsOf = (ids: readonly string[], prefix: string, code?: string) =>
     ids.filter((id) => { const p = id.split(':'); return p[0] === prefix && (!code || p[1] === code); });
-  const markFiled = (code: 'tax_unfiled' | 'contributions_unfiled', kind: 'INCOME_TAX' | 'CONTRIBUTIONS') => async (ids: readonly string[]) => {
+  type Unfiled = 'tax_unfiled' | 'contributions_unfiled' | 'vat_unfiled';
+  const markFiled = (code: Unfiled, kind: FilingKind) => async (ids: readonly string[]) => {
     const byMonth = new Map<string, string[]>();
     for (const id of ids) {
       const [source, c, spId, month] = id.split(':');
@@ -76,28 +100,55 @@ function ItemList({ group, search, onSearch, tabs }: { group: ActionGroup | unde
       await qc.invalidateQueries({ queryKey: ['firm'] });
     };
   };
-  const definition = group === 'deadlines' && can('obligations:write')
-    ? {
-        ...actionItemList,
-        bulkActions: [
-          {
-            key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, icon: ReceiptText, run: markFiled('tax_unfiled', 'INCOME_TAX'),
-            confirm: { title: 'attention.bulk.tax_filed_title' as const, body: 'attention.bulk.tax_filed_body' as const },
-            appliesTo: (ids: readonly string[]) => spsOf(ids, 'month', 'tax_unfiled').length,
-          },
-          {
-            key: 'contributions_filed', label: 'overview.bulk_contributions_filed' as const, icon: PiggyBank, run: markFiled('contributions_unfiled', 'CONTRIBUTIONS'),
-            confirm: { title: 'attention.bulk.contributions_filed_title' as const, body: 'attention.bulk.contributions_filed_body' as const },
-            appliesTo: (ids: readonly string[]) => spsOf(ids, 'month', 'contributions_unfiled').length,
-          },
-          {
-            key: 'paid', label: 'bulk.mark_paid' as const, icon: Banknote, run: markPaid,
-            confirm: { title: 'attention.bulk.paid_title' as const, body: 'attention.bulk.paid_body' as const },
-            appliesTo: (ids: readonly string[]) => spsOf(ids, 'obligations_due').length,
-          },
-        ],
-      }
-    : actionItemList;
+  const FILED: Record<Unfiled, { kind: FilingKind; label: MessageKey }> = {
+    tax_unfiled: { kind: 'INCOME_TAX', label: 'overview.bulk_tax_filed' },
+    contributions_unfiled: { kind: 'CONTRIBUTIONS', label: 'overview.bulk_contributions_filed' },
+    vat_unfiled: { kind: 'VAT', label: 'overview.bulk_vat_filed' },
+  };
+  /** What a row can be resolved with in one click: pay the due obligations, or mark the month's return filed. Other rows have none. */
+  const rowAction = (row: ActionRow): { label: MessageKey; run: () => Promise<(() => Promise<void>) | void> } | undefined => {
+    const [source, code] = row.id.split(':');
+    if (source === 'obligations_due') return { label: 'bulk.mark_paid', run: () => markPaid([row.id]) };
+    if (source === 'month' && code && code in FILED) {
+      const f = FILED[code as Unfiled];
+      return { label: f.label, run: () => markFiled(code as Unfiled, f.kind)([row.id]) };
+    }
+    return undefined;
+  };
+  const rowActionColumn: GridColumn<ActionRow> = {
+    key: 'action', header: 'attention.col.action', type: 'custom', width: { default: 190, min: 150 }, pinned: 'right',
+    render: (row) => { const a = rowAction(row); return a ? <RowAction key={row.id} label={a.label} run={a.run} /> : null; },
+    text: () => '',
+  };
+  const canWrite = can('obligations:write');
+  const definition: ListDefinition<ActionRow> = {
+    ...actionItemList,
+    ...(canWrite ? {
+      columns: [...actionItemList.columns, rowActionColumn],
+      bulkActions: [
+        {
+          key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, icon: ReceiptText, run: markFiled('tax_unfiled', 'INCOME_TAX'),
+          confirm: { title: 'attention.bulk.tax_filed_title' as const, body: 'attention.bulk.tax_filed_body' as const },
+          appliesTo: (ids: readonly string[]) => spsOf(ids, 'month', 'tax_unfiled').length,
+        },
+        {
+          key: 'contributions_filed', label: 'overview.bulk_contributions_filed' as const, icon: PiggyBank, run: markFiled('contributions_unfiled', 'CONTRIBUTIONS'),
+          confirm: { title: 'attention.bulk.contributions_filed_title' as const, body: 'attention.bulk.contributions_filed_body' as const },
+          appliesTo: (ids: readonly string[]) => spsOf(ids, 'month', 'contributions_unfiled').length,
+        },
+        {
+          key: 'vat_filed', label: 'overview.bulk_vat_filed' as const, icon: ReceiptText, run: markFiled('vat_unfiled', 'VAT'),
+          confirm: { title: 'overview.bulk_vat_filed_title' as const, body: 'overview.bulk_vat_filed_body' as const },
+          appliesTo: (ids: readonly string[]) => spsOf(ids, 'month', 'vat_unfiled').length,
+        },
+        {
+          key: 'paid', label: 'bulk.mark_paid' as const, icon: Banknote, run: markPaid,
+          confirm: { title: 'attention.bulk.paid_title' as const, body: 'attention.bulk.paid_body' as const },
+          appliesTo: (ids: readonly string[]) => spsOf(ids, 'obligations_due').length,
+        },
+      ],
+    } : {}),
+  };
   const toRow = (r: Awaited<ReturnType<typeof listActionItems>>['items'][number]): ActionRow => ({
     ...r, title_text: t(r.title_key as MessageKey, r.title_params), group_text: t(GROUP_LABEL[r.group]), severity_rank: SEVERITY_RANK[r.severity],
   });
@@ -108,10 +159,10 @@ function ItemList({ group, search, onSearch, tabs }: { group: ActionGroup | unde
       onStateChange={(p) => onSearch(toSearchPatch(p))}
       tabs={tabs}
       undoToastMs={UNDO_TOAST_MS}
-      queryScope={[...ACTION_ITEMS_KEY, 'list', group ?? 'none']}
+      queryScope={[...ACTION_ITEMS_KEY, 'list', 'month']}
       fetchPage={async (input) => {
-        const { items } = await listActionItems(group ? { group } : {});
-        return runList(items.map(toRow), input, { search: (r) => `${r.title_text} ${r.sp_name ?? ''}`, numeric: ['severity_rank'] });
+        const { items } = await listActionItems({});
+        return runList(items.filter((r) => MONTH_GROUPS.includes(r.group)).map(toRow), input, { search: (r) => `${r.title_text} ${r.sp_name ?? ''}`, numeric: ['severity_rank'] });
       }}
       onOpenRow={(r) => void navigate({ to: r.link.to as '/', search: r.link.search as never })}
     />
@@ -119,20 +170,17 @@ function ItemList({ group, search, onSearch, tabs }: { group: ActionGroup | unde
 }
 
 /**
- * "Čeka vas" (business 6.3): everything that needs a person to do something, one tab per module (Izvodi, Pošta, Slanje,
- * Rokovi, Limit, Biro). A module shows its own list and the rows say what each needs; nothing here leaves the page.
+ * "Čeka vas" (business 6.3): everything that needs a person to do something, in three tabs: Stavke (open statement lines),
+ * Dokumenti (held mail) and Mjesec (sending, deadlines, limit). A tab shows its own list and the rows say what each needs.
  */
 export function AttentionPage({ search, onSearch }: { search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void }) {
   const summary = useActionSummary();
-  const [pinned, setPinned] = useState<Module | undefined>(undefined);
-  const requested = toModule(search.tab);
-  const open = useMemo(() => (summary.data ? moduleTabs(summary.data).map((m) => m.module) : []), [summary.data]);
-  // Remember a module while it has items, so resolving its last one does not remove the tab under the user.
-  useEffect(() => { if (requested && open.includes(requested)) setPinned(requested); }, [requested, open]);
   if (summary.isPending || !summary.data) return null;
 
-  // No (or a stale) `?tab=`: the first module with something open.
-  const tab: Module | undefined = requested && (open.includes(requested) || requested === pinned) ? requested : open[0];
+  const tabsOpen = moduleTabs(summary.data);
+  const requested = toModule(search.tab);
+  // No (or an unknown) `?tab=`: the first tab with something open.
+  const tab: Module | undefined = tabsOpen.length === 0 ? undefined : requested ?? (tabsOpen.find((m) => m.count > 0) ?? tabsOpen[0])?.module;
   const go = (next: Module) => onSearch({ ...toSearchPatch({ tab: next, chips: [], q: '' }), item: undefined, sp: undefined });
   const tabs = <Header summary={summary.data} tab={tab} onTab={go} />;
   // An old link (`?tab=confirm`) lands on its module; keep the list's own state from treating it as a status tab.
@@ -140,11 +188,11 @@ export function AttentionPage({ search, onSearch }: { search: FirmTransactionsSe
 
   if (tab === 'statements') return <FirmTransactionsPage key={tab} search={listSearch} onSearch={onSearch} attention={{ tabs }} />;
   if (tab === 'email') return <EmailInboxPage key={tab} search={listSearch} onSearch={onSearch} embedded={{ tabs }} />;
-  return <ItemList key={tab ?? 'none'} group={tab} search={listSearch} onSearch={onSearch} tabs={tabs} />;
+  return <ItemList key={tab ?? 'none'} search={listSearch} onSearch={onSearch} tabs={tabs} />;
 }
 
-/** Used by the shell's badge: the total of units waiting and whether any is urgent. */
+/** Used by the shell's badge: the units waiting (the firm-account group is not counted, it is on the settings) and whether any is urgent. */
 export function useAttentionBadge(): { count: number; urgent: boolean } {
   const { data } = useActionSummary();
-  return { count: data?.total ?? 0, urgent: data?.groups.some((g) => g.severity === 'danger') ?? false };
+  return { count: data ? badgeCount(data) : 0, urgent: data?.groups.some((g) => g.severity === 'danger' && MODULE_OF[g.group]) ?? false };
 }

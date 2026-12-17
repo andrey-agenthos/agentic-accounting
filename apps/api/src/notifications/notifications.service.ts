@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
-  firmActionUrl, NOTIFICATION_CATALOGUE, NOTIFICATION_TYPES, type ListInput, type ListOutput, type NotificationRow, type NotificationType, type Recipient, type Severity,
+  firmActionUrl, NOTIFICATION_CATALOGUE, NOTIFICATION_TYPES, OPEN_STATE_NOTIFICATION_TYPES, type ListInput, type ListOutput, type NotificationRow, type NotificationType, type Recipient, type Severity,
 } from '@sp/contracts';
 import { queryList, schema, sql, type Database, type FieldDef, type ListSpec, type Tx } from '@sp/db';
 import { notificationEmail, renderHtml } from '@sp/email';
@@ -46,6 +46,12 @@ type Target = { userId: string | null; email: string; inApp: boolean; wantsEmail
  * port and tells open browsers over the event hub. It runs in its own firm-scoped transaction so an SP user's request
  * (which cannot read the team) can still notify the owners.
  */
+/** For a firm member the open-state types are in "Čeka vas", not in the bell; an SP user (no "Čeka vas") still sees them. */
+function hideOpenStates(ctx: ScopedContext, column: ReturnType<typeof sql>) {
+  if (ctx.role === 'SP_USER') return sql``;
+  return sql` AND ${column} NOT IN (${sql.join(OPEN_STATE_NOTIFICATION_TYPES.map((t) => sql`${t}`), sql`, `)})`;
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly log = new Logger('Notifications');
@@ -194,7 +200,7 @@ export class NotificationsService {
         (SELECT name FROM sp WHERE sp.id = notification.sp_id) AS sp_name`,
       from: sql`FROM notification`,
       where: sql`notification.recipient_user_id = ${ctx.user.id} AND notification.channel = 'IN_APP' AND notification.status <> 'DISMISSED'
-        AND (notification.expires_at IS NULL OR notification.expires_at > now())`,
+        AND (notification.expires_at IS NULL OR notification.expires_at > now())${hideOpenStates(ctx, sql`notification.type`)}`,
       mapRow: (r) => ({
         id: String(r['id']), type: r['type'] as NotificationType, severity: r['severity'] as Severity, title: String(r['title']), body: String(r['body']),
         params: (r['params'] ?? {}) as NotificationRow['params'], action_url: r['action_url'] ? String(r['action_url']) : null,
@@ -206,7 +212,7 @@ export class NotificationsService {
 
   async unread(ctx: ScopedContext): Promise<{ unread: number; critical: number }> {
     const r = await ctx.tx.execute(sql`SELECT count(*)::int AS unread, (count(*) FILTER (WHERE severity = 'CRITICAL'))::int AS critical FROM notification
-      WHERE recipient_user_id = ${ctx.user.id} AND channel = 'IN_APP' AND status = 'UNREAD' AND (expires_at IS NULL OR expires_at > now())`);
+      WHERE recipient_user_id = ${ctx.user.id} AND channel = 'IN_APP' AND status = 'UNREAD' AND (expires_at IS NULL OR expires_at > now())${hideOpenStates(ctx, sql`type`)}`);
     const row = r.rows[0] as { unread: number; critical: number };
     return { unread: Number(row.unread), critical: Number(row.critical) };
   }

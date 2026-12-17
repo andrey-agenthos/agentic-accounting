@@ -5,32 +5,43 @@ import { ListChecks } from 'lucide-react';
 import { firmTransactionList } from '../firm-transactions/definition';
 
 /**
- * "Čeka vas" (business 6.3, tech 13): everything that needs a person. A tab is a module (Izvodi, Pošta, ...); the module
- * shows its own list, whose rows say what has to be done. Izvodi shows the open lines with the review sheet, Pošta the
- * held mail, every other module the list of action items.
+ * "Čeka vas" (business 6.3, tech 13): everything that needs a person, in three tabs named by what you do. "Stavke" shows
+ * the open statement lines with the review sheet, "Dokumenti" the held mail, "Mjesec" one list of the month's items
+ * (sending, deadlines, limit). The firm-account group ("Biro") is not here: it is listed on the firm settings.
  */
-export const MODULES = ['statements', 'email', 'send', 'deadlines', 'limit', 'account'] as const;
+export const MODULES = ['statements', 'email', 'month'] as const;
 export type Module = (typeof MODULES)[number];
-export const MODULE_OF: Record<ActionGroup, Module> = {
-  confirm: 'statements', duplicates: 'statements', missing: 'statements', email: 'email', send: 'send', deadlines: 'deadlines', limit: 'limit', account: 'account',
+/** The module a group belongs to; the account group belongs to none. */
+export const MODULE_OF: Record<ActionGroup, Module | undefined> = {
+  confirm: 'statements', duplicates: 'statements', missing: 'statements', email: 'email', send: 'month', deadlines: 'month', limit: 'month', account: undefined,
 };
 export const MODULE_LABEL: Record<Module, MessageKey> = {
-  statements: 'attention.tab.statements', email: 'attention.tab.email', send: 'attention.tab.send', deadlines: 'attention.tab.deadlines', limit: 'attention.tab.limit', account: 'attention.tab.account',
+  statements: 'attention.tab.statements', email: 'attention.tab.email', month: 'attention.tab.month',
 };
+/** The groups the "Mjesec" list is made of. */
+export const MONTH_GROUPS: readonly ActionGroup[] = ['send', 'deadlines', 'limit'];
 
-/** One tab per module that has something open: its units summed and its worst severity. Lines forwarded to the SP open the Izvodi tab too, but are not counted (they are not the member's work). */
+/**
+ * The tabs: all three while anything is open (an empty one is muted at 0), none when nothing is. Each shows its units
+ * summed and its worst severity. Lines forwarded to the SP count as "something open" in "Stavke" but are not counted
+ * (they are not the member's work).
+ */
 export function moduleTabs(summary: ActionItemsSummary): { module: Module; count: number; severity: ActionSeverity }[] {
   const out = new Map<Module, { module: Module; count: number; severity: ActionSeverity }>();
   for (const g of summary.groups) {
     const m = MODULE_OF[g.group];
+    if (!m || g.count === 0) continue;
     const prev = out.get(m);
     out.set(m, { module: m, count: (prev?.count ?? 0) + g.count, severity: prev && SEVERITY_RANK[prev.severity] > SEVERITY_RANK[g.severity] ? prev.severity : g.severity });
   }
-  if (summary.waiting_others > 0 && !out.has('statements')) out.set('statements', { module: 'statements', count: 0, severity: 'info' });
-  return MODULES.flatMap((m) => out.get(m) ?? []);
+  if (out.size === 0 && summary.waiting_others === 0) return [];
+  return MODULES.map((m) => out.get(m) ?? { module: m, count: 0, severity: 'info' as const });
 }
 
-/** A `?tab=` from a link: a module, or one of the old group values (`confirm`, ...) that now live inside a module. */
+/** The open units that show in the menu badge: everything but the firm-account group. */
+export const badgeCount = (summary: ActionItemsSummary): number => summary.groups.reduce((n, g) => (MODULE_OF[g.group] ? n + g.count : n), 0);
+
+/** A `?tab=` from a link: a module, or one of the old group values (`confirm`, `deadlines`, ...) that now live inside a module. */
 export const toModule = (tab: string | undefined): Module | undefined =>
   !tab ? undefined : (MODULES as readonly string[]).includes(tab) ? (tab as Module) : (ACTION_GROUPS as readonly string[]).includes(tab) ? MODULE_OF[tab as ActionGroup] : undefined;
 export const GROUP_LABEL: Record<ActionGroup, MessageKey> = {
@@ -71,7 +82,7 @@ export const attentionLineList: ListDefinition<FirmTransactionRow> = {
 
 export type ActionRow = ActionItemRow & { title_text: string; group_text: string; severity_rank: number };
 
-/** One row per action item; a row opens the place where it is fixed. */
+/** The "Mjesec" list: one row per action item of the month's groups; a row opens the place where it is fixed. */
 export const actionItemList: ListDefinition<ActionRow> = {
   tableKey: 'attention-items',
   title: 'attention.title',
@@ -91,7 +102,7 @@ export const actionItemList: ListDefinition<ActionRow> = {
   ],
   filterFields: [
     { key: 'severity', label: 'attention.col.severity', editor: 'multi_select', options: ACTION_SEVERITIES.map((s) => ({ value: s, label: `attention.severity.${s}` as MessageKey })) },
-    { key: 'group', label: 'attention.col.group', editor: 'multi_select', options: ACTION_GROUPS.map((g) => ({ value: g, label: GROUP_LABEL[g] })) },
+    { key: 'group', label: 'attention.col.group', editor: 'multi_select', options: MONTH_GROUPS.map((g) => ({ value: g, label: GROUP_LABEL[g] })) },
     { key: 'sp_name', label: 'attention.col.sp', editor: 'text' },
     { key: 'at', label: 'attention.col.since', editor: 'date_range' },
   ],

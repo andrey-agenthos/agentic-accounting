@@ -159,6 +159,7 @@ export const baDocuments = {
   "notifications.prefs.title": "Šta i kako dobijate",
   "notifications.prefs.hint": "Kritična obavještenja su uvijek uključena u aplikaciji. E-poruke se mogu isključiti po vrsti.",
   "notifications.prefs.type": "Vrsta",
+  "notifications.prefs.in_attention": "u Čeka vas",
   "notifications.prefs.in_app": "U aplikaciji",
   "notifications.prefs.email": "E-pošta",
   "notifications.prefs.saved": "Postavke su sačuvane",

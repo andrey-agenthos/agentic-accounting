@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { firmActionUrl, NOTIFICATION_CATALOGUE, type ListInput, type Me, type NotificationRow } from '@sp/contracts';
+import { firmActionUrl, isOpenStateNotification, NOTIFICATION_CATALOGUE, type ListInput, type Me, type NotificationRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Dialog, DialogContent, ListView, Skeleton, StatusBadge, Switch, toast } from '@sp/ui';
@@ -19,6 +19,8 @@ import { errorText } from '@/shared/error-text';
 function PreferencesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
+  // A firm member sees open states in "Čeka vas", so the bell has no switch for them.
+  const firmMember = qc.getQueryData<Me | null>(['me'])?.active?.role !== 'SP_USER';
   const { data } = useQuery({ queryKey: ['notifications', 'preferences'], queryFn: fetchPreferences, enabled: open });
   const save = useMutation({
     mutationFn: (item: { type: NotificationRow['type']; in_app?: boolean; email?: boolean }) => savePreferences([item]),
@@ -44,7 +46,11 @@ function PreferencesDialog({ open, onClose }: { open: boolean; onClose: () => vo
                     <div>{t(`notifications.type.${i.type}.title` as MessageKey, { count: 0 })}</div>
                     <StatusBadge tone={i.severity === 'CRITICAL' ? 'danger' : i.severity === 'WARNING' ? 'warning' : 'info'}>{t(`notifications.severity.${i.severity}` as MessageKey)}</StatusBadge>
                   </td>
-                  <td className="text-center"><Switch checked={i.in_app} disabled={i.in_app_locked || save.isPending} onCheckedChange={(v) => save.mutate({ type: i.type, in_app: v })} aria-label={t('notifications.prefs.in_app')} /></td>
+                  <td className="text-center">
+                    {firmMember && isOpenStateNotification(i.type)
+                      ? <span className="text-[12px] text-fg-faint">{t('notifications.prefs.in_attention')}</span>
+                      : <Switch checked={i.in_app} disabled={i.in_app_locked || save.isPending} onCheckedChange={(v) => save.mutate({ type: i.type, in_app: v })} aria-label={t('notifications.prefs.in_app')} />}
+                  </td>
                   <td className="text-center"><Switch checked={i.email} disabled={save.isPending || !NOTIFICATION_CATALOGUE[i.type].recipients.length} onCheckedChange={(v) => save.mutate({ type: i.type, email: v })} aria-label={t('notifications.prefs.email')} /></td>
                 </tr>
               ))}

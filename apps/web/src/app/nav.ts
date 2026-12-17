@@ -1,7 +1,7 @@
 import type { Role } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import {
-  BookOpen, Calculator, NotebookText, Percent, Warehouse, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Mail, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
+  BookOpen, Calculator, NotebookText, Percent, PackageOpen, Warehouse, Briefcase, CalendarCheck, FileText, HandCoins, Inbox, Landmark, ListChecks, Scale, LayoutDashboard, Receipt, Settings, Wallet, Users, type LucideIcon,
 } from 'lucide-react';
 
 type NavBase = {
@@ -27,16 +27,19 @@ export type NavChild = NavBase & { segment: string; icon?: undefined };
 export type NavItem = NavBase & { icon: LucideIcon; segment?: string; also?: readonly string[]; children?: readonly NavChild[] };
 
 export const FIRM_NAV: NavItem[] = [
-  { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['monthly-obligations'] },
-  // Everything that needs a person, grouped in tabs; the row carries the count of open items.
+  // Everything that needs a person, grouped in tabs; the only row with a count, and the staff home page.
   { key: 'attention', label: 'nav.attention', short: 'nav.attention', icon: Inbox, to: 'firm', segment: 'attention' },
-  // Everything that reached the firm address, whatever it carries (statements today, invoices and bills next); the held
-  // mail that needs a decision is also a group of "Čeka vas" (business 25.9).
-  { key: 'email-inbox', label: 'nav.email_inbox', short: 'nav.email_inbox_short', icon: Mail, to: 'firm', segment: 'email-inbox' },
-  // Every SP's bank lines in one list, open ones first: what keeps a month from being sent (business 12.5.5).
-  // Its own URL segment: `statements` is the SP's row, and the shell lights rows by the last segment.
-  { key: 'firm-statements', label: 'nav.firm_statements', short: 'nav.firm_statements_short', icon: Landmark, to: 'firm', segment: 'all-statements' },
+  { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['monthly-obligations'] },
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs' },
+  // What came in: a pure group, always open. Mail is everything that reached the firm address (business 25.9); statements
+  // are every SP's bank lines in one list. `all-statements` is its own URL segment: `statements` is the SP's row.
+  {
+    key: 'intake', label: 'nav.intake', icon: PackageOpen, to: 'firm',
+    children: [
+      { key: 'email-inbox', label: 'nav.email_inbox_short', to: 'firm', segment: 'email-inbox' },
+      { key: 'firm-statements', label: 'nav.firm_statements_short', to: 'firm', segment: 'all-statements' },
+    ],
+  },
   { key: 'firm-calculators', label: 'nav.calculators', icon: Calculator, to: 'firm', segment: 'calculators' },
   // One row: the firm settings (firm, bank accounts, subscription, team, credits, advanced) have their own menu at /settings.
   { key: 'firm-settings', label: 'nav.firm_settings', icon: Settings, to: 'firm', segment: 'settings' },
@@ -71,5 +74,5 @@ export const flatNav = (items: readonly NavItem[]): (NavItem | NavChild)[] =>
 /** The segments that light up a row: its own, its `also` screens and its children's. */
 export const rowSegments = (i: NavItem): string[] => [...(i.segment ? [i.segment] : []), ...(i.also ?? []), ...(i.children ?? []).map((c) => c.segment)];
 
-/** Bottom tab bar on phones: the four daily screens; the rest lives behind "More". */
-export const TAB_KEYS = ['overview', 'invoices', 'statements', 'customers'] as const;
+/** Bottom tab bar on phones: the four daily screens; the rest lives behind "More". A staff member's first tab is "Čeka vas", an SP user's their dashboard. */
+export const TAB_KEYS = ['attention', 'invoices', 'statements', 'customers'] as const;

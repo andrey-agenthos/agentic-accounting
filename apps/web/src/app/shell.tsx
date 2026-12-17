@@ -12,6 +12,7 @@ import { fetchFirmTransactionsSummary, listSwitcherSps, type SwitcherSp } from '
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useAttentionBadge } from '@/features/attention/attention-page';
+import { useActionSummary } from '@/features/attention/use-action-items';
 import { useCan } from '@/features/statements/use-role';
 import { SpTaskHost } from '@/features/sp-panel/sp-task-host';
 import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
@@ -108,6 +109,22 @@ function AttentionBadge() {
   return <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 text-white ${urgent ? 'bg-st-danger' : 'bg-st-warning'}`} aria-label={String(count)}>{count > 99 ? '99+' : count}</span>;
 }
 
+/** A dot on "Postavke biroa" for owners while firm-account items (email import, ...) are open; they are listed on the settings page. */
+function AccountDot() {
+  const t = useT();
+  const owner = useMe()?.active?.role === 'OWNER';
+  const { data } = useActionSummary();
+  if (!owner || !data?.groups.some((g) => g.group === 'account' && g.count > 0)) return null;
+  return <span role="img" className="ml-auto size-2 rounded-full bg-st-warning" aria-label={t('nav.account_items')} />;
+}
+
+/** The count on the phone's "Čeka vas" tab, same figure as the menu badge. */
+function TabBadge() {
+  const { count, urgent } = useAttentionBadge();
+  if (count === 0) return null;
+  return <span className={`absolute right-[calc(50%-22px)] top-1.5 min-w-4 rounded-full px-1 text-center text-[10px] font-semibold leading-4 text-white ${urgent ? 'bg-st-danger' : 'bg-st-warning'}`} aria-label={String(count)}>{count > 99 ? '99+' : count}</span>;
+}
+
 /** One top-level row and, while the user is inside it, its children (indented, no icons). */
 function NavRow({ item, spId, visible, onNavigate, tone = 'accent' }: { item: NavItem; spId: string; tone?: 'accent' | 'neutral'; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
   const t = useT();
@@ -116,7 +133,9 @@ function NavRow({ item, spId, visible, onNavigate, tone = 'accent' }: { item: Na
   const target = item.segment ?? children[0]?.segment;
   if (!target) return null;
   const inside = !!segment && rowSegments(item).includes(segment);
-  const self = segment === item.segment || (!!segment && (item.also ?? []).includes(segment));
+  // A pure group is always open; a row that is a page itself shows its children only while the user is inside it.
+  const open = !item.segment || inside;
+  const self = (!!item.segment && segment === item.segment) || (!!segment && (item.also ?? []).includes(segment));
   const Icon = item.icon;
   const activeStyle = tone === 'neutral' ? activeNeutralCls : activeCls;
   return (
@@ -124,9 +143,9 @@ function NavRow({ item, spId, visible, onNavigate, tone = 'accent' }: { item: Na
       <SegmentLink to={item.to} segment={target} spId={spId} onNavigate={onNavigate} className={cn(rowCls, self && activeStyle, inside && !self && 'text-fg')}>
         <Icon className="size-[17px] shrink-0" />
         <span className="truncate">{t(item.label)}</span>
-        {item.key === 'attention' ? <AttentionBadge /> : null}
+        {item.key === 'attention' ? <AttentionBadge /> : item.key === 'firm-settings' ? <AccountDot /> : null}
       </SegmentLink>
-      {inside && children.length > 0 ? (
+      {open && children.length > 0 ? (
         <div className="ml-[18px] flex flex-col gap-0.5 border-l border-line pl-2">
           {children.map((c) => (
             <SegmentLink key={c.key} to={c.to} segment={c.segment} spId={spId} onNavigate={onNavigate} className={cn(rowCls, 'h-8 text-[13px]', segment === c.segment && activeStyle)}>
@@ -349,7 +368,7 @@ export function Shell() {
           const cls = cn('flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-fg-faint', active && 'text-accent');
           const inner = (<><Icon className="size-5" /><span>{t(i.short ?? i.label)}</span></>);
           return i.to === 'firm' ? (
-            <Link key={i.key} to="/overview" className={cls}>{inner}</Link>
+            <Link key={i.key} to={`/${i.segment}` as '/overview'} className={cn(cls, 'relative')}>{inner}{i.key === 'attention' ? <TabBadge /> : null}</Link>
           ) : (
             <Link key={i.key} to="/sp/$spId/$section" params={{ spId: sp?.id ?? '', section: i.segment ?? '' }} className={cls}>{inner}</Link>
           );

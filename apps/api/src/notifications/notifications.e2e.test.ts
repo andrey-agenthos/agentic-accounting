@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq as sqlEq, newId, schema } from '@sp/db';
+import { eq as sqlEq, newId, schema, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
 import { NotificationsService } from './notifications.service';
 
@@ -28,6 +28,10 @@ beforeAll(async () => {
 afterAll(async () => { await h?.stop(); });
 
 const inbox = async (c: typeof owner, body: Record<string, unknown> = {}) => (await c.call('POST', '/firm/notifications/query', { first: 100, ...body })).body.items as any[];
+/** What is stored for a user's in-app inbox, whatever the API shows: firm members do not see the types "Čeka vas" covers (tech 13.5). */
+const stored = async (email: string, status?: string) => (await h.t.db.runCrossFirm('test read', async (tx) => (await tx.execute(sql`
+  SELECT n.type, n.severity, n.status, n.sp_id, n.title, n.body, n.params, n.due_date::text AS due_date FROM notification n JOIN "user" u ON u.id = n.recipient_user_id
+  WHERE u.email = ${email} AND n.channel = 'IN_APP' ${status ? sql`AND n.status = ${status}` : sql``} ORDER BY n.created_at`)).rows)) as any[];
 const due = (key: string, over: Record<string, unknown> = {}) => ({
   firmId: firmA, spId: spA1, type: 'obligation_due_soon' as const, dedupeKey: key, params: { obligation: 'Doprinosi 10/2026', due: '20.11.2026' }, dueDate: '2026-11-20', actionUrl: `/sp/${spA1}/dashboard`, ...over,
 });
@@ -36,23 +40,23 @@ describe('engine', () => {
   it('writes one notification per event and recipient, to the assigned accountant only (AC-18.1)', async () => {
     await service.emit(due('contrib_due:sp1:2026-11:5'));
     await service.emit(due('contrib_due:sp1:2026-11:5'));
-    const mine = await inbox(accountant);
+    const mine = await stored('acc@a.test');
     expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ type: 'obligation_due_soon', severity: 'WARNING', status: 'UNREAD', sp_id: spA1, sp_name: 'SP A1', due_date: '2026-11-20' });
+    expect(mine[0]).toMatchObject({ type: 'obligation_due_soon', severity: 'WARNING', status: 'UNREAD', sp_id: spA1, due_date: '2026-11-20' });
     expect(mine[0].title).toBe('Obaveza uskoro dospijeva');
     expect(mine[0].body).toContain('Doprinosi 10/2026');
     expect(mine[0].params).toMatchObject({ due: '20.11.2026' });
-    expect(await inbox(owner)).toEqual([]);
+    expect(await stored('owner@a.test')).toEqual([]);
     // The SP has a login, so it is a recipient like a member (business 18.1).
     expect((await inbox(spUser)).map((n) => n.type)).toEqual(['obligation_due_soon']);
     // Another reminder day is another event.
     await service.emit(due('contrib_due:sp1:2026-11:2'));
-    expect(await inbox(accountant)).toHaveLength(2);
+    expect(await stored('acc@a.test')).toHaveLength(2);
   });
 
   it('closes the open reminders when the obligation is paid (AC-18.1)', async () => {
     expect(await service.resolve(firmA, 'contrib_due:sp1:2026-11:')).toBe(4);
-    const rows = await inbox(accountant, { filter: { and: [{ status: { in: ['DONE'] } }] } });
+    const rows = await stored('acc@a.test', 'DONE');
     expect(rows).toHaveLength(2);
     expect(await service.resolve(firmA, 'contrib_due:sp1:2026-11:')).toBe(0);
   });
@@ -68,8 +72,8 @@ describe('engine', () => {
     h.mail.outbox.length = 0;
     await service.emit({ firmId: firmA, spId: spA1, type: 'limit_exceeded', dedupeKey: 'limit:2026', params: { limit: '100000', date: '2026-03-01' } });
     // A (accountant), O (owner) and S (the SP user with a login): CRITICAL is always in-app.
-    expect((await inbox(accountant)).some((n) => n.type === 'limit_exceeded')).toBe(true);
-    expect((await inbox(owner)).some((n) => n.type === 'limit_exceeded')).toBe(true);
+    expect((await stored('acc@a.test')).some((n) => n.type === 'limit_exceeded')).toBe(true);
+    expect((await stored('owner@a.test')).some((n) => n.type === 'limit_exceeded')).toBe(true);
     expect((await inbox(spUser)).map((n) => n.type)).toContain('limit_exceeded');
     expect(h.mail.outbox.map((m) => m.to).sort()).toEqual(['acc@a.test', 'owner@a.test', 'sp@a.test']);
 
@@ -104,8 +108,26 @@ describe('preferences', () => {
   });
 });
 
+describe('the bell for firm members', () => {
+  it('leaves out the types "Čeka vas" shows, in the list and the count, but not for an SP user', async () => {
+    // The accountant has stored rows of hidden types (due soon, limit exceeded) and sees none of them in the bell.
+    expect((await stored('acc@a.test')).some((n) => n.type === 'limit_exceeded')).toBe(true);
+    const types = (await inbox(accountant)).map((n) => n.type);
+    expect(types).not.toContain('limit_exceeded');
+    expect(types).not.toContain('obligation_due_soon');
+    expect(types).toContain('invoice_paid');
+    const unread = (await accountant.call('GET', '/firm/notifications/unread')).body;
+    expect(unread.critical).toBe(0);
+    expect(unread.unread).toBe((await inbox(accountant)).filter((n) => n.status === 'UNREAD').length);
+    // The SP user has no "Čeka vas": nothing is hidden.
+    expect((await inbox(spUser)).map((n) => n.type)).toEqual(expect.arrayContaining(['limit_exceeded', 'obligation_due_soon']));
+    expect((await spUser.call('GET', '/firm/notifications/unread')).body.critical).toBeGreaterThan(0);
+  });
+});
+
 describe('inbox', () => {
   it('counts unread, marks read, done and dismissed, and only touches the caller\'s own rows', async () => {
+    await service.emit({ firmId: firmA, type: 'salary_config_missing', dedupeKey: 'salary:2026', params: { year: '2026' } });
     const unread0 = (await owner.call('GET', '/firm/notifications/unread')).body;
     expect(unread0.unread).toBeGreaterThan(0);
     expect(unread0.critical).toBeGreaterThan(0);
@@ -113,7 +135,7 @@ describe('inbox', () => {
     const read = await owner.call('POST', '/firm/notifications/mark', { action: 'READ', ids: [first.id] });
     expect(read.body.unread).toBe(unread0.unread - 1);
     // Somebody else's id is silently ignored.
-    const foreign = (await inbox(accountant))[0];
+    const foreign = (await inbox(accountant))[0]!;
     await owner.call('POST', '/firm/notifications/mark', { action: 'DISMISS', ids: [foreign.id] });
     expect((await inbox(accountant)).some((n) => n.id === foreign.id)).toBe(true);
     const dismissed = await owner.call('POST', '/firm/notifications/mark', { action: 'DISMISS', ids: [first.id] });
@@ -124,10 +146,10 @@ describe('inbox', () => {
   });
 
   it('filters by severity and due date through the list compiler', async () => {
-    const critical = await inbox(accountant, { filter: { and: [{ severity: { in: ['CRITICAL'] } }] } });
+    const critical = await inbox(spUser, { filter: { and: [{ severity: { in: ['CRITICAL'] } }] } });
     expect(critical.length).toBeGreaterThan(0);
     expect(critical.every((n) => n.severity === 'CRITICAL')).toBe(true);
-    const dated = await inbox(accountant, { filter: { and: [{ due_date: { gte: '2026-11-01' } }] } });
+    const dated = await inbox(spUser, { filter: { and: [{ due_date: { gte: '2026-11-01' } }] } });
     expect(dated.every((n) => n.due_date !== null)).toBe(true);
   });
 });
@@ -158,7 +180,7 @@ describe('digest', () => {
     expect(digest).toHaveLength(1);
     expect(digest[0]!.text).toContain('SP A1 (2)');
     expect(digest[0]!.text).toContain('SP A2 (1)');
-    const row = (await inbox(accountant)).find((n) => n.type === 'review_items_waiting');
+    const row = (await stored('acc@a.test')).find((n) => n.type === 'review_items_waiting');
     expect(row.params).toMatchObject({ count: 3, sps: 2 });
     await service.runReviewDigest('2026-12-07');
     expect(h.mail.outbox.filter((m) => m.to === 'acc@a.test')).toHaveLength(1);
