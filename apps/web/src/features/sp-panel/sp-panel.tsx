@@ -278,7 +278,7 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
               <p className="py-1.5 text-[13px] text-fg-muted">{t('obligation.empty')}</p>
             )}
             {can('obligations:write') ? (
-              <Button variant="ghost" size="sm" className="mt-1" onClick={() => void recalculate([r.id]).catch(() => undefined)}><RefreshCw />{t('obligation.recalculate')}</Button>
+              <Button variant="secondary" size="sm" className="mt-2" onClick={() => void recalculate([r.id]).catch(() => undefined)}><RefreshCw />{t('obligation.recalculate')}</Button>
             ) : null}
             {earlier.length > 0 ? (
               <>
