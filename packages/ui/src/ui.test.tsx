@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Banner, Button, Checkbox, cn, DatePicker, Dialog, DialogContent, Field, Input, Money, OtpInput, passwordStrength, StatusBadge, Switch } from './index';
+import { Banner, Button, Checkbox, cn, DatePicker, Dialog, DialogContent, Field, Input, Money, OtpInput, passwordStrength, MonthSteps, StatusBadge, STEP_TONE, Switch } from './index';
 import { useState } from 'react';
 
 describe('cn', () => {
@@ -161,5 +161,36 @@ describe('passwordStrength', () => {
     expect(passwordStrength('Abcdefghij1')).toBe(1);
     expect(passwordStrength('Abcdefghijk12345')).toBe(2);
     expect(passwordStrength('Correct-Horse-9-battery')).toBe(3);
+  });
+});
+
+describe('MonthSteps', () => {
+  const steps = [
+    { key: 'prepare', label: 'Priprema', state: 'done', stateLabel: 'Završeno' },
+    { key: 'send', label: 'Slanje', state: 'yours', stateLabel: 'Čeka vas', count: 1 },
+    { key: 'pay', label: 'Uplata', state: 'not_yet', stateLabel: 'Još nije' },
+    { key: 'file', label: 'Prijava', state: 'late', stateLabel: 'Kasni', count: 2 },
+  ] as const;
+
+  it('shows four labelled segments with the count of open tasks and a state in words', () => {
+    render(<MonthSteps steps={steps} label="Koraci" />);
+    expect(screen.getAllByRole('button')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Prijava: Kasni (2)' })).toHaveAttribute('data-state', 'late');
+    expect(screen.getByRole('button', { name: 'Priprema: Završeno' })).toBeInTheDocument();
+  });
+
+  it('colours by state: red only for late, amber for yours, violet for waiting', () => {
+    expect(STEP_TONE).toEqual({ done: 'success', yours: 'warning', late: 'danger', waiting: 'sent', not_yet: 'muted' });
+    render(<MonthSteps steps={steps} label="Koraci" />);
+    expect(screen.getByRole('button', { name: /Prijava/ }).className).toContain('text-st-danger');
+    expect(screen.getByRole('button', { name: /Slanje/ }).className).toContain('text-st-warning');
+    expect(screen.getByRole('button', { name: /Uplata/ }).className).toContain('text-st-muted');
+  });
+
+  it('selects a step on click', () => {
+    const onSelect = vi.fn();
+    render(<MonthSteps steps={steps} label="Koraci" onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole('button', { name: /Slanje/ }));
+    expect(onSelect).toHaveBeenCalledWith('send');
   });
 });

@@ -71,6 +71,8 @@ export type CardLayout<Row extends GridRow = GridRow> = {
   meta?: readonly string[];
   /** Custom title/subtitle rendering. */
   renderTitle?: (row: Row) => ReactNode;
+  /** A row's own button(s) at the bottom of the card (the list's one-click action); tapping it does not open the card. */
+  action?: (row: Row) => ReactNode;
 };
 
 export type BulkActionDef = {

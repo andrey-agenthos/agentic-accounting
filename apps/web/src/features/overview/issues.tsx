@@ -1,46 +1,54 @@
-import type { FilingKind, OverviewIssue, OverviewRow, OverviewState } from '@sp/contracts';
+import { firstOpenStep, type FilingKind, type OverviewIssue, type OverviewRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Checkbox, CountBadge, Switch, Tooltip, toast, type StatusTone } from '@sp/ui';
+import { Checkbox, CountBadge, STEP_TONE, StatusBadge, Switch, Tooltip, toast, type StatusTone } from '@sp/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { setFiling } from '@/api';
 import { errorText } from '@/shared/error-text';
+import { useTaskText } from '../attention/task-text';
 import { useCan } from '../statements/use-role';
 import { payMonthObligation, unpayMonthObligation } from './payment';
 
 /** The month of the page that shows the overview rows (the overview's month selector, the panel's month). */
 export const OverviewMonth = createContext<string>('');
 
-/** Tone of the month's state (business 6.2.1). One table for the list, the card and the panel. */
-export const STATE_TONE: Record<OverviewState, StatusTone> = {
-  blocked: 'danger', ready: 'info', late: 'danger', notified: 'sent', unfiled: 'warning', done: 'success',
-};
-
-/** The worst severity open, as a status tone; `muted` when nothing is open. */
-export function issueTone(issues: readonly OverviewIssue[]): StatusTone {
-  if (issues.some((i) => i.severity === 'danger')) return 'danger';
-  if (issues.some((i) => i.severity === 'warning')) return 'warning';
-  return issues.length > 0 ? 'info' : 'muted';
+/**
+ * The pill of the month (business R-28.6): the label is the state (the first step not done); the tone is that step's own state,
+ * so red means late or failed and nothing else. The tracker (`MonthSteps`) is the truth, this is its summary.
+ */
+export function stateTone(row: Pick<OverviewRow, 'state' | 'steps'>): StatusTone {
+  if (row.state === 'done') return 'success';
+  const step = firstOpenStep(row.steps);
+  return step ? STEP_TONE[row.steps[step].state] : 'muted';
 }
 
-export const issueLabel = (t: ReturnType<typeof useT>, i: OverviewIssue) => t(`overview_issue.${i.code}` as MessageKey, { count: i.count });
-
-/** The "Otvoreno" cell: units open for the member, worst tone; the full list on hover (business 6.2.1). */
-export function IssueCount({ row }: { row: Pick<OverviewRow, 'issues' | 'open_count'> }) {
+/** The state pill of Pregled, of the cards and nowhere else in the panel (there the tracker is shown). */
+export function StateBadge({ row }: { row: Pick<OverviewRow, 'state' | 'steps'> }) {
   const t = useT();
+  return <StatusBadge tone={stateTone(row)}>{t(`overview_state.${row.state}` as MessageKey)}</StatusBadge>;
+}
+
+/** The worst deadline tone among tasks, for a count badge: red when any is late, otherwise amber; muted when none (business 28.6). */
+export function issueTone(issues: readonly OverviewIssue[]): StatusTone {
+  if (issues.some((i) => i.severity === 'danger')) return 'danger';
+  return issues.length > 0 ? 'warning' : 'muted';
+}
+
+/** The "Čeka vas" cell: tasks waiting for the member (rows, not units), worst tone; the sentences on hover (business 28.6). */
+export function IssueCount({ row }: { row: Pick<OverviewRow, 'issues' | 'open_count'> }) {
+  const text = useTaskText();
+  const month = useContext(OverviewMonth);
   if (row.issues.length === 0) return <span className="text-fg-faint">–</span>;
   return (
     <Tooltip
       content={(
         <ul className="space-y-0.5">
-          {row.issues.map((i) => (
-            <li key={i.code}>{issueLabel(t, i)}{i.blocks ? <span className="opacity-70"> · {t('overview_issue.blocks')}</span> : null}</li>
-          ))}
+          {row.issues.map((i) => <li key={i.code}>{text.title(i, month)}</li>)}
         </ul>
       )}
     >
-      <span className="inline-flex" tabIndex={0}><CountBadge tone={issueTone(row.issues)}>{row.open_count > 0 ? row.open_count : row.issues.length}</CountBadge></span>
+      <span className="inline-flex" tabIndex={0}><CountBadge tone={issueTone(row.issues)}>{row.open_count}</CountBadge></span>
     </Tooltip>
   );
 }

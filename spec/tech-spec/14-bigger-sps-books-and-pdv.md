@@ -82,7 +82,7 @@ Built on `claude/bigger-sp-books-pdv-8a488e` in phases 1-7. Where the build diff
 9. Dev seed: done. Seeded SPs get a category period, and the demo firm's `firm_settings` is written with `onboarding_completed_at` set, so a fresh seed no longer sends the owner to `/onboarding` (existing dev databases keep their row).
 
 10. **Cyrillic book PDFs:** `books.pdf` takes `script: LATIN|CYRILLIC` (default LATIN); the web "PDF knjige" button is a menu (Latinica / Ćirilica). `toCyrillic` in `@sp/domain` transliterates titles, headings, the taxpayer block and the prose cells (description, party); codes, numbers, words with q/w/x/y and Roman numerals before a dot stay as written. File name ends in `_cir`.
-11. **"Neplaćena ulazna faktura":** action-item source `supplier_unpaid` (group `deadlines`, permission `taxes:read`): supplier invoices with something left to pay `UNPAID_SUPPLIER_DAYS` (15, the seed of `matching.out.unpaid_doc_alert_days`) after their due date or, without one, their date; one row per SP linking to its payables book.
+11. **"Neplaćena ulazna faktura":** no longer an action item (business 28.11: the `supplier_unpaid` source and month task were removed). Unpaid supplier invoices are seen on the supplier-invoice screens only.
 12. The invoice dialog's "Ukupno" is gross for an SP in PDV (each line's PDV at its own rate).
 
 **Decided:** KIF/KUF are not in this slice (Q-BK-11, product owner, 2026-12-15: later). **Still open (accountant, not build):** the accountant's PDV slip account, revenue code and exemption wording (Q-BK-09); whether Cyrillic should become a per-SP default (Q-BK-10 asks only for the option).

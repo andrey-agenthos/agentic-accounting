@@ -90,8 +90,18 @@
 | Q-CV-01 | Do lines forwarded to the entrepreneur count as "waiting for you"? | No. They are a muted tile, outside the badge and counts (06.3.1). |
 | Q-CV-02 | Can an item be dismissed or snoozed? | No. Items clear only when their cause is gone, so nothing hides a real problem. Revisit if deadlines items prove noisy. |
 | Q-CV-03 | Do limit items (80/90 percent, projected over, over) belong here, or only on the SP dashboard and notifications? | Here, in their own group, because a firm has to act (talk to the SP). Drop the group if it duplicates the dashboard card too much. |
-| Q-CV-04 | Does the badge count units of work (lines, emails) or rolled-up rows? | Units, so it says how much there is to do. The Sve list rolls matching lines up per SP. |
+| Q-CV-04 | Does the badge count units of work (lines, emails) or rolled-up rows? | ~~Units~~ **Reversed 2026-12-17 (Q-ST-03): tasks**, so a badge always equals the rows behind it (28.6). In Stavke and Dokumenti a row is one unit, so only Mjesec changes. |
 | Q-CV-05 | Should SP users get their own "Čeka vas" (documents to send, questions to answer)? | No. They keep "Za potvrdu". A later slice may reuse the same registry with an SP-user scope. |
+
+## Decided 2026-12-17 (statuses, badges and action items, slice 28)
+| ID | Question | Decision |
+|---|---|---|
+| Q-ST-01 | Is a task's urgency its deadline, or three severity words? | The deadline ("Rok"). Red means late or failed, nothing else. |
+| Q-ST-02 | Does the panel show a four-step tracker or one state pill? | The tracker (`MonthSteps`, a new primitive); the pill stays where there is room for one (tables, cards). |
+| Q-ST-03 | Do counts move from units to tasks? | Yes (reverses Q-CV-04). |
+| Q-ST-04 | Is "ready to send" a task in "Čeka vas"? | Yes, one row per entrepreneur, with bulk "Pošalji obaveze". |
+| Q-ST-05 | Which deadline do Priprema and Slanje use? | The existing `notify.email_run_reminder_day`, shown in firm settings as "Dan slanja obaveza". |
+| Q-ST-06 | Pill names "Nije spremno" and "Čeka prijavu"? | As proposed. |
 
 ## Decided 2026-12-15 (access requests, slice 27)
 | ID | Question | Decision |

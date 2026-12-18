@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError, type ListOutput, type OverviewListInput, type OverviewRow, type OverviewSetFiling } from '@sp/contracts';
+import { AppError, sendDayOf, type ListOutput, type OverviewListInput, type OverviewRow, type OverviewSetFiling } from '@sp/contracts';
 import { newId, sql } from '@sp/db';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
@@ -17,7 +17,16 @@ export class OverviewService {
 
   async params(ctx: Pick<ScopedContext, 'tx' | 'firmId' | 'role' | 'user'>, month: string, spIds?: string[]): Promise<OverviewParams> {
     const cfg = await this.settings.forFirm(ctx.tx, ctx.firmId);
-    return { month, allowOpenMonth: cfg.allowOpenMonth, today: todayIso(), assignedTo: ctx.role === 'ACCOUNTANT' ? ctx.user.id : undefined, spIds };
+    return {
+      month, allowOpenMonth: cfg.allowOpenMonth, today: todayIso(), sendDay: sendDayOf(month, cfg.emailRunReminderDay), soonDays: cfg.dueDaysBefore,
+      assignedTo: ctx.role === 'ACCOUNTANT' ? ctx.user.id : undefined, spIds,
+    };
+  }
+
+  /** The firm's deadlines for tasks (business 28): the send day of a period and how soon before a due date a payment is a task. */
+  async timing(ctx: Pick<ScopedContext, 'tx' | 'firmId'>): Promise<{ sendDayOf: (period: string) => string; soonDays: number }> {
+    const cfg = await this.settings.forFirm(ctx.tx, ctx.firmId);
+    return { sendDayOf: (period) => sendDayOf(period, cfg.emailRunReminderDay), soonDays: cfg.dueDaysBefore };
   }
 
   async list(ctx: ScopedContext, input: OverviewListInput): Promise<ListOutput<OverviewRow>> {

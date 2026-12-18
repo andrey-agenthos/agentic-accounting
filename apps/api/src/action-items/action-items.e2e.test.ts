@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId, schema, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
 import { FakeEmailIntakeProvider } from '../email-intake/ports';
+import { sendDayOf, severityFromDue } from '@sp/contracts';
+import { addDays, previousMonth, todayIso } from '../obligations/months';
 
 /** "Čeka vas" (business 6.3, tech 13): everything waiting for a person, read from its sources, scoped by role and assignment. */
 const SECRET = 'vorxos-webhook-secret-for-tests';
@@ -23,10 +25,15 @@ const hold = async (from: string) => {
   const res = await h.fastify.inject({ method: 'POST', url: '/api/webhooks/vorxos/email', payload: raw, headers: { 'content-type': 'application/json', 'x-vorxos-signature': sign(raw) } });
   expect(res.statusCode).toBe(200);
 };
-const summary = async (c = owner) => (await c.call('GET', '/firm/action-items/summary')).body as { groups: { group: string; count: number; severity: string }[]; total: number; waiting_others: number };
-const items = async (c = owner, group?: string) => (await c.call('POST', '/firm/action-items/query', group ? { group } : {})).body.items as { id: string; source: string; group: string; severity: string; sp_id: string | null; count: number; title_key: string; link: { to: string; search: Record<string, string> } }[];
+const summary = async (c = owner) => (await c.call('GET', '/firm/action-items/summary')).body as { groups: { group: string; count: number; severity: string; also_listed: number }[]; total: number; waiting_others: number };
+type Item = { id: string; source: string; code: string; step: string | null; due: string | null; group: string; severity: string; sp_id: string | null; count: number; title_key: string; link: { to: string; search: Record<string, string> } };
+const items = async (c = owner, group?: string) => (await c.call('POST', '/firm/action-items/query', group ? { group } : {})).body.items as Item[];
+/** What the missing-statement task of the working month is, by the clock of the test run (business 28.3: due the send day). */
+const sendDay = sendDayOf(previousMonth(), 5);
+const sendSeverity = severityFromDue(sendDay, todayIso(), 5);
 const count = (s: Awaited<ReturnType<typeof summary>>, group: string) => s.groups.find((g) => g.group === group)?.count ?? 0;
 const sys = (fn: (tx: any) => Promise<any>): Promise<any> => h.t.db.runCrossFirm('test', fn);
+const yesterday = addDays(todayIso(), -1);
 
 beforeAll(async () => {
   h = await startHarness({ env: { VORXOS_WEBHOOK_SECRET: SECRET } });
@@ -50,9 +57,11 @@ describe('the hub', () => {
   it('is empty when nothing is open, and closed to SP users', async () => {
     const s = await summary();
     // The only open work of two fresh SPs: last month's statement (the overview's month check, tech 13.8).
-    expect(s.groups.filter((g) => g.group !== 'account')).toEqual([{ group: 'send', count: 2, severity: 'danger' }]);
+    // Two tasks (rows), urgent only once the send day has passed (R-28.4).
+    expect(s.groups.filter((g) => g.group !== 'account')).toEqual([{ group: 'send', count: 2, severity: sendSeverity, also_listed: 0 }]);
     const missing = await items(owner, 'send');
-    expect(missing.map((r) => [r.source, r.sp_id, r.link.search['task']]).sort()).toEqual([['month', sp1, 'statement.upload'], ['month', sp2, 'statement.upload']].sort());
+    expect(missing.map((r) => [r.source, r.sp_id, r.link.search['focus']]).sort()).toEqual([['month', sp1, 'missing_statement'], ['month', sp2, 'missing_statement']].sort());
+    expect(missing[0]).toMatchObject({ code: 'missing_statement', step: 'prepare', due: sendDay, title_key: 'task.missing_statement.title' });
     expect(s.waiting_others).toBe(0);
     expect(await items(owner, 'email')).toEqual([]);
     expect((await spUser.call('GET', '/firm/action-items/summary')).status).toBe(403);
@@ -66,7 +75,7 @@ describe('the hub', () => {
     expect(s.total).toBeGreaterThanOrEqual(2);
     const rows = await items(owner, 'email');
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ source: 'email_held', severity: 'warning', count: 1, link: { to: '/attention', search: { tab: 'email' } } });
+    expect(rows[0]).toMatchObject({ source: 'email_held', code: 'email_held', step: null, due: null, severity: 'info', count: 1, link: { to: '/attention', search: { tab: 'email' } } });
     const msg = (await owner.call('POST', '/firm/email-messages/query', { first: 10 })).body.items.find((m: { from_address: string }) => m.from_address === 'ana@primjernet.ba');
     expect((await owner.call('POST', `/firm/email-messages/${msg.id}/approve-once`)).status).toBe(200);
     expect(count(await summary(), 'email')).toBe(1);
@@ -84,7 +93,6 @@ describe('the hub', () => {
   });
 
   it('counts an unpaid, overdue obligation and an SP over the limit, only for SPs the accountant is assigned to', async () => {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await sys(async (tx) => {
       for (const spId of [sp1, sp2]) {
         // The `obligation` table: the one the overview counts and the panel pays (tech 13.8).
@@ -95,8 +103,10 @@ describe('the hub', () => {
     const ownerRows = await items(owner);
     const late = ownerRows.filter((r) => r.source === 'obligations_due');
     expect(late.map((r) => r.sp_id).sort()).toEqual([sp1, sp2].sort());
-    expect(late.every((r) => r.severity === 'danger' && r.title_key === 'attention.item.obligations_late')).toBe(true);
-    expect(ownerRows.find((r) => r.source === 'over_limit')).toMatchObject({ sp_id: sp2, group: 'limit', severity: 'danger' });
+    // One task for late and due soon alike: the deadline says which (business 28.5.2); red because it is past.
+    expect(late.every((r) => r.severity === 'danger' && r.title_key === 'task.obligations_due.title' && r.code === 'obligations_due' && r.step === 'pay' && r.due === yesterday)).toBe(true);
+    // No deadline, so no red: the limit is a notice, not a late task.
+    expect(ownerRows.find((r) => r.source === 'over_limit')).toMatchObject({ sp_id: sp2, group: 'limit', step: 'limit', due: null, severity: 'info' });
 
     const accRows = await items(acc);
     expect(accRows.filter((r) => r.source === 'obligations_due').map((r) => r.sp_id)).toEqual([sp1]);
@@ -108,26 +118,22 @@ describe('the hub', () => {
     expect((await items(owner)).filter((r) => r.source === 'obligations_due').map((r) => r.sp_id)).toEqual([sp2]);
   });
 
-  it('lists a supplier invoice still unpaid 15 days after its due date, and drops it once an expense pays it (business 12.3.3)', async () => {
-    const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
-    const ids = { late: newId(), fresh: newId() };
-    await sys(async (tx) => {
-      await tx.insert(schema.supplierInvoice).values({ id: ids.late, firmId: firm, spId: sp1, supplierName: 'Dobavljač', number: 'D-1', invoiceDate: day(-40), receivedDate: day(-40), dueDate: day(-20), netAmount: '100.00', vatAmount: '0.00', vatDeductible: false, total: '100.00' });
-      await tx.insert(schema.supplierInvoice).values({ id: ids.fresh, firmId: firm, spId: sp1, supplierName: 'Dobavljač', number: 'D-2', invoiceDate: day(-10), receivedDate: day(-10), dueDate: day(-10), netAmount: '50.00', vatAmount: '0.00', vatDeductible: false, total: '50.00' });
-    });
-    const row = (await items(owner)).find((r) => r.source === 'supplier_unpaid');
-    expect(row).toMatchObject({ sp_id: sp1, group: 'deadlines', count: 1, link: { to: `/sp/${sp1}/receivables-book`, search: { tab: 'payables' } } });
-    expect((await items(acc)).some((r) => r.source === 'supplier_unpaid')).toBe(true);
-    await sys((tx) => tx.insert(schema.expense).values({ firmId: firm, spId: sp1, date: day(-1), title: 'Plaćanje D-1', amount: '100.00', currency: 'BAM', amountBam: '100.00', source: 'MANUAL', supplierInvoiceId: ids.late }));
-    expect((await items(owner)).some((r) => r.source === 'supplier_unpaid')).toBe(false);
+  it('puts the earliest deadline first, none last, and counts rows (not units) in the month groups', async () => {
+    const rows = await items(owner);
+    const key = (r: Item) => r.due ?? '9999-12-31';
+    expect(rows.map(key)).toEqual([...rows.map(key)].sort());
+    const s = await summary(owner);
+    const lineGroups = ['confirm', 'duplicates', 'missing'];
+    const units = rows.reduce((n, r) => n + (lineGroups.includes(r.group) ? r.count : 1), 0);
+    const openLinesTasks = rows.filter((r) => r.code === 'open_lines').length;
+    // Tab badges keep every row; the total leaves out the Priprema `open_lines` tasks, whose lines "Stavke" already counts (business 28.11).
+    expect(s.groups.reduce((n, g) => n + g.count, 0)).toBe(units);
+    expect(s.groups.reduce((n, g) => n + g.also_listed, 0)).toBe(openLinesTasks);
+    expect(s.total).toBe(units - openLinesTasks);
   });
 
-  it('puts the most severe first and keeps summary and list in agreement', async () => {
-    const rows = await items(owner);
-    const rank = { danger: 3, warning: 2, info: 1 } as const;
-    const ranks = rows.map((r) => rank[r.severity as keyof typeof rank]);
-    expect(ranks).toEqual([...ranks].sort((a, b) => b - a));
-    const s = await summary(owner);
-    expect(s.total).toBe(rows.reduce((n, r) => n + r.count, 0));
+  it('never sets a severity by hand: it is the deadline that says it (tech 13.9)', async () => {
+    for (const r of await items(owner)) expect(r.severity, r.id).toBe(severityFromDue(r.due, todayIso(), 5, r.code === 'send_failed'));
+    expect((await items(owner)).filter((r) => r.title_key.startsWith('attention.item.'))).toEqual([]);
   });
 });

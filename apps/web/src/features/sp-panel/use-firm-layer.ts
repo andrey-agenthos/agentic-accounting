@@ -16,14 +16,15 @@ export function useFirmLayer() {
     sp: search.sp,
     task,
     line: search.line,
+    focus: search.focus,
     month: search.month,
     step: search.step,
-    openPanel: (spId: string) => go({ sp: spId, task: undefined, line: undefined }),
+    openPanel: (spId: string, focus?: string) => go({ sp: spId, task: undefined, line: undefined, focus }),
     openTask: (spId: string, kind: TaskKind, id?: string, line?: string, step?: number) => go({ sp: spId, task: taskParam(kind, id), line, step }),
     setStep: (step: number) => go({ step }),
     /** Back to the panel. */
     back: () => go({ task: undefined, line: undefined }),
     /** Closes every layer. */
-    close: () => go({ sp: undefined, task: undefined, line: undefined }),
+    close: () => go({ sp: undefined, task: undefined, line: undefined, focus: undefined }),
   };
 }

@@ -134,6 +134,11 @@ export function CardList<Row extends GridRow>({
                         </div>
                       </div>
                     ) : null}
+                    {card.action ? (
+                      <div className="flex justify-end empty:hidden" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        {card.action(row)}
+                      </div>
+                    ) : null}
                   </article>
                 </div>
               );

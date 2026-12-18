@@ -6,13 +6,15 @@ export type FirmSearch = {
   task?: string | undefined;
   /** Bank line that prefills `invoice.new` / `expense.new` and is linked on save. */
   line?: string | undefined;
+  /** The task (code of business 28.5.2) the panel opens on: its step is scrolled into view and the row highlighted. Ignored without `sp`. */
+  focus?: string | undefined;
 };
 
 const str = (v: unknown) => (typeof v === 'string' && v.length > 0 ? v : typeof v === 'number' ? String(v) : undefined);
 
 export function validateFirmSearch(raw: Record<string, unknown>): FirmSearch {
   const sp = str(raw['sp']);
-  return { sp, task: sp ? str(raw['task']) : undefined, line: sp ? str(raw['line']) : undefined };
+  return { sp, task: sp ? str(raw['task']) : undefined, line: sp ? str(raw['line']) : undefined, focus: sp ? str(raw['focus']) : undefined };
 }
 
 export const TASK_KINDS = [

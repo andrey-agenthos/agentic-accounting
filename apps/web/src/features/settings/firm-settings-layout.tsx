@@ -4,6 +4,7 @@ import { useT } from '@sp/messages/react';
 import { Banner, cn, useIsMobile } from '@sp/ui';
 import { useQuery } from '@tanstack/react-query';
 import { listActionItems } from '@/api';
+import { useTaskText } from '../attention/task-text';
 import { ACTION_ITEMS_KEY, useActionSummary } from '../attention/use-action-items';
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { Building2, Coins, CreditCard, Inbox, Landmark, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react';
@@ -29,6 +30,7 @@ const activeCls = 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-ac
 function AccountItems() {
   const t = useT();
   const summary = useActionSummary();
+  const text = useTaskText();
   const open = !!summary.data?.groups.some((g) => g.group === 'account' && g.count > 0);
   const { data } = useQuery({ queryKey: [...ACTION_ITEMS_KEY, 'list', 'account'], queryFn: () => listActionItems({ group: 'account' }), enabled: open });
   if (!open || !data) return null;
@@ -36,7 +38,7 @@ function AccountItems() {
     <div className="flex flex-none flex-col">
       {data.items.map((i) => (
         <Banner key={i.id} tone="warning" action={<Link to={i.link.to as '/settings/firm'} search={i.link.search as never}>{t('attention.account_open')}</Link>}>
-          {t(i.title_key as MessageKey, i.title_params)}
+          {text.title({ code: i.code, count: i.count, params: i.title_params })}
         </Banner>
       ))}
     </div>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineOperation } from './operation';
 import type { ReviewType } from './statements';
+import { TASK_STEPS, TaskParamsSchema, type TaskStep } from './month-tasks';
 
 /**
  * "Čeka vas" (business 6.3, tech 13): everything that needs a person to do something. An action item is a state of
@@ -11,8 +12,14 @@ export type ActionGroup = (typeof ACTION_GROUPS)[number];
 export const ACTION_SEVERITIES = ['danger', 'warning', 'info'] as const;
 export type ActionSeverity = (typeof ACTION_SEVERITIES)[number];
 
-/** Unpaid obligations due within this many days (or already late) are in "Čeka vas" (business 15). */
-export const DUE_SOON_DAYS = 5;
+/** Unpaid obligations due within this many days (or already late) are in "Čeka vas" (business 15, 28): the seed of `notify.due_days_before`. */
+export { DEFAULT_DUE_SOON_DAYS as DUE_SOON_DAYS } from './month-tasks';
+
+/**
+ * The group a step's tasks sit in, for old links and the summary (business 28.8): Priprema and Slanje are `send`, Uplata and
+ * Prijava `deadlines`. All of them are the "Mjesec" tab.
+ */
+export const groupOfStep = (step: TaskStep): ActionGroup => (step === 'prepare' || step === 'send' ? 'send' : step === 'limit' ? 'limit' : 'deadlines');
 
 /** The groups made of open statement lines, and the review types each one covers (business 12.5.2). */
 export const LINE_GROUP_TYPES = {
@@ -30,24 +37,32 @@ export const ActionItemRowSchema = z.object({
   /** Deterministic (`source:sp:period`), so it is stable across refetches. */
   id: z.string(),
   source: z.string(),
+  /** The task (business 28.5.2): its sentence is `task.<code>.title`, its button `task.<code>.action`, in the list and the panel. */
+  code: z.string(),
   group: z.enum(ACTION_GROUPS),
+  /** The step of the month the task belongs to; null for held mail and the firm address. */
+  step: z.enum(TASK_STEPS).nullable(),
+  /** The deadline (a date); null when there is none. Urgency is this date (R-28.1). */
+  due: z.string().nullable(),
+  /** Derived from `due` by `severityFromDue`; never set by hand (tech 13.9). */
   severity: z.enum(ACTION_SEVERITIES),
   sp_id: z.string().nullable(),
   sp_name: z.string().nullable(),
-  /** A message key (`attention.item.<source>`) and its params; never a rendered sentence. */
+  /** The message key (`task.<code>.title`) and its params; never a rendered sentence. */
   title_key: z.string(),
-  title_params: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
-  /** Units of work this row stands for (lines, emails, obligations). */
+  title_params: TaskParamsSchema,
+  /** Units behind the sentence (lines, emails, obligations): a figure for it. Badges count rows, except in "Stavke". */
   count: z.number().int(),
-  /** Since when it is open, or when it is due (a date). */
+  /** Since when it is open (a date). */
   at: z.string().nullable(),
   link: ActionLinkSchema,
 });
 export type ActionItemRow = z.infer<typeof ActionItemRowSchema>;
 
 export const ActionItemsSummarySchema = z.object({
-  /** Only the groups the caller may resolve and that have at least one unit. */
-  groups: z.array(z.object({ group: z.enum(ACTION_GROUPS), count: z.number().int(), severity: z.enum(ACTION_SEVERITIES) })),
+  /** Only the groups the caller may resolve and that have at least one task. `count` is rows (tasks); in the line groups a row is a line (business 28.6). */
+  groups: z.array(z.object({ group: z.enum(ACTION_GROUPS), count: z.number().int(), severity: z.enum(ACTION_SEVERITIES), /** Of `count`, the tasks that only point at work another tab lists line by line (`open_lines`): kept in the tab badge, left out of `total` and the menu badge (business 28.11). */ also_listed: z.number().int() })),
+  /** Work to do, each thing once: the groups' `count` minus `also_listed`. */
   total: z.number().int(),
   /** Lines forwarded to the entrepreneur: waiting on someone else, outside `total` (business 6.3.1). */
   waiting_others: z.number().int(),

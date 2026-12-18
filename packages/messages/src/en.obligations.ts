@@ -43,7 +43,7 @@ export const enObligations = {
   "overview.detail_email": "Email",
   "overview.detail_statements": "Statements",
   "overview.detail_open_email_run": "Send obligations",
-  "overview.filter_issues": "Needs attention",
+  "overview.filter_issues": "Waiting for you",
   "email_run.title": "Send obligations",
   "email_run.all_sps": "All entrepreneurs",
   "email_run.count": "{count, plural, one{# entrepreneur} other{# entrepreneurs}}",

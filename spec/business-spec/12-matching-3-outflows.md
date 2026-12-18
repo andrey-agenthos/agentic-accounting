@@ -33,7 +33,7 @@ Facts: `revenue_code` (6 digits) and `obligation_period` (one or more whole mont
 Evidence: document number in the text (+45), supplier account equals the account on the document (+30), exact amount (+35), supplier name key equal (+20) or fuzzy/AI (+8), date within ±45 days of the document due date (+5).
 - **OUT-C5 (CERTAIN):** document number in the text **and** amount exact **and** single candidate. Effect: the expense takes its category, supplier and attachment from the document. The document becomes "plaćen".
 - A document matching a line already booked as an expense → link it (attach the document to the existing expense). No new expense.
-- A document with no payment after its due date + `matching.out.unpaid_doc_alert_days` (seed 15) → attention item "Neplaćena ulazna faktura" (slice 07).
+- A document with no payment after its due date + `matching.out.unpaid_doc_alert_days` (seed 15) → shown as unpaid on the supplier-invoice screens; it is not an item of "Čeka vas" (business 28.11).
 
 ## 12.3.4 Expenses and categories
 For an outflow that is not public revenue, a fee or a transfer:

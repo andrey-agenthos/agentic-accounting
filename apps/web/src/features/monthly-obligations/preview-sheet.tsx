@@ -3,7 +3,7 @@ import type { OverviewIssue, OverviewRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { AttachmentList, Button, MessageBody, Money, Sheet, SheetContent, toast } from '@sp/ui';
-import { issueLabel } from '../overview/issues';
+import { useTaskText } from '../attention/task-text';
 import { useCan } from '../statements/use-role';
 import type { TaskKind } from '@/shared/firm-search';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,13 +14,11 @@ import { openLinesSearch } from '../firm-transactions/definition';
 import { errorText } from '@/shared/error-text';
 
 /** What the entrepreneur would receive, with a send / resend action for this one entrepreneur. */
-/** What a blocking item of the month is fixed with, and who may do it (business 6.2.1). Same fixes as the entrepreneur panel. */
-const BLOCKER_FIX: Partial<Record<OverviewIssue['code'], { task: TaskKind; label: MessageKey; permission: Parameters<ReturnType<typeof useCan>>[0] }>> = {
-  missing_statement: { task: 'statement.upload', label: 'overview_issue.fix.missing_statement', permission: 'statements:write' },
-  open_lines: { task: 'lines', label: 'overview_issue.fix.open_lines', permission: 'review:read' },
-  waiting_sp: { task: 'lines', label: 'overview_issue.fix.open_lines', permission: 'review:read' },
-  missing_data: { task: 'sp.edit', label: 'overview_issue.fix.missing_data', permission: 'sps:write' },
-  no_contact: { task: 'sp.edit', label: 'overview_issue.fix.no_contact', permission: 'sps:write' },
+/** What a blocking task (step Priprema) is fixed with, and who may do it (business 6.2.1, 28). Same fixes as the entrepreneur panel; the label is the task's own button. */
+const BLOCKER_FIX: Partial<Record<OverviewIssue['code'], { task: TaskKind; permission: Parameters<ReturnType<typeof useCan>>[0] }>> = {
+  missing_statement: { task: 'statement.upload', permission: 'statements:write' },
+  open_lines: { task: 'lines', permission: 'review:read' },
+  missing_data: { task: 'sp.edit', permission: 'sps:write' },
 };
 
 export function PreviewSheet({ id, month, onClose, onBack, onEdit, onTask }: {
@@ -29,6 +27,7 @@ export function PreviewSheet({ id, month, onClose, onBack, onEdit, onTask }: {
   onTask?: ((kind: TaskKind) => void) | undefined;
 }) {
   const t = useT();
+  const text = useTaskText();
   const can = useCan();
   const qc = useQueryClient();
   const row = useQuery({ queryKey: ['firm', 'overview', month, 'row', id], queryFn: () => fetchOverviewRow(id!, month), enabled: !!id });
@@ -44,7 +43,7 @@ export function PreviewSheet({ id, month, onClose, onBack, onEdit, onTask }: {
   });
   const r = row.data;
   const p = preview.data;
-  const blockers = (r?.issues ?? []).filter((i) => i.blocks);
+  const blockers = (r?.issues ?? []).filter((i) => i.step === 'prepare');
   const canSend = r && (r.readiness === 'READY' || r.readiness === 'ALREADY_SENT');
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
@@ -77,17 +76,19 @@ export function PreviewSheet({ id, month, onClose, onBack, onEdit, onTask }: {
             <DetailSection title={t('email_run.blockers')}>
               {blockers.map((i) => {
                 const fix = BLOCKER_FIX[i.code];
-                const step = i.code === 'no_contact' ? 3 : 1;
+                const missing = Array.isArray(i.params['missing']) ? i.params['missing'] : [];
+                // The data dialog opens on the contact step when contact is all that is missing.
+                const step = missing.length === 1 && missing[0] === 'contact' ? 3 : 1;
                 const allowed = fix && can(fix.permission);
                 return (
                   <div key={i.code} className="flex items-center justify-between gap-3 border-b border-line py-1.5 text-[13.5px] last:border-b-0">
-                    <span className="min-w-0">{issueLabel(t, i)}</span>
+                    <span className="min-w-0">{text.title(i, month)}</span>
                     {fix && allowed ? (
                       <Button
                         size="sm" variant="secondary" className="flex-none"
                         onClick={() => (fix.task === 'sp.edit' ? onEdit?.(step) : onTask?.(fix.task))}
                         disabled={fix.task === 'sp.edit' ? !onEdit : !onTask}
-                      >{t(fix.label)}</Button>
+                      >{text.action(i.code)}</Button>
                     ) : null}
                   </div>
                 );

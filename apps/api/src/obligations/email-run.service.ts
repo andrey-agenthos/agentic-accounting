@@ -14,7 +14,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { buildObligationsEmail, type EmailContent } from './email-content';
 import { previousMonth, todayIso } from './months';
 import { ObligationsService } from './obligations.service';
-import { OverviewRepository, type OverviewRaw } from './overview.repository';
+import { defaultTiming, OverviewRepository, type OverviewRaw } from './overview.repository';
 import { OverviewService } from './overview.service';
 import { JOBS, OBLIGATION_ATTACHMENTS, OBLIGATION_SETTINGS, type Jobs, type ObligationAttachment, type ObligationAttachments, type ObligationSettingsProvider } from './ports';
 
@@ -175,7 +175,7 @@ export class EmailRunService {
       if (e['next_attempt_at'] && new Date(e['next_attempt_at'] as string).getTime() > Date.now() + 1000) return null;
       await tx.execute(sql`UPDATE obligation_email SET next_attempt_at = now() + (${LEASE_MINUTES} || ' minutes')::interval WHERE id = ${emailId}`);
       const month = String(e['period']);
-      const [row] = await this.overviewRepo.rows(tx, { month, allowOpenMonth: true, today: todayIso(), spIds: [String(e['sp_id'])] });
+      const [row] = await this.overviewRepo.rows(tx, { month, allowOpenMonth: true, today: todayIso(), ...defaultTiming(month), spIds: [String(e['sp_id'])] });
       if (!row) return null;
       const content = await this.content(tx, firmId, row, month, Number(e['correction']) > 0);
       const files = (await this.attachments.forEmail(tx, { firmId, spId: String(e['sp_id']), spName: row.name, month })).files;
@@ -222,7 +222,7 @@ export class EmailRunService {
     let n = 0;
     for (const f of firms) {
       const open = await this.db.runInScope({ firmId: f.id, actor: { type: 'system', id: null } }, async (tx) =>
-        (await this.overviewRepo.rows(tx, { month, allowOpenMonth: false, today: todayIso() })).filter((r) => r.readiness !== 'ALREADY_SENT' && r.readiness !== 'NOTHING_TO_PAY' && r.readiness !== 'OVER_LIMIT').length);
+        (await this.overviewRepo.rows(tx, { month, allowOpenMonth: false, today: todayIso(), ...defaultTiming(month) })).filter((r) => r.readiness !== 'ALREADY_SENT' && r.readiness !== 'NOTHING_TO_PAY' && r.readiness !== 'OVER_LIMIT').length);
       if (open > 0) {
         await this.notifications.emit({ firmId: f.id, type: 'obligations_email_not_sent', dedupeKey: `email_not_sent:${month}`, params: { month, count: open }, actionUrl: `/monthly-obligations?month=${month}` });
         n++;

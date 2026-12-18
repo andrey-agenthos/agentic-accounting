@@ -76,7 +76,7 @@ export function SpTaskHost() {
 
   return (
     <>
-      <SpPanel
+      <SpPanel focus={L.focus}
         spId={isSheet ? undefined : spId}
         month={month}
         onOpenTask={(kind, id) => openTask(kind, id)}

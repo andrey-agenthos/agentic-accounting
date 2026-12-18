@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { queryList, sql, type FieldDef, type ListSpec, type SQL, type Tx } from '@sp/db';
-import type { EmailStatus, ListInput, ListOutput, ObligationStatus, OverviewIssue, OverviewRow, Readiness } from '@sp/contracts';
+import {
+  DEFAULT_DUE_SOON_DAYS, DEFAULT_SEND_DAY, MONTH_TASKS, sendDayOf, severityFromDue,
+  type EmailStatus, type ListInput, type ListOutput, type MissingField, type MonthStepInfo, type ObligationStatus, type OverviewIssue, type OverviewRow, type Readiness, type StepState,
+} from '@sp/contracts';
 import { monthEnd, monthStart } from './months';
 
 type Raw = Record<string, unknown>;
@@ -22,17 +25,25 @@ export const OVERVIEW_LIST: ListSpec = {
     income_tax: money('income_tax'), contributions: money('contributions'), vat: money('vat'), service_fee: money('service_fee'),
     income_tax_unpaid: money('income_tax_unpaid'), contributions_unpaid: money('contributions_unpaid'), vat_unpaid: money('vat_unpaid'), service_fee_unpaid: money('service_fee_unpaid'), arrears: money('arrears'), total_due: money('total_due'),
     limit_percent: num('limit_percent'), review_count: num('review_count'), open_count: num('open_count'),
+    prepare_state: en('prep_state'), send_state: en('send_state'), pay_state: en('pay_state'), file_state: en('file_state'),
     tax_filed: f({ type: 'boolean', pgType: 'boolean', expr: sql`o.tax_filed`, sortable: true }),
     contributions_filed: f({ type: 'boolean', pgType: 'boolean', expr: sql`o.contributions_filed`, sortable: true }),
     vat_filed: f({ type: 'boolean', pgType: 'boolean', expr: sql`o.vat_filed`, sortable: true }),
   },
 };
 
+/** The deadlines of tasks where no firm settings are at hand (the send worker and the reminder only read readiness, not tasks). */
+export const defaultTiming = (month: string): Pick<OverviewParams, 'sendDay' | 'soonDays'> => ({ sendDay: sendDayOf(month, DEFAULT_SEND_DAY), soonDays: DEFAULT_DUE_SOON_DAYS });
+
 export type OverviewParams = {
   month: string;
   allowOpenMonth: boolean;
   /** Sarajevo today: what is late, and whether the month is over. */
   today: string;
+  /** The send day of the month after `month` (`notify.email_run_reminder_day`): the deadline of Priprema and Slanje (business 28.3). */
+  sendDay: string;
+  /** `notify.due_days_before` (first value): an unpaid obligation this close to its due date is a task. */
+  soonDays: number;
   /** ACCOUNTANT: only assigned SPs. */
   assignedTo?: string | undefined;
   /** One SP (detail, preview) or an explicit set (the run). */
@@ -51,16 +62,42 @@ export function overviewFrom(p: OverviewParams): SQL {
   const who: SQL[] = [sql`sp.status IN ('ACTIVE','PAUSED')`];
   if (p.assignedTo) who.push(sql`sp.id IN (SELECT sp_id FROM sp_assignment WHERE user_id = ${p.assignedTo})`);
   if (p.spIds) who.push(p.spIds.length > 0 ? sql`sp.id IN (${sql.join(p.spIds.map((id) => sql`${id}::uuid`), sql`, `)})` : sql`FALSE`);
+  const sendLate = p.today > p.sendDay;
   return sql`FROM (
+    SELECT d.*,
+      (d.prep_count + d.send_count + d.pay_count + d.file_count + d.over_limit::int) AS open_count,
+      CASE WHEN d.f_blocked THEN 'blocked'
+           WHEN d.total_due > 0 AND (d.email_status NOT IN ('SENT','QUEUED') OR d.changed_after_send) THEN 'ready'
+           WHEN d.late_count > 0 THEN 'late'
+           WHEN d.total_due > 0 THEN 'notified'
+           WHEN d.f_tax_unfiled OR d.f_contributions_unfiled OR d.f_vat_unfiled THEN 'unfiled'
+           ELSE 'done' END AS state,
+      -- The four steps of the month (business 28.3, 28.4): done / yours / late / waiting / not_yet, derived next to state.
+      CASE WHEN d.prep_count > 0 THEN CASE WHEN ${sendLate} THEN 'late' ELSE 'yours' END
+           WHEN d.review_count > 0 AND NOT ${p.allowOpenMonth} THEN 'waiting'
+           ELSE 'done' END AS prep_state,
+      CASE WHEN d.f_send_failed THEN 'late'
+           WHEN d.f_ready_to_send OR d.changed_after_send THEN CASE WHEN ${sendLate} THEN 'late' ELSE 'yours' END
+           WHEN d.email_status IN ('SENT','QUEUED') THEN 'done'
+           ELSE 'not_yet' END AS send_state,
+      CASE WHEN d.unpaid_count = 0 THEN 'done'
+           WHEN d.pay_due < ${p.today}::date THEN 'late'
+           WHEN d.pay_due <= ${p.today}::date + ${p.soonDays}::int THEN 'yours'
+           WHEN d.email_status IN ('SENT','QUEUED') THEN 'waiting'
+           ELSE 'not_yet' END AS pay_state,
+      CASE WHEN d.file_count > 0 THEN
+             CASE WHEN (d.f_tax_unfiled AND d.tax_overdue) OR (d.f_contributions_unfiled AND d.contributions_overdue) OR (d.f_vat_unfiled AND d.vat_overdue) THEN 'late' ELSE 'yours' END
+           WHEN NOT d.month_over AND ((d.income_tax > 0 AND NOT d.tax_filed) OR (d.contributions > 0 AND NOT d.contributions_filed) OR (d.vat > 0 AND NOT d.vat_filed)) THEN 'not_yet'
+           ELSE 'done' END AS file_state,
+      least(CASE WHEN d.income_tax > 0 AND NOT d.tax_filed THEN d.tax_due END, CASE WHEN d.contributions > 0 AND NOT d.contributions_filed THEN d.contributions_due END,
+            CASE WHEN d.vat > 0 AND NOT d.vat_filed THEN d.vat_due END) AS file_due
+    FROM (
     SELECT c.*,
-      (c.f_missing_statement::int + (c.review_count - c.waiting_sp_count) + c.f_missing_data::int + c.f_no_contact::int + c.f_send_failed::int
-        + c.changed_after_send::int + c.late_count + c.f_tax_unfiled::int + c.f_contributions_unfiled::int + c.f_vat_unfiled::int + c.over_limit::int) AS open_count,
-      CASE WHEN c.f_missing_statement OR c.f_missing_data OR c.f_no_contact OR (c.review_count > 0 AND NOT ${p.allowOpenMonth}) THEN 'blocked'
-           WHEN c.total_due > 0 AND (c.email_status NOT IN ('SENT','QUEUED') OR c.changed_after_send) THEN 'ready'
-           WHEN c.late_count > 0 THEN 'late'
-           WHEN c.total_due > 0 THEN 'notified'
-           WHEN c.f_tax_unfiled OR c.f_contributions_unfiled OR c.f_vat_unfiled THEN 'unfiled'
-           ELSE 'done' END AS state
+      -- Open tasks per step, rows and not units (business 28.6, tech 13.9): missing data and missing contact are one task.
+      (c.f_missing_statement::int + (c.review_count > c.waiting_sp_count)::int + (c.f_missing_data OR c.f_no_contact)::int) AS prep_count,
+      (c.f_send_failed::int + c.f_ready_to_send::int + c.changed_after_send::int) AS send_count,
+      (c.unpaid_count > 0 AND c.pay_due <= ${p.today}::date + ${p.soonDays}::int)::int AS pay_count,
+      (c.f_tax_unfiled::int + c.f_contributions_unfiled::int + c.f_vat_unfiled::int) AS file_count
     FROM (
     SELECT b.*,
       (b.month_due + b.arrears)::numeric(14,2) AS total_due,
@@ -72,6 +109,12 @@ export function overviewFrom(p: OverviewParams): SQL {
       (b.month_over AND b.income_tax > 0 AND NOT b.tax_filed) AS f_tax_unfiled,
       (b.month_over AND b.contributions > 0 AND NOT b.contributions_filed) AS f_contributions_unfiled,
       (b.month_over AND b.vat > 0 AND NOT b.vat_filed) AS f_vat_unfiled,
+      (NOT b.statements_ok OR ((b.income_tax + b.contributions + b.vat) > 0 AND NOT b.data_ok)
+        OR ((b.month_due + b.arrears) > 0 AND (b.contact_email IS NULL OR b.contact_email = '')) OR (b.review_count > 0 AND NOT ${p.allowOpenMonth})) AS f_blocked,
+      -- The send is one click away (business 28.5.2): nothing blocks it, something is owed, nothing was sent or failed, and the figures did not change.
+      (NOT (NOT b.statements_ok OR ((b.income_tax + b.contributions + b.vat) > 0 AND NOT b.data_ok)
+        OR ((b.month_due + b.arrears) > 0 AND (b.contact_email IS NULL OR b.contact_email = '')) OR (b.review_count > 0 AND NOT ${p.allowOpenMonth}))
+        AND (b.month_due + b.arrears) > 0 AND b.email_status NOT IN ('SENT','QUEUED','FAILED') AND NOT b.changed_after_send) AS f_ready_to_send,
       CASE WHEN b.over_limit THEN 'OVER_LIMIT'
            WHEN b.email_status IN ('SENT','QUEUED') AND NOT b.changed_after_send THEN 'ALREADY_SENT'
            WHEN b.month_due + b.arrears = 0 THEN 'NOTHING_TO_PAY'
@@ -84,11 +127,12 @@ export function overviewFrom(p: OverviewParams): SQL {
       SELECT sp.id, sp.name, sp.jib, sp.owner_name AS owner, sp.activity_type, sp.tax_regime, sp.pdv_status, sp.status AS sp_status, sp.contact_email, sp.second_email,
         (sp.over_limit_since IS NOT NULL AND extract(year FROM sp.over_limit_since) = extract(year FROM ${to}::date) AND sp.over_limit_since <= ${to}::date) AS over_limit,
         (sp.jmbg IS NOT NULL AND sp.municipality IS NOT NULL AND (sp.pdv_status <> 'IN_PDV' OR sp.pdv_number IS NOT NULL)) AS data_ok,
+        (sp.jmbg IS NULL) AS miss_jmbg, (sp.municipality IS NULL) AS miss_municipality, (sp.pdv_status = 'IN_PDV' AND sp.pdv_number IS NULL) AS miss_pdv_number,
         inc.income, exp.expenses, (inc.income - exp.expenses)::numeric(14,2) AS difference,
         iss.issued AS invoices_issued, iss.issued_amount AS invoices_issued_amount, pd.paid AS invoices_paid, pd.paid_amount AS invoices_paid_amount,
         ytd.ytd AS limit_ytd, floor(ytd.ytd / 1000)::int AS limit_percent,
         ob.income_tax, ob.income_tax_status, ob.contributions, ob.contributions_status, ob.vat, ob.vat_status, ob.service_fee, ob.service_fee_status,
-        ob.month_due, ob.arrears, ob.month_amount, ob.income_tax_unpaid, ob.contributions_unpaid, ob.vat_unpaid, ob.service_fee_unpaid,
+        ob.month_due, ob.arrears, ob.month_amount, ob.tax_due, ob.contributions_due, ob.vat_due, ob.unpaid_count, ob.pay_due, ob.due_n, ob.due_amount, ob.income_tax_unpaid, ob.contributions_unpaid, ob.vat_unpaid, ob.service_fee_unpaid,
         st.through AS statements_through, coalesce(st.through >= ${to}::date, FALSE) AS statements_ok,
         rv.n AS review_count, rv.waiting AS waiting_sp_count, ob.late_count,
         coalesce(fl.tax, FALSE) AS tax_filed, coalesce(fl.contributions, FALSE) AS contributions_filed, coalesce(fl.vat, FALSE) AS vat_filed,
@@ -126,6 +170,11 @@ export function overviewFrom(p: OverviewParams): SQL {
           coalesce(sum(amount - paid_amount) FILTER (WHERE period < ${p.month} AND status IN ('OPEN','PAID_PARTLY')), 0)::numeric(14,2) AS arrears,
           coalesce(sum(amount) FILTER (WHERE period = ${p.month}), 0)::numeric(14,2) AS month_amount,
           count(*) FILTER (WHERE status IN ('OPEN','PAID_PARTLY') AND due_date < ${p.today}::date)::int AS late_count,
+          -- Unpaid obligations of this and earlier months: the Uplata step (business 28.3). due_n and due_amount are the ones late or within the soon window: the task.
+          count(*) FILTER (WHERE status IN ('OPEN','PAID_PARTLY'))::int AS unpaid_count,
+          min(due_date) FILTER (WHERE status IN ('OPEN','PAID_PARTLY')) AS pay_due,
+          count(*) FILTER (WHERE status IN ('OPEN','PAID_PARTLY') AND due_date <= ${p.today}::date + ${p.soonDays}::int)::int AS due_n,
+          coalesce(sum(amount - paid_amount) FILTER (WHERE status IN ('OPEN','PAID_PARTLY') AND due_date <= ${p.today}::date + ${p.soonDays}::int), 0)::numeric(14,2) AS due_amount,
           min(due_date) FILTER (WHERE kind = 'INCOME_TAX' AND period = ${p.month}) AS tax_due,
           min(due_date) FILTER (WHERE kind = 'CONTRIBUTIONS' AND period = ${p.month}) AS contributions_due,
           min(due_date) FILTER (WHERE kind = 'VAT' AND period = ${p.month}) AS vat_due
@@ -142,6 +191,7 @@ export function overviewFrom(p: OverviewParams): SQL {
       WHERE ${sql.join(who, sql` AND `)}
     ) b
     ) c
+    ) d
   ) o`;
 }
 
@@ -151,39 +201,57 @@ const SELECT = sql`o.id, o.name, o.jib, o.owner, o.activity_type, o.tax_regime, 
   o.statements_through::text AS statements_through, o.statements_ok, o.review_count, o.waiting_sp_count, o.late_count, o.tax_filed, o.contributions_filed, o.vat_filed,
   o.open_count, o.f_missing_statement, o.f_missing_data, o.f_no_contact, o.f_send_failed, o.f_tax_unfiled, o.f_contributions_unfiled, o.f_vat_unfiled,
   o.tax_overdue, o.contributions_overdue, o.vat_overdue, o.email_status, o.email_sent_at, o.changed_after_send, o.state, o.readiness, o.over_limit,
-  o.contact_email, o.second_email, o.month_amount`;
+  o.contact_email, o.second_email, o.month_amount,
+  o.prep_state, o.prep_count, o.send_state, o.send_count, o.pay_state, o.pay_count, o.pay_due::text AS pay_due, o.file_state, o.file_count, o.file_due::text AS file_due,
+  o.f_ready_to_send, o.miss_jmbg, o.miss_municipality, o.miss_pdv_number, o.due_n, o.due_amount, o.tax_due::text AS tax_due, o.contributions_due::text AS contributions_due, o.vat_due::text AS vat_due`;
 
 export type OverviewRaw = OverviewRow & { contact_email: string | null; second_email: string | null; month_amount: string };
 
+type TaskTiming = Pick<OverviewParams, 'today' | 'sendDay' | 'soonDays'>;
+
 /**
- * The month checks as items (business 6.2.1, tech 13.8): the only mapping from the query's flags to what the overview,
- * the panel and "Čeka vas" show. Worst first; `count` is units of work.
+ * The month checks as tasks (business 28.5, tech 13.9): the only mapping from the query's flags to what the overview,
+ * the panel and "Čeka vas" show. Each task is one row of `MONTH_TASKS`: its step and deadline come from there, its
+ * severity from its deadline (`severityFromDue`); nothing is set by hand. Ordered by deadline, none last.
  */
-export function monthIssues(r: Raw, allowOpenMonth: boolean): OverviewIssue[] {
+export function monthIssues(r: Raw, t: TaskTiming): OverviewIssue[] {
   const n = (k: string) => Number(r[k] ?? 0);
   const b = (k: string) => Boolean(r[k]);
+  const d = (k: string) => str(r[k]);
   const mine = n('review_count') - n('waiting_sp_count');
   const out: OverviewIssue[] = [];
-  const add = (code: OverviewIssue['code'], on: boolean, severity: OverviewIssue['severity'], blocks: boolean, count = 1) => {
-    if (on && count > 0) out.push({ code, severity, count, blocks });
+  const add = (code: OverviewIssue['code'], on: boolean, due: string | null, count = 1, params: OverviewIssue['params'] = {}) => {
+    if (!on || count <= 0) return;
+    out.push({ code, step: MONTH_TASKS[code].step, due, severity: severityFromDue(due, t.today, t.soonDays, code === 'send_failed'), count, params });
   };
-  add('missing_statement', b('f_missing_statement'), 'danger', true);
-  add('missing_data', b('f_missing_data'), 'danger', true);
-  add('no_contact', b('f_no_contact'), 'danger', true);
-  add('send_failed', b('f_send_failed'), 'danger', false);
-  add('late', n('late_count') > 0, 'danger', false, n('late_count'));
-  add('over_limit', b('over_limit'), 'danger', false);
-  add('open_lines', mine > 0, 'warning', !allowOpenMonth, mine);
-  add('changed_after_send', b('changed_after_send'), 'warning', false);
-  add('tax_unfiled', b('f_tax_unfiled'), b('tax_overdue') ? 'danger' : 'warning', false);
-  add('contributions_unfiled', b('f_contributions_unfiled'), b('contributions_overdue') ? 'danger' : 'warning', false);
-  add('vat_unfiled', b('f_vat_unfiled'), b('vat_overdue') ? 'danger' : 'warning', false);
-  add('waiting_sp', n('waiting_sp_count') > 0, 'info', !allowOpenMonth, n('waiting_sp_count'));
-  const rank = { danger: 0, warning: 1, info: 2 } as const;
-  return out.sort((x, y) => rank[x.severity] - rank[y.severity]);
+  const missing: MissingField[] = [
+    ...(b('f_missing_data') ? ([b('miss_jmbg') && 'jmbg', b('miss_municipality') && 'municipality', b('miss_pdv_number') && 'pdv_number'].filter(Boolean) as MissingField[]) : []),
+    ...(b('f_no_contact') ? (['contact'] as MissingField[]) : []),
+  ];
+  add('missing_statement', b('f_missing_statement'), t.sendDay);
+  add('open_lines', mine > 0, t.sendDay, mine);
+  add('missing_data', missing.length > 0, t.sendDay, 1, { missing });
+  add('ready_to_send', b('f_ready_to_send'), t.sendDay);
+  add('send_failed', b('f_send_failed'), t.sendDay < t.today ? t.sendDay : t.today);
+  add('changed_after_send', b('changed_after_send'), t.sendDay);
+  add('obligations_due', n('due_n') > 0, d('pay_due'), n('due_n'), { amount: String(r['due_amount'] ?? '0.00') });
+  add('tax_unfiled', b('f_tax_unfiled'), d('tax_due'));
+  add('contributions_unfiled', b('f_contributions_unfiled'), d('contributions_due'));
+  add('vat_unfiled', b('f_vat_unfiled'), d('vat_due'));
+  add('over_limit', b('over_limit'), null);
+  const order = (x: OverviewIssue) => x.due ?? '9999-12-31';
+  return out.sort((x, y) => order(x).localeCompare(order(y)));
 }
 
-export function toOverviewRow(r: Raw, allowOpenMonth: boolean): OverviewRaw {
+/** The four steps of the month from the query's derived columns (business 28.3, 28.4). */
+export function monthSteps(r: Raw, t: TaskTiming): OverviewRow['steps'] {
+  const step = (key: string, due: string | null): MonthStepInfo => ({ state: r[`${key}_state`] as StepState, due, count: Number(r[`${key}_count`] ?? 0) });
+  return {
+    prepare: step('prep', t.sendDay), send: step('send', t.sendDay), pay: step('pay', str(r['pay_due'])), file: step('file', str(r['file_due'])),
+  };
+}
+
+export function toOverviewRow(r: Raw, t: TaskTiming): OverviewRaw {
   const sent = r['email_sent_at'];
   return {
     id: String(r['id']), name: String(r['name']), jib: str(r['jib']), owner: String(r['owner']), activity_type: str(r['activity_type']) as OverviewRow['activity_type'],
@@ -200,7 +268,7 @@ export function toOverviewRow(r: Raw, allowOpenMonth: boolean): OverviewRaw {
     arrears: String(r['arrears']), total_due: String(r['total_due']),
     statements_through: str(r['statements_through']), statements_ok: Boolean(r['statements_ok']), review_count: Number(r['review_count']),
     waiting_sp_count: Number(r['waiting_sp_count']), late_count: Number(r['late_count']), tax_filed: Boolean(r['tax_filed']), contributions_filed: Boolean(r['contributions_filed']), vat_filed: Boolean(r['vat_filed']),
-    open_count: Number(r['open_count']), issues: monthIssues(r, allowOpenMonth),
+    open_count: Number(r['open_count']), steps: monthSteps(r, t), issues: monthIssues(r, t),
     email_status: String(r['email_status']) as EmailStatus, email_sent_at: sent ? (sent instanceof Date ? sent.toISOString() : String(sent)) : null,
     changed_after_send: Boolean(r['changed_after_send']), state: r['state'] as OverviewRow['state'], readiness: r['readiness'] as Readiness, over_limit: Boolean(r['over_limit']),
     contact_email: str(r['contact_email']), second_email: str(r['second_email']), month_amount: String(r['month_amount']),
@@ -211,13 +279,13 @@ export function toOverviewRow(r: Raw, allowOpenMonth: boolean): OverviewRaw {
 export class OverviewRepository {
   list(tx: Tx, p: OverviewParams, input: ListInput): Promise<ListOutput<OverviewRow>> {
     return queryList(tx, OVERVIEW_LIST, input, { select: SELECT, from: overviewFrom(p), mapRow: (r) => {
-      const { contact_email: _a, second_email: _b, month_amount: _c, ...row } = toOverviewRow(r, p.allowOpenMonth);
+      const { contact_email: _a, second_email: _b, month_amount: _c, ...row } = toOverviewRow(r, p);
       return row;
     } });
   }
 
   async rows(tx: Tx, p: OverviewParams): Promise<OverviewRaw[]> {
     const r = await tx.execute(sql`SELECT ${SELECT} ${overviewFrom(p)} ORDER BY lower(o.name)`);
-    return (r.rows as Raw[]).map((x) => toOverviewRow(x, p.allowOpenMonth));
+    return (r.rows as Raw[]).map((x) => toOverviewRow(x, p));
   }
 }

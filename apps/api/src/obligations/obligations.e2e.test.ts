@@ -113,10 +113,12 @@ describe('obligations generation and the overview', () => {
     const a2 = await rowOf(spA2);
     expect(a2).toMatchObject({ review_count: 1, state: 'blocked', total_due: '30.00', readiness: 'NO_EMAIL' });
     // Business 6.2.1: every reason is listed, not only the first; no contact blocks, the open line too (unless allowed).
-    expect(a2.issues.map((i: { code: string }) => i.code)).toEqual(expect.arrayContaining(['no_contact', 'open_lines']));
-    expect(a2.open_count).toBe(a2.issues.filter((i: { code: string }) => i.code !== 'waiting_sp').reduce((n: number, i: { count: number }) => n + i.count, 0));
+    expect(a2.issues.map((i: { code: string }) => i.code)).toEqual(expect.arrayContaining(['missing_data', 'open_lines']));
+    expect(a2.issues.find((i: { code: string }) => i.code === 'missing_data')?.params.missing).toContain('contact');
+    // Counts are tasks (rows), not units (business 28.5).
+    expect(a2.open_count).toBe(a2.issues.length);
     expect(await rowOf(spA3)).toMatchObject({ total_due: '0.00', state: 'blocked', readiness: 'NOTHING_TO_PAY' });
-    expect((await rowOf(spA3)).issues[0]).toMatchObject({ code: 'missing_statement', severity: 'danger', blocks: true });
+    expect((await rowOf(spA3)).issues[0]).toMatchObject({ code: 'missing_statement', step: 'prepare', severity: 'danger' });
     const all = await rows(owner, M, { aggregates: { total_due: 'sum', income: 'sum' }, include_total: true });
     expect(all.total).toBe(3);
     expect(all.aggregates.total_due.BAM).toBe('609.74');

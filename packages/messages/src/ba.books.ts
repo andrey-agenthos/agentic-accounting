@@ -51,8 +51,6 @@ export const baBooks = {
   "books.income_v2_hint": "Kolone 1–11 kao na obrascu, doneseno stanje i prenos.",
   "books.income_version": "Knjiga prihoda",
   "obligation.kind.VAT": "PDV",
-  "overview_issue.vat_unfiled": "PDV prijava nije predata",
-  "attention.item.month.vat_unfiled": "PDV prijava za {period} nije predata",
   "overview.col.vat": "PDV",
   "overview.col.vat_filed": "PDV prij.",
   "overview.filed_vat": "PDV prijava predata",

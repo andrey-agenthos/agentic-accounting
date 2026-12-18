@@ -5,7 +5,7 @@ import { OVERVIEW_STATES, type OverviewRow } from '@sp/contracts';
 import { LimitBar } from './limit-bar';
 import { OverLimitBadge } from './over-limit-badge';
 import { CATEGORY_STATUSES, PDV_STATUS_TONES } from '../sps/definition';
-import { FilingStepper, IssueCount, STATE_TONE } from './issues';
+import { FilingStepper, IssueCount, StateBadge } from './issues';
 
 const stateLabel = (s: (typeof OVERVIEW_STATES)[number]) => `overview_state.${s}` as 'overview_state.ready';
 const stateOpts = OVERVIEW_STATES.map((s) => ({ value: s, label: stateLabel(s) }));
@@ -43,9 +43,9 @@ export const overviewList: ListDefinition<OverviewRow> = {
       statuses: { PRIMARY: { label: 'activity.PRIMARY', tone: 'neutral' }, SUPPLEMENTARY: { label: 'activity.SUPPLEMENTARY', tone: 'info' }, ADDITIONAL: { label: 'activity.ADDITIONAL', tone: 'progress' } },
     },
     {
-      key: 'state', header: 'overview.col.state', type: 'status', width: { default: 190, min: 140 }, sortable: true,
-      // The state of the month (business 6.2.1): the first step not done; never a channel.
-      statuses: Object.fromEntries(OVERVIEW_STATES.map((s) => [s, { label: stateLabel(s), tone: STATE_TONE[s] }])),
+      key: 'state', header: 'overview.col.state', type: 'custom', width: { default: 190, min: 140 }, sortable: true,
+      // The state of the month (business 6.2.1, 28.4): the first step not done, its label, the tone of that step; never a channel.
+      render: (r) => createElement(StateBadge, { row: r }), text: (r) => r.state,
     },
     {
       key: 'open_count', header: 'overview.col.open', type: 'custom', width: { default: 110, min: 80 }, sortable: true, align: 'end',
@@ -89,7 +89,7 @@ export const overviewList: ListDefinition<OverviewRow> = {
   statusTabs: {
     field: 'state',
     options: [
-      { value: 'action', label: 'overview.tab_action', values: ['blocked', 'ready', 'late', 'unfiled'], tone: 'danger' },
+      { value: 'action', label: 'overview.tab_action', values: ['blocked', 'ready', 'late', 'unfiled'], tone: 'warning' },
       { value: 'waiting', label: 'overview.tab_waiting', values: ['notified'], tone: 'sent' },
       { value: 'done', label: 'overview.tab_done', values: ['done'], tone: 'success' },
     ],

@@ -1,23 +1,24 @@
-import type { ActionItemRow, ObligationRow, OverviewIssue, OverviewRow } from '@sp/contracts';
+import { MONTH_STEPS, TASK_STEPS, isMonthTask, type ActionSeverity, type MonthTaskCode, type ObligationRow, type TaskParams, type TaskStep } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import {
-  Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Figure, Money, Sheet, SheetContent,
+  Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Figure, Money, MonthSteps, Sheet, SheetContent,
   StatusBadge, Switch, Tooltip, toast, type StatusTone,
 } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
-import { AlertCircle, ArrowRight, Ban, Banknote, ChevronDown, FilePlus2, FileUp, Mail, Pencil, Receipt, Upload } from 'lucide-react';
-import { fetchObligations, fetchOverviewRow, listActionItems, markObligationPaid, unmarkObligationPaid } from '@/api';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Ban, Banknote, ChevronDown, FilePlus2, FileUp, Mail, Pencil, Receipt, Upload } from 'lucide-react';
+import { fetchObligations, fetchOverviewRow, markObligationPaid, unmarkObligationPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { DetailSection } from '../shared/detail';
 import { LimitBar } from '../overview/limit-bar';
-import { FilingSwitch, OverviewMonth, STATE_TONE, issueLabel } from '../overview/issues';
+import { FilingSwitch, OverviewMonth } from '../overview/issues';
+import { TASK_PERMISSION, TASK_RESOLUTION, TaskButton, useTaskRunners } from '../attention/task-actions';
+import { NO_DUE, TaskDue } from '../attention/task-due';
+import { useTaskText } from '../attention/task-text';
 import { ObligationFormsMenu } from '../forms/downloads';
 import { OpenSpLink } from './open-sp-link';
 import type { TaskKind } from '@/shared/firm-search';
-import { ACTION_ITEMS_KEY } from '../attention/use-action-items';
 import { useCan } from '../statements/use-role';
 import { errorText } from '@/shared/error-text';
 
@@ -105,88 +106,58 @@ function Stat({ label, children }: { label: ReactNode; children: ReactNode }) {
   );
 }
 
-/** The one-step fix of an open item (business 6.7.2): a task over the panel. */
-const FIX_TASK: Partial<Record<OverviewIssue['code'], TaskKind>> = {
-  missing_statement: 'statement.upload', open_lines: 'lines', missing_data: 'sp.edit', no_contact: 'sp.edit', send_failed: 'send', changed_after_send: 'send',
-};
-const FIX_PERMISSION: Partial<Record<OverviewIssue['code'], Parameters<ReturnType<typeof useCan>>[0]>> = {
-  missing_statement: 'statements:write', open_lines: 'review:read', missing_data: 'sps:write', no_contact: 'sps:write', send_failed: 'email_run:send',
-  changed_after_send: 'email_run:send',
-};
-
-const FILING_CODES = new Set<OverviewIssue['code']>(['tax_unfiled', 'contributions_unfiled', 'vat_unfiled']);
+/** A task of the panel: a month task of the overview row, or a "Čeka vas" row of the entrepreneur that the overview does not carry. */
+type PanelTask = { code: string; step: TaskStep; due: string | null; severity: ActionSeverity; count: number; params: TaskParams };
 
 /**
- * "Otvoreno za mjesec" (business 6.2.1, 6.7.2): why the month is not done, each item with its fix, then the entrepreneur's
- * other waiting items (other months, obligations due soon) as plain rows; or what comes next. The filing marks are the
- * switches below, so the two filing items are not listed here.
+ * The month's tasks under their step (business 28.5, R-28.10): the same sentence, deadline tone and button as the row of the
+ * "Čeka vas" list, late first. The tracker above is the truth about the month; here is what to do. The focused task (the row the
+ * member clicked) is scrolled into view and highlighted.
  */
-function MonthIssues({ r, month, others, onOpenTask, onOpenItem, onPayEarliest }: {
-  r: OverviewRow; month: string; others: readonly ActionItemRow[]; onOpenTask: (kind: TaskKind) => void; onOpenItem: (i: ActionItemRow) => void;
-  /** Starts the payment of the oldest unpaid obligation, when there is one (the late obligations, 6.2.1). */
-  onPayEarliest: (() => void) | undefined;
+function MonthTasks({ tasks, month, spId, focus, onOpenTask, groupRefs }: {
+  tasks: readonly PanelTask[]; month: string; spId: string; focus: string | undefined; onOpenTask: (kind: TaskKind) => void;
+  groupRefs: React.MutableRefObject<Partial<Record<TaskStep, HTMLElement | null>>>;
 }) {
   const t = useT();
   const can = useCan();
-  const listed = r.issues.filter((i) => !FILING_CODES.has(i.code));
-  const fix = (i: OverviewIssue) => {
-    if (i.code === 'late') {
-      return onPayEarliest && can('obligations:write') ? <Button size="sm" variant="secondary" onClick={onPayEarliest}>{t('overview_issue.fix.late')}</Button> : null;
-    }
-    const perm = FIX_PERMISSION[i.code];
+  const text = useTaskText();
+  const runners = useTaskRunners();
+  const focusRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { focusRef.current?.scrollIntoView({ block: 'nearest' }); }, [focus, tasks.length]);
+  const button = (task: PanelTask) => {
+    if (!isMonthTask(task.code)) return null;
+    const perm = TASK_PERMISSION[task.code];
     if (perm && !can(perm)) return null;
-    const task = FIX_TASK[i.code];
-    if (!task) return null;
-    const label = t(`overview_issue.fix.${i.code}` as MessageKey);
-    return <Button size="sm" variant="secondary" onClick={() => onOpenTask(task)}>{i.code === 'open_lines' ? `${label} (${i.count})` : label}</Button>;
+    const how = TASK_RESOLUTION[task.code];
+    const label = text.action(task.code);
+    if (how.how === 'panel') return <OpenSpLink spId={spId} label={label} size="sm" />;
+    if (how.how === 'run') return <TaskButton label={label} run={() => runners.run(task.code as MonthTaskCode, spId, month)} />;
+    return <TaskButton label={label} onClick={() => onOpenTask(how.task)} />;
   };
-  const next = r.state === 'ready' ? 'overview_next.ready' : r.state === 'notified' ? 'overview_next.notified' : r.state === 'done' ? 'overview_next.done' : null;
-  if (listed.length === 0 && others.length === 0 && r.state === 'unfiled') return null;
+  const steps = TASK_STEPS.filter((s) => tasks.some((x) => x.step === s));
+  if (steps.length === 0) return <DetailSection className={TIGHT}><p className="text-[13px] text-fg-muted">{t('sp_panel.nothing_open')}</p></DetailSection>;
   return (
-    <DetailSection title={t('sp_panel.open_items', { month })} className={TIGHT}>
-      {listed.map((i) => (
-        <div key={i.code} className="flex items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
-          <div className="flex min-w-0 items-start gap-2 text-[13.5px]">
-            <AlertCircle className={i.severity === 'danger' ? 'mt-0.5 size-3.5 flex-none text-st-danger' : i.severity === 'warning' ? 'mt-0.5 size-3.5 flex-none text-st-warning' : 'mt-0.5 size-3.5 flex-none text-st-info'} />
-            <span className="min-w-0">
-              {issueLabel(t, i)}
-              {i.blocks ? <span className="block text-[12px] text-fg-muted">{t('overview_issue.blocks')}</span> : null}
-            </span>
-          </div>
-          <div className="flex-none">{fix(i)}</div>
+    <DetailSection className={TIGHT}>
+      {steps.map((step) => (
+        <div key={step} ref={(el) => { groupRefs.current[step] = el; }} className="mb-1.5 last:mb-0">
+          <h3 className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-faint">{t(`step.${step}` as MessageKey)}</h3>
+          {tasks.filter((x) => x.step === step).sort((a, b) => (a.due ?? NO_DUE).localeCompare(b.due ?? NO_DUE)).map((task) => (
+            <div
+              key={task.code}
+              ref={task.code === focus ? focusRef : undefined}
+              data-task={task.code}
+              data-focused={task.code === focus ? 'true' : undefined}
+              className={`flex items-center gap-2 border-b border-line py-1.5 last:border-b-0 ${task.code === focus ? '-mx-2 rounded-md bg-accent-soft px-2' : ''}`}
+            >
+              <div className="w-[96px] flex-none"><TaskDue due={task.due} severity={task.severity} /></div>
+              <div className="min-w-0 flex-1 text-[13.5px]">{text.title(task, month)}</div>
+              <div className="flex-none">{button(task)}</div>
+            </div>
+          ))}
         </div>
       ))}
-      {others.map((i) => (
-        <button
-          key={i.id}
-          type="button"
-          className="flex w-full items-center gap-2 border-b border-line py-1.5 text-left text-[13.5px] last:border-b-0 hover:text-accent"
-          onClick={() => onOpenItem(i)}
-        >
-          <AlertCircle className="size-3.5 flex-none text-fg-faint" />
-          <span className="min-w-0 flex-1">{t(i.title_key as MessageKey, i.title_params)}</span><ArrowRight className="size-3.5 flex-none text-fg-faint" />
-        </button>
-      ))}
-      {listed.length === 0 && others.length === 0 ? <p className="text-[13px] text-fg-muted">{next ? t(next) : t('overview_issue.none')}</p> : null}
-      {r.state === 'ready' && listed.length === 0 && can('email_run:send') ? (
-        <Button size="sm" variant="primary" className="mt-2" onClick={() => onOpenTask('send')}><Mail />{t('sp_panel.send')}</Button>
-      ) : null}
     </DetailSection>
   );
-}
-
-/**
- * The entrepreneur's "Čeka vas" rows that the month block does not already show (business 6.7.2): lines, the limit and
- * this month's checks are there; what is left (obligations due soon, other months) is listed under them.
- */
-function otherItems(items: readonly ActionItemRow[], r: OverviewRow, month: string): ActionItemRow[] {
-  const codes = new Set(r.issues.map((i) => i.code));
-  return items.filter((i) => {
-    if (i.source === 'lines' || i.source === 'over_limit') return false;
-    if ((i.source === 'month' || i.source === 'send_failed') && i.id.endsWith(`:${month}`)) return false;
-    if (i.source === 'obligations_due' && codes.has('late')) return false;
-    return true;
-  });
 }
 
 /** The "Opcije" menu of the footer: what a member starts for this entrepreneur. Sending is last, after a separator. */
@@ -202,12 +173,12 @@ const OPTIONS: { kind: TaskKind; label: MessageKey; icon: typeof Mail; permissio
  * firm page, laid out to fit without scrolling: summary, open items, filings and obligations with a switch each, the
  * month's figures, and the "Opcije" menu in the footer.
  */
-export function SpPanel({ spId, month, onOpenTask, onClose }: {
-  spId: string | undefined; month: string; onOpenTask: (kind: TaskKind, id?: string) => void; onClose: () => void;
+export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
+  spId: string | undefined; month: string; focus?: string | undefined; onOpenTask: (kind: TaskKind, id?: string) => void; onClose: () => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const navigate = useNavigate();
+  const groupRefs = useRef<Partial<Record<TaskStep, HTMLElement | null>>>({});
   const can = useCan();
   const id = spId;
   const row = useQuery({ queryKey: ['firm', 'overview', month, 'row', id], queryFn: () => fetchOverviewRow(id!, month), enabled: !!id });
@@ -215,10 +186,6 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
   // Earlier months still unpaid (business 6.2): the same lines and switches as the month's own.
   const allObligations = useQuery({ queryKey: ['sp', id, 'obligations', 'all'], queryFn: () => fetchObligations(id!), enabled: !!id });
   const earlier = (allObligations.data ?? []).filter((o) => o.period < month && (o.status === 'OPEN' || o.status === 'PAID_PARTLY'));
-  // The oldest unpaid obligation of any month: what a late or due-soon row (business 6.3.2, Rokovi) is about.
-  const oldestUnpaid = [...(allObligations.data ?? [])].filter((o) => o.status === 'OPEN' || o.status === 'PAID_PARTLY').sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
-  const items = useQuery({ queryKey: [...ACTION_ITEMS_KEY, 'list', 'all'], queryFn: () => listActionItems({}), enabled: !!id && can('review:read') });
-  const mine = (items.data?.items ?? []).filter((i) => i.sp_id === id);
   const toggle = useMutation({
     mutationFn: ({ o, paid }: { o: ObligationRow; paid: boolean }) => (paid ? markObligationPaid(id!, o, todayIso()) : unmarkObligationPaid(id!, o)),
     onSuccess: () => {
@@ -228,18 +195,13 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
     onError: (e) => toast.error(errorText(t, e)),
   });
   const r = row.data;
-  const others = r ? otherItems(mine, r, month) : [];
-  /** In place (business 6.7): a task over the panel when the item names one; otherwise the place it is fixed. */
-  const openItem = (i: ActionItemRow) => {
-    const task = i.link.search['task'];
-    if (task) return onOpenTask(task as TaskKind);
-    if (i.source === 'send_failed') return onOpenTask('send');
-    if (i.source === 'obligations_due') {
-      if (oldestUnpaid && can('obligations:write')) onOpenTask('obligation.pay', oldestUnpaid.id);
-      return;
-    }
-    void navigate({ to: i.link.to as '/', search: i.link.search as never });
-  };
+  // The month's tasks, as the overview row carries them.
+  const tasks: PanelTask[] = r ? r.issues.map((i) => ({ code: i.code, step: i.step, due: i.due, severity: i.severity, count: i.count, params: i.params })) : [];
+  const notice = tasks.filter((x) => x.step === 'limit');
+  const monthTasks = tasks.filter((x) => x.step !== 'limit');
+  const steps = r ? MONTH_STEPS.map((key) => ({
+    key, label: t(`step.${key}` as MessageKey), state: r.steps[key].state, stateLabel: t(`month_step_state.${r.steps[key].state}` as MessageKey), count: r.steps[key].count,
+  })) : [];
   const options = OPTIONS.filter((a) => can(a.permission));
   const canSend = can('email_run:send');
   const footer = r ? (
@@ -284,10 +246,13 @@ export function SpPanel({ spId, month, onOpenTask, onClose }: {
                 <div className="text-[11.5px] text-fg-muted">{t('overview.col.limit')}</div>
                 <LimitBar value={r.limit_percent} />
               </div>
-              <div className="flex-none pb-1"><StatusBadge tone={STATE_TONE[r.state] ?? 'neutral'}>{t(`overview_state.${r.state}`)}</StatusBadge></div>
             </div>
+            <MonthSteps className="mt-2" label={t('month_steps.label')} steps={steps} onSelect={(key) => groupRefs.current[key]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })} />
           </DetailSection>
-          <MonthIssues r={r} month={month} others={others} onOpenTask={(k) => onOpenTask(k)} onOpenItem={openItem} onPayEarliest={oldestUnpaid ? () => onOpenTask('obligation.pay', oldestUnpaid.id) : undefined} />
+          <OverviewMonth.Provider value={month}>
+            {notice.length > 0 ? <MonthTasks tasks={notice} month={month} spId={r.id} focus={focus} onOpenTask={(k) => onOpenTask(k)} groupRefs={groupRefs} /> : null}
+            <MonthTasks tasks={monthTasks} month={month} spId={r.id} focus={focus} onOpenTask={(k) => onOpenTask(k)} groupRefs={groupRefs} />
+          </OverviewMonth.Provider>
           <DetailSection className={TIGHT}>
             <ColumnHead title={t('overview.filing')} column={t('overview.filed')} />
             <OverviewMonth.Provider value={month}>

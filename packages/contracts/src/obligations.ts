@@ -4,6 +4,7 @@ import { IdSchema, MoneyStringSchema, SpParamsSchema } from './common';
 import { PDV_STATUSES, TAX_REGIMES } from './books';
 import { ListInputSchema, listOutputSchema, type ListFieldSpec } from './list';
 import { defineOperation } from './operation';
+import { MonthStepsSchema, TASK_SEVERITIES, TASK_STEPS, TaskParamsSchema, type MonthTaskCode } from './month-tasks';
 
 const msg = (k: MessageKey) => ({ message: k });
 
@@ -25,19 +26,27 @@ export type Readiness = (typeof READINESS)[number];
  */
 export const OVERVIEW_STATES = ['blocked', 'ready', 'late', 'notified', 'unfiled', 'done'] as const;
 export type OverviewState = (typeof OVERVIEW_STATES)[number];
-/** What is open for an entrepreneur and month (business 6.2.1). Built once, in the overview's month query (tech 13.8). */
+/**
+ * What is open for an entrepreneur and month (business 6.2.1, 28.5): the month's tasks, `MONTH_TASKS` of business 28.5.2.
+ * Built once, in the overview's month query (tech 13.8).
+ */
 export const OVERVIEW_ISSUE_CODES = [
-  'missing_statement', 'open_lines', 'waiting_sp', 'missing_data', 'no_contact', 'send_failed', 'changed_after_send', 'late',
+  'missing_statement', 'open_lines', 'missing_data', 'ready_to_send', 'send_failed', 'changed_after_send', 'obligations_due',
   'tax_unfiled', 'contributions_unfiled', 'vat_unfiled', 'over_limit',
-] as const;
+] as const satisfies readonly MonthTaskCode[];
 export type OverviewIssueCode = (typeof OVERVIEW_ISSUE_CODES)[number];
 export const OverviewIssueSchema = z.object({
   code: z.enum(OVERVIEW_ISSUE_CODES),
-  severity: z.enum(['danger', 'warning', 'info']),
-  /** Units of work (lines, obligations); 1 for a state. */
+  /** The step the task belongs to (`prepare` stops the send), from `MONTH_TASKS`. */
+  step: z.enum(TASK_STEPS),
+  /** The deadline (a date), or null for a task with none. Urgency is this date (R-28.1). */
+  due: z.string().nullable(),
+  /** Derived from `due` by `severityFromDue`; never set by hand. */
+  severity: z.enum(TASK_SEVERITIES),
+  /** Units behind the sentence (lines, obligations); 1 for a state. Counts and badges count tasks, not this. */
   count: z.number().int(),
-  /** Stops the obligations from being sent until fixed. */
-  blocks: z.boolean(),
+  /** What the sentence names: `missing` (fields), `amount`. */
+  params: TaskParamsSchema,
 });
 export type OverviewIssue = z.infer<typeof OverviewIssueSchema>;
 /** The returns the firm marks filed per month (business 6.2.1): 1007 and 1002. */
@@ -147,9 +156,11 @@ export const OverviewRowSchema = z.object({
   contributions_filed: z.boolean(),
   /** "PDV prijava predata" (26.5.6); meaningful only for an SP in PDV. */
   vat_filed: z.boolean(),
-  /** Units open for the member (forwarded lines excluded): the "Otvoreno" column. */
+  /** Tasks open for the member (rows, not units; forwarded lines excluded): the "Čeka vas" column (business 28.6). */
   open_count: z.number().int(),
-  /** Everything open for the month, worst first (business 6.2.1). */
+  /** The four steps of the month with their state, deadline and open tasks (business 28.3, 28.4). */
+  steps: MonthStepsSchema,
+  /** Every task open for the month, latest deadline last (business 28.5). */
   issues: z.array(OverviewIssueSchema),
   email_status: z.enum(EMAIL_STATUSES),
   email_sent_at: z.string().nullable(),

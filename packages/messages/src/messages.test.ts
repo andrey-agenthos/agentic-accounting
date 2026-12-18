@@ -56,3 +56,24 @@ describe('ICU formatting', () => {
     expect(label).not.toMatch(/^M\d+$/);
   });
 });
+
+/** Business 28.7: one word per meaning. The left column of that table is the only form allowed in the catalogs. */
+describe('vocabulary (business 28.7)', () => {
+  const FORBIDDEN = ['Treba akcija', 'Traže pažnju', 'Treba riješiti', 'Treba uraditi', 'Hitno', 'Obaviješten', 'Čeka se uplata'];
+  // "Otvoreno" still names an open record (invoice, statement file, tax state, customer balance), never work waiting for the member.
+  const OPEN_RECORD = ['statement_files.warning_open', 'customers.col.open', 'invoices.detail_open', 'taxes.state.OPEN'];
+
+  it('has no word of the right-hand column in the Bosnian catalog', () => {
+    for (const [k, v] of Object.entries(ba)) {
+      for (const w of FORBIDDEN) expect(v, `${k} says "${w}"`).not.toContain(w);
+      expect(v, `${k} shows a raw month`).not.toMatch(/\b20\d\d-\d\d\b/);
+    }
+    const open = Object.entries(ba).filter(([, v]) => v.includes('Otvoreno')).map(([k]) => k).sort();
+    expect(open).toEqual([...OPEN_RECORD].sort());
+  });
+
+  it('keeps no key of the severity words or the old item pairs', () => {
+    const dead = Object.keys(ba).filter((k) => /^(attention\.severity\.|attention\.item\.|overview_issue\.)/.test(k));
+    expect(dead).toEqual([]);
+  });
+});

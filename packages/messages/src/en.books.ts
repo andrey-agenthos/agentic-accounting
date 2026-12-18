@@ -51,8 +51,6 @@ export const enBooks = {
   "books.income_v2_hint": "Columns 1–11 as on the form, brought and carried forward.",
   "books.income_version": "Income book",
   "obligation.kind.VAT": "VAT",
-  "overview_issue.vat_unfiled": "VAT return not filed",
-  "attention.item.month.vat_unfiled": "VAT return for {period} not filed",
   "overview.col.vat": "VAT",
   "overview.col.vat_filed": "VAT filed",
   "overview.filed_vat": "VAT return filed",

@@ -17,6 +17,7 @@ export * from './income-book';
 export * from './expenses';
 export * from './documents';
 export * from './notifications';
+export * from './month-tasks';
 export * from './obligations';
 export * from './books';
 export * from './pdv';

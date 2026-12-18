@@ -1,4 +1,5 @@
 import { sql, type Tx } from '@sp/db';
+import { DEFAULT_DUE_SOON_DAYS, DEFAULT_SEND_DAY } from '@sp/contracts';
 
 /**
  * Obligations that depend on tax calculations (business 15) are read through this narrow port. The taxes slice binds
@@ -39,12 +40,17 @@ export type ObligationSettings = {
   includeSummary: boolean;
   /** `email.attach_xml` (business 8.3, Q-FO-01): the 1002 XML goes with the forms in the SP email. */
   attachXml: boolean;
+  /** `notify.email_run_reminder_day` (business 18, 28.3): the send day of the month after the period; the deadline of Priprema and Slanje. */
+  emailRunReminderDay: number;
+  /** First value of `notify.due_days_before` (business 18, 28.5): an unpaid obligation within this many days of its due date is a task. */
+  dueDaysBefore: number;
 };
 export interface ObligationSettingsProvider {
   forFirm(tx: Tx, firmId: string): Promise<ObligationSettings>;
 }
 export const DEFAULT_OBLIGATION_SETTINGS: ObligationSettings = {
   feeDueDay: 20, taxDueDay: 10, contributionsDueDay: 20, vatDueDay: 10, allowOpenMonth: false, includeArrears: true, includeSummary: true, attachXml: true,
+  emailRunReminderDay: DEFAULT_SEND_DAY, dueDaysBefore: DEFAULT_DUE_SOON_DAYS,
 };
 
 /**
