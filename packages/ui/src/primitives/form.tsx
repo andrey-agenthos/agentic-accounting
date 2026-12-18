@@ -172,6 +172,7 @@ export function Select({
   className,
   size = 'md',
   icon,
+  tone = 'default',
   ...rest
 }: {
   value: string | undefined;
@@ -182,6 +183,8 @@ export function Select({
   size?: 'sm' | 'md';
   /** Leading icon inside the trigger. */
   icon?: ReactNode;
+  /** `highlight` fills the trigger with the brand highlight (logo amber): for the one control that scopes a whole page, such as the month of the monthly overview. */
+  tone?: 'default' | 'highlight';
   id?: string;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
@@ -197,13 +200,14 @@ export function Select({
           field,
           'inline-flex items-center justify-between gap-2 text-left',
           size === 'sm' ? 'h-7 px-2 text-[13px]' : 'h-9',
+          tone === 'highlight' && 'border-highlight-line bg-highlight font-medium text-highlight-fg hover:brightness-95',
           className,
         )}
       >
-        {icon ? <span aria-hidden className="flex-none text-fg-faint [&_svg]:size-4">{icon}</span> : null}
+        {icon ? <span aria-hidden className={cn('flex-none [&_svg]:size-4', tone === 'highlight' ? 'text-highlight-fg' : 'text-fg-faint')}>{icon}</span> : null}
         <SelectPrimitive.Value placeholder={placeholder} className="min-w-0 flex-1 truncate" />
         <SelectPrimitive.Icon className="shrink-0">
-          <ChevronDown className="size-4 text-fg-faint" />
+          <ChevronDown className={cn('size-4', tone === 'highlight' ? 'text-highlight-fg' : 'text-fg-faint')} />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>

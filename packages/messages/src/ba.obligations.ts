@@ -15,7 +15,7 @@ export const baObligations = {
   "obligation.recalculate_done": "Obaveze su preračunate: {created, plural, one {# nova} few {# nove} other {# novih}}, {changed, plural, one {# promijenjena} few {# promijenjene} other {# promijenjenih}}.",
   "obligation.recalculate_nothing": "Obaveze su već tačne.",
   "obligation.remaining": "Preostalo {amount}",
-  "activity.PRIMARY": "Glavna",
+  "activity.PRIMARY": "Osnovna",
   "email.obligations.subject": "Obaveze za {month}: ukupno {amount} – {firm}",
   "email.obligations.subject_correction": "Ispravka obaveza za {month}: ukupno {amount} – {firm}",
   "email.obligations.greeting": "Poštovani {name},",

@@ -214,7 +214,7 @@ export const ba = {
   "overview.step_paid": "Plaćeno",
   "overview.step_nothing_to_pay": "Nema obaveze za plaćanje",
   "overview.filing_saved": "{count, plural, =0 {Ništa nije promijenjeno} one {Označeno za # preduzetnika} other {Označeno za # preduzetnika}}",
-  "activity.MAIN": "Glavna",
+  "activity.MAIN": "Osnovna",
   "activity.SUPPLEMENTARY": "Dopunska",
   "activity.ADDITIONAL": "Dodatna",
   "kind.DOMESTIC": "Domaći",

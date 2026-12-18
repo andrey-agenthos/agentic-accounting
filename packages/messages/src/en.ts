@@ -216,7 +216,7 @@ export const en: Record<keyof typeof ba, string> = {
   "overview.step_paid": "Paid",
   "overview.step_nothing_to_pay": "Nothing to pay",
   "overview.filing_saved": "{count, plural, =0 {Nothing changed} one {Marked for # entrepreneur} other {Marked for # entrepreneurs}}",
-  "activity.MAIN": "Main",
+  "activity.MAIN": "Primary",
   "activity.SUPPLEMENTARY": "Supplementary",
   "activity.ADDITIONAL": "Additional",
   "kind.DOMESTIC": "Domestic",

@@ -13,9 +13,9 @@ export function useMonthLabel() {
   };
 }
 
-export function MonthSelect({ value, onChange, className }: { value: string; onChange: (month: string) => void; className?: string }) {
+export function MonthSelect({ value, onChange, className, tone }: { value: string; onChange: (month: string) => void; className?: string; tone?: 'default' | 'highlight' }) {
   const label = useMonthLabel();
   const months = recentMonths();
   if (!months.includes(value)) months.push(value);
-  return <Select icon={<CalendarDays />} className={className ?? 'w-48'} value={value} onValueChange={onChange} options={months.map((m) => ({ value: m, label: label(m) }))} />;
+  return <Select icon={<CalendarDays />} className={className ?? 'w-48'} tone={tone} value={value} onValueChange={onChange} options={months.map((m) => ({ value: m, label: label(m) }))} />;
 }

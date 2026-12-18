@@ -19,6 +19,9 @@
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-accent-line: var(--accent-line);
+  --color-highlight: var(--highlight);
+  --color-highlight-fg: var(--highlight-fg);
+  --color-highlight-line: var(--highlight-line);
   --color-danger: var(--danger);
   --color-money-in: var(--money-in);
   --color-money-out: var(--money-out);
@@ -63,10 +66,14 @@
   --fg: #15171a;
   --fg-muted: #5f646c;
   --fg-faint: #8d9199;
-  --accent: #3446d4;
+  /* Accent is the logo's ink; highlight is the logo's amber dot (apps/web/src/app/logo.tsx). */
+  --accent: #14151a;
   --accent-fg: #ffffff;
-  --accent-soft: #eceefc;
-  --accent-line: #c6cbf3;
+  --accent-soft: #ebebe7;
+  --accent-line: #c9c8c1;
+  --highlight: #f2a541;
+  --highlight-fg: #14151a;
+  --highlight-line: #e0922c;
   --danger: #c4262e;
   --money-in: #0f7a4f;
   --money-out: #c4262e;
@@ -106,10 +113,13 @@
   --fg: #ececee;
   --fg-muted: #a0a3ab;
   --fg-faint: #737780;
-  --accent: #8393ff;
-  --accent-fg: #0b0e24;
-  --accent-soft: #22264a;
-  --accent-line: #3a418a;
+  --accent: #ececee;
+  --accent-fg: #14151a;
+  --accent-soft: #2a2b31;
+  --accent-line: #4a4b53;
+  --highlight: #f2a541;
+  --highlight-fg: #14151a;
+  --highlight-line: #f2a541;
   --danger: #ff7b80;
   --money-in: #4cd39a;
   --money-out: #ff7b80;

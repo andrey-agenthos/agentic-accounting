@@ -122,7 +122,7 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
         onOpenRow={(r) => onSearch({ sp: r.id, task: undefined })}
         actions={
           <>
-            <MonthSelect value={month} onChange={(m) => onSearch({ month: m })} />
+            <MonthSelect tone="highlight" value={month} onChange={(m) => onSearch({ month: m })} />
             <Button variant="primary" asChild>
               <Link to="/monthly-obligations" search={{ month }}><Mail />{t('overview.send_all')}</Link>
             </Button>

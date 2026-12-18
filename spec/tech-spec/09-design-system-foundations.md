@@ -27,7 +27,7 @@ Three layers, as in the design-system practice: **primitive** (raw colour ramps,
 3. **Data grid visual spec:** header, footer, row densities, pinned-column shadow, focus cell ring, selection, inline-edit cell, resize handle, sort indicators, filter chips, bulk bar, views menu.
 4. Review-queue screen (keyboard-first), monthly overview, SP dashboard hero (limit progress, current-month difference), invoice drawer, PDF and email templates.
 5. Decision: dark theme in MVP or later.
-Until delivered, the build uses neutral placeholder tokens (neutral grey ramp, one blue accent) marked `/* PLACEHOLDER */` in `tokens.css`; every screen is verified in Storybook-less visual tests, so replacement is a token swap.
+Until delivered, the build uses neutral placeholder tokens marked `/* PLACEHOLDER */` in `tokens.css`, with two brand colours taken from the logo: the **accent** is the logo's ink (`#14151a`; near-white in dark mode) and the **highlight** is the logo's amber dot (`#f2a541`, dark text on it); every screen is verified in Storybook-less visual tests, so replacement is a token swap.
 
 ## 9.4 Component inventory (packages/ui)
 Primitives (shadcn): Button, Input, Textarea, Checkbox, RadioGroup, Switch, Select, Combobox (Popover+Command), DatePicker (react-day-picker), DateRangePicker, Tabs, Dialog, Sheet (drawer), AlertDialog, DropdownMenu, Popover, Tooltip, Toast (sonner), Skeleton, Progress, Badge.
