@@ -94,7 +94,8 @@ export const MarkPaidSchema = z.object({
 export const UnmarkPaidSchema = z.object({ expected_version: z.number().int().min(1) });
 export const WaiveSchema = z.object({ reason: z.string().trim().min(1, msg('common.required')).max(300), expected_version: z.number().int().min(1) });
 
-export const GenerateSchema = z.object({ month: MonthSchema });
+/** `sp_ids` narrows the run to those entrepreneurs (those the member cannot see are skipped); without it the whole firm. */
+export const GenerateSchema = z.object({ month: MonthSchema, sp_ids: z.array(IdSchema).max(500).optional() });
 export const GenerateOutputSchema = z.object({ month: MonthSchema, created: z.number().int(), updated: z.number().int(), sps: z.number().int() });
 
 /* ---------------- service fee ---------------- */
@@ -344,7 +345,7 @@ export const obligationsWaive = defineOperation({
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'INVALID_STATE', ...E], events: ['obligation.waived'],
 });
 export const obligationsGenerate = defineOperation({
-  name: 'obligations.generate', method: 'POST', path: '/firm/obligations/generate', scope: 'firm', permission: 'obligations:manage',
+  name: 'obligations.generate', method: 'POST', path: '/firm/obligations/generate', scope: 'firm', permission: 'obligations:write',
   body: GenerateSchema, output: GenerateOutputSchema, read: false, idempotent: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], events: ['obligations.generated'],
 });
 export const feeSchedule = defineOperation({

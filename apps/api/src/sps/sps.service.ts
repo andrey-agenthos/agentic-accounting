@@ -8,6 +8,7 @@ import { InvitationsService } from '../invitations/invitations.service';
 import { LocationsRepository } from '../locations/locations.repository';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
+import { SP_ACTIVATION, type SpActivation } from './ports';
 import { SpsRepository, type SpWrite } from './sps.repository';
 
 const blank = (v: string | undefined): string | null | undefined => (v === undefined ? undefined : v.trim() === '' ? null : v.trim());
@@ -54,6 +55,7 @@ export class SpsService {
     @Inject(InvitationsService) private readonly invitations: InvitationsService,
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(LocationsRepository) private readonly locations: LocationsRepository,
+    @Inject(SP_ACTIVATION) private readonly activation: SpActivation,
   ) {}
 
   /**
@@ -115,6 +117,7 @@ export class SpsService {
     if (before.status !== 'DRAFT') throw new AppError('INVALID_STATE');
     if (before.missing.length > 0) throw new AppError('SP_INCOMPLETE', { missing: before.missing });
     await this.write(ctx, id, expectedVersion, { status: 'ACTIVE' });
+    await this.activation.afterActivated(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id, spId: id, registrationDate: before.registration_date });
     const after = await this.get(ctx, id);
     await recordAudit(ctx.tx, ctx, { action: 'sp.activated', entity: 'sp', entityId: id, spId: id, before, after });
     return after;

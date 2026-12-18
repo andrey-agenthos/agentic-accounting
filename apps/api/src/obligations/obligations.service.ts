@@ -72,8 +72,11 @@ export class ObligationsService {
   }
 
   /** The `obligations.generate` operation: the accountant or owner recalculates a month on demand. */
-  async generateForRequest(ctx: ScopedContext, month: string): Promise<{ month: string; created: number; updated: number; sps: number }> {
-    const r = await this.generate(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, month, await this.visibleSpIds(ctx));
+  async generateForRequest(ctx: ScopedContext, month: string, spIds?: string[]): Promise<{ month: string; created: number; updated: number; sps: number }> {
+    // Business 8.6: the chosen entrepreneurs the member can see; the others are skipped, not an error.
+    const visible = await this.visibleSpIds(ctx);
+    const only = spIds ? (visible ? spIds.filter((id) => visible.includes(id)) : spIds) : visible;
+    const r = await this.generate(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, month, only);
     await recordAudit(ctx.tx, ctx, { action: 'obligations.generated', entity: 'obligation', entityId: ctx.firmId, after: { month, created: r.created, updated: r.updated } });
     ctx.afterCommit(() => this.notifyChanged(ctx.firmId, month, r));
     return { month, created: r.created, updated: r.updated, sps: r.sps };

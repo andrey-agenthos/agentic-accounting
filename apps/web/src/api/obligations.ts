@@ -1,5 +1,5 @@
 import {
-  dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, overviewGet, overviewList, overviewSetFiling,
+  dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, overviewGet, overviewList, overviewSetFiling,
   type FilingKind, type Dashboard, type EmailPreview, type EmailRunStatus, type ListInput, type ListOutput, type ObligationRow, type OverviewRow,
 } from '@sp/contracts';
 import { api } from './client';
@@ -29,3 +29,6 @@ export const fetchEmailRunStatus = (month: string): Promise<EmailRunStatus> => a
 export const retryFailedEmails = (month: string) => api.call(emailRunRetry, { body: { month } });
 
 export const fetchDashboard = (spId: string, month?: string): Promise<Dashboard> => api.call(dashboardGet, { params: { spId }, body: month ? { month } : {} });
+
+/** Calculates (or recalculates) the month's obligations for the given entrepreneurs; paid and waived ones stay as they are (business 8.6). */
+export const recalculateObligations = (month: string, spIds: string[]) => api.call(obligationsGenerate, { body: { month, sp_ids: spIds } });

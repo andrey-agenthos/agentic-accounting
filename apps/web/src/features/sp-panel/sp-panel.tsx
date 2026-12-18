@@ -7,7 +7,7 @@ import {
 } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Ban, Banknote, ChevronDown, FilePlus2, FileUp, Mail, Pencil, Receipt, Upload } from 'lucide-react';
+import { Ban, Banknote, ChevronDown, FilePlus2, FileUp, Mail, Pencil, Receipt, RefreshCw, Upload } from 'lucide-react';
 import { fetchObligations, fetchOverviewRow, markObligationPaid, unmarkObligationPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { DetailSection } from '../shared/detail';
@@ -22,6 +22,7 @@ import { ObligationFormsMenu } from '../forms/downloads';
 import { OpenSpLink } from './open-sp-link';
 import type { TaskKind } from '@/shared/firm-search';
 import { useCan } from '../statements/use-role';
+import { useRecalculate } from '../overview/recalculate';
 import { errorText } from '@/shared/error-text';
 
 const OBLIGATION_TONE: Record<ObligationRow['status'], StatusTone> = { OPEN: 'warning', PAID: 'success', PAID_PARTLY: 'progress', WAIVED: 'neutral' };
@@ -184,6 +185,7 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
   const qc = useQueryClient();
   const groupRefs = useRef<Partial<Record<TaskStep, HTMLElement | null>>>({});
   const can = useCan();
+  const recalculate = useRecalculate(month);
   const id = spId;
   const row = useQuery({ queryKey: ['firm', 'overview', month, 'row', id], queryFn: () => fetchOverviewRow(id!, month), enabled: !!id });
   const obligations = useQuery({ queryKey: ['sp', id, 'obligations', month], queryFn: () => fetchObligations(id!, month), enabled: !!id });
@@ -275,6 +277,9 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
             ) : (
               <p className="py-1.5 text-[13px] text-fg-muted">{t('obligation.empty')}</p>
             )}
+            {can('obligations:write') ? (
+              <Button variant="ghost" size="sm" className="mt-1" onClick={() => void recalculate([r.id]).catch(() => undefined)}><RefreshCw />{t('obligation.recalculate')}</Button>
+            ) : null}
             {earlier.length > 0 ? (
               <>
                 <ColumnHead title={t('overview.detail_arrears')} column={t('obligation.status.PAID')} className="mt-3" />

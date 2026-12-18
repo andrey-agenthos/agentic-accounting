@@ -29,7 +29,7 @@ export class ObligationsOperations implements OnModuleInit {
     r.scoped(obligationsMarkPaid, (ctx, { params, body }) => this.obligations.markPaid(ctx, params.spId, params.id, body));
     r.scoped(obligationsUnmarkPaid, (ctx, { params, body }) => this.obligations.unmarkPaid(ctx, params.spId, params.id, body.expected_version));
     r.scoped(obligationsWaive, (ctx, { params, body }) => this.obligations.waive(ctx, params.spId, params.id, body));
-    r.scoped(obligationsGenerate, (ctx, { body }) => this.obligations.generateForRequest(ctx, body.month));
+    r.scoped(obligationsGenerate, (ctx, { body }) => this.obligations.generateForRequest(ctx, body.month, body.sp_ids));
     r.scoped(feeSchedule, (ctx, { params }) => this.obligations.schedule(ctx, params.spId));
     r.scoped(feeSetSchedule, (ctx, { params, body }) => this.obligations.setSchedule(ctx, params.spId, body));
     r.scoped(feeReport, (ctx, { body }) => this.obligations.feeReport(ctx, body.month));

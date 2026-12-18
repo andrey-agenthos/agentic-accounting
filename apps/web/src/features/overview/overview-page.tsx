@@ -3,7 +3,7 @@ import { useT } from '@sp/messages/react';
 import { Button, ListView, toast } from '@sp/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Banknote, FileArchive, FileCode, Mail, Percent, PiggyBank, ReceiptText, Wallet } from 'lucide-react';
+import { Banknote, FileArchive, FileCode, Mail, Percent, PiggyBank, ReceiptText, RefreshCw, Wallet } from 'lucide-react';
 import { downloadMonthZip, fetchOverviewRow, listOverview, saveFormFile } from '@/api';
 import { UNDO_TOAST_MS } from '@/shared/config';
 import { previousMonth } from '@/shared/dates';
@@ -12,6 +12,7 @@ import type { FirmSearch } from '@/shared/firm-search';
 import { MonthSelect } from '@/shared/month-select';
 import { overviewList } from './definition';
 import { OverviewMonth, useSetFiling } from './issues';
+import { useRecalculate } from './recalculate';
 import { payMonthObligation, undoPayments, type Payment } from './payment';
 import { useCan } from '../statements/use-role';
 
@@ -25,6 +26,7 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
   const filing = useSetFiling();
   const qc = useQueryClient();
   const can = useCan();
+  const recalculate = useRecalculate(month);
   /**
    * Bulk "filed" for the selected entrepreneurs' month (business 6.2.1). Already filed ones are left as they are, and
    * undo clears the mark only on those this action changed.
@@ -74,6 +76,8 @@ export function OverviewPage({ search, onSearch }: { search: OverviewSearch; onS
         { key: 'zip_xml', label: 'overview.bulk_zip_xml' as const, icon: FileCode, run: downloadZip(true) },
       ] : []),
       ...(!can('obligations:write') ? [] : [
+      // Business 8.6: no confirmation, it changes no paid or waived row and can be run again.
+      { key: 'recalculate', label: 'obligation.recalculate' as const, icon: RefreshCw, run: recalculate },
       {
         key: 'tax_filed', label: 'overview.bulk_tax_filed' as const, icon: ReceiptText, run: markFiled('INCOME_TAX'),
         confirm: { title: 'attention.bulk.tax_filed_title' as const, body: 'attention.bulk.tax_filed_body' as const },
