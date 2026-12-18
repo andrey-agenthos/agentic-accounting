@@ -25,7 +25,8 @@ export function AiBadge({ tone, className = '' }: { tone: 'dark' | 'light'; clas
 export function AuthLayout({ children }: { children: ReactNode }) {
   const t = useT();
   return (
-    <main className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(420px,38%)_1fr]">
+    // The body never scrolls (the app shell scrolls inside), so the signed-out pages scroll here.
+    <main className="grid h-dvh overflow-y-auto bg-surface lg:grid-cols-[minmax(420px,38%)_1fr]">
       <section className="flex min-w-0 flex-col p-6 sm:p-10">
         <TabulaLogo className="h-8 w-auto self-start text-fg" label={t('app.name')} />
         <div className="flex flex-1 items-center justify-center py-8">{children}</div>
