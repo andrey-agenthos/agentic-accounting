@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq, newId, schema } from '@sp/db';
+import { eq, newId, schema, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
 import { InProcessJobs, cronMatches } from './jobs';
 import { addDays, currentMonth, monthEnd, previousMonth, todayIso } from './months';
@@ -41,6 +41,10 @@ const TAX_DATA = { registrationDate: '2020-01-01', activityType: 'PRIMARY', jib:
 
 const rows = async (c: typeof owner, month = M, body: Record<string, unknown> = {}) => (await c.call('POST', '/firm/overview/query', { first: 100, month, ...body })).body;
 const rowOf = async (spId: string, month = M) => (await rows(owner, month)).items.find((r: { id: string }) => r.id === spId);
+/** What is stored for a user's in-app inbox. The bell hides the types "Čeka vas" shows from firm members (tech 13.5), so these are read from the table. */
+const stored = async (email: string) => (await h.t.db.runCrossFirm('test read', async (tx) => (await tx.execute(sql`
+  SELECT n.type, n.params FROM notification n JOIN "user" u ON u.id = n.recipient_user_id
+  WHERE u.email = ${email} AND n.channel = 'IN_APP' ORDER BY n.created_at`)).rows)) as { type: string; params: Record<string, string> }[];
 const generate = (c: typeof owner = owner, month = M) => c.call('POST', '/firm/obligations/generate', { month });
 const start = (body: Record<string, unknown> = {}, c: typeof owner = owner) => c.call('POST', '/firm/email-run', { month: M, ...body });
 const status = async () => (await owner.call('POST', '/firm/email-run/status', { month: M })).body;
@@ -308,8 +312,7 @@ describe('the email run', () => {
     expect(failed).toMatchObject({ failed: 1, sent: 1 });
     expect(failed.items.find((i: { sp_id: string }) => i.sp_id === fresh)).toMatchObject({ status: 'FAILED', attempts: 8, last_error: 'provider down' });
     expect(await rowOf(fresh)).toMatchObject({ email_status: 'FAILED' });
-    const inbox = await owner.call('POST', '/firm/notifications/query', { first: 50 });
-    expect(inbox.body.items.some((n: { type: string; params: { sp: string } }) => n.type === 'obligations_email_failed' && n.params.sp === 'SP A4')).toBe(true);
+    expect((await stored('owner@a.test')).some((n) => n.type === 'obligations_email_failed' && n.params.sp === 'SP A4')).toBe(true);
 
     failures = 0;
     h.mail.outbox.length = 0;
@@ -368,11 +371,10 @@ describe('jobs', () => {
     const svc = h.app.get(ObligationsService, { strict: false });
     const sent = await svc.runReminders(addDays(today, 60));
     expect(sent).toBeGreaterThan(0);
-    const notices = await accountant.call('POST', '/firm/notifications/query', { first: 100 });
-    expect(notices.body.items.some((n: { type: string }) => n.type === 'obligation_late')).toBe(true);
-    const before = notices.body.items.length;
+    const notices = await stored('acc@a.test');
+    expect(notices.some((n) => n.type === 'obligation_late')).toBe(true);
     await svc.runReminders(addDays(today, 60));
-    expect((await accountant.call('POST', '/firm/notifications/query', { first: 100 })).body.items).toHaveLength(before);
+    expect(await stored('acc@a.test')).toHaveLength(notices.length);
   });
 
   it('flags SPs whose email has not gone out', async () => {
