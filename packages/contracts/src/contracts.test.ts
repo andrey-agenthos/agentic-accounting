@@ -73,7 +73,8 @@ describe('firmActionUrl', () => {
   it('sends older held-mail links to "Čeka vas" and leaves firm pages alone', () => {
     expect(firmActionUrl('/email-inbox?tab=held')).toBe('/attention?tab=email');
     expect(firmActionUrl('/email-run?month=2026-11')).toBe('/email-run?month=2026-11');
-    expect(firmActionUrl('/credits')).toBe('/credits');
+    expect(firmActionUrl('/credits')).toBe('/settings/subscription');
+    expect(firmActionUrl('/settings/credits')).toBe('/settings/subscription');
   });
 });
 

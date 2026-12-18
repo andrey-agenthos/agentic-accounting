@@ -25,7 +25,7 @@ export const baEmailMessages = {
   "email_messages.status.EXPIRED": "Isteklo",
   "email_messages.reason.UNVERIFIED_SENDER": "Neprovjeren pošiljalac",
   "email_messages.reason.NOT_PROVEN": "Nismo mogli potvrditi da je poruka zaista poslana sa ovog domena",
-  "email_messages.reason.NO_CREDITS": "Nema kredita",
+  "email_messages.reason.NO_CREDITS": "Nema stranica za skeniranje",
   "email_messages.reason.TOO_MANY_WAITING": "Previše poruka čeka odobrenje",
   "email_messages.reason.BLOCKED": "Pošiljalac je blokiran",
   "email_messages.reason.VIRUS": "Prilog je zaražen",

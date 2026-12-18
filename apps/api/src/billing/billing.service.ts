@@ -93,6 +93,15 @@ export class BillingService {
     const monthStart = `${sarajevoToday().slice(0, 7)}-01`;
     const used = await tx.execute(sql`SELECT count(*)::int AS n FROM statement WHERE created_at >= ${monthStart}::date`);
     const emails = await tx.execute(sql`SELECT count(*)::int AS n FROM invoice_email WHERE status = 'SENT' AND sent_at >= ${monthStart}::date`);
+    // Scanned pages from the credit ledger (business 9.2): this month's net SCAN - REFUND, this month's grant, and pack pages left.
+    const period = monthStart.slice(0, 7);
+    const ocr = await tx.execute(sql`SELECT
+        coalesce(sum(-delta) FILTER (WHERE reason IN ('SCAN','REFUND') AND to_char(created_at AT TIME ZONE 'Europe/Sarajevo', 'YYYY-MM') = ${period}), 0)::int AS used,
+        coalesce(sum(delta) FILTER (WHERE reason = 'PLAN_GRANT' AND period = ${period}), 0)::int AS granted,
+        count(*) FILTER (WHERE reason = 'PLAN_GRANT' AND period = ${period})::int AS grants,
+        greatest(coalesce(sum(delta) FILTER (WHERE bucket = 'PACK'), 0), 0)::int AS extra
+      FROM credit_ledger WHERE firm_id = ${firmId}`);
+    const o = ocr.rows[0] as { used: number; granted: number; grants: number; extra: number };
     const c = this.config;
     const today = sarajevoToday();
     const n = sps.length;
@@ -111,8 +120,11 @@ export class BillingService {
       next_charge: { interval: sub.interval as BillingInterval, active_sps: sps, unit_price: charge.unit, amount: charge.amount },
       usage: {
         statements: { used: (used.rows[0] as { n: number }).n, allowance: n * c.get<number>('billing.per_sp.statements_per_month', today) },
-        // The OCR credit ledger and the invoice e-mail counter belong to slices that are not part of this build yet.
-        ocr_credits: { used: 0, allowance: n * c.get<number>('billing.per_sp.ocr_credits_per_month', today) },
+        // Before the month's first scan there is no grant row yet: show what it will be.
+        ocr_credits: {
+          used: Number(o.used), extra: Number(o.extra),
+          allowance: Number(o.grants) > 0 ? Number(o.granted) : n * c.get<number>('billing.per_sp.ocr_credits_per_month', today),
+        },
         invoice_emails: { used: (emails.rows[0] as { n: number }).n, allowance: n * c.get<number>('billing.per_sp.invoice_emails_per_month', today) },
       },
       invoices: invoices.map(toInvoice),

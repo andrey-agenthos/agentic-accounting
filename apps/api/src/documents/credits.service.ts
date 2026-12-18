@@ -1,9 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AppError, CREDIT_LEDGER_FIELDS, OCR_CREDITS_PER_SP_MONTH, OCR_LOW_BALANCE, OCR_PACKS, type CreditLedgerRow, type CreditsSummary, type ListInput, type ListOutput } from '@sp/contracts';
 import { queryList, schema, sql, type FieldDef, type ListSpec, type Tx } from '@sp/db';
-import type { ScopedContext } from '../platform/operations';
-import { recordAudit } from '../platform/audit';
-import { CREDIT_BILLING, type CreditBilling } from './ports';
 
 const ledger = schema.creditLedger;
 const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
@@ -29,8 +26,6 @@ void CREDIT_LEDGER_FIELDS;
  */
 @Injectable()
 export class CreditsService {
-  constructor(@Inject(CREDIT_BILLING) private readonly billing: CreditBilling) {}
-
   /** Serializes the balance-changing sections of one firm; released when the transaction ends. */
   private lock(tx: Tx, firmId: string): Promise<unknown> {
     return tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`credits:${firmId}`}, 0))`);
@@ -133,16 +128,5 @@ export class CreditsService {
         member: r['member'] ? String(r['member']) : null, sp_name: r['sp_name'] ? String(r['sp_name']) : null, note: r['note'] ? String(r['note']) : null,
       }),
     });
-  }
-
-  /** OWNER buys a pack: billing charges, then the credits land in the never-expiring bucket (business 9.2). */
-  async buyPack(ctx: ScopedContext, packId: string): Promise<CreditsSummary> {
-    const pack = OCR_PACKS.find((p) => p.id === packId);
-    if (!pack) throw new AppError('VALIDATION_FAILED');
-    const { reference } = await this.billing.charge({ firmId: ctx.firmId, packId, credits: pack.credits });
-    await this.lock(ctx.tx, ctx.firmId);
-    await ctx.tx.insert(ledger).values({ firmId: ctx.firmId, delta: pack.credits, reason: 'PURCHASE', bucket: 'PACK', memberId: ctx.actor.id, note: `${packId}:${reference}` });
-    await recordAudit(ctx.tx, ctx, { action: 'credits.purchased', entity: 'credit_ledger', entityId: ctx.firmId, after: { pack: packId, credits: pack.credits } });
-    return this.summary(ctx.tx, ctx.firmId);
   }
 }

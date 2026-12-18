@@ -148,8 +148,8 @@ export class DocumentsService {
     const period = currentPeriod();
     ctx.afterCommit(async () => {
       this.processor.kick();
-      if (balance === 0) await this.notifications.emit({ firmId: ctx.firmId, type: 'ocr_credits_empty', dedupeKey: `ocr_empty:${ctx.firmId}:${period}`, actionUrl: '/credits' });
-      else if (balance < OCR_LOW_BALANCE) await this.notifications.emit({ firmId: ctx.firmId, type: 'ocr_credits_low', params: { balance }, dedupeKey: `ocr_low:${ctx.firmId}:${period}`, actionUrl: '/credits' });
+      if (balance === 0) await this.notifications.emit({ firmId: ctx.firmId, type: 'ocr_credits_empty', dedupeKey: `ocr_empty:${ctx.firmId}:${period}`, actionUrl: '/settings/subscription' });
+      else if (balance < OCR_LOW_BALANCE) await this.notifications.emit({ firmId: ctx.firmId, type: 'ocr_credits_low', params: { balance }, dedupeKey: `ocr_low:${ctx.firmId}:${period}`, actionUrl: '/settings/subscription' });
     });
     const items = await Promise.all(docs.map(async (x) => (await this.repo.row(ctx.tx, spId, x.id))!));
     return { items, charged, balance };

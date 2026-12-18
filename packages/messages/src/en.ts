@@ -382,7 +382,7 @@ export const en: Record<keyof typeof ba, string> = {
   "statements.failure.FILE_CORRUPTED": "The file is corrupted",
   "statements.failure.UNSUPPORTED_FORMAT": "Unsupported format",
   "statements.failure.NO_CONTENT": "The file has no statement content",
-  "statements.failure.INSUFFICIENT_CREDITS": "Not enough credits to process",
+  "statements.failure.INSUFFICIENT_CREDITS": "Statement processing is unavailable right now, try again later",
   "statements.failure.INTERNAL": "Processing failed, try again",
   "statement_status.PARSED": "To book",
   "statement_status.BOOKED": "Booked",

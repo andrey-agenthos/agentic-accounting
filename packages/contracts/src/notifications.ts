@@ -73,7 +73,8 @@ const SECTION_TASK: Record<string, string> = { statements: 'lines', review: 'lin
 /**
  * Where a firm member lands for a notification's `action_url`. The stored URL stays the entrepreneur's own page (an SP
  * user follows it as it is); a firm member never leaves the firm screens: `/sp/<id>/<page>` opens the entrepreneur panel,
- * with the matching task on top, over "Obavještenja". Older held-mail links go to "Čeka vas".
+ * with the matching task on top, over "Obavještenja". Older held-mail links go to "Čeka vas"; older credit links (there is
+ * no Krediti screen, business 9.5) go to Pretplata, where scanned pages are shown.
  */
 export function firmActionUrl(url: string): string {
   const sp = /^\/sp\/([^/?#]+)(?:\/([^/?#]+))?/.exec(url);
@@ -82,6 +83,7 @@ export function firmActionUrl(url: string): string {
     return `/notifications?sp=${sp[1]}${task ? `&task=${task}` : ''}`;
   }
   if (/^\/email-inbox\?tab=held(&|$)/i.test(url)) return '/attention?tab=email';
+  if (/^(\/settings)?\/credits(\/|\?|#|$)/.test(url)) return '/settings/subscription';
   return url;
 }
 

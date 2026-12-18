@@ -179,14 +179,13 @@ describe('credits', () => {
     expect((await broke.call('POST', `/sp/${spC1}/documents/manual`, { document_ids: [id] })).body.items[0].status).toBe('MANUAL');
   });
 
-  it('scans only the first files that fit when asked to, and an owner buys a pack that is spent after the grant', async () => {
-    // Firm C: buy 50, then one document of 2 pages and one of 6 would not fit.
-    expect((await accountant.call('POST', '/firm/credits/packs', { pack: 'S' })).status).toBe(403);
+  it('scans only the first files that fit when asked to; pack pages are spent after the grant', async () => {
+    // There is no pack purchase in the app (business 9.2): the endpoint is gone and pack pages come only from the ledger.
+    expect((await broke.call('POST', '/firm/credits/packs', { pack: 'S' })).status).toBe(404);
     expect((await spUser.call('GET', '/firm/credits')).status).toBe(403);
-    const bought = await broke.call('POST', '/firm/credits/packs', { pack: 'S' });
-    expect(bought.body).toMatchObject({ balance: 50, pack_left: 50, grant_left: 0 });
-    // Drive the balance to 1 with an adjustment row so that a 2 + 1 page batch fits only partly.
-    await h.t.db.runCrossFirm('test fixture', (tx) => tx.execute(sql`INSERT INTO credit_ledger (id, firm_id, delta, reason, bucket) VALUES (gen_random_uuid(), ${firmC}, -48, 'ADJUSTMENT', 'PACK')`));
+    // Firm C gets 2 pack pages, so a 2 + 1 page batch fits only partly.
+    await h.t.db.runCrossFirm('test fixture', (tx) => tx.execute(sql`INSERT INTO credit_ledger (id, firm_id, delta, reason, bucket) VALUES (gen_random_uuid(), ${firmC}, 2, 'ADJUSTMENT', 'PACK')`));
+    expect((await broke.call('GET', '/firm/credits')).body).toMatchObject({ balance: 2, pack_left: 2, grant_left: 0 });
     const two = await upload(broke, spC1, 'SUPPLIER_BILL', [{ name: 'dva.pdf', bytes: pdf(bill(), { pages: 2 }) }, { name: 'jedan.pdf', bytes: pdf(bill(), { pages: 1 }) }]);
     const ids = two.body.items.map((r: { id: string }) => r.id);
     const q = await broke.call('POST', `/sp/${spC1}/documents/quote`, { document_ids: ids });
@@ -199,6 +198,8 @@ describe('credits', () => {
     const summary = (await broke.call('GET', '/firm/credits')).body;
     expect(summary).toMatchObject({ balance: 0, used_this_month: 2 });
     expect(summary.used_by_sp).toEqual([{ sp: 'SP C1', credits: 2 }]);
+    // Subscription → usage shows the same pages, read from the ledger (it said 0 before).
+    expect((await broke.call('GET', '/firm/billing')).body.usage.ocr_credits).toMatchObject({ used: 2, extra: 0 });
   });
 
   it('notifies the owner once when the balance runs low (business 9.5, slice 18)', async () => {
@@ -214,7 +215,7 @@ describe('credits', () => {
     const low = list.filter((n) => n.type === 'ocr_credits_low');
     expect(low).toHaveLength(1);
     expect(low[0]!.params.balance).toBe(9);
-    expect(h.mail.last('owner@a.test')?.subject).toContain('kredit');
+    expect(h.mail.last('owner@a.test')?.subject).toContain('stranica');
     // The accountant is not a recipient of firm-level credit alerts; the SP user does not see them at all.
     expect(((await accountant.call('POST', '/firm/notifications/query', { first: 50 })).body.items as { type: string }[]).some((n) => n.type === 'ocr_credits_low')).toBe(false);
     expect(((await spUser.call('POST', '/firm/notifications/query', { first: 50 })).body.items as { type: string }[]).some((n) => n.type === 'ocr_credits_low')).toBe(false);

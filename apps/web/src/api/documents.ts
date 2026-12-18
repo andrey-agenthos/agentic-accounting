@@ -1,13 +1,13 @@
 import { ApiError } from '@sp/api-client';
 import {
-  creditsBuyPack, creditsGet, creditsLedger, customersCreate,
+  customersCreate,
   documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote, documentsRegister, documentsScan, documentsUploadUrls,
   notificationsList, notificationsMark, notificationsPreferences, notificationsSetPreferences, notificationsUnread,
-  type CreditLedgerRow, type DocumentConfirm, type DocumentKind, type DocumentRow, type ListInput, type ListOutput, type NotificationRow,
+  type DocumentConfirm, type DocumentKind, type DocumentRow, type ListInput, type ListOutput, type NotificationRow,
 } from '@sp/contracts';
 import { api } from './client';
 
-/** Documents, credits and notifications (business 09, 18). */
+/** Documents and notifications (business 09, 18). */
 export const listDocuments = (spId: string, input: ListInput): Promise<ListOutput<DocumentRow>> => api.call(documentsList, { params: { spId }, body: input });
 export const fetchDocument = (spId: string, id: string) => api.call(documentsGet, { params: { spId, id } });
 export const quoteScan = (spId: string, ids: string[]) => api.call(documentsQuote, { params: { spId }, body: { document_ids: ids } });
@@ -30,9 +30,6 @@ export async function uploadDocuments(spId: string, kind: DocumentKind, files: F
 export const createCustomerFrom = (spId: string, name: string, taxId: string | undefined) =>
   api.call(customersCreate, { params: { spId }, body: { name, type: 'DOMESTIC_COMPANY', country: 'BA', ...(taxId ? { tax_id: taxId } : {}), allow_duplicate: true } as never });
 
-export const fetchCredits = () => api.call(creditsGet, {});
-export const listCreditLedger = (input: ListInput): Promise<ListOutput<CreditLedgerRow>> => api.call(creditsLedger, { body: input });
-export const buyCreditPack = (pack: string) => api.call(creditsBuyPack, { body: { pack } });
 
 export const listNotifications = (input: ListInput): Promise<ListOutput<NotificationRow>> => api.call(notificationsList, { body: input });
 export const fetchUnread = () => api.call(notificationsUnread, {});

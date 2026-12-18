@@ -42,10 +42,3 @@ export class FakeOcrProvider implements OcrProvider {
     };
   }
 }
-
-/** Packs are free on this branch: billing (tech spec 05 §5.9) replaces it. */
-export class StubCreditBilling {
-  async charge(input: { firmId: string; packId: string }): Promise<{ reference: string }> {
-    return { reference: `stub:${input.firmId}:${input.packId}` };
-  }
-}

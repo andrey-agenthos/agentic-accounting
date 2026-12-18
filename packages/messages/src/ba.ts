@@ -380,7 +380,7 @@ export const ba = {
   "statements.failure.FILE_CORRUPTED": "Fajl je oštećen",
   "statements.failure.UNSUPPORTED_FORMAT": "Format nije podržan",
   "statements.failure.NO_CONTENT": "Fajl nema sadržaja izvoda",
-  "statements.failure.INSUFFICIENT_CREDITS": "Nema dovoljno kredita za obradu",
+  "statements.failure.INSUFFICIENT_CREDITS": "Obrada izvoda trenutno nije dostupna, pokušajte kasnije",
   "statements.failure.INTERNAL": "Obrada nije uspjela, pokušajte ponovo",
   "statement_status.PARSED": "Za knjiženje",
   "statement_status.BOOKED": "Proknjiženo",

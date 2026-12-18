@@ -4,17 +4,15 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Dialog, DialogContent, FileDrop, RadioGroup, RadioItem, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { FileUp } from 'lucide-react';
 import { useState } from 'react';
 import { markManual, quoteScan, scanDocuments, uploadDocuments } from '@/api';
-import { useCan } from '../statements/use-role';
 import { errorText } from '@/shared/error-text';
 
 const TONES = { UPLOADED: 'info', FAILED: 'danger', DUPLICATE: 'warning' } as const;
 
 /**
- * Upload, then the mandatory cost confirmation (business 9.3): nothing is scanned, and no credit spent, until the user
+ * Upload, then the mandatory cost confirmation (business 9.3): nothing is scanned, and no page of the allowance spent, until the user
  * presses "Skeniraj" on the exact cost. Open state is `?new` in the URL; the picked files and their registration are
  * the transient steps of this one dialog.
  */
@@ -23,8 +21,6 @@ export function UploadDialog({ spId, open, onClose, onOpenDocument, initialKind 
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const navigate = useNavigate();
-  const can = useCan();
   const [kind, setKind] = useState<DocumentKind>(initialKind ?? 'SUPPLIER_BILL');
   const [rows, setRows] = useState<DocumentRow[]>([]);
   const reset = () => { setRows([]); onClose(); };
@@ -46,7 +42,7 @@ export function UploadDialog({ spId, open, onClose, onOpenDocument, initialKind 
     mutationFn: (partial: boolean) => scanDocuments(spId, scannable.map((r) => r.id), partial),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['sp', spId] });
-      void qc.invalidateQueries({ queryKey: ['firm', 'credits'] });
+      void qc.invalidateQueries({ queryKey: ['firm', 'billing'] });
       toast.success(t('documents.scan.started', { credits: res.charged }));
       reset();
     },
@@ -120,9 +116,7 @@ export function UploadDialog({ spId, open, onClose, onOpenDocument, initialKind 
                   {!q.sufficient ? (
                     <div className="space-y-2">
                       <p className="text-danger">{t('documents.scan.insufficient', { needed: q.total_cost, balance: q.balance })}</p>
-                      {can('credits:manage')
-                        ? <Button variant="secondary" size="sm" onClick={() => { reset(); void navigate({ to: '/settings/credits' }); }}>{t('documents.scan.buy')}</Button>
-                        : <p className="text-[12.5px] text-fg-muted">{t('documents.scan.owner_only')}</p>}
+                      <p className="text-[12.5px] text-fg-muted">{t('documents.scan.next_month')}</p>
                     </div>
                   ) : null}
                 </div>

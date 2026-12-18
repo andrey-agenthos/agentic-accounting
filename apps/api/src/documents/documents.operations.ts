@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  creditsBuyPack, creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
+  creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
   documentsRegister, documentsScan, documentsUploadUrls,
 } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
@@ -34,6 +34,5 @@ export class DocumentsOperations implements OnModuleInit {
     });
     r.scoped(creditsGet, (ctx) => c.summary(ctx.tx, ctx.firmId), { provision: (ctx) => c.ensureGrant(ctx.tx, ctx.firmId) });
     r.scoped(creditsLedger, (ctx, { body }) => c.list(ctx.tx, body));
-    r.scoped(creditsBuyPack, (ctx, { body }) => c.buyPack(ctx, body.pack));
   }
 }

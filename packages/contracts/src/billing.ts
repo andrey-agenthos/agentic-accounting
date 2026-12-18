@@ -67,7 +67,8 @@ export const BillingOverviewSchema = z.object({
     unit_price: MoneyStringSchema,
     amount: MoneyStringSchema,
   }),
-  usage: z.object({ statements: UsageSchema, ocr_credits: UsageSchema, invoice_emails: UsageSchema }),
+  /** `ocr_credits` counts scanned pages (1 credit = 1 page, business 9.2); `extra` are pack pages that never expire. */
+  usage: z.object({ statements: UsageSchema, ocr_credits: UsageSchema.extend({ extra: z.number().int() }), invoice_emails: UsageSchema }),
   invoices: z.array(BillingInvoiceSchema),
 });
 export type BillingOverview = z.infer<typeof BillingOverviewSchema>;

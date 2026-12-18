@@ -130,7 +130,7 @@ export function DocumentSheet({ spId, id, onClose }: { spId: string; id: string 
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
   const { data: doc } = useQuery({ queryKey: ['sp', spId, 'document', id], queryFn: () => fetchDocument(spId, id!), enabled: !!id });
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); void qc.invalidateQueries({ queryKey: ['firm', 'credits'] }); };
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); void qc.invalidateQueries({ queryKey: ['firm', 'billing'] }); };
   const fail = (e: unknown) => { toast.error(errorText(t, e)); setConfirm(false); };
   const discard = useMutation({ mutationFn: () => discardDocument(spId, id!), onSuccess: () => { refresh(); toast.success(t('documents.review.discarded')); setConfirm(false); onClose(); }, onError: fail });
   const manual = useMutation({ mutationFn: () => markManual(spId, [id!]), onSuccess: refresh, onError: fail });

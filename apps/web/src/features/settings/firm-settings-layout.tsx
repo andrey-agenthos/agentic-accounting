@@ -7,7 +7,7 @@ import { listActionItems } from '@/api';
 import { useTaskText } from '../attention/task-text';
 import { ACTION_ITEMS_KEY, useActionSummary } from '../attention/use-action-items';
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
-import { Building2, Coins, CreditCard, Inbox, Landmark, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react';
+import { Building2, CreditCard, Inbox, Landmark, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react';
 import { useCan } from '../statements/use-role';
 
 type Section = { key: string; label: MessageKey; icon: LucideIcon; permission?: Permission };
@@ -19,7 +19,6 @@ export const FIRM_SETTINGS_SECTIONS: readonly Section[] = [
   { key: 'email-import', label: 'settings.tab_email_import', icon: Inbox, permission: 'email_senders:manage' },
   { key: 'subscription', label: 'settings.tab_billing', icon: CreditCard, permission: 'billing:manage' },
   { key: 'team', label: 'nav.team', icon: Users, permission: 'team:manage' },
-  { key: 'credits', label: 'nav.credits', icon: Coins, permission: 'credits:read' },
   { key: 'advanced', label: 'settings.tab_advanced', icon: SlidersHorizontal, permission: 'export:firm' },
 ];
 

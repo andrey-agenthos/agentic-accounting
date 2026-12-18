@@ -53,7 +53,7 @@ export const DocumentRowSchema = z.object({
   failure_reason: z.enum(DOCUMENT_FAILURES).nullable(),
   mime: z.string().nullable(),
   page_count: z.number().int().nullable(),
-  /** Credits this scan cost; "Skenirano: 2 kredita" in the history (business 9.5). */
+  /** Credits this scan cost; "Skenirano: 2 stranice" in the history (business 9.5). */
   credits_charged: z.number().int(),
   source: z.enum(['SCANNED', 'MANUAL']).nullable(),
   /** Set on a DUPLICATE: "Ovaj dokument je već učitan" links here (business 9.4). */
@@ -254,10 +254,4 @@ export const creditsGet = defineOperation({
 export const creditsLedger = defineOperation({
   name: 'credits.ledger', method: 'POST', path: '/firm/credits/ledger/query', scope: 'firm', permission: 'credits:read',
   body: ListInputSchema, output: listOutputSchema(CreditLedgerRowSchema), read: true, errors: ['FORBIDDEN'], mcp: { expose: true },
-});
-/** OWNER only. Payment is the billing provider's job (tech spec 05 §5.9); the adapter on this branch bills nothing. */
-export const creditsBuyPack = defineOperation({
-  name: 'credits.buy_pack', method: 'POST', path: '/firm/credits/packs', scope: 'firm', permission: 'credits:manage',
-  body: z.object({ pack: z.enum(OCR_PACKS.map((p) => p.id) as [string, ...string[]]) }), output: CreditsSummarySchema, read: false,
-  errors: ['VALIDATION_FAILED', 'FORBIDDEN'], events: ['credits.purchased'],
 });

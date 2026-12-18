@@ -16,15 +16,16 @@ Accepted files: PDF, JPG, PNG, WebP, HEIC. Max `ocr.max_file_mb` = 10 MB. Max `o
 - **Credit unit:** VorxOS credits are bought by the platform. The app keeps its own ledger of credits per **firm**: `credit_ledger(firm_id, at, delta, reason (PLAN_GRANT, PURCHASE, SCAN, REFUND, ADJUSTMENT), document_id, member_id)`.
 - Cost per scan: `ocr.cost.<kind>.<pages>` in credits, from config (seed: 1 credit for a 1-page document, +1 per additional page, max `ocr.max_pages` = 5 pages). Decided Q-OC-01: **1 credit = 1 page**. The real VorxOS cost per page is kept only in admin config to watch the margin.
 - Monthly grant: `billing.per_sp.ocr_credits_per_month` × active SPs, pooled per firm (granted on the 1st, Europe/Sarajevo). Unused credits expire at month end (`billing.ocr_rollover = false`, decided Q-OC-02). Purchased pack credits never expire and are used after the monthly grant.
-- Optional top-up packs bought by the firm OWNER (`billing.ocr_pack.<n>`: credits and price). Decided Q-OC-01: allowance plus packs.
+- Optional top-up packs bought by the firm OWNER (`billing.ocr_pack.<n>`: credits and price). Decided Q-OC-01: allowance plus packs. **Not sold yet** (decided 2026-12-18): there is no purchase endpoint until packs are a real Stripe purchase on Pretplata; pack credits come only from ledger adjustments until then.
+- **Wording (decided 2026-12-18):** the UI never says "kredit". Users see **pages** (stranice): "Skenirane stranice 43 / 60", "Preostalo za skeniranje". The ledger, its reasons and the `credits.*` operations stay internal (API and MCP); there is no Krediti screen. Usage is shown in Pretplata (19.4).
 - Statement parsing (slice 11) has its own quota and does **not** use these credits; it has its own pooled allowance (19.4).
 
 ## 9.3 Flow (mandatory confirmation)
 1. The user picks files. The system counts pages per file (client-side for PDF; images = 1 page).
 2. **Confirmation dialog** before any provider call:
-   - "Skeniranje 3 dokumenta (5 stranica) koštaće **5 kredita**. Stanje: 42 kredita → ostaje 37."
-   - Options: "Skeniraj (5 kredita)" · "Unesi ručno bez skeniranja" (attaches the files, opens the empty form) · "Odustani".
-   - If the balance < cost: "Nemate dovoljno kredita (potrebno 5, imate 2)". Actions: scan only the first N files that fit · buy credits (OWNER only) · enter manually.
+   - "Skeniranje 3 dokumenta (5 stranica). Preostalo za skeniranje ovog mjeseca: 42 → **37 stranica**."
+   - Options: "Skeniraj (5 stranica)" · "Unesi ručno bez skeniranja" (attaches the files, opens the empty form) · "Odustani".
+   - If the balance < cost: "Nemate dovoljno preostalih stranica (potrebno 5, ostalo 2)" and "Nove stranice za skeniranje stižu 1. u mjesecu". Actions: scan only the first N files that fit · enter manually.
    - A member setting "Ne pitaj ponovo za skeniranja do 2 kredita" (per member, off by default). Even then, the cost is shown in the toast.
 3. Credits are **reserved** when confirmed (ledger `SCAN` pending) and **refunded** automatically if the provider fails, returns no usable data (no amount or total), or the document is not of the expected type.
 4. Results open a **review form** prefilled with highlighted fields and confidence markers per field (low confidence = amber outline). Nothing is saved until the user confirms. Side by side with the document image or PDF.
@@ -37,8 +38,8 @@ Accepted files: PDF, JPG, PNG, WebP, HEIC. Max `ocr.max_file_mb` = 10 MB. Max `o
 - Duplicate check: the same supplier + number (or the same customer + number for issued invoices) → "Ovaj dokument je već učitan" with a link. Re-scanning is not charged if the user cancels at the warning, which is shown **before** the provider call when the file hash is identical.
 
 ## 9.5 Visibility of cost and limits
-- Firm settings → "Krediti": balance, this month's grant, used (by member and by SP), a ledger table, and a buy button (OWNER).
-- Every scan shows its cost in the document's history ("Skenirano: 2 kredita, Ana, 07.12.2026").
+- Firm settings → Pretplata → usage: "Skenirane stranice: used / this month's allowance", plus pack pages left when there are any. No Krediti screen and no buy button (decided 2026-12-18, 9.2). Usage by member and SP stays available through the API and MCP (`credits.get`, `credits.ledger`).
+- Every scan shows its pages in the document's history ("Skenirano: 2 stranice, Ana, 07.12.2026").
 - Notification when the balance < `notify.ocr_low_balance` (seed 10) and when it reaches 0 (slice 18).
 
 ## 9.6 Manual entry fallback

@@ -50,7 +50,7 @@ export const baEmailIntake = {
   "email_intake.sender_removed": "Pošiljalac je uklonjen",
   "email_intake.switches_title": "Postavke prijema",
   "email_intake.auto_scan": "Automatski skeniraj fakture iz emaila",
-  "email_intake.auto_scan_hint": "Kredit se troši bez potvrde. Izvodi se uvijek obrađuju automatski.",
+  "email_intake.auto_scan_hint": "Stranice za skeniranje se troše bez potvrde. Izvodi se uvijek obrađuju automatski.",
   "email_intake.paused": "Pauziraj prijem",
   "email_intake.paused_hint": "Dok je prijem pauziran, adresa ne prima dokumente.",
   "email_intake.err_email": "Unesite punu email adresu",

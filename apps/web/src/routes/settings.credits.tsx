@@ -1,12 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { CreditsPage } from '@/features/credits/credits-page';
-import { validateListSearch } from '@/shared/list-search';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** There is no Krediti screen (business 9.5): older links and bookmarks land on Pretplata, which shows scanned pages. */
 export const Route = createFileRoute('/settings/credits')({
-  validateSearch: validateListSearch,
-  component: function Page() {
-    const search = Route.useSearch();
-    const navigate = Route.useNavigate();
-    return <CreditsPage search={search} onSearch={(p) => void navigate({ search: (prev) => ({ ...prev, ...p }), replace: true })} />;
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/subscription', replace: true });
   },
 });

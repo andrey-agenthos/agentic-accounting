@@ -52,7 +52,7 @@ export const enEmailIntake: Record<keyof typeof baEmailIntake, string> = {
   "email_intake.sender_removed": "Sender removed",
   "email_intake.switches_title": "Receiving",
   "email_intake.auto_scan": "Scan invoices from email automatically",
-  "email_intake.auto_scan_hint": "Credits are spent without a confirmation. Statements are always processed automatically.",
+  "email_intake.auto_scan_hint": "Pages to scan are used without a confirmation. Statements are always processed automatically.",
   "email_intake.paused": "Pause receiving",
   "email_intake.paused_hint": "While paused, the address receives no documents.",
   "email_intake.err_email": "Enter the full email address",

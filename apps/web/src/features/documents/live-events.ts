@@ -19,7 +19,7 @@ export function useDocumentEvents(spId: string | undefined): void {
         void qc.invalidateQueries({ queryKey: ['notifications'] });
       } else if (m.entity === 'document') {
         if (spId) void qc.invalidateQueries({ queryKey: ['sp', spId] });
-        void qc.invalidateQueries({ queryKey: ['firm', 'credits'] });
+        void qc.invalidateQueries({ queryKey: ['firm', 'billing'] });
       }
     };
     return () => source.close();

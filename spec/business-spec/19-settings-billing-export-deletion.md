@@ -49,7 +49,7 @@
 - Payment (decided Q-BI-04): **card via Stripe** (Checkout and the Billing Portal) **or bank transfer**, monthly or yearly. Bank transfer: the platform issues an invoice (PDF, with the platform's bank account and a reference number) at the start of the period, due in `billing.transfer_due_days` (seed 15). A platform admin marks it paid (or it is matched from the platform's own statement). Unpaid after the due date → the same grace period and read-only mode as a failed card. The firm chooses the method on the billing screen and can switch at the next period. Webhooks update the status: `trialing, active, past_due, paused, cancelled`.
 - The billing screen shows the expected next charge: active SPs × price, with the list of SPs counted.
 - Payment failed: grace period `billing.grace_days` = 7 with banners. Then read-only mode (view and export only, no new bookings or emails).
-- Screen: current plan, usage (active SPs, statements, credits, emails this month against the pooled allowances), next invoice, invoices list (from Stripe), change plan, cancel (at period end).
+- Screen: current plan, usage (active SPs, statements, scanned pages from the credit ledger with pack pages shown as "+ N dodatnih stranica, ne ističu" (09), emails this month against the pooled allowances), next invoice, invoices list (from Stripe), change plan, cancel (at period end).
 
 ## 19.5 Data download
 - SP export (ZIP): CSV/XLSX per entity (customers, invoices + lines, payments, expenses, statements + lines with resolutions, income book, obligations, rules) + PDFs (invoices, income book per year, forms) + original uploaded files. Generated asynchronously, emailed as a link valid 24 h. **Covers everything** (the current export omits the ledger, statements and payments).

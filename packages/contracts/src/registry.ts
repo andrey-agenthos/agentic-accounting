@@ -46,7 +46,7 @@ import {
 } from './expenses';
 import { formsDownload, formsList, formsMonthZip, formsSlips, taxAdvancesDelete, taxAdvancesList, taxAdvancesSet, taxesGet, taxesList, taxesMarkPaid, taxesSummary, taxesSync, taxesUnmarkPaid } from './taxes';
 import {
-  creditsBuyPack, creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
+  creditsGet, creditsLedger, documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote,
   documentsRegister, documentsScan, documentsUploadUrls,
 } from './documents';
 import { locationsList, municipalitiesList } from './locations';
@@ -91,7 +91,7 @@ export const operations: readonly AnyOperation[] = [
   expenseCategoriesList, categoriesFirmList, categoriesCreate, categoriesUpdate, categoriesArchive, categoriesRestore, categoriesMerge,
   taxesList, taxesSummary, taxesGet, taxesSync, taxesMarkPaid, taxesUnmarkPaid, taxAdvancesList, taxAdvancesSet, taxAdvancesDelete, formsList, formsDownload, formsSlips, formsMonthZip,
   documentsUploadUrls, documentsRegister, documentsQuote, documentsScan, documentsManual, documentsList, documentsGet, documentsConfirm, documentsDiscard,
-  creditsGet, creditsLedger, creditsBuyPack,
+  creditsGet, creditsLedger,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
   overviewList, overviewGet, overviewSetFiling, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
   feesCollectionSummary, feesCollectionList, feesLedger, feesRecordPayment, feesMarkPaidBulk,

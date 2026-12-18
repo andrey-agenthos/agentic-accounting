@@ -43,7 +43,7 @@ export const FIRM_NAV: NavItem[] = [
     ],
   },
   { key: 'firm-calculators', label: 'nav.calculators', icon: Calculator, to: 'firm', segment: 'calculators' },
-  // One row: the firm settings (firm, bank accounts, subscription, team, credits, advanced) have their own menu at /settings.
+  // One row: the firm settings (firm, bank accounts, subscription, team, advanced) have their own menu at /settings.
   { key: 'firm-settings', label: 'nav.firm_settings', icon: Settings, to: 'firm', segment: 'settings' },
 ];
 

@@ -64,7 +64,10 @@ export function BillingTab({ canManage }: { canManage: boolean }) {
       <Card title={t('billing.usage_title')}>
         <dl>
           <DetailRow label={t('billing.usage_statements')}>{usage.statements.used} / {usage.statements.allowance}</DetailRow>
-          <DetailRow label={t('billing.usage_ocr')}>{usage.ocr_credits.used} / {usage.ocr_credits.allowance}</DetailRow>
+          <DetailRow label={t('billing.usage_ocr')}>
+            {usage.ocr_credits.used} / {usage.ocr_credits.allowance}
+            {usage.ocr_credits.extra > 0 ? <span className="text-fg-muted">{` ${t('billing.usage_ocr_extra', { count: usage.ocr_credits.extra })}`}</span> : null}
+          </DetailRow>
           <DetailRow label={t('billing.usage_emails')}>{usage.invoice_emails.used} / {usage.invoice_emails.allowance}</DetailRow>
         </dl>
       </Card>

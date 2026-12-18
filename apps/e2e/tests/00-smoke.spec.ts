@@ -6,7 +6,7 @@ import { as, expect, test } from '../support/fixtures';
 /** First seeded SP (the SP user's own). */
 export const SP1 = '00000000-0000-7000-8000-000000000001';
 
-const FIRM_PAGES = ['/overview', '/monthly-obligations', '/attention', '/email-inbox', '/all-statements', '/entrepreneurs', '/calculators', '/notifications', '/email-run', '/account', '/settings/firm', '/settings/team', '/settings/bank', '/settings/email-import', '/settings/credits', '/settings/subscription', '/settings/advanced'];
+const FIRM_PAGES = ['/overview', '/monthly-obligations', '/attention', '/email-inbox', '/all-statements', '/entrepreneurs', '/calculators', '/notifications', '/email-run', '/account', '/settings/firm', '/settings/team', '/settings/bank', '/settings/email-import', '/settings/subscription', '/settings/advanced'];
 const SP_PAGES = ['dashboard', 'review', 'invoices', 'statements', 'statement-files', 'customers', 'income-book', 'expenses', 'rules', 'contributions', 'income-tax', 'calculators', 'documents', 'forms', 'taxes', 'settings'];
 
 /** Every page must render its own content: no "coming soon", no blank main area, no crash (pageErrors fixture). */

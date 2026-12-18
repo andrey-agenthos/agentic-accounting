@@ -27,7 +27,7 @@ export const enEmailMessages: Record<keyof typeof baEmailMessages, string> = {
   "email_messages.status.EXPIRED": "Expired",
   "email_messages.reason.UNVERIFIED_SENDER": "Unverified sender",
   "email_messages.reason.NOT_PROVEN": "We could not confirm the message was really sent from this domain",
-  "email_messages.reason.NO_CREDITS": "No credits",
+  "email_messages.reason.NO_CREDITS": "No pages left to scan",
   "email_messages.reason.TOO_MANY_WAITING": "Too many messages waiting for approval",
   "email_messages.reason.BLOCKED": "The sender is blocked",
   "email_messages.reason.VIRUS": "An attachment is infected",
