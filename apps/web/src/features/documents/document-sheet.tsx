@@ -7,7 +7,7 @@ import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, DatePicker, Field, Input, Select, Sheet, SheetContent, Skeleton, StatusBadge, Textarea, cn, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Check, FileSearch, Trash2 } from 'lucide-react';
+import { Check, FileCheck, FileSearch, History, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { confirmDocument, createCustomerFrom, discardDocument, fetchDocument, markManual, quoteScan, scanDocuments, useCustomerOptions } from '@/api';
@@ -167,7 +167,7 @@ export function DocumentSheet({ spId, id, onClose }: { spId: string; id: string 
             </DetailSection>
             {reviewing ? <ReviewForm spId={spId} doc={doc} onDone={() => { refresh(); }} /> : null}
             {doc.result ? (
-              <DetailSection title={t('documents.review.result_' + (doc.result.entity === 'invoice' ? 'invoice' : 'bill') as MessageKey)}>
+              <DetailSection icon={FileCheck} title={t('documents.review.result_' + (doc.result.entity === 'invoice' ? 'invoice' : 'bill') as MessageKey)}>
                 {doc.result.entity === 'invoice' && doc.result.id
                   ? <Link to="/sp/$spId/invoices" params={{ spId }} search={{ item: doc.result.id }} className="text-[13px] text-accent underline">{t('documents.review.open_invoice')}</Link>
                   : doc.result.entity === 'supplier_invoice'
@@ -175,7 +175,7 @@ export function DocumentSheet({ spId, id, onClose }: { spId: string; id: string 
                     : null}
               </DetailSection>
             ) : null}
-            <DetailSection title={t('documents.review.history')}>
+            <DetailSection icon={History} title={t('documents.review.history')}>
               <dl>
                 {doc.history.map((h, i) => (
                   <DetailRow key={i} label={<DateText value={h.at.slice(0, 10)} />}>

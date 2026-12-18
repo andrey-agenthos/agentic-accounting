@@ -7,7 +7,7 @@ import {
   Figure, Money, Sheet, SheetContent, StatusBadge, toast,
 } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Banknote, Download, List, Mail, MoreHorizontal, Pencil, ReceiptText, StickyNote, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { convertProforma, deleteInvoice, deleteInvoicePayment, duplicateInvoice, fetchInvoice, fetchInvoicePdf, openPdf, saveFormFile, setInvoiceStatus } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -146,7 +146,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
                 {inv.credit_of ? <DetailRow label={t('invoices.credit_of')}><LinkButton onClick={() => onOpen(inv.credit_of!.id)}>{inv.credit_of.number ?? ''}</LinkButton></DetailRow> : null}
               </dl>
             </DetailSection>
-            <DetailSection title={t('invoices.detail_lines')}>
+            <DetailSection icon={List} title={t('invoices.detail_lines')}>
               <ul className="flex flex-col divide-y divide-line">
                 {inv.lines.map((l) => (
                   <li key={l.position} className="flex items-start justify-between gap-4 py-2.5 text-[13.5px]">
@@ -164,7 +164,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
               </div>
             </DetailSection>
             {inv.type === 'INVOICE' && inv.status !== 'DRAFT' ? (
-              <DetailSection title={t('invoices.detail_payments')}>
+              <DetailSection icon={Banknote} title={t('invoices.detail_payments')}>
                 {inv.payments.length === 0 ? (
                   <p className="text-[13px] text-fg-muted">{t('invoices.detail_no_payments')}</p>
                 ) : (
@@ -191,7 +191,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
               </DetailSection>
             ) : null}
             {inv.credit_notes.length > 0 ? (
-              <DetailSection title={t('invoices.credit_notes')}>
+              <DetailSection icon={ReceiptText} title={t('invoices.credit_notes')}>
                 <ul className="flex flex-col divide-y divide-line">
                   {inv.credit_notes.map((c) => (
                     <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-[13.5px]">
@@ -203,7 +203,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
               </DetailSection>
             ) : null}
             {inv.status !== 'DRAFT' ? (
-              <DetailSection title={t('invoices.emails')}>
+              <DetailSection icon={Mail} title={t('invoices.emails')}>
                 {inv.emails.length === 0 ? (
                   <p className="text-[13px] text-fg-muted">{t('invoices.emails_none')}</p>
                 ) : (
@@ -221,7 +221,7 @@ export function InvoiceDetailSheet({ spId, id, onClose, onEdit, onOpen, onBack }
                 )}
               </DetailSection>
             ) : null}
-            {inv.notes ? <DetailSection title={t('invoices.detail_notes')}><p className="whitespace-pre-wrap text-[13.5px]">{inv.notes}</p></DetailSection> : null}
+            {inv.notes ? <DetailSection icon={StickyNote} title={t('invoices.detail_notes')}><p className="whitespace-pre-wrap text-[13.5px]">{inv.notes}</p></DetailSection> : null}
           </SheetContent>
         ) : null}
       </Sheet>

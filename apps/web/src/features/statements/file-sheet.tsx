@@ -4,7 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Code, ConfirmDialog, DateText, Money, NumberText, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookCheck, Check, Trash2 } from 'lucide-react';
+import { BookCheck, Check, Info, Scale, Trash2, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { bookStatement, deleteStatement, fetchStatement, resolveStatementWarning } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -53,7 +53,7 @@ export function StatementFileSheet({ spId, id, onClose }: { spId: string; id: st
                 {status ? <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge> : null}
               </div>
             </DetailSection>
-            <DetailSection title={t('statement_files.balance')}>
+            <DetailSection icon={Scale} title={t('statement_files.balance')}>
               <dl>
                 <DetailRow label={t('statement_files.opening')}><Money amount={s.opening_balance} currency={s.currency} /></DetailRow>
                 <DetailRow label={t('statement_files.col.in')}><Money amount={s.total_in} currency={s.currency} /></DetailRow>
@@ -64,7 +64,7 @@ export function StatementFileSheet({ spId, id, onClose }: { spId: string; id: st
                 </DetailRow>
               </dl>
             </DetailSection>
-            <DetailSection title={t('statement_files.details')}>
+            <DetailSection icon={Info} title={t('statement_files.details')}>
               <dl>
                 <DetailRow label={t('statement_files.col.bank')}>{s.bank_name || '—'}</DetailRow>
                 <DetailRow label={t('statement_files.col.account')}><Code>{s.account_number}</Code></DetailRow>
@@ -75,7 +75,7 @@ export function StatementFileSheet({ spId, id, onClose }: { spId: string; id: st
               </dl>
             </DetailSection>
             {s.warnings.length > 0 ? (
-              <DetailSection title={t('statement_files.warnings')}>
+              <DetailSection icon={TriangleAlert} title={t('statement_files.warnings')}>
                 <ul className="space-y-2">
                   {s.warnings.map((w) => (
                     <li key={w.index} className="flex items-start justify-between gap-3 rounded-md border border-line bg-subtle p-3">

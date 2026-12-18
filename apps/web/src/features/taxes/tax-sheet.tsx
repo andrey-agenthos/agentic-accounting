@@ -4,7 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Money, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
+import { Banknote, Calculator, FileDown, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { fetchTax, listForms, unmarkTaxPaid } from '@/api';
 import { FormDownloads } from '../forms/downloads';
@@ -98,8 +98,8 @@ export function TaxSheet({ spId, id, onClose, onPay }: { spId: string; id: strin
                 <p className="mt-2 text-[12.5px] text-st-warning">{t(diff > 0 ? 'taxes.difference_over' : 'taxes.difference_owed', { amount: Math.abs(diff).toFixed(2).replace('.', ',') })}</p>
               ) : null}
             </DetailSection>
-            <DetailSection title={t('taxes.sec_how')}><Calculation b={tax.breakdown} t={t} /></DetailSection>
-            <DetailSection title={t('taxes.sec_payments')}>
+            <DetailSection icon={Calculator} title={t('taxes.sec_how')}><Calculation b={tax.breakdown} t={t} /></DetailSection>
+            <DetailSection icon={Banknote} title={t('taxes.sec_payments')}>
               {tax.payments.length === 0 ? (
                 <p className="text-[13px] text-fg-faint">{t('taxes.paid_none')}</p>
               ) : (
@@ -119,7 +119,7 @@ export function TaxSheet({ spId, id, onClose, onPay }: { spId: string; id: strin
               )}
             </DetailSection>
             {tax.breakdown.kind === 'INCOME_TAX_ADVANCE' ? null : (
-              <DetailSection title={t('taxes.sec_forms')}><FormDownloads spId={spId} obligationId={tax.id} form={form} /></DetailSection>
+              <DetailSection icon={FileDown} title={t('taxes.sec_forms')}><FormDownloads spId={spId} obligationId={tax.id} form={form} /></DetailSection>
             )}
           </SheetContent>
         ) : null}

@@ -3,6 +3,7 @@ import type { OverviewIssue, OverviewRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { AttachmentList, Button, MessageBody, Money, Sheet, SheetContent, toast } from '@sp/ui';
+import { Paperclip, TriangleAlert } from 'lucide-react';
 import { useTaskText } from '../attention/task-text';
 import { useCan } from '../statements/use-role';
 import type { TaskKind } from '@/shared/firm-search';
@@ -73,7 +74,7 @@ export function PreviewSheet({ id, month, onClose, onBack, onEdit, onTask }: {
           }
         >
           {blockers.length > 0 ? (
-            <DetailSection title={t('email_run.blockers')}>
+            <DetailSection icon={TriangleAlert} title={t('email_run.blockers')}>
               {blockers.map((i) => {
                 const fix = BLOCKER_FIX[i.code];
                 const missing = Array.isArray(i.params['missing']) ? i.params['missing'] : [];
@@ -108,7 +109,7 @@ export function PreviewSheet({ id, month, onClose, onBack, onEdit, onTask }: {
                 <MessageBody blocks={p.blocks} />
               </DetailSection>
               {p.attachments.length > 0 || p.attachments_missing.length > 0 ? (
-                <DetailSection title={t('email_run.preview_attachments')}>
+                <DetailSection icon={Paperclip} title={t('email_run.preview_attachments')}>
                   {p.attachments_missing.length > 0 ? (
                     <p className="mb-2.5 text-[13px] text-st-warning">{t('email_run.attachments_missing', { fields: p.attachments_missing.map((f) => t(`forms.field.${f}` as MessageKey)).join(', ') })}</p>
                   ) : null}

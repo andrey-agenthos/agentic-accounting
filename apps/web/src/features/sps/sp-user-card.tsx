@@ -5,6 +5,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Field, Input, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -30,7 +31,7 @@ export function SpUserCard({ sp, className }: { sp: SpRow; className?: string })
   const enable = useMutation({ mutationFn: () => enableSpUser(sp.id), onSuccess: () => done('sp_user.updated'), onError: fail });
   const { state, email, expires_at } = sp.user;
   return (
-    <DetailSection title={t('sp_user.title')} {...(className ? { className } : {})}>
+    <DetailSection icon={KeyRound} title={t('sp_user.title')} {...(className ? { className } : {})}>
       <dl>
         <DetailRow label={t('sps.col.user')}><StatusBadge tone={TONE[state]}>{t(`sp_user_state.${state}` as MessageKey)}</StatusBadge></DetailRow>
         {email ? <DetailRow label={t('sp_user.email')}>{email}</DetailRow> : null}

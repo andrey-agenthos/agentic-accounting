@@ -3,7 +3,7 @@ import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, DateTimeText, Money, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Landmark, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { BookOpen, Landmark, Pencil, StickyNote, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { deleteExpense, fetchExpense, fetchSp, useCategories } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -96,7 +96,7 @@ export function ExpenseSheet({ spId, id, onClose, onEdit, onBack }: { spId: stri
               </dl>
             </DetailSection>
             {books ? (
-              <DetailSection title={t('expense_book.section')}>
+              <DetailSection icon={BookOpen} title={t('expense_book.section')}>
                 <dl>
                   <DetailRow label={t('expense_book.number')}>
                     {e.book_number !== null && e.book_year !== null ? t('expense_book.number_value', { number: e.book_number, year: e.book_year }) : '—'}
@@ -127,7 +127,7 @@ export function ExpenseSheet({ spId, id, onClose, onEdit, onBack }: { spId: stri
                 ) : null}
               </DetailSection>
             ) : null}
-            {e.notes ? <DetailSection title={t('expense_form.notes')}><p className="whitespace-pre-wrap text-[13.5px]">{e.notes}</p></DetailSection> : null}
+            {e.notes ? <DetailSection icon={StickyNote} title={t('expense_form.notes')}><p className="whitespace-pre-wrap text-[13.5px]">{e.notes}</p></DetailSection> : null}
           </SheetContent>
         ) : null}
       </Sheet>

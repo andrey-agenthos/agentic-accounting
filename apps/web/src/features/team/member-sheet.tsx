@@ -3,6 +3,7 @@ import { MEMBER_ROLES, type MemberRole, type TeamRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Checkbox, ConfirmDialog, DateText, Select, Sheet, SheetContent, Skeleton, StatusBadge, toast } from '@sp/ui';
+import { KeyRound, Users } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
@@ -29,7 +30,7 @@ function Assignments({ row }: { row: TeamRow }) {
   });
   const dirty = draft.size !== assigned.size || [...draft].some((id) => !assigned.has(id));
   return (
-    <DetailSection title={t('team.detail_assignments')}>
+    <DetailSection icon={Users} title={t('team.detail_assignments')}>
       <p className="mb-2 text-[12.5px] text-fg-muted">{t('team.assign_hint')}</p>
       {!data ? <Skeleton className="h-20 w-full" /> : data.items.length === 0 ? <p className="text-[13px] text-fg-muted">{t('team.assign_none')}</p> : (
         <ul className="max-h-64 overflow-y-auto rounded-md border border-line">
@@ -91,7 +92,7 @@ export function MemberSheet({ id, onClose }: { id: string | undefined; onClose: 
               )
             }
           >
-            <DetailSection title={t('team.detail_account')}>
+            <DetailSection icon={KeyRound} title={t('team.detail_account')}>
               <dl>
                 <DetailRow label={t('team.col.status')}><StatusBadge tone={TONE[row.status]}>{t(`member_status.${row.status}` as MessageKey)}</StatusBadge></DetailRow>
                 <DetailRow label={t('team.col.role')}>

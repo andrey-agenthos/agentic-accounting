@@ -3,7 +3,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Code, ConfirmDialog, DateText, Money, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Briefcase, Pencil, Receipt, Trash2, User } from 'lucide-react';
 import { useState } from 'react';
 import { deleteSpDraft, fetchSp } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -45,7 +45,7 @@ export function SpDetailSheet({ id, onClose, onEdit }: { id: string | undefined;
                 {sp.assignees.length === 0 ? <StatusBadge tone="warning">{t('sps.unassigned')}</StatusBadge> : null}
               </div>
             </DetailSection>
-            <DetailSection title={t('sps.detail_business')}>
+            <DetailSection icon={Briefcase} title={t('sps.detail_business')}>
               <dl>
                 <DetailRow label={t('sp_form.jib')}><Code>{sp.jib || '—'}</Code></DetailRow>
                 <DetailRow label={t('sp_form.activity_code')}><Code>{sp.activity_code || '—'}</Code></DetailRow>
@@ -55,14 +55,14 @@ export function SpDetailSheet({ id, onClose, onEdit }: { id: string | undefined;
                 <DetailRow label={t('sp_form.address')}>{address || '—'}</DetailRow>
               </dl>
             </DetailSection>
-            <DetailSection title={t('sps.detail_owner')}>
+            <DetailSection icon={User} title={t('sps.detail_owner')}>
               <dl>
                 <DetailRow label={t('sp_form.jmbg')}><Code>{sp.jmbg_masked || '—'}</Code></DetailRow>
                 <DetailRow label={t('sp_form.contact_email')}>{sp.contact_email || '—'}</DetailRow>
                 <DetailRow label={t('sp_form.phone')}>{sp.phone || '—'}</DetailRow>
               </dl>
             </DetailSection>
-            <DetailSection title={t('sps.detail_service')}>
+            <DetailSection icon={Receipt} title={t('sps.detail_service')}>
               <dl>
                 <DetailRow label={t('sp_form.monthly_fee')}>{sp.monthly_fee ? <Money amount={sp.monthly_fee} currency="BAM" /> : '—'}</DetailRow>
                 <DetailRow label={t('sps.col.assignees')}>{sp.assignees.map((a) => a.name).join(', ') || '—'}</DetailRow>

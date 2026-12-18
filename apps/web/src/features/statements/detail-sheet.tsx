@@ -4,7 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Code, Combobox, DateText, Field, Money, Percent, Select, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, EyeOff, Undo2 } from 'lucide-react';
+import { Check, CircleCheck, EyeOff, FileText, Shuffle, Sparkles, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { decideTransaction, fetchCustomerOptions, fetchTransaction } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -97,7 +97,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
             {res ? <StatusBadge tone={res.tone}>{t(res.label)}</StatusBadge> : null}
           </div>
         </DetailSection>
-        <DetailSection title={t('statements.detail_raw')}>
+        <DetailSection icon={FileText} title={t('statements.detail_raw')}>
           <dl>
             <DetailRow label={t('statements.col.description')}><span className="text-left">{line.description || '—'}</span></DetailRow>
             <DetailRow label={t('statements.col.reference')}><Code>{line.reference || '—'}</Code></DetailRow>
@@ -107,7 +107,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
           </dl>
         </DetailSection>
         {decided || line.matched ? (
-          <DetailSection title={t('statements.detail_decision')}>
+          <DetailSection icon={CircleCheck} title={t('statements.detail_decision')}>
             <dl>
               <DetailRow label={t('statements.detail_class')}>{line.class ? t(classLabel(line.class)) : '—'}</DetailRow>
               {line.matched ? <DetailRow label={t('statements.col.matched')}>{line.matched}</DetailRow> : null}
@@ -115,7 +115,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
           </DetailSection>
         ) : null}
         {reviewer ? (
-          <DetailSection title={t('statements.detail_suggestion')}>
+          <DetailSection icon={Sparkles} title={t('statements.detail_suggestion')}>
             {line.suggestions.length > 0 ? (
               <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} s={s} currency={line.currency} />)}</div>
             ) : (
@@ -124,7 +124,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
           </DetailSection>
         ) : null}
         {reviewer && open ? (
-          <DetailSection title={t('statements.detail_other')}>
+          <DetailSection icon={Shuffle} title={t('statements.detail_other')}>
             <div className="space-y-3">
               <Field label={t('statements.detail_class')}>
                 <Select value={pickClass} onValueChange={setPickClass} placeholder={t('statements.detail_pick_class')} options={classes.map((c) => ({ value: c, label: t(classLabel(c)) }))} />

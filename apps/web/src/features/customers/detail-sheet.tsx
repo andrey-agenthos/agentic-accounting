@@ -2,7 +2,7 @@ import type { CustomerRow } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
 import { Button, Code, ConfirmDialog, Money, Sheet, SheetContent, StatusBadge, NumberText, DateText, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Contact, FileText, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { archiveCustomer, deleteCustomer, fetchCustomer } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -50,7 +50,7 @@ export function CustomerDetailSheet({ spId, id, onClose, onEdit }: { spId: strin
                 </div>
               </div>
             </DetailSection>
-            <DetailSection title={t('customers.detail_contact')}>
+            <DetailSection icon={Contact} title={t('customers.detail_contact')}>
               <dl>
                 <DetailRow label={t('customers.col.jib')}><Code>{c.tax_id || '—'}</Code></DetailRow>
                 <DetailRow label={t('customer_form.pdv')}><Code>{c.pdv_number || '—'}</Code></DetailRow>
@@ -61,7 +61,7 @@ export function CustomerDetailSheet({ spId, id, onClose, onEdit }: { spId: strin
                 {c.last_invoice_at ? <DetailRow label={t('customers.col.last')}><DateText value={c.last_invoice_at} /></DetailRow> : null}
               </dl>
             </DetailSection>
-            <DetailSection title={t('customers.detail_recent')}>
+            <DetailSection icon={FileText} title={t('customers.detail_recent')}>
               <p className="text-[13px] text-fg-muted">{t('customers.detail_none')}</p>
             </DetailSection>
           </SheetContent>
