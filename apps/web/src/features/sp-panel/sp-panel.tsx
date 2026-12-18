@@ -149,7 +149,7 @@ function MonthTasks({ tasks, month, spId, focus, onOpenTask, groupRefs }: {
               data-focused={task.code === focus ? 'true' : undefined}
               className={`flex items-center gap-2 border-b border-line py-1.5 last:border-b-0 ${task.code === focus ? '-mx-2 rounded-md bg-accent-soft px-2' : ''}`}
             >
-              <div className="w-[96px] flex-none"><TaskDue due={task.due} severity={task.severity} /></div>
+              <div className="min-w-[7.75rem] flex-none whitespace-nowrap"><TaskDue due={task.due} severity={task.severity} /></div>
               <div className="min-w-0 flex-1 text-[13.5px]">{text.title(task, month)}</div>
               <div className="flex-none">{button(task)}</div>
             </div>
