@@ -56,3 +56,4 @@ Target ≤ 1 min per SP. The metric M-1 is measured per month close.
 | Missing salary config for a new year | Contributions not generated; admin and OWNER alerted (CRITICAL); overview shows "Čeka konfiguraciju". |
 | Email bounce | Overview "Email: neuspjelo", notification, retry with a corrected address. |
 | Late statement for a closed month | Month reopens, obligations recalculated, "Promijenjeno nakon slanja" + offer of a corrected email. |
+| Entrepreneur activated after the 1st, or a month opened that was never calculated | The working month is calculated on activation; any month can be calculated with "Preračunaj obaveze" (8.6). A month never shows 0,00 only because the job ran before the entrepreneur existed. |
