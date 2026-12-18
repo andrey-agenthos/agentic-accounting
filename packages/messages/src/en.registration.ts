@@ -132,6 +132,7 @@ export const enRegistration = {
   "access_request.sent_body": "Thank you. We have received your request and will get back to you within one working day.",
   "access_request.have_account": "Already have an account?",
   "access_request.sign_in": "Sign in",
+  "access_request.back_to_sign_in": "Back to sign in",
   "access_request.err_phone": "Enter a phone number: 6 to 40 characters, digits, spaces and + / - ( )",
   "access_request.err_too_long": "The text is too long",
   "access_request.err_consent": "We need your consent to contact you",

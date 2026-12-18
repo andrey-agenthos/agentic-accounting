@@ -457,7 +457,7 @@ Obavještenje o privatnosti za: (a) posjetioce sajta i (b) zahtjeve za pristup (
 - Obećanje „javljamo se u roku od jednog radnog dana“ je isto kao na formi i u potvrdi (27.4, R-27.14). Ako se rok promijeni, mijenja se na sva tri mjesta.
 - Link „Prijava“ vodi na `{APP_URL}/login`.
 - Kada se registracija otvori (`registration.mode = open`, 27.9), dugmad ostaju ista, samo se tekst mijenja u „Počnite besplatno“ i link vodi na `{APP_URL}/signup`. Tekst i link su jedna postavka sajta, ne ručna izmjena po stranici.
-- Mjerenje izvora (P-05): dugmad dodaju `?izvor=sajt-{sekcija}` (npr. `sajt-hero`, `sajt-cijene`). Forma danas taj parametar ne čuva; do odluke se samo broje klikovi (§17.3).
+- Mjerenje izvora (P-05): dugmad dodaju `?source=site-{section}` (`site-nav`, `site-menu`, `site-hero`, `site-steps`, `site-pricing`, `site-end`; engleski, kao sve u URL-u). Forma danas taj parametar ne čuva; do odluke se samo broje klikovi (§17.3).
 
 ---
 
@@ -532,7 +532,7 @@ Sajt ne smije reći ništa što nije tačno na dan objave. Prije objave neko pro
 | P-02 | Objavljuju li se cijene javno ili samo u ponudi? | Objaviti, kao u ponudi. Konkurenti ne objavljuju, a jasna cijena gradi povjerenje. |
 | P-03 | Domen sajta i aplikacije | **Riješeno 15.12.2026:** sajt na `https://www.tabula.ba` (goli `tabula.ba` se preusmjerava na www, jer DNS registrara ne može usmjeriti goli domen na Railway), aplikacija, prijava i registracija na `https://app.tabula.ba` (`APP_URL`). Svi linkovi ka aplikaciji su apsolutni. |
 | P-04 | Pravno lice, adresa i kontakt email u podnožju | Upisati prije objave; bez toga se sajt ne objavljuje (povjerenje). |
-| P-05 | Da li forma za zahtjev čuva izvor (`?izvor=`)? | Ne u ovoj verziji (27 to ne predviđa); dodati kao malu izmjenu forme ako zatreba. |
+| P-05 | Da li forma za zahtjev čuva izvor (`?source=`)? | Ne u ovoj verziji (27 to ne predviđa); dodati kao malu izmjenu forme ako zatreba. |
 | P-06 | Imenovati Anthropic na sajtu? | Da, u sekciji podataka i u pitanjima. Poznat dobavljač sa jasnim uslovima više umiruje od „naš AI“. |
 | P-07 | Snimak ekrana ili kratak video aplikacije? | Ne u prvoj verziji: crteži ekrana u stilu sajta (§5, §7.3). Pravi snimci kad su ekrani konačni (STATUS: svi `/UI-partial`). |
 | P-08 | „Knjigovođa“ na sajtu, „Računovođa“ u aplikaciji kao oznaka autora | Uskladiti na jednu riječ; prijedlog „Knjigovođa“ svuda. |

@@ -6,7 +6,7 @@ import { useI18n } from '@sp/messages/react';
 import { Button, Checkbox, Field, Input, Select, Textarea } from '@sp/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CircleCheck } from 'lucide-react';
+import { ArrowLeft, CircleCheck } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { submitAccessRequest } from '@/api/access';
@@ -94,6 +94,13 @@ function RequestForm() {
       className="flex w-full max-w-md flex-col gap-4"
     >
       <div>
+        <Link
+          to="/"
+          className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted hover:text-fg"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          {t('access_request.back_to_sign_in')}
+        </Link>
         <AiBadge tone="light" className="mb-4 lg:hidden" />
         <h1 className="text-[26px] font-semibold tracking-tight">{t('access_request.title')}</h1>
         <p className="mt-1.5 text-[14px] text-fg-muted">{t('access_request.intro')}</p>

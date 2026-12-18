@@ -132,6 +132,7 @@ export const baRegistration = {
   "access_request.sent_body": "Hvala. Primili smo vaš zahtjev i javićemo vam se u roku od jednog radnog dana.",
   "access_request.have_account": "Već imate nalog?",
   "access_request.sign_in": "Prijavite se",
+  "access_request.back_to_sign_in": "Nazad na prijavu",
   "access_request.err_phone": "Unesite broj telefona: 6 do 40 znakova, cifre, razmaci i + / - ( )",
   "access_request.err_too_long": "Tekst je predug",
   "access_request.err_consent": "Potrebna je vaša saglasnost da bismo vas kontaktirali",
