@@ -46,6 +46,7 @@
 | 26 | [Bigger SPs: categories, business books, PDV, income book V2](26-bigger-sps-books-and-pdv.md) (proposal) | 02, 05, 13, 14, 15, 17, 08, 06 |
 | 27 | [Access requests (gated registration)](27-access-requests-gated-registration.md) | 05, 23 |
 | 28 | [Statuses, badges and action items: one language](28-statuses-badges-and-action-items.md) (approved 2026-12-17, not built) | 06, 21, 08, 15 |
+| 29 | [Fee collection ("Naplata"): who paid the firm, who owes, expected inflow](29-fee-collection.md) (approved 2026-12-18) | 08, 12.3.5, 11, 28 |
 | 90 | [Open questions](90-open-questions.md) | |
 | 91 | [Warnings, gaps, and current-app traps](91-warnings-gaps-and-forgotten-items.md) | |
 
