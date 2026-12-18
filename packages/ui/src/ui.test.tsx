@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Banner, Button, Checkbox, cn, DatePicker, Dialog, DialogContent, Field, Input, Money, OtpInput, passwordStrength, MonthSteps, StatusBadge, STEP_TONE, Switch } from './index';
+import { Banner, Button, Checkbox, cn, DatePicker, Dialog, DialogContent, Field, Input, Money, OtpInput, passwordStrength, MonthSteps, StatusBadge, STEP_TONE, Switch, TooltipProvider } from './index';
 import { useState } from 'react';
 
 describe('cn', () => {
@@ -175,8 +175,8 @@ describe('MonthSteps', () => {
   it('shows four labelled segments with the count of open tasks and a state in words', () => {
     render(<MonthSteps steps={steps} label="Koraci" />);
     expect(screen.getAllByRole('button')).toHaveLength(4);
-    expect(screen.getByRole('button', { name: 'Prijava: Kasni (2)' })).toHaveAttribute('data-state', 'late');
-    expect(screen.getByRole('button', { name: 'Priprema: Završeno' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Prijava, Kasni, 2' })).toHaveAttribute('data-state', 'late');
+    expect(screen.getByRole('button', { name: 'Priprema, Završeno' })).toBeInTheDocument();
   });
 
   it('colours by state: red only for late, amber for yours, violet for waiting', () => {
@@ -185,6 +185,39 @@ describe('MonthSteps', () => {
     expect(screen.getByRole('button', { name: /Prijava/ }).className).toContain('text-st-danger');
     expect(screen.getByRole('button', { name: /Slanje/ }).className).toContain('text-st-warning');
     expect(screen.getByRole('button', { name: /Uplata/ }).className).toContain('text-st-muted');
+  });
+
+  const rich = [
+    { key: 'prepare', label: 'Priprema', state: 'late', stateLabel: 'Kasni', count: 2, index: 1, hint: 'Kasni 13 dana', description: 'Sve prije slanja.' },
+    { key: 'send', label: 'Slanje', state: 'not_yet', stateLabel: 'Još nije', index: 2, hint: 'Nakon pripreme', description: 'Šaljete e-poštom.' },
+  ] as const;
+
+  it('names the list by its heading and each segment by number, label, state line and count', () => {
+    render(<TooltipProvider><MonthSteps steps={rich} label="Koraci" heading="Koraci za novembar 2026." /></TooltipProvider>);
+    expect(screen.getByText('Koraci za novembar 2026.')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Koraci za novembar 2026.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1 Priprema, Kasni 13 dana, 2' })).toHaveAttribute('data-state', 'late');
+    expect(screen.getByRole('button', { name: '2 Slanje, Nakon pripreme' })).toBeInTheDocument();
+    expect(screen.getByText('Nakon pripreme').className).toContain('whitespace-nowrap');
+  });
+
+  it('shows the sentence of a step in a tooltip on keyboard focus', async () => {
+    render(<TooltipProvider><MonthSteps steps={rich} label="Koraci" /></TooltipProvider>);
+    screen.getByRole('button', { name: /Slanje/ }).focus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Šaljete e-poštom.');
+  });
+
+  it('on phones shows the tapped segment\'s sentence under the grid, and the tap still selects', () => {
+    const mq = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never;
+    try {
+      const onSelect = vi.fn();
+      render(<MonthSteps steps={rich} label="Koraci" onSelect={onSelect} />);
+      expect(screen.queryByText('Sve prije slanja.')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Priprema/ }));
+      expect(onSelect).toHaveBeenCalledWith('prepare');
+      expect(screen.getByText('Sve prije slanja.')).toHaveAttribute('aria-live', 'polite');
+    } finally { window.matchMedia = mq; }
   });
 
   it('selects a step on click', () => {

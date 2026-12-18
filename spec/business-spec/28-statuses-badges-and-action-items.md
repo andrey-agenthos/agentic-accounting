@@ -168,3 +168,40 @@ Consequences on today's screens: the Pregled tab "Treba akcija" and the column "
 - **Ordering by deadline can put "ready to send" (due on the send day) before or after a filing task**, depending on the dates; AC-28.3's "filing one first" holds when the return is due earlier than the send day, which is how its test is set up.
 - **A filed-nothing return is a task even when its charge is not yet paid or due** (existing rule of 6.2.1, kept): its step state is `not_yet` only while the month is still open.
 - AC-28.2 and AC-28.3 depend on today against the send day (the 5th); the tests compute their expectations from the clock.
+
+## 28.12 The tracker explains itself (approved and built 2026-12-18)
+
+**Problem.** The tracker reads as four coloured tabs. Nothing says the four words are a sequence, what each covers, or what grey means ("Slanje" in grey looks disabled, not "waiting for the step before it"). Build rules: tech 11.7.
+
+- **R-28.14 It is a numbered sequence with a heading.** Above the segments, a small heading: "Koraci za {month}" ("Koraci za novembar 2026."; `en`: "Steps for November 2026"). Each segment starts with its number: "1 Priprema", "2 Slanje", "3 Uplata", "4 Prijava". The state icon and the count of open tasks stay. No arrows, no legend, no help text under the tracker.
+- **R-28.15 Every segment says its state in words.** A second, smaller line under the label, in the segment's tone. Colour is never the only carrier. The line is chosen by the step's state and deadline:
+
+  | State | Second line |
+  |---|---|
+  | `done` | "Završeno" |
+  | `late` | "Kasni N dana"; "Kasni" when the deadline is today or the step failed (same wording as the task's "Rok" pill, 28.5.1) |
+  | `yours`, deadline known | "Rok za N dana"; "Rok danas" |
+  | `yours`, no deadline | "Čeka vas" |
+  | `waiting` | Priprema: "Čeka preduzetnika"; Uplata: "Čeka uplatu" |
+  | `not_yet` | Slanje: "Nakon pripreme"; Uplata: "Nakon slanja"; Prijava: "Nakon isteka mjeseca"; any step with nothing owed: "Nema obaveze" |
+
+  The days are counted from today to the step's deadline, the same way as for a task. The second line never wraps; the label does not shrink to make room.
+- **R-28.16 Every segment explains its step in one sentence**, as a tooltip on hover and keyboard focus. On phones (no hover) the sentence shows under the tracker for the segment that was tapped, and the tap still scrolls to the step's tasks.
+
+  | Step | Sentence (`ba`) |
+  |---|---|
+  | Priprema | "Izvod, stavke i podaci preduzetnika: sve što treba prije slanja obaveza." |
+  | Slanje | "Obaveze za mjesec šaljete preduzetniku e-poštom." |
+  | Uplata | "Preduzetnik plaća porez i doprinose, vi označite plaćeno." |
+  | Prijava | "Prijave 1007 i 1002 predate Poreskoj upravi." (with "i PDV prijava" when the entrepreneur is in the PDV system) |
+
+- **R-28.17 Labels stay one word** (Priprema, Slanje, Uplata, Prijava). The longer "Slanje obaveza" and "Prijava PU" do not fit two by two at 375 px; the tooltip carries the detail.
+- **R-28.18 The panel still fits.** The tracker may grow by one text line (about 16 px) plus the heading. The panel must still show the tracker and all tasks of a typical month without scrolling on a 1280 x 800 screen.
+
+**Acceptance**
+
+- **AC-28.8** In the panel of an entrepreneur whose preparation is late and whose obligations are not sent, the tracker shows the heading with the month, "1 Priprema" with "Kasni N dana" and "2 Slanje" with "Nakon pripreme"; no segment shows a colour without words.
+- **AC-28.9** Hovering or focusing a segment shows its sentence; on a 375 px screen tapping a segment shows the sentence under the tracker and scrolls to the step's tasks.
+- **AC-28.10** A screen reader reads, per segment, the number, the label, the state line and the count ("1 Priprema, kasni 13 dana, 2 zadatka").
+- **AC-28.11** At 375 px the segments wrap two by two and no text is cut or overlaps.
+

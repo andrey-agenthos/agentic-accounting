@@ -16,6 +16,8 @@ import { FilingSwitch, OverviewMonth } from '../overview/issues';
 import { TASK_PERMISSION, TASK_RESOLUTION, TaskButton, useTaskRunners } from '../attention/task-actions';
 import { NO_DUE, TaskDue } from '../attention/task-due';
 import { useTaskText } from '../attention/task-text';
+import { useMonthLabel } from '@/shared/month-select';
+import { useStepHint } from './step-hint';
 import { ObligationFormsMenu } from '../forms/downloads';
 import { OpenSpLink } from './open-sp-link';
 import type { TaskKind } from '@/shared/firm-search';
@@ -177,6 +179,8 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
   spId: string | undefined; month: string; focus?: string | undefined; onOpenTask: (kind: TaskKind, id?: string) => void; onClose: () => void;
 }) {
   const t = useT();
+  const monthLabel = useMonthLabel();
+  const stepHint = useStepHint();
   const qc = useQueryClient();
   const groupRefs = useRef<Partial<Record<TaskStep, HTMLElement | null>>>({});
   const can = useCan();
@@ -199,9 +203,12 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
   const tasks: PanelTask[] = r ? r.issues.map((i) => ({ code: i.code, step: i.step, due: i.due, severity: i.severity, count: i.count, params: i.params })) : [];
   const notice = tasks.filter((x) => x.step === 'limit');
   const monthTasks = tasks.filter((x) => x.step !== 'limit');
-  const steps = r ? MONTH_STEPS.map((key) => ({
+  const steps = r ? MONTH_STEPS.map((key, i) => ({
     key, label: t(`step.${key}` as MessageKey), state: r.steps[key].state, stateLabel: t(`month_step_state.${r.steps[key].state}` as MessageKey), count: r.steps[key].count,
+    index: i + 1, hint: stepHint(key, r.steps[key], r),
+    description: t((key === 'file' && r.pdv_status === 'IN_PDV' ? 'step.file.description_vat' : `step.${key}.description`) as MessageKey),
   })) : [];
+  const monthHeading = t('month_steps.heading', { month: monthLabel(month) });
   const options = OPTIONS.filter((a) => can(a.permission));
   const canSend = can('email_run:send');
   const footer = r ? (
@@ -247,7 +254,7 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
                 <LimitBar value={r.limit_percent} />
               </div>
             </div>
-            <MonthSteps className="mt-2" label={t('month_steps.label')} steps={steps} onSelect={(key) => groupRefs.current[key]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })} />
+            <MonthSteps className="mt-2" label={t('month_steps.label')} heading={monthHeading} steps={steps} onSelect={(key) => groupRefs.current[key]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })} />
           </DetailSection>
           <OverviewMonth.Provider value={month}>
             {notice.length > 0 ? <MonthTasks tasks={notice} month={month} spId={r.id} focus={focus} onOpenTask={(k) => onOpenTask(k)} groupRefs={groupRefs} /> : null}
