@@ -12,8 +12,10 @@ this repository: create the services, point each at its config file and set the 
 | `worker`   | same image as `api`           | `deploy/railway/worker.json` | Runs `pnpm --filter @sp/api worker`: queue consumers, repeatable jobs and the timers (statements, documents, digests, maintenance). No port, no health check. Run **one replica** until the statement tick is lock-guarded |
 | `site`     | `deploy/site` uploaded with `railway up` (not from git) | `deploy/site/Dockerfile` | Public website tabula.ba (Caddy, static). Rebuild the page with `python3 deploy/site/build.py`, then from `deploy/site`: `railway up --service site`. Health check `/`. Domains `www.tabula.ba` (canonical) and `tabula.ba` (redirects to www; the registrar's DNS cannot point the apex at Railway, so it forwards instead) |
 
-Environments: `production`, `staging` and PR environments. Use separate secrets and provider keys in each. `main` deploys
-to staging; production is a manual promotion (tech spec 10 §10.2). The API's pre-deploy migration runs before the new
+Environments: today only `production`. **Every push to `main` deploys `api` and `web` to production** (each service's
+source is the GitHub repo, branch `main`, set 2026-12-18). To skip a deploy, push to another branch. A `staging`
+environment and PR environments (tech spec 10 §10.2) are not set up yet; once they are, `main` should deploy to staging
+and production should become a manual promotion. `site` is still uploaded by hand. The API's pre-deploy migration runs before the new
 version starts, and every migration must work with the previous release (expand, then contract).
 
 ## Variables, `api`
