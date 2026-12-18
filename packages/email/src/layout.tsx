@@ -1,52 +1,98 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource react */
-import { Body, Container, Head, Html, Link, Preview, Section, Text } from '@react-email/components';
+import { Body, Button, Container, Head, Html, Img, Link, Preview, Section, Text } from '@react-email/components';
 import { render } from '@react-email/render';
+import { translate, type Locale, type MessageKey } from '@sp/messages';
 import type { ReactNode } from 'react';
-import { firstLine, isTable, type Block, type TableBlock } from './blocks';
+import { firstLine, isAction, isTable, type ActionBlock, type MailBlock, type ParagraphBlock, type TableBlock } from './blocks';
+import { color, font, LOGO_SIZE, logoUrl } from './brand';
 
 const URL_RE = /(https?:\/\/[^\s<>"]+)/g;
-const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const tr = (locale: Locale, key: string, params?: Record<string, string | number>) => translate(locale, key as MessageKey, params);
+const toLocale = (lang: string): Locale => (lang === 'en' || lang === 'sr' ? lang : 'ba') as Locale;
+const htmlLang = (l: Locale) => (l === 'en' ? 'en' : l === 'sr' ? 'sr-Latn' : 'bs');
+
+/**
+ * `platform`: Tabula's own mail (sign-up, invitations, obligations, notifications): logo header and Tabula footer.
+ * `plain`: mail an SP sends to its customers through the app (invoices): the same typography, no Tabula branding.
+ */
+export type EmailVariant = 'platform' | 'plain';
 
 /** A line with its URLs turned into links; everything else is escaped text. */
-function Line({ text }: { text: string }): ReactNode {
+function Line({ text, muted }: { text: string; muted?: boolean | undefined }): ReactNode {
   return text.split(URL_RE).map((part, i) =>
-    i % 2 === 1 ? <Link key={i} href={part} style={{ color: '#1d4ed8' }}>{part}</Link> : part,
+    i % 2 === 1 ? <Link key={i} href={part} style={{ color: muted ? color.fgMuted : color.accent, textDecoration: 'underline', overflowWrap: 'anywhere' }}>{part}</Link> : part,
   );
 }
 
-function Paragraph({ block }: { block: Extract<Block, { lines: string[] }> }) {
+function Paragraph({ block }: { block: ParagraphBlock }) {
+  const style = block.muted
+    ? { margin: '0 0 16px', fontSize: '13px', lineHeight: '20px', color: color.fgMuted }
+    : { margin: '0 0 16px', fontSize: '15px', lineHeight: '24px', color: color.fg };
   return (
-    <Text style={{ margin: '0 0 16px', fontSize: '15px', lineHeight: '22px', color: '#111827' }}>
+    <Text style={style}>
       {block.lines.map((l, i) => (
-        <span key={i}>{i > 0 ? <br /> : null}<Line text={l} /></span>
+        <span key={i}>{i > 0 ? <br /> : null}<Line text={l} muted={block.muted} /></span>
       ))}
     </Text>
   );
 }
 
-const cell = { padding: '8px 10px', fontSize: '14px', lineHeight: '20px', color: '#111827', borderBottom: '1px solid #e5e7eb' } as const;
+/** A button in the logo's ink, then the raw link for clients that drop buttons or readers who copy it. */
+function Action({ a, locale }: { a: ActionBlock['action']; locale: Locale }) {
+  return (
+    <Section style={{ margin: '4px 0 20px' }}>
+      {a.lead.length ? <Paragraph block={{ lines: a.lead }} /> : null}
+      <Button
+        href={a.url}
+        style={{
+          backgroundColor: color.accent, color: color.accentFg, borderRadius: '8px', padding: '12px 22px',
+          fontSize: '15px', lineHeight: '20px', fontWeight: 600, textDecoration: 'none', display: 'inline-block',
+        }}
+      >
+        {a.label}
+      </Button>
+      <Text style={{ margin: '14px 0 0', fontSize: '12px', lineHeight: '18px', color: color.fgFaint }}>
+        {tr(locale, 'email.layout.link_fallback')}{' '}
+        <Link href={a.url} style={{ color: color.fgMuted, textDecoration: 'underline', overflowWrap: 'anywhere' }}>{a.url}</Link>
+      </Text>
+    </Section>
+  );
+}
+
+const cell = { padding: '10px 12px', fontSize: '14px', lineHeight: '20px', color: color.fg, borderBottom: `1px solid ${color.line}` } as const;
 
 /** A table of figures; numbers right-aligned with tabular digits so the columns line up. */
 function Table({ t }: { t: TableBlock['table'] }) {
   const align = (c: number) => (t.align[c] === 'right' ? 'right' : 'left') as 'left' | 'right';
-  const num = (c: number) => (t.align[c] === 'right' ? { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' as const } : {});
+  const num = (c: number) => (t.align[c] === 'right' || c > 0 ? { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' as const } : {});
   return (
-    <table role="presentation" cellPadding={0} cellSpacing={0} width="100%" style={{ borderCollapse: 'collapse', margin: '0 0 16px', border: '1px solid #e5e7eb' }}>
+    <table
+      role="presentation" cellPadding={0} cellSpacing={0} width="100%"
+      style={{ borderCollapse: 'separate', borderSpacing: 0, margin: '4px 0 20px', border: `1px solid ${color.line}`, borderRadius: '10px', overflow: 'hidden' }}
+    >
       <thead>
-        <tr style={{ backgroundColor: '#f9fafb' }}>
-          {t.head.map((h, c) => <th key={c} align={align(c)} style={{ ...cell, fontSize: '12px', fontWeight: 600, color: '#6b7280', textAlign: align(c) }}>{h}</th>)}
+        <tr>
+          {t.head.map((h, c) => (
+            <th key={c} align={align(c)} style={{ ...cell, ...(c > 0 ? { whiteSpace: 'nowrap' as const } : {}), backgroundColor: color.subtle, fontSize: '12px', fontWeight: 500, color: color.fgMuted, textAlign: align(c) }}>{h}</th>
+          ))}
         </tr>
       </thead>
       <tbody>
         {t.rows.map((r, i) => (
-          <tr key={i}>{r.map((v, c) => <td key={c} align={align(c)} style={{ ...cell, ...num(c), textAlign: align(c) }}>{v}</td>)}</tr>
+          <tr key={i}>
+            {r.map((v, c) => (
+              <td key={c} align={align(c)} style={{ ...cell, ...num(c), textAlign: align(c), ...(i === t.rows.length - 1 && !t.foot ? { borderBottom: 'none' } : {}) }}>{v}</td>
+            ))}
+          </tr>
         ))}
       </tbody>
       {t.foot ? (
         <tfoot>
-          <tr style={{ backgroundColor: '#f9fafb' }}>
-            {t.foot.map((v, c) => <td key={c} align={align(c)} style={{ ...cell, ...num(c), fontWeight: 700, borderBottom: 'none', textAlign: align(c) }}>{v}</td>)}
+          <tr>
+            {t.foot.map((v, c) => (
+              <td key={c} align={align(c)} style={{ ...cell, ...num(c), backgroundColor: color.subtle, fontSize: '15px', fontWeight: 700, borderBottom: 'none', textAlign: align(c) }}>{v}</td>
+            ))}
           </tr>
         </tfoot>
       ) : null}
@@ -54,23 +100,71 @@ function Table({ t }: { t: TableBlock['table'] }) {
   );
 }
 
-export function EmailDocument({ lang, subject, blocks }: { lang: string; subject: string; blocks: Block[] }) {
+function Logo() {
+  const src = logoUrl();
   return (
-    <Html lang={lang}>
-      <Head><title>{subject}</title></Head>
-      <Preview>{firstLine(blocks) ?? subject}</Preview>
-      <Body style={{ margin: 0, backgroundColor: '#f3f4f6', fontFamily: font }}>
-        <Container style={{ maxWidth: '560px', margin: '0 auto', padding: '24px 16px' }}>
-          <Section style={{ backgroundColor: '#ffffff', borderRadius: '8px', padding: '24px' }}>
-            {blocks.map((b, i) => (isTable(b) ? <Table key={i} t={b.table} /> : <Paragraph key={i} block={b} />))}
+    <Section style={{ padding: '28px 32px 0' }}>
+      {src ? (
+        <Img src={src} width={LOGO_SIZE.width} height={LOGO_SIZE.height} alt="Tabula" style={{ display: 'block', border: 0 }} />
+      ) : (
+        <Text style={{ margin: 0, fontSize: '22px', lineHeight: '32px', fontWeight: 600, letterSpacing: '-0.01em', color: color.accent }}>
+          tabula<span style={{ color: color.highlight }}>.</span>
+        </Text>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * The frame every email shares: a white card on the app's warm grey, the logo at the top of the card and a short
+ * footer under it. Table-based and inline-styled (React Email) so Gmail, Outlook and Apple Mail draw it the same; light
+ * only, so clients that force dark mode do not turn the ink logo black on black.
+ */
+export function EmailShell({ locale, subject, preview, variant = 'platform', footer, children }: {
+  locale: Locale; subject: string; preview: string; variant?: EmailVariant; footer?: string | undefined; children: ReactNode;
+}) {
+  const platform = variant === 'platform';
+  return (
+    <Html lang={htmlLang(locale)}>
+      <Head>
+        <title>{subject}</title>
+        <meta name="color-scheme" content="light only" />
+        <meta name="supported-color-schemes" content="light" />
+      </Head>
+      <Preview>{preview}</Preview>
+      <Body style={{ margin: 0, padding: '32px 0', backgroundColor: color.bg, fontFamily: font, WebkitFontSmoothing: 'antialiased' }}>
+        <Container style={{ maxWidth: '584px', margin: '0 auto', padding: '0 12px' }}>
+          <Section style={{ backgroundColor: color.surface, border: `1px solid ${color.line}`, borderRadius: '14px' }}>
+            {platform ? <Logo /> : null}
+            <Section style={{ padding: platform ? '24px 32px 16px' : '32px 32px 16px' }}>{children}</Section>
           </Section>
+          {platform ? (
+            <Section style={{ padding: '20px 32px 0' }}>
+              {footer ? <Text style={{ margin: '0 0 6px', fontSize: '12px', lineHeight: '18px', color: color.fgFaint, textAlign: 'center' }}>{footer}</Text> : null}
+              <Text style={{ margin: 0, fontSize: '12px', lineHeight: '18px', color: color.fgFaint, textAlign: 'center' }}>
+                <span style={{ color: color.highlight }}>●</span>&nbsp; {tr(locale, 'email.layout.footer')}
+              </Text>
+            </Section>
+          ) : null}
         </Container>
       </Body>
     </Html>
   );
 }
 
-/** The HTML part of an email. */
-export function renderHtml(c: { subject: string; blocks: Block[] }, lang: string): Promise<string> {
-  return render(<EmailDocument lang={lang} subject={c.subject} blocks={c.blocks} />);
+export function EmailDocument({ lang, subject, heading, blocks, variant = 'platform' }: {
+  lang: string; subject: string; heading?: string | undefined; blocks: MailBlock[]; variant?: EmailVariant;
+}) {
+  const locale = toLocale(lang);
+  return (
+    <EmailShell locale={locale} subject={subject} preview={firstLine(blocks) ?? subject} variant={variant}>
+      {heading ? <Text style={{ margin: '0 0 16px', fontSize: '22px', lineHeight: '30px', fontWeight: 600, letterSpacing: '-0.01em', color: color.fg }}>{heading}</Text> : null}
+      {blocks.map((b, i) => (isTable(b) ? <Table key={i} t={b.table} /> : isAction(b) ? <Action key={i} a={b.action} locale={locale} /> : <Paragraph key={i} block={b} />))}
+    </EmailShell>
+  );
+}
+
+/** The HTML part of an email. `plain` for mail an SP sends to its own customers. */
+export function renderHtml(c: { subject: string; blocks: MailBlock[]; heading?: string | undefined }, lang: string, variant: EmailVariant = 'platform'): Promise<string> {
+  return render(<EmailDocument lang={lang} subject={c.subject} heading={c.heading} blocks={c.blocks} variant={variant} />);
 }

@@ -14,6 +14,7 @@ import { OperationRegistry } from './operations';
 import { isAddressSuppressed } from '../email/suppression';
 import { LogEmailTransport, ResendEmailTransport, SuppressionAwareTransport, type EmailTransport } from './email';
 import { AUTH, DATABASE, EMAIL, ENV } from './tokens';
+import { configureEmailBrand } from '@sp/email';
 
 /** Closes the connection pools when the application shuts down. */
 @Injectable()
@@ -28,6 +29,8 @@ class PlatformShutdown implements OnModuleDestroy {
 @Module({})
 export class PlatformModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport; security?: SecurityServices } = {}): DynamicModule {
+    // The email logo is served by the web app (apps/web/public/brand).
+    configureEmailBrand({ assetsOrigin: env.WEB_ORIGINS[0] ?? '' });
     return {
       module: PlatformModule,
       providers: [

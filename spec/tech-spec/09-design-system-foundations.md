@@ -35,5 +35,11 @@ Domain-neutral composites: **DataGrid**, **FilterBuilder + chips**, **ViewsMenu*
 Figures family: `Figure`, `Money`, `DateText`, `Percent`, `Code`, `MoneyInput`, `DateInput` (business 21; lint-enforced).
 Charts: Recharts wrappers with tokenized colours and figure-font axes/tooltips.
 
+## 9.4a Email look (packages/email)
+Every email is drawn by one frame (`EmailShell` in `packages/email/src/layout.tsx`); colours are the light tokens written out as hex in `packages/email/src/brand.ts` (mail clients read no CSS variables), so a palette change is made in both files.
+- **platform** (sign-up code, invitations, access requests, obligations, notifications, export): a white card (radius 14, 1 px line) on the app background, the logo PNG at the top of the card (`apps/web/public/brand/tabula-logo-email.png`, 117 × 32 at 4x, served from `WEB_ORIGINS[0]`; the word "tabula" in text when the origin is unknown), and under the card the footer line with the amber dot.
+- **plain** (an SP's own mail to its customers: invoices, reminders): the same card and typography, no logo and no Tabula footer.
+- The link the reader is meant to follow is a button in the logo ink (`ActionBlock`), with the raw link in small grey text under it; side notes (validity, notification settings) are small and grey (`muted`). Tables: grey header, tabular figures, bold total row on grey. Light only (`color-scheme: light only`). The plain-text part never changes with the design.
+
 ## 9.5 Visual testing
 Playwright screenshot tests of the grid (default, resized, pinned, focused cell, selected, footer), drawer, dashboard, PDF first page and one email, in `ba` and `en`, light (and dark if shipped). Business AC-21.1/21.2/21.3 are automated here.

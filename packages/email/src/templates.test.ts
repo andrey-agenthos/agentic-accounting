@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '@sp/messages';
-import { accessAlreadyRegisteredEmail, accessApprovedEmail, accessRegisteredAlertEmail, accessRequestAlertEmail, accessRequestReceivedEmail, renderVerificationHtml, verificationCodeEmail, blocksToText, isTable, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
+import { configureEmailBrand, isAction, accessAlreadyRegisteredEmail, accessApprovedEmail, accessRegisteredAlertEmail, accessRequestAlertEmail, accessRequestReceivedEmail, renderVerificationHtml, verificationCodeEmail, blocksToText, isTable, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
 
 const lines = [
   { kind: 'CONTRIBUTIONS' as const, period: '2026-11', amount: '120.50', due: '2026-12-15', arrears: false },
@@ -84,7 +84,8 @@ describe('html', () => {
   it('renders the same words, escapes user text and links URLs', async () => {
     const e = userMessageEmail({ subject: 'Faktura', message: 'Poštovani <b>x</b> & ostali\nhttps://app.test/p?a=1&b=2' });
     const html = await renderHtml(e, 'ba');
-    expect(html).toContain('lang="ba"');
+    // `ba` is the app's key for Bosnian; the HTML tag is `bs` (`ba` would be Bashkir).
+    expect(html).toContain('lang="bs"');
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt; &amp; ostali');
     expect(html).not.toContain('<b>x</b>');
     expect(html).toContain('href="https://app.test/p?a=1&amp;b=2"');
@@ -99,6 +100,49 @@ describe('html', () => {
     // The obligations are a real table: one row per obligation plus the total row.
     expect(html.match(/<tr/g)?.length).toBeGreaterThanOrEqual(lines.length + 2);
     expect(html).toContain('<tfoot');
+  });
+});
+
+describe('brand frame', () => {
+  const p = { firm: 'Biro A', inviter: 'Ivana', role: 'Računovođa', sp: 'SP Marko', link: 'https://app.test/invite?token=abc' };
+
+  it('platform mail has the logo from the web origin and the Tabula footer', async () => {
+    configureEmailBrand({ assetsOrigin: 'https://app.test/' });
+    const html = await renderHtml(exportReadyEmail({ file: 'podaci.zip', hours: 48 }), 'ba');
+    expect(html).toContain('src="https://app.test/brand/tabula-logo-email.png"');
+    expect(html).toContain(translate('ba', 'email.layout.footer'));
+    configureEmailBrand({ assetsOrigin: '' });
+    expect(await renderHtml(exportReadyEmail({ file: 'podaci.zip', hours: 48 }), 'ba')).not.toContain('<img');
+  });
+
+  it('an invoice to a customer carries no Tabula branding', async () => {
+    configureEmailBrand({ assetsOrigin: 'https://app.test' });
+    const html = await renderHtml(userMessageEmail({ subject: 'Faktura', message: 'Poštovani,\n\nu prilogu je faktura.' }), 'ba', 'plain');
+    expect(html).not.toContain('tabula-logo');
+    expect(html).not.toContain(translate('ba', 'email.layout.footer'));
+    configureEmailBrand({ assetsOrigin: '' });
+  });
+
+  it('the link to follow becomes a button; the plain text is unchanged', async () => {
+    const e = invitationEmail({ kind: 'member', ...p, expires: '21.12.2026' });
+    const action = e.blocks.find(isAction);
+    expect(action?.action).toMatchObject({ label: 'Prihvatite poziv', url: p.link, lead: [] });
+    expect(e.text).toBe(`${translate('ba', 'email.invite_member_body', p)}\n\n${translate('ba', 'email.invite_footer', { date: '21.12.2026' })}`);
+    const html = await renderHtml(e, 'ba');
+    expect(html).toMatch(/<a href="https:\/\/app\.test\/invite\?token=abc"[^>]*>.*Prihvatite poziv/s);
+
+    // A link on a line of its own takes the template's label and keeps the sentence above it.
+    const approved = accessApprovedEmail({ name: 'Ana', link: 'http://app.test/signup?access=t', expires: '29.12.2026' });
+    expect(approved.blocks.find(isAction)?.action).toMatchObject({ label: translate('ba', 'email.action.open_account'), url: 'http://app.test/signup?access=t' });
+    expect(approved.blocks.find(isAction)?.action.lead).toHaveLength(1);
+  });
+
+  it('a notification shows its title and an open-in-app button', async () => {
+    const n = notificationEmail({ title: 'Naslov', body: 'Tijelo', actionUrl: 'https://app.test/x', settingsUrl: 'https://app.test/notifications' });
+    expect(n.heading).toBe('Naslov');
+    expect(n.blocks.find(isAction)?.action.label).toBe(translate('ba', 'email.action.open'));
+    const html = await renderHtml(n, 'ba');
+    expect(html).toContain('>Naslov</p>');
   });
 });
 

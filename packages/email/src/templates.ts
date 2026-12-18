@@ -1,17 +1,17 @@
 import { formatDate, formatMoney, formatMonth, formatPercent } from '@sp/domain';
 import { translate, type Locale, type MessageKey } from '@sp/messages';
 import type { ObligationKind } from '@sp/contracts';
-import { blocksToText, para, table, userBlocks, type Block, type Composed } from './blocks';
+import { blocksToText, note, para, promoteAction, table, userBlocks, type Block, type Composed, type MailBlock } from './blocks';
 
-const make = (subject: string, blocks: Block[]): Composed => ({ subject, blocks, text: blocksToText(blocks) });
+const make = (subject: string, blocks: MailBlock[], heading?: string): Composed => ({ subject, blocks, text: blocksToText(blocks), ...(heading ? { heading } : {}) });
 const tr = (locale: Locale, key: string, params?: Record<string, string | number>) => translate(locale, key as MessageKey, params);
 
 /** Invitation of a team member or of an SP (business 03). */
 export function invitationEmail(i: { kind: 'member' | 'sp'; firm: string; inviter: string; role: string; sp: string; link: string; expires: string }, locale: Locale = 'ba'): Composed {
   const params = { firm: i.firm, inviter: i.inviter, role: i.role, sp: i.sp, link: i.link };
   return make(tr(locale, `email.invite_${i.kind}_subject`, params), [
-    ...userBlocks(tr(locale, `email.invite_${i.kind}_body`, params)),
-    para(tr(locale, 'email.invite_footer', { date: i.expires })),
+    ...promoteAction(userBlocks(tr(locale, `email.invite_${i.kind}_body`, params)), tr(locale, 'email.action.accept')),
+    note(tr(locale, 'email.invite_footer', { date: i.expires })),
   ]);
 }
 
@@ -50,7 +50,7 @@ export function accessRequestAlertEmail(i: AccessAlertInput, locale: Locale = 'b
     time: i.time,
     link: i.link,
   };
-  const blocks = userBlocks(tr(locale, 'email.access_alert_body', params));
+  const blocks = promoteAction(userBlocks(tr(locale, 'email.access_alert_body', params)), tr(locale, 'email.action.review'));
   if (i.previousDeclined)
     blocks.splice(
       1,
@@ -78,8 +78,9 @@ export function accessApprovedEmail(
 ): Composed {
   return make(
     tr(locale, 'email.access_approved_subject'),
-    userBlocks(
-      tr(locale, 'email.access_approved_body', { name: i.name, link: i.link, date: i.expires }),
+    promoteAction(
+      userBlocks(tr(locale, 'email.access_approved_body', { name: i.name, link: i.link, date: i.expires })),
+      tr(locale, 'email.action.open_account'),
     ),
   );
 }
@@ -88,7 +89,7 @@ export function accessApprovedEmail(
 export function accessAlreadyRegisteredEmail(i: { link: string }, locale: Locale = 'ba'): Composed {
   return make(
     tr(locale, 'email.access_exists_subject'),
-    userBlocks(tr(locale, 'email.access_exists_body', i)),
+    promoteAction(userBlocks(tr(locale, 'email.access_exists_body', i)), tr(locale, 'email.action.sign_in')),
   );
 }
 
@@ -117,10 +118,10 @@ export function exportReadyEmail(i: { file: string; hours: number }, locale: Loc
 
 /** A notification (business 18): the title is the subject, the body, the action link and the settings footer. */
 export function notificationEmail(i: { title: string; body: string; actionUrl?: string | null; settingsUrl?: string | null }, locale: Locale = 'ba'): Composed {
-  const blocks = [...userBlocks(i.body)];
-  if (i.actionUrl) blocks.push(para(i.actionUrl));
-  if (i.settingsUrl) blocks.push(para(tr(locale, 'notifications.email.footer', { url: i.settingsUrl })));
-  return make(i.title, blocks);
+  const blocks: MailBlock[] = [...userBlocks(i.body)];
+  if (i.actionUrl) blocks.push({ action: { label: tr(locale, 'email.action.open'), url: i.actionUrl, lead: [], lines: [i.actionUrl] } });
+  if (i.settingsUrl) blocks.push(note(tr(locale, 'notifications.email.footer', { url: i.settingsUrl })));
+  return make(i.title, blocks, i.title);
 }
 
 /** A message the user wrote (invoice, credit note, proforma, reminder: business 17.2.5). Subject and text go out as written. */
@@ -140,7 +141,8 @@ export type ObligationsEmailInput = {
   vatPayment?: { recipient: string; account: string; revenueCode: string; reference: string; purpose: string; amount: string } | undefined;
   correction: boolean;
 };
-export type ObligationsEmail = Composed & { total: string; monthAmount: string };
+/** Its blocks are stored and previewed in the app (`MessageBody`), so they stay paragraphs and tables. */
+export type ObligationsEmail = Omit<Composed, 'blocks'> & { blocks: Block[]; total: string; monthAmount: string };
 
 const sum = (xs: string[]): string => (Math.round(xs.reduce((a, x) => a + Number(x), 0) * 100) / 100).toFixed(2);
 
@@ -189,5 +191,5 @@ export function obligationsEmail(i: ObligationsEmailInput, locale: Locale = 'ba'
   }
   blocks.push(para(i.firm, tr(locale, 'email.obligations.footer')));
   const subject = tr(locale, i.correction ? 'email.obligations.subject_correction' : 'email.obligations.subject', { month: monthLabel, amount: formatMoney(total), firm: i.firm });
-  return { ...make(subject, blocks), total, monthAmount: sum(own.map((l) => l.amount)) };
+  return { subject, blocks, text: blocksToText(blocks), total, monthAmount: sum(own.map((l) => l.amount)) };
 }

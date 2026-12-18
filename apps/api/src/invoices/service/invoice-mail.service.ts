@@ -70,7 +70,7 @@ export class InvoiceMailService {
       for (const [k, to] of input.to.entries()) {
         const composed = userMessageEmail({ subject: input.subject, message: input.message });
         const message = {
-          to, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba'), category: 'invoice', ...(k === 0 && input.cc.length ? { cc: input.cc } : {}),
+          to, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba', 'plain'), category: 'invoice', ...(k === 0 && input.cc.length ? { cc: input.cc } : {}),
           ...(issuer?.contactEmail ? { replyTo: issuer.contactEmail } : {}), ...(issuer?.name ? { fromName: issuer.name } : {}),
           attachments: [{ filename, content: bytes, contentType: 'application/pdf' }],
         };

@@ -1,17 +1,16 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource react */
-import { Body, Column, Container, Head, Hr, Html, Preview, Row, Section, Text } from '@react-email/components';
+import { Column, Hr, Row, Text } from '@react-email/components';
 import { render } from '@react-email/render';
 import { translate, type Locale, type MessageKey } from '@sp/messages';
 import { blocksToText, para, type Composed } from './blocks';
+import { color, mono } from './brand';
+import { EmailShell } from './layout';
 
 const tr = (locale: Locale, key: string, params?: Record<string, string | number>) => translate(locale, key as MessageKey, params);
 
 export type VerificationCodeInput = { name: string; code: string; minutes: number };
 
-const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-const mono = '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
-const ACCENT = '#3446d4';
 
 /** The sign-up code email (business 05 §5.1.2): subject carries the code, plain text mirrors the HTML. */
 export function verificationCodeEmail(i: VerificationCodeInput, locale: Locale = 'ba'): Composed & { code: string } {
@@ -34,8 +33,8 @@ function Code({ code }: { code: string }) {
         <Column key={idx} align="center" style={{ padding: '0 4px' }}>
           <div
             style={{
-              width: '46px', height: '58px', lineHeight: '58px', textAlign: 'center', fontFamily: mono, fontSize: '30px', fontWeight: 700,
-              color: '#111827', backgroundColor: '#f4f5ff', border: '1px solid #d9dcf7', borderRadius: '10px',
+              width: '46px', height: '58px', lineHeight: '58px', textAlign: 'center', fontFamily: mono, fontSize: '28px', fontWeight: 700,
+              color: color.accent, backgroundColor: color.subtle, border: `1px solid ${color.lineStrong}`, borderRadius: '10px',
             }}
           >
             {d}
@@ -46,33 +45,21 @@ function Code({ code }: { code: string }) {
   );
 }
 
-/** Table-based and inline-styled so it renders the same in Gmail, Outlook and Apple Mail. */
+/** The shared Tabula frame (layout.tsx) with the code in boxes; the plain text mirrors it. */
 export function VerificationDocument({ i, locale }: { i: VerificationCodeInput; locale: Locale }) {
   const p = { name: i.name, code: i.code, minutes: i.minutes };
-  const subject = tr(locale, 'email.verify_subject', p);
+  const muted = { fontSize: '13px', lineHeight: '20px', color: color.fgMuted } as const;
   return (
-    <Html lang={locale === 'en' ? 'en' : locale === 'sr' ? 'sr-Latn' : 'bs'}>
-      <Head><title>{subject}</title></Head>
-      <Preview>{tr(locale, 'email.verify_preheader', p)}</Preview>
-      <Body style={{ margin: 0, padding: '32px 0', backgroundColor: '#f3f4f6', fontFamily: font }}>
-        <Container style={{ maxWidth: '520px', margin: '0 auto', padding: '0 16px' }}>
-          <Text style={{ margin: '0 0 16px', textAlign: 'center', fontSize: '15px', fontWeight: 700, letterSpacing: '0.04em', color: '#111827' }}>
-            {tr(locale, 'app.name')}
-          </Text>
-          <Section style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e5e7eb', borderTop: `4px solid ${ACCENT}`, padding: '32px 28px' }}>
-            <Text style={{ margin: '0 0 8px', fontSize: '22px', lineHeight: '28px', fontWeight: 700, color: '#111827' }}>{tr(locale, 'email.verify_title', p)}</Text>
-            <Text style={{ margin: '0 0 6px', fontSize: '15px', lineHeight: '22px', color: '#111827' }}>{tr(locale, 'email.verify_greeting', p)}</Text>
-            <Text style={{ margin: '0 0 24px', fontSize: '15px', lineHeight: '22px', color: '#374151' }}>{tr(locale, 'email.verify_intro', p)}</Text>
-            <Code code={i.code} />
-            <Text style={{ margin: '24px 0 0', textAlign: 'center', fontSize: '13px', lineHeight: '20px', color: '#6b7280' }}>{tr(locale, 'email.verify_expires', p)}</Text>
-            <Hr style={{ margin: '28px 0 20px', borderColor: '#e5e7eb' }} />
-            <Text style={{ margin: '0 0 10px', fontSize: '13px', lineHeight: '20px', color: '#6b7280' }}>{tr(locale, 'email.verify_ignore', p)}</Text>
-            <Text style={{ margin: 0, fontSize: '13px', lineHeight: '20px', color: '#6b7280' }}>{tr(locale, 'email.verify_security', p)}</Text>
-          </Section>
-          <Text style={{ margin: '16px 0 0', textAlign: 'center', fontSize: '12px', lineHeight: '18px', color: '#9ca3af' }}>{tr(locale, 'email.verify_footer', p)}</Text>
-        </Container>
-      </Body>
-    </Html>
+    <EmailShell locale={locale} subject={tr(locale, 'email.verify_subject', p)} preview={tr(locale, 'email.verify_preheader', p)} footer={tr(locale, 'email.verify_footer', p)}>
+      <Text style={{ margin: '0 0 16px', fontSize: '22px', lineHeight: '30px', fontWeight: 600, letterSpacing: '-0.01em', color: color.fg }}>{tr(locale, 'email.verify_title', p)}</Text>
+      <Text style={{ margin: '0 0 6px', fontSize: '15px', lineHeight: '24px', color: color.fg }}>{tr(locale, 'email.verify_greeting', p)}</Text>
+      <Text style={{ margin: '0 0 24px', fontSize: '15px', lineHeight: '24px', color: color.fg }}>{tr(locale, 'email.verify_intro', p)}</Text>
+      <Code code={i.code} />
+      <Text style={{ ...muted, margin: '20px 0 0', textAlign: 'center' }}>{tr(locale, 'email.verify_expires', p)}</Text>
+      <Hr style={{ margin: '28px 0 20px', borderColor: color.line }} />
+      <Text style={{ ...muted, margin: '0 0 10px' }}>{tr(locale, 'email.verify_ignore', p)}</Text>
+      <Text style={{ ...muted, margin: '0 0 8px' }}>{tr(locale, 'email.verify_security', p)}</Text>
+    </EmailShell>
   );
 }
 
