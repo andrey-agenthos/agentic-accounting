@@ -9,7 +9,7 @@ export const digits = (v: string): string => v.replace(/\D/g, '');
 
 export function toFirmSettings(name: string, r: FirmRow): FirmSettings {
   return {
-    name, jib: r.jib, address: r.address, city: r.city, municipality: r.municipality, email: r.email, phone: r.phone, license_number: r.licenseNumber,
+    name, jib: r.jib, address: r.address, city: r.city, municipality: r.municipality, email: r.email, phone: r.phone, license_number: r.licenseNumber, logo: r.logo,
     default_fee: r.defaultFee, fee_due_day: r.feeDueDay, fee_charge_mode: r.feeChargeMode as FirmSettings['fee_charge_mode'],
     fee_slip_purpose: r.feeSlipPurpose, income_book_version: r.incomeBookVersion as FirmSettings["income_book_version"], closed_at: r.closedAt?.toISOString() ?? null, purge_after: r.purgeAfter?.toISOString() ?? null, version: r.version,
   };

@@ -9,6 +9,7 @@ import { recordAudit } from '../platform/audit';
 import type { EmailTransport } from '../platform/email';
 import type { ScopedContext } from '../platform/operations';
 import { EMAIL } from '../platform/tokens';
+import { firmMailLogo } from '../platform/firm-logo';
 
 export type InvitationRecord = typeof schema.invitation.$inferSelect;
 
@@ -119,8 +120,10 @@ export class InvitationsService {
     const d = inv.expiresAt;
     const expires = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
     const composed = invitationEmail({ kind, ...params, expires }, 'ba');
-    const html = await renderHtml(composed, 'ba');
-    const mail = { to: inv.email, subject: composed.subject, text: composed.text, html, category: 'invitation' };
+    // An SP is invited by its accountancy firm: the firm's logo when it has one; a team member gets Tabula's.
+    const brand = kind === 'sp' ? await firmMailLogo(ctx.tx, ctx.firmId) : undefined;
+    const html = await renderHtml(composed, 'ba', { logo: brand?.logo });
+    const mail = { to: inv.email, subject: composed.subject, text: composed.text, html, category: 'invitation', ...(brand ? { attachments: [brand.attachment] } : {}) };
     ctx.afterCommit(() => this.email.send(mail));
   }
 

@@ -253,6 +253,13 @@
       "when": 1797399827973,
       "tag": "0036_income_entry_line_set_null",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797623023656,
+      "tag": "0037_firm_logo",
+      "breakpoints": true
     }
   ]
 }

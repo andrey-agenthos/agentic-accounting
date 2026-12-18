@@ -1,5 +1,6 @@
 /* settings, billing, calculators, account and data-lifecycle messages (slice 19/20) */
 export const baSettings = {
+  "settings.firm_logo_hint": "PNG ili JPEG do 200 KB. Stoji na vrhu poruka koje biro šalje preduzetnicima (obaveze, pozivi). Bez loga ide logo Tabule.",
   "nav.account": "Moj nalog",
   "nav.calculators": "Kalkulatori",
   "errors.READ_ONLY": "Račun je u režimu samo za pregled. Aktivirajte pretplatu da biste nastavili",

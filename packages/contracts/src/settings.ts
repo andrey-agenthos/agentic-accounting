@@ -83,6 +83,8 @@ export const FirmSettingsFieldsSchema = z.object({
   email: z.string().trim().refine((v) => v === '' || z.email().safeParse(v).success, msg('customer_form.err_email')).optional(),
   phone: optional(40),
   license_number: optional(60),
+  /** PNG or JPEG data URL, '' removes it; absent leaves it as it is. */
+  logo: z.string().max(280_000, msg('settings.err_logo')).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/, msg('settings.err_logo')).or(z.literal('')).optional(),
   default_fee: MoneyInputSchema.or(z.literal('')).optional(),
   fee_due_day: z.number().int().min(1, msg('settings.err_due_day')).max(28, msg('settings.err_due_day')),
   fee_charge_mode: z.enum(FEE_CHARGE_MODES),
@@ -102,6 +104,7 @@ export const FirmSettingsSchema = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   license_number: z.string().nullable(),
+  logo: z.string().nullable(),
   default_fee: MoneyStringSchema.nullable(),
   fee_due_day: z.number().int(),
   fee_charge_mode: z.enum(FEE_CHARGE_MODES),

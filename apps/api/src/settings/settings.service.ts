@@ -71,6 +71,7 @@ export class SettingsService {
       email: blank(input.email)?.toLowerCase() ?? null, phone: blank(input.phone), licenseNumber: blank(input.license_number),
       defaultFee: fee === null ? null : (parseMoneyInput(fee) ?? null), feeDueDay: input.fee_due_day, feeChargeMode: input.fee_charge_mode,
       feeSlipPurpose: blank(input.fee_slip_purpose),
+      ...(input.logo === undefined ? {} : { logo: blank(input.logo) }),
       ...(input.income_book_version ? { incomeBookVersion: input.income_book_version } : {}),
     }, input.name.trim());
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.getFirm(ctx) });

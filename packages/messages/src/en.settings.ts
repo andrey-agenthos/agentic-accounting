@@ -1,5 +1,6 @@
 /* settings, billing, calculators, account and data-lifecycle messages (slice 19/20) */
 export const enSettings = {
+  "settings.firm_logo_hint": "PNG or JPEG up to 200 KB. Heads the emails the firm sends to its SPs (obligations, invitations). Without one, the Tabula logo is used.",
   "nav.account": "My account",
   "nav.calculators": "Calculators",
   "errors.READ_ONLY": "The account is read-only. Activate the subscription to continue",

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 
-export type EmailAttachment = { filename: string; content: Buffer; contentType: string };
+/** `contentId`: an inline image the HTML part shows as `cid:{contentId}` (a firm's logo), not a file to download. */
+export type EmailAttachment = { filename: string; content: Buffer; contentType: string; contentId?: string | undefined };
 export type OutgoingEmail = {
   to: string; subject: string; text: string; replyTo?: string;
   /** Additive fields for mail sent on behalf of an SP (business 17.2.5): copies, a display name on the platform address, files. */
@@ -102,7 +103,7 @@ export class ResendEmailTransport implements EmailTransport {
       ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
       ...(mail.cc?.length ? { cc: mail.cc } : {}),
       ...(mail.category ? { tags: [{ name: 'category', value: mail.category.replace(TAG_VALUE, '_').slice(0, 256) }] } : {}),
-      ...(mail.attachments?.length ? { attachments: mail.attachments.map((a) => ({ filename: a.filename, content: a.content.toString('base64'), content_type: a.contentType })) } : {}),
+      ...(mail.attachments?.length ? { attachments: mail.attachments.map((a) => ({ filename: a.filename, content: a.content.toString('base64'), content_type: a.contentType, ...(a.contentId ? { content_id: a.contentId } : {}) })) } : {}),
     };
   }
 

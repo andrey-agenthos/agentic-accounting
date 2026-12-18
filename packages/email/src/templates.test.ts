@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '@sp/messages';
-import { configureEmailBrand, isAction, accessAlreadyRegisteredEmail, accessApprovedEmail, accessRegisteredAlertEmail, accessRequestAlertEmail, accessRequestReceivedEmail, renderVerificationHtml, verificationCodeEmail, blocksToText, isTable, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
+import { readFileSync } from 'node:fs';
+import { configureEmailBrand, firmLogo, isAction, accessAlreadyRegisteredEmail, accessApprovedEmail, accessRegisteredAlertEmail, accessRequestAlertEmail, accessRequestReceivedEmail, renderVerificationHtml, verificationCodeEmail, blocksToText, isTable, exportReadyEmail, invitationEmail, notificationEmail, obligationsEmail, renderHtml, userBlocks, userMessageEmail } from './index';
 
 const lines = [
   { kind: 'CONTRIBUTIONS' as const, period: '2026-11', amount: '120.50', due: '2026-12-15', arrears: false },
@@ -117,7 +118,7 @@ describe('brand frame', () => {
 
   it('an invoice to a customer carries no Tabula branding', async () => {
     configureEmailBrand({ assetsOrigin: 'https://app.test' });
-    const html = await renderHtml(userMessageEmail({ subject: 'Faktura', message: 'Poštovani,\n\nu prilogu je faktura.' }), 'ba', 'plain');
+    const html = await renderHtml(userMessageEmail({ subject: 'Faktura', message: 'Poštovani,\n\nu prilogu je faktura.' }), 'ba', { variant: 'plain' });
     expect(html).not.toContain('tabula-logo');
     expect(html).not.toContain(translate('ba', 'email.layout.footer'));
     configureEmailBrand({ assetsOrigin: '' });
@@ -135,6 +136,24 @@ describe('brand frame', () => {
     const approved = accessApprovedEmail({ name: 'Ana', link: 'http://app.test/signup?access=t', expires: '29.12.2026' });
     expect(approved.blocks.find(isAction)?.action).toMatchObject({ label: translate('ba', 'email.action.open_account'), url: 'http://app.test/signup?access=t' });
     expect(approved.blocks.find(isAction)?.action.lead).toHaveLength(1);
+  });
+
+  it('a firm writing to its SPs heads the email with its own logo, sent inline', async () => {
+    const png = readFileSync(new URL('../../../apps/web/public/brand/tabula-logo-email.png', import.meta.url));
+    const brand = firmLogo(`data:image/png;base64,${png.toString('base64')}`, 'Biro A')!;
+    // 468 × 128 fits the 200 × 48 box at 176 × 48.
+    expect(brand.logo).toEqual({ src: 'cid:firm-logo', alt: 'Biro A', width: 176, height: 48 });
+    expect(brand.attachment).toMatchObject({ filename: 'logo.png', contentType: 'image/png', contentId: 'firm-logo' });
+    expect(brand.attachment.content.equals(png)).toBe(true);
+    configureEmailBrand({ assetsOrigin: 'https://app.test' });
+    const html = await renderHtml(exportReadyEmail({ file: 'a.zip', hours: 1 }), 'ba', { logo: brand.logo });
+    expect(html).toContain('src="cid:firm-logo"');
+    expect(html).toContain('alt="Biro A"');
+    expect(html).not.toContain('tabula-logo-email.png');
+    configureEmailBrand({ assetsOrigin: '' });
+    // No logo, or something that is not a PNG or JPEG: Tabula's logo stays.
+    expect(firmLogo(null, 'Biro A')).toBeUndefined();
+    expect(firmLogo('data:image/png;base64,AAAA', 'Biro A')).toBeUndefined();
   });
 
   it('a notification shows its title and an open-in-app button', async () => {

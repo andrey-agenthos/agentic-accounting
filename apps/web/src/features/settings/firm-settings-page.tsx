@@ -13,12 +13,13 @@ import { BillingTab } from './billing-tab';
 import { Card, SettingsSection, fieldError, useErrorToast } from './common';
 import { CloseFirmCard } from './close-firm-card';
 import { DataCard } from './data-card';
+import { LogoField } from './logo-field';
 
 type Form = z.input<typeof FirmSettingsFormSchema>;
 
 const toForm = (s: FirmSettings): Form => ({
   name: s.name, jib: s.jib ?? '', address: s.address ?? '', city: s.city ?? '', municipality: s.municipality ?? '', email: s.email ?? '', phone: s.phone ?? '',
-  license_number: s.license_number ?? '', default_fee: s.default_fee ?? '', fee_due_day: s.fee_due_day, fee_charge_mode: s.fee_charge_mode, fee_slip_purpose: s.fee_slip_purpose ?? '',
+  license_number: s.license_number ?? '', logo: s.logo ?? '', default_fee: s.default_fee ?? '', fee_due_day: s.fee_due_day, fee_charge_mode: s.fee_charge_mode, fee_slip_purpose: s.fee_slip_purpose ?? '',
   income_book_version: s.income_book_version,
 });
 
@@ -26,7 +27,7 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
   const t = useT();
   const qc = useQueryClient();
   const onError = useErrorToast();
-  const { control, register, handleSubmit, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(FirmSettingsFormSchema), defaultValues: toForm(settings) });
+  const { control, register, handleSubmit, setValue, setError, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(FirmSettingsFormSchema), defaultValues: toForm(settings) });
   const save = useMutation({
     mutationFn: (f: Form) => saveFirmSettings({ ...f, expected_version: settings.version }),
     onSuccess: () => {
@@ -53,6 +54,17 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
           {text('phone', 'settings.phone')}
           {text('license_number', 'settings.license_number')}
         </div>
+        {/* Heads the emails the firm sends to its SPs (obligations, invitations); Tabula's logo while none is set. */}
+        <Controller control={control} name="logo" render={({ field }) => (
+          <LogoField
+            value={field.value ?? ''}
+            onChange={(v) => setValue('logo', v, { shouldDirty: true, shouldValidate: true })}
+            onInvalid={() => setError('logo', { message: 'settings.err_logo' })}
+            error={fieldError(t, errors.logo?.message)}
+            hint="settings.firm_logo_hint"
+            disabled={readOnly}
+          />
+        )} />
       </Card>
       <Card title={t('settings.fee_defaults')} hint={t('settings.fee_defaults_hint')}>
         <div className="grid gap-4 sm:grid-cols-2">

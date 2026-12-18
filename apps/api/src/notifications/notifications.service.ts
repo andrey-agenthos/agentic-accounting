@@ -8,8 +8,9 @@ import { translate, type MessageKey } from '@sp/messages';
 import type { Env } from '../env';
 import { EVENT_HUB, type EventHub } from '../statements/ports';
 import { EMAIL, DATABASE, ENV } from '../platform/tokens';
-import { deliverMail, type EmailTransport } from '../platform/email';
+import { deliverMail, type EmailAttachment, type EmailTransport } from '../platform/email';
 import type { ScopedContext } from '../platform/operations';
+import { firmMailLogo } from '../platform/firm-logo';
 
 const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
 const LIST: ListSpec = {
@@ -52,6 +53,8 @@ function hideOpenStates(ctx: ScopedContext, column: ReturnType<typeof sql>) {
   return sql` AND ${column} NOT IN (${sql.join(OPEN_STATE_NOTIFICATION_TYPES.map((t) => sql`${t}`), sql`, `)})`;
 }
 
+type Mail = { id: string; to: string; subject: string; text: string; html: string; attachments?: EmailAttachment[] };
+
 @Injectable()
 export class NotificationsService {
   private readonly log = new Logger('Notifications');
@@ -68,7 +71,7 @@ export class NotificationsService {
     try {
       const sent = await this.db.runInScope({ firmId: p.firmId, actor: { type: 'system', id: null } }, (tx) => this.write(tx, p));
       for (const m of sent.mails) {
-        await deliverMail(this.mail, { to: m.to, subject: m.subject, text: m.text, html: m.html, category: 'notification', idempotencyKey: `notification:${m.id}` }).then(
+        await deliverMail(this.mail, { to: m.to, subject: m.subject, text: m.text, html: m.html, ...(m.attachments ? { attachments: m.attachments } : {}), category: 'notification', idempotencyKey: `notification:${m.id}` }).then(
           (r) => this.db.runInScope({ firmId: p.firmId, actor: { type: 'system', id: null } }, (tx) => tx.execute(sql`UPDATE notification SET sent_at = now(), provider_message_id = ${r.id ?? null} WHERE id = ${m.id}`)),
           (err: unknown) => this.log.warn(`email for notification ${m.id} failed: ${err instanceof Error ? err.message : String(err)}`),
         );
@@ -133,7 +136,7 @@ export class NotificationsService {
     return [...list, ...emails];
   }
 
-  private async write(tx: Tx, p: EmitInput): Promise<{ inApp: number; mails: { id: string; to: string; subject: string; text: string; html: string }[] }> {
+  private async write(tx: Tx, p: EmitInput): Promise<{ inApp: number; mails: Mail[] }> {
     const entry = NOTIFICATION_CATALOGUE[p.type];
     const params = p.params ?? {};
     const { title, body } = this.render(p.type, params);
@@ -142,7 +145,8 @@ export class NotificationsService {
       actionUrl: p.actionUrl ?? null, dueDate: p.dueDate ?? null, dedupeKey: p.dedupeKey,
     };
     let inApp = 0;
-    const mails: { id: string; to: string; subject: string; text: string; html: string }[] = [];
+    const mails: Mail[] = [];
+    let brand: Awaited<ReturnType<typeof firmMailLogo>> | null = null;
     const origin = this.env.WEB_ORIGINS[0] ?? '';
     const targets = await this.targets(tx, p);
     // A firm member's email link opens in place on the firm screens (UI-09); an SP user's goes to their own page.
@@ -162,7 +166,11 @@ export class NotificationsService {
           const quiet = entry.severity === 'CRITICAL' || p.type.startsWith('security_') || p.type.startsWith('payment_');
           const link = p.actionUrl && t.userId && members.has(t.userId) ? firmActionUrl(p.actionUrl) : p.actionUrl;
           const composed = notificationEmail({ title, body, actionUrl: link ? `${origin}${link}` : null, settingsUrl: quiet ? null : `${origin}/notifications` }, 'ba');
-          mails.push({ id: r[0].id, to: t.email, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba') });
+          // An SP user (or the SP's contact address) hears from its firm: the firm's logo when it has one.
+          const toSp = !(t.userId && members.has(t.userId));
+          if (toSp && brand === null) brand = await firmMailLogo(tx, p.firmId);
+          const logo = toSp ? brand ?? undefined : undefined;
+          mails.push({ id: r[0].id, to: t.email, subject: composed.subject, text: composed.text, html: await renderHtml(composed, 'ba', { logo: logo?.logo }), ...(logo ? { attachments: [logo.attachment] } : {}) });
         }
       }
     }

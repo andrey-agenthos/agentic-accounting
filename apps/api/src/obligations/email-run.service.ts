@@ -5,6 +5,7 @@ import { schema, sql, type Database, type Tx } from '@sp/db';
 import { vatPayment, type VatPayment } from '@sp/domain';
 import { renderHtml } from '@sp/email';
 import { recordAudit } from '../platform/audit';
+import { firmMailLogo } from '../platform/firm-logo';
 import { rsConfigStore } from '../taxes/config/rs-config';
 import { deliverMail, type EmailTransport } from '../platform/email';
 import type { ScopedContext } from '../platform/operations';
@@ -179,15 +180,18 @@ export class EmailRunService {
       if (!row) return null;
       const content = await this.content(tx, firmId, row, month, Number(e['correction']) > 0);
       const files = (await this.attachments.forEmail(tx, { firmId, spId: String(e['sp_id']), spName: row.name, month })).files;
-      return { spId: String(e['sp_id']), spName: row.name, month, attempts: Number(e['attempts']), recipients: (e['recipients'] as string[]) ?? [], content, files };
+      const brand = await firmMailLogo(tx, firmId);
+      return { spId: String(e['sp_id']), spName: row.name, month, attempts: Number(e['attempts']), recipients: (e['recipients'] as string[]) ?? [], content, files, brand };
     });
     if (!claimed) return;
     try {
-      const html = await renderHtml(claimed.content, 'ba');
+      // The firm writes to its SP: its logo heads the email when it has one (sent inline), Tabula's otherwise.
+      const html = await renderHtml(claimed.content, 'ba', { logo: claimed.brand?.logo });
+      const inline = claimed.brand ? [claimed.brand.attachment] : [];
       let providerId: string | null = null;
       // The key is per queued email and address: a retry after a failure on a later address does not mail the earlier ones twice.
       for (const to of claimed.recipients) {
-        const r = await deliverMail(this.mail, { to, subject: claimed.content.subject, text: claimed.content.text, html, attachments: claimed.files.map((f) => ({ filename: f.filename, content: f.content, contentType: f.contentType })), category: 'obligations', idempotencyKey: `obligation_email:${emailId}:${to}` });
+        const r = await deliverMail(this.mail, { to, subject: claimed.content.subject, text: claimed.content.text, html, attachments: [...inline, ...claimed.files.map((f) => ({ filename: f.filename, content: f.content, contentType: f.contentType }))], category: 'obligations', idempotencyKey: `obligation_email:${emailId}:${to}` });
         providerId ??= r.id ?? null;
       }
       await this.db.runInScope(scope, (tx) => tx.execute(sql`UPDATE obligation_email SET status = 'SENT', provider_message_id = ${providerId}, bounced_at = NULL, attempts = ${claimed.attempts + 1}, sent_at = now(), last_error = NULL, next_attempt_at = NULL,

@@ -47,6 +47,8 @@ export const firmSettings = pgTable(
     email: text('email'),
     phone: text('phone'),
     licenseNumber: text('license_number'),
+    /** A small PNG or JPEG as a data URL (business 19.2): the header of the mail the firm sends to its SPs. */
+    logo: text('logo'),
     // Naknade.
     defaultFee: numeric('default_fee', { precision: 14, scale: 2 }),
     feeDueDay: integer('fee_due_day').notNull().default(15),

@@ -5,8 +5,8 @@ import {
 } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Checkbox, Combobox, ConfirmDialog, DatePicker, DateText, Dialog, DialogContent, Field, FileDrop, Input, Money, RadioCard, RadioGroup, Select, Switch, Textarea, toast } from '@sp/ui';
-import { Check, ImageIcon, Plus } from 'lucide-react';
+import { Button, Checkbox, Combobox, ConfirmDialog, DatePicker, DateText, Dialog, DialogContent, Field, Input, Money, RadioCard, RadioGroup, Select, Switch, Textarea, toast } from '@sp/ui';
+import { Check, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -17,12 +17,12 @@ import { BankAccounts } from './bank-accounts';
 import { Card, TabbedPage, fieldError, numberExample, useErrorToast } from './common';
 import { CategoryCard } from './category-card';
 import { DataCard } from './data-card';
+import { LogoField } from './logo-field';
 import { TemplateThumb } from './template-thumb';
 
 type Form = z.input<typeof SpSettingsFormSchema>;
 
 const ACCENT_PRESETS = ['#1f4e8c', '#0f766e', '#15803d', '#b45309', '#b91c1c', '#7c3aed', '#be185d', '#374151'] as const;
-const LOGO_MAX_BYTES = 200 * 1024;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** The unsaved template, colour and language rendered by the server on a sample invoice (business 17.2.4). */
@@ -84,14 +84,6 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
   const width = useWatch({ control, name: 'number_width' });
   const patterns = useWatch({ control, name: ['invoice_number_pattern', 'proforma_number_pattern', 'credit_note_number_pattern'] });
   const color = HEX.test(accent) ? accent : ACCENT_PRESETS[0];
-  const pickLogo = (files: File[]) => {
-    const file = files[0];
-    if (!file) return;
-    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > LOGO_MAX_BYTES) return setError('logo', { message: 'settings.err_logo' });
-    const reader = new FileReader();
-    reader.onload = () => setValue('logo', String(reader.result), { shouldDirty: true, shouldValidate: true });
-    reader.readAsDataURL(file);
-  };
   const toggle = (name: 'auto_apply_classes' | 'email_opt_outs', value: string, on: boolean, current: string[]) => (on ? [...current, value] : current.filter((v) => v !== value));
   return (
     <form noValidate className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
@@ -168,15 +160,12 @@ function SettingsForm({ spId, settings, part }: { spId: string; settings: SpSett
                 })}
               </div>
             </Field>
-            <Field label={t('settings.logo')} hint={t('settings.logo_pick')} error={fieldError(t, errors.logo?.message)}>
-              <div className="flex items-center gap-3">
-                <FileDrop multiple={false} accept="image/png,image/jpeg" onFiles={pickLogo} className="size-20 flex-none overflow-hidden rounded-lg bg-surface p-0">
-                  {logo ? <img src={logo} alt="" className="size-full object-contain p-1.5" /> : <ImageIcon className="size-7 text-fg-faint" aria-hidden />}
-                  <span className="sr-only">{t(logo ? 'settings.logo_change' : 'settings.logo_add')}</span>
-                </FileDrop>
-                {logo ? <Button variant="ghost" size="sm" onClick={() => setValue('logo', '', { shouldDirty: true })}>{t('settings.logo_remove')}</Button> : null}
-              </div>
-            </Field>
+            <LogoField
+              value={logo}
+              onChange={(v) => setValue('logo', v, { shouldDirty: true, shouldValidate: true })}
+              onInvalid={() => setError('logo', { message: 'settings.err_logo' })}
+              error={fieldError(t, errors.logo?.message)}
+            />
           </Card>
           <Card title={t('settings.preview_title')}><TemplatePreview spId={spId} template={tpl} accent={accent} language={docLang} /></Card>
         </>

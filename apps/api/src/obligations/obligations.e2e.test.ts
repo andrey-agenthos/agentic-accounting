@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, newId, schema, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
@@ -249,6 +250,15 @@ describe('the email run', () => {
   it('sends to every ready SP, skips the others, and shows the result (AC-8.1, AC-8.2)', async () => {
     const fresh = (globalThis as { __fresh?: string }).__fresh!;
     expect((await spUser.call('POST', '/firm/email-run', { month: M })).status).toBe(403);
+    // The firm's logo heads the email it sends to its SPs (sent inline as cid:firm-logo).
+    const png = readFileSync(new URL('../../../web/public/brand/tabula-logo-email.png', import.meta.url));
+    const fs0 = (await owner.call('GET', '/firm/settings')).body;
+    const put = await owner.call('PUT', '/firm/settings', {
+      name: fs0.name, fee_due_day: fs0.fee_due_day, fee_charge_mode: fs0.fee_charge_mode, expected_version: fs0.version,
+      logo: `data:image/png;base64,${png.toString('base64')}`,
+    });
+    expect(put.status).toBe(200);
+    expect(put.body.logo).toMatch(/^data:image\/png;base64,/);
     h.mail.outbox.length = 0;
     const res = await start();
     expect(res.status).toBe(200);
@@ -259,6 +269,8 @@ describe('the email run', () => {
     expect(h.mail.outbox.map((m) => m.to).sort()).toEqual(['sp1@x.test', 'sp4@x.test']);
     expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.text).toMatch(/Ukupno za uplatu\s+544,74 KM/);
     expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.html).toContain('<tfoot');
+    expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.html).toContain('src="cid:firm-logo"');
+    expect(h.mail.outbox.find((m) => m.to === 'sp4@x.test')!.attachments?.[0]).toMatchObject({ contentId: 'firm-logo', contentType: 'image/png' });
     const s = await status();
     expect(s).toMatchObject({ queued: 0, sent: 2, failed: 0 });
     expect(s.items.find((i: { sp_id: string }) => i.sp_id === fresh)).toMatchObject({ status: 'SENT', attempts: 1 });
@@ -345,7 +357,7 @@ describe('the email run', () => {
     h.mail.outbox.length = 0;
     expect((await start({ sp_ids: [fresh], resend: true })).body.queued).toBe(1);
     await jobs.idle();
-    expect(h.mail.outbox[0]!.attachments?.map((a) => a.filename)).toEqual(names);
+    expect(h.mail.outbox[0]!.attachments?.filter((a) => !a.contentId).map((a) => a.filename)).toEqual(names);
   });
 });
 

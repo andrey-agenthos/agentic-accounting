@@ -5,7 +5,7 @@ import { render } from '@react-email/render';
 import { translate, type Locale, type MessageKey } from '@sp/messages';
 import type { ReactNode } from 'react';
 import { firstLine, isAction, isTable, type ActionBlock, type MailBlock, type ParagraphBlock, type TableBlock } from './blocks';
-import { color, font, LOGO_SIZE, logoUrl } from './brand';
+import { color, font, LOGO_SIZE, logoUrl, type HeaderLogo } from './brand';
 
 const URL_RE = /(https?:\/\/[^\s<>"]+)/g;
 const tr = (locale: Locale, key: string, params?: Record<string, string | number>) => translate(locale, key as MessageKey, params);
@@ -100,12 +100,14 @@ function Table({ t }: { t: TableBlock['table'] }) {
   );
 }
 
-function Logo() {
+/** The sender's logo when given (a firm writing to its SPs), else Tabula's; the name as text when no image can be had. */
+function Logo({ logo }: { logo?: HeaderLogo | undefined }) {
   const src = logoUrl();
+  const img = logo ?? (src ? { src, alt: 'Tabula', ...LOGO_SIZE } : undefined);
   return (
     <Section style={{ padding: '28px 32px 0' }}>
-      {src ? (
-        <Img src={src} width={LOGO_SIZE.width} height={LOGO_SIZE.height} alt="Tabula" style={{ display: 'block', border: 0 }} />
+      {img ? (
+        <Img src={img.src} width={img.width} height={img.height} alt={img.alt} style={{ display: 'block', border: 0, height: `${img.height}px`, width: `${img.width}px` }} />
       ) : (
         <Text style={{ margin: 0, fontSize: '22px', lineHeight: '32px', fontWeight: 600, letterSpacing: '-0.01em', color: color.accent }}>
           tabula<span style={{ color: color.highlight }}>.</span>
@@ -120,8 +122,8 @@ function Logo() {
  * footer under it. Table-based and inline-styled (React Email) so Gmail, Outlook and Apple Mail draw it the same; light
  * only, so clients that force dark mode do not turn the ink logo black on black.
  */
-export function EmailShell({ locale, subject, preview, variant = 'platform', footer, children }: {
-  locale: Locale; subject: string; preview: string; variant?: EmailVariant; footer?: string | undefined; children: ReactNode;
+export function EmailShell({ locale, subject, preview, variant = 'platform', footer, logo, children }: {
+  locale: Locale; subject: string; preview: string; variant?: EmailVariant; footer?: string | undefined; logo?: HeaderLogo | undefined; children: ReactNode;
 }) {
   const platform = variant === 'platform';
   return (
@@ -135,7 +137,7 @@ export function EmailShell({ locale, subject, preview, variant = 'platform', foo
       <Body style={{ margin: 0, padding: '32px 0', backgroundColor: color.bg, fontFamily: font, WebkitFontSmoothing: 'antialiased' }}>
         <Container style={{ maxWidth: '584px', margin: '0 auto', padding: '0 12px' }}>
           <Section style={{ backgroundColor: color.surface, border: `1px solid ${color.line}`, borderRadius: '14px' }}>
-            {platform ? <Logo /> : null}
+            {platform ? <Logo logo={logo} /> : null}
             <Section style={{ padding: platform ? '24px 32px 16px' : '32px 32px 16px' }}>{children}</Section>
           </Section>
           {platform ? (
@@ -152,19 +154,26 @@ export function EmailShell({ locale, subject, preview, variant = 'platform', foo
   );
 }
 
-export function EmailDocument({ lang, subject, heading, blocks, variant = 'platform' }: {
-  lang: string; subject: string; heading?: string | undefined; blocks: MailBlock[]; variant?: EmailVariant;
+export function EmailDocument({ lang, subject, heading, blocks, variant = 'platform', logo }: {
+  lang: string; subject: string; heading?: string | undefined; blocks: MailBlock[]; variant?: EmailVariant; logo?: HeaderLogo | undefined;
 }) {
   const locale = toLocale(lang);
   return (
-    <EmailShell locale={locale} subject={subject} preview={firstLine(blocks) ?? subject} variant={variant}>
+    <EmailShell locale={locale} subject={subject} preview={firstLine(blocks) ?? subject} variant={variant} logo={logo}>
       {heading ? <Text style={{ margin: '0 0 16px', fontSize: '22px', lineHeight: '30px', fontWeight: 600, letterSpacing: '-0.01em', color: color.fg }}>{heading}</Text> : null}
       {blocks.map((b, i) => (isTable(b) ? <Table key={i} t={b.table} /> : isAction(b) ? <Action key={i} a={b.action} locale={locale} /> : <Paragraph key={i} block={b} />))}
     </EmailShell>
   );
 }
 
-/** The HTML part of an email. `plain` for mail an SP sends to its own customers. */
-export function renderHtml(c: { subject: string; blocks: MailBlock[]; heading?: string | undefined }, lang: string, variant: EmailVariant = 'platform'): Promise<string> {
-  return render(<EmailDocument lang={lang} subject={c.subject} heading={c.heading} blocks={c.blocks} variant={variant} />);
+export type RenderOptions = {
+  /** `plain` for mail an SP sends to its own customers. */
+  variant?: EmailVariant;
+  /** The sender's logo in place of Tabula's (`firmLogo`); its file must go with the mail as an inline attachment. */
+  logo?: HeaderLogo | undefined;
+};
+
+/** The HTML part of an email. */
+export function renderHtml(c: { subject: string; blocks: MailBlock[]; heading?: string | undefined }, lang: string, o: RenderOptions = {}): Promise<string> {
+  return render(<EmailDocument lang={lang} subject={c.subject} heading={c.heading} blocks={c.blocks} variant={o.variant ?? 'platform'} logo={o.logo} />);
 }
