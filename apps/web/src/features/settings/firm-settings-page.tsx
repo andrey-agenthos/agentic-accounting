@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { FEE_CHARGE_MODES, FirmSettingsFormSchema, INCOME_BOOK_VERSIONS, type FirmSettings } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Field, Input, RadioCard, RadioGroup, Select, toast } from '@sp/ui';
+import { Button, Field, Input, RadioCard, RadioGroup, Select, Switch, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -20,7 +20,7 @@ type Form = z.input<typeof FirmSettingsFormSchema>;
 const toForm = (s: FirmSettings): Form => ({
   name: s.name, jib: s.jib ?? '', address: s.address ?? '', city: s.city ?? '', municipality: s.municipality ?? '', email: s.email ?? '', phone: s.phone ?? '',
   license_number: s.license_number ?? '', logo: s.logo ?? '', default_fee: s.default_fee ?? '', fee_due_day: s.fee_due_day, fee_charge_mode: s.fee_charge_mode, fee_slip_purpose: s.fee_slip_purpose ?? '',
-  income_book_version: s.income_book_version,
+  income_book_version: s.income_book_version, fees_accountants_see_collection: s.fees_accountants_see_collection,
 });
 
 function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly: boolean }) {
@@ -79,6 +79,16 @@ function ProfileForm({ settings, readOnly }: { settings: FirmSettings; readOnly:
           </Field>
           {text('fee_slip_purpose', 'settings.fee_slip_purpose')}
         </div>
+        {/* Business 29.3, Q-FC-01: Naplata is the owner's; accountants see it, for their own entrepreneurs, only when this is on. */}
+        <label className="mt-4 flex items-start gap-2.5 text-[13.5px]">
+          <Controller control={control} name="fees_accountants_see_collection" render={({ field }) => (
+            <Switch checked={!!field.value} disabled={readOnly} onCheckedChange={field.onChange} className="mt-0.5" />
+          )} />
+          <span>
+            <span className="block">{t('settings.fees_accountants_see_collection')}</span>
+            <span className="block text-[12.5px] text-fg-muted">{t('settings.fees_accountants_see_collection_hint')}</span>
+          </span>
+        </label>
       </Card>
       {/* Business 26.3: the one switch between the two income book layouts; the data never changes. */}
       <Card title={t('books.title')} hint={t('books.hint')}>

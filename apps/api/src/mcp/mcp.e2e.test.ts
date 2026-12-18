@@ -244,6 +244,9 @@ describe('every exposed tool', () => {
     obligations_list: { args: sp({ body: {} }) },
     fees_schedule: { args: sp() },
     fees_report: { args: firm(MONTH) },
+    fees_collection_summary: { args: firm(MONTH) },
+    fees_collection_list: { args: firm(MONTH) },
+    fees_ledger: { args: sp() },
     dashboard_get: { args: sp({ body: {} }) },
   };
 

@@ -19,6 +19,7 @@ export * from './documents';
 export * from './notifications';
 export * from './month-tasks';
 export * from './obligations';
+export * from './fees';
 export * from './books';
 export * from './pdv';
 export * from './business-books';

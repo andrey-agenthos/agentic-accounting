@@ -40,6 +40,35 @@ export const obligation = pgTable(
   ],
 );
 
+/**
+ * Every payment received on a charge (business 29, tech 16.2). Written for `SERVICE_FEE` only for now;
+ * `obligation.paid_amount` stays the cache every reader uses and always equals the sum of these rows.
+ */
+export const obligationPayment = pgTable(
+  'obligation_payment',
+  {
+    ...standardColumns(),
+    firmId: uuid('firm_id').notNull(),
+    spId: uuid('sp_id').notNull(),
+    obligationId: uuid('obligation_id').notNull().references(() => obligation.id, { onDelete: 'cascade' }),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    paidOn: date('paid_on', { mode: 'string' }).notNull(),
+    source: text('source').notNull(),
+    statementLineId: uuid('statement_line_id'),
+    note: text('note'),
+    /** Groups the parts of one "Evidentiraj uplatu" split across several charges. */
+    allocationId: uuid('allocation_id'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
+    index('obligation_payment_obligation_idx').on(t.obligationId),
+    index('obligation_payment_sp_paid_idx').on(t.spId, t.paidOn),
+    uniqueIndex('obligation_payment_line_uq').on(t.obligationId, t.statementLineId).where(sql`statement_line_id IS NOT NULL`),
+    check('obligation_payment_source_chk', sql`source IN ('MANUAL','STATEMENT')`),
+    check('obligation_payment_amount_chk', sql`amount > 0`),
+  ],
+);
+
 /** Dated service-fee changes; history is kept (business 8.1). The latest `valid_from_month` <= the month wins. */
 export const feeSchedule = pgTable(
   'fee_schedule',

@@ -31,6 +31,7 @@ import { billingCancel, billingCheckout, billingGet, billingPortal, billingResum
 import {
   firmClose, firmExportsLink, firmExportsList, firmExportsRequest, spExportsLink, spExportsList, spExportsRequest, spsEnd,
 } from './lifecycle';
+import { feesCollectionList, feesCollectionSummary, feesLedger, feesMarkPaidBulk, feesRecordPayment } from './fees';
 import { calculatorsCalculate, calculatorsConfig, calculatorsSpContext } from './calculators';
 import {
   reviewAcceptAll, reviewAskSp, reviewMine, reviewSummary, rulesConfirm, rulesDelete, rulesList, rulesUpdate,
@@ -93,6 +94,7 @@ export const operations: readonly AnyOperation[] = [
   creditsGet, creditsLedger, creditsBuyPack,
   notificationsList, notificationsUnread, notificationsMark, notificationsPreferences, notificationsSetPreferences,
   overviewList, overviewGet, overviewSetFiling, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
+  feesCollectionSummary, feesCollectionList, feesLedger, feesRecordPayment, feesMarkPaidBulk,
   locationsList, municipalitiesList,
   emailIntakeGet, emailIntakeUpdate, emailIntakeSetAlias, emailSendersAdd, emailSendersRemove,
   actionItemsSummary, actionItemsList,

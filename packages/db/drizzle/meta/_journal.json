@@ -260,6 +260,13 @@
       "when": 1797623023656,
       "tag": "0037_firm_logo",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797624386160,
+      "tag": "0038_fee_payment_history",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,8 @@ import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import type { Env } from '../env';
 import { ENV } from '../platform/tokens';
 import { DashboardService } from './dashboard.service';
+import { FeesCollectionRepository } from './fees-collection.repository';
+import { FeesCollectionService } from './fees-collection.service';
 import { EMAIL_JOB, EmailRunService } from './email-run.service';
 import { ObligationsOperations } from './obligations.operations';
 import { ObligationsRepository } from './obligations.repository';
@@ -23,7 +25,7 @@ const TZ = 'Europe/Sarajevo';
 @Module({
   imports: [TaxesModule, PdvModule],
   providers: [
-    ObligationsRepository, ObligationsService, OverviewRepository, OverviewService, EmailRunService, DashboardService, ObligationsOperations,
+    ObligationsRepository, ObligationsService, OverviewRepository, OverviewService, EmailRunService, DashboardService, FeesCollectionRepository, FeesCollectionService, ObligationsOperations,
     { provide: TAX_CALCULATOR, useClass: TaxesTaxCalculator },
     { provide: OBLIGATION_SETTINGS, useClass: FirmObligationSettings },
     { provide: OBLIGATION_ATTACHMENTS, useClass: TaxSlipAttachments },

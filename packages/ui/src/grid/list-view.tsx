@@ -249,7 +249,8 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
         {tabs && !tabsAsSelect ? <div className="order-last -mx-1 w-full overflow-x-auto no-scrollbar px-1 md:order-none md:w-auto md:min-w-0">{tabs}</div> : null}
         <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{props.actions}</div>
       </div>
-      {props.summary}
+      {/* On a phone the figures scroll away with the cards (tech 11.11), so the list keeps the screen. */}
+      {mobile ? null : props.summary}
       {/* toolbar 2: search, filters, views, table settings */}
       <div className={cn('flex-none border-t border-line px-4 py-2.5 transition-colors md:px-6 md:pb-3', !mobile && selected.size > 0 ? 'bg-[var(--grid-row-selected)]' : 'bg-surface')}>
         {!mobile && selected.size > 0 ? (
@@ -311,6 +312,7 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
       <div className={cn('relative flex min-h-0 flex-1 flex-col', )}>
         {mobile ? (
           <CardList
+            header={props.summary}
             definition={definition}
             rows={rows}
             total={total}

@@ -1,6 +1,6 @@
 # 16. Fee collection ("Naplata")
 
-Business rules: [business 29](../business-spec/29-fee-collection.md). This file says how it is built. **Status: approved 2026-12-18 with business 29.**
+Business rules: [business 29](../business-spec/29-fee-collection.md). This file says how it is built. **Status: built 2026-12-18 on `claude/fee-collection`; 16.9 lists where the build differs from the text above.**
 
 ## 16.1 What exists and what is missing
 | Piece | Today | Gap |
@@ -13,7 +13,7 @@ Business rules: [business 29](../business-spec/29-fee-collection.md). This file 
 | Report | `fees.report` (one service month, per SP), no screen | superseded by 16.4 |
 | Coverage | overview row `statements_through`, `statements_ok` | reused for "Nije potvrđeno" |
 
-## 16.2 Data: `obligation_payment` (migration 0037)
+## 16.2 Data: `obligation_payment` (migration 0038; numbered 0037 in the proposal)
 One row per payment received on a charge. In this slice it is written **for `SERVICE_FEE` only**; contributions, income tax and PDV keep their mirror logic (`mirrorLinePayment`) untouched. Extending it to every kind is a later, separate change.
 
 ```
@@ -104,8 +104,29 @@ Open charges of the SP (`OPEN`, `PAID_PARTLY`), ordered by `period` ascending; t
 - **Browser** (tech 10 definition of done): Naplata at desktop and phone width, `ba` and `en`, owner; accountant with the setting on; the Kartica and the payment dialog submitted once. Record in `docs/ui-verification.md`.
 
 ## 16.8 Order of work
-1. Migration 0037 + `obligation_payment` + write paths + invariant test (no UI change; Pregled must stay identical).
+1. Migration 0038 + `obligation_payment` + write paths + invariant test (no UI change; Pregled must stay identical).
 2. Read model and the four operations + e2e.
 3. Permission and firm setting.
 4. Web: page, strip, table, Kartica, payment dialog, menu, Preduzetnici column, panel line.
 5. Browser check, STATUS.md row, spec status to "built".
+
+## 16.9 As built (2026-12-18)
+Where the build differs from 16.2 to 16.8; the code is the reference.
+- **Permission (16.5).** `fees:read` is a static permission of OWNER and ACCOUNTANT in `ROLE_PERMISSIONS`; SP_USER does not have it. The firm setting `firm_settings.fees_accountants_see_collection` (default false) is checked in `FeesCollectionService`: an accountant gets `FORBIDDEN` while it is off, and only the entrepreneurs of `sp_assignment` while it is on. The web hides the menu row the same way. All five operations use `fees:read` (both roles that have it also have `obligations:write`).
+- **Over-debt error (16.4).** No new code: `VALIDATION_FAILED` with the field error `amount: fees.err_exceeds_debt` and `params.owed`. Other field errors: `fees.err_amount`, `fees.err_future_date`.
+- **`fees.record_payment` (16.4).** No `expected_versions`: the open charges are locked `FOR UPDATE` oldest first inside the transaction and paid with the versions read under the lock, so a concurrent change waits instead of failing. Each part goes through `ObligationsService.markPaid` with one `allocation_id` for the whole payment; audit `fee.payment_recorded`.
+- **`fees.ledger`** has no `limit`; it returns every charge (a few per year per entrepreneur). `fees.collection_list` returns no tab counts.
+- **Dialog URL (16.6).** `?item=<spId>&new=1` (the shared `new` flag of list routes), not `?new=payment`.
+- **Figures strip (16.6).** Four `StatTile`s (expected, collected, remaining, earlier unpaid), then footer rows: the aging bar as `StatBreakdown inline` (new variant, tech 11.3), the projection and not-confirmed notes, the cash-in note, and a `StatBand` with the 12 collection months as whole-KM figures like the income book (no paired bars, no new primitive).
+- **Phones.** A list's figures strip scrolls away with the cards (`CardList` `header`, tech 11.11); before this it stayed fixed and a tall strip left no room for the list.
+- **Not built:** the hidden "Dug za naknadu" column of Preduzetnici and the arrears line of the entrepreneur panel (29.9). Fee detection from the SP's statement is a separate slice (business 29.14).
+- **Migration 0038** also back-fills one `obligation_payment` per already-paid fee charge (`source` = its `paid_via`, date = `paid_on` or the update date), so the history equals `paid_amount` from the start; the e2e test asserts that invariant.
+
+## 16.10 Planned: fee payments from the entrepreneur's statement (business 29.11 item 5)
+Not started; build only when the user asks.
+- **Hook point.** Where a statement line of an SP is matched or booked (`apps/api/src/matching`), a line that goes out to one of the firm's bank accounts with the fee purpose or the slip reference is a fee payment. Call `ObligationsService.recordStatementPayment(tx, scope, { spId, lineId, amount, paidOn })`; it exists and writes `obligation_payment` rows with `source = STATEMENT` and the line id. On unmatch, re-match or delete, call `releaseStatementPayment(tx, scope, { spId, lineId })`. Both already keep `paid_amount` equal to the payments.
+- **Allocation.** Oldest open `SERVICE_FEE` charge first, as `fees.record_payment`. An amount above everything open: the rest stays unallocated and the line goes to review (no paying ahead, Q-FC-04).
+- **Idempotency.** The unique index `obligation_payment_line_uq` (obligation, statement line) stops a double record; a re-import of the same statement changes nothing.
+- **Books.** The same line creates the expense "Knjigovodstvene usluge" in the SP's books (business 12.3.5); a manual payment still creates none (Q-FC-06).
+- **Tests.** API e2e: match, partial, over the debt, unmatch, re-match, re-import. Naplata then shows the payment with source "Izvod" and the charge leaves "Nije potvrđeno".
+

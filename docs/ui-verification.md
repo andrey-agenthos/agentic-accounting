@@ -109,3 +109,19 @@ Local stack: Postgres from `docker compose`, API 3001 with `REGISTRATION_MODE=re
 | Used or bad sign-up link: "Link više ne važi" with action to `/request-access`                                 | opened    | opened (no overflow)                     | ba, en                  | ok                                                    |
 
 Not exercised in the browser: Decline and New link actions (covered by API tests), the previous-declined banner, captcha with a real provider, real email delivery (log driver only), the operator CLI (run by hand: `access:list`, `access:approve` of an unknown email exits 1). Dark theme not checked.
+
+## Naplata, fee collection (2026-12-18, business 29, tech 16)
+
+Local stack: own database `sp_fees` (migrated with 0038, dev seed), API 3011, Vite 5176. The dev seed has no fees, so 20 of 24 entrepreneurs got a fee (80 to 150 KM) and charges for August to November 2026, with 63 payments inserted by SQL (no drift between payments and `paid_amount`). Desktop = 1211 px pane, phone = 375 px.
+
+| Screen / flow | Desktop | Phone | Locale | Role | Result |
+|---|---|---|---|---|---|
+| Naplata, December 2026: four tiles, age-of-debt row, notes, 12 months | opened | opened | ba, en | owner, accountant | ok after fixes: the aging cell was squeezed (now an inline footer row), month figures were cut (now whole KM), "Očekivano u decembar" (now "za") |
+| Tabs Svi / Duguju | opened | opened (cards, sum 2.015,00 = remaining + earlier unpaid) | ba, en | owner | ok after fix: on a phone the strip filled the screen and the card list got 12 px; the strip now scrolls with the cards (all lists) |
+| Kartica (`?item=`): totals, charges with payments and balance | opened | not opened | ba | owner | ok after fix: "150,00 KM mjesečno od" with no start month |
+| Evidentiraj uplatu (`?new=1`): preview of the split, 200 KM over 150 + 50, saved | submitted | not opened | ba | owner | ok after fix: on a direct link the dialog opened under the sheet |
+| Poništi uplatu, Otpiši (reason) from the Kartica | submitted | not opened | ba | owner | ok |
+| Postavke biroa: "Računovođe vide Naplatu" | submitted | not opened | en | owner | ok |
+| Accountant: setting on, menu row and page; setting off, no row, direct link shows the list error (API 403) | opened | not opened | en | accountant | ok |
+
+Not exercised in the browser: the bulk "Označi kao plaćeno" (API e2e covers it), the built-in views and the aging legend as filters, a month with projected figures, the payment dialog on a phone, dark theme. No charge showed "Kasni": the seed has no statements, so every open charge past its due date is "Nije potvrđeno", as business 29.6 says.

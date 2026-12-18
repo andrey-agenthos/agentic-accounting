@@ -54,6 +54,8 @@ export const firmSettings = pgTable(
     feeDueDay: integer('fee_due_day').notNull().default(15),
     feeChargeMode: text('fee_charge_mode').notNull().default('ARREARS'),
     feeSlipPurpose: text('fee_slip_purpose'),
+    /** Accountants see Naplata for their assigned SPs (business 29.3, Q-FC-01). */
+    feesAccountantsSeeCollection: boolean('fees_accountants_see_collection').notNull().default(false),
     /** Set when the owner finishes (or skips to the end of) the firm wizard; null keeps showing it (business 05 §5.1.3). */
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     marketingConsent: boolean('marketing_consent').notNull().default(false),

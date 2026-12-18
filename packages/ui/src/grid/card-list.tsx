@@ -3,7 +3,7 @@ import type { ListOutput } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Skeleton } from '../primitives/misc';
 import { CellValue } from './cells';
 import { AggregateCell } from './data-grid';
@@ -26,6 +26,7 @@ export function CardList<Row extends GridRow>({
   onOpenRow,
   onStatusChange,
   empty,
+  header,
 }: {
   definition: ListDefinition<Row>;
   rows: readonly Row[];
@@ -38,9 +39,21 @@ export function CardList<Row extends GridRow>({
   onOpenRow: (row: Row) => void;
   onStatusChange?: ((row: Row, columnKey: string, value: string) => void) | undefined;
   empty: ReactNode;
+  /** Scrolls away with the cards (the list's figures strip on a phone, tech 11.11). */
+  header?: ReactNode;
 }) {
   const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) { setHeaderHeight(0); return; }
+    const ro = new ResizeObserver(() => setHeaderHeight(el.offsetHeight));
+    ro.observe(el);
+    setHeaderHeight(el.offsetHeight);
+    return () => ro.disconnect();
+  }, [!!header]);
   const byKey = new Map<string, GridColumn<Row>>(definition.columns.map((c) => [c.key, c]));
   const card = definition.card;
   const col = (k: string | undefined) => (k ? byKey.get(k) : undefined);
@@ -56,6 +69,7 @@ export function CardList<Row extends GridRow>({
     estimateSize: () => 112,
     overscan: 6,
     gap: 8,
+    scrollMargin: headerHeight,
   });
   const items = virtualizer.getVirtualItems();
 
@@ -72,6 +86,7 @@ export function CardList<Row extends GridRow>({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scrollRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+        {header ? <div ref={headerRef} className="-mx-3">{header}</div> : null}
         {loading && rows.length === 0 ? (
           <div className="flex flex-col gap-2 pt-1">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -93,7 +108,7 @@ export function CardList<Row extends GridRow>({
                   key={row.id}
                   ref={virtualizer.measureElement}
                   data-index={vi.index}
-                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
+                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start - headerHeight}px)` }}
                 >
                   <article
                     role="button"

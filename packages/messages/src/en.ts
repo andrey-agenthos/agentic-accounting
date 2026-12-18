@@ -5,6 +5,7 @@ import { enSecurity } from './en.security';
 import { enOauth } from './en.oauth';
 import { enInvoices2 } from './en.invoices2';
 import { enObligations } from './en.obligations';
+import { enFees } from './en.fees';
 import { enDocuments } from './en.documents';
 import { enTransactions } from './en.transactions';
 import { enAttention } from './en.attention';
@@ -1241,6 +1242,7 @@ export const en: Record<keyof typeof ba, string> = {
   "rules.hits_detail": "{hits} hits, {reversals} reversed",
   ...enDocuments,
   ...enObligations,
+  ...enFees,
   ...enOverLimit,
   ...enSecurity,
   ...enOauth,

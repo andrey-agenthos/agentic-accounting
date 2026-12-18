@@ -117,43 +117,64 @@ export type StatSegment = {
   onClick?: () => void;
 };
 
-/** Proportional bar plus legend; each legend entry is a button when it has `onClick`. */
-export function StatBreakdown({ label, segments }: { label: string; segments: readonly StatSegment[] }) {
+/**
+ * Proportional bar plus legend; each legend entry is a button when it has `onClick`.
+ * `inline` renders it as a footer row of the strip instead of a cell (label, bar and legend on one line), for a strip
+ * whose figure cells already fill the width.
+ */
+export function StatBreakdown({ label, segments, inline }: { label: string; segments: readonly StatSegment[]; inline?: boolean }) {
   const shown = segments.filter((s) => s.value > 0);
+  const bar = (
+    <div className={cn('flex h-2 gap-0.5 overflow-hidden rounded-full', inline && 'w-full md:w-48 md:flex-none')} role="img" aria-label={label}>
+      {shown.map((s) => (
+        <div key={s.key} className={FILL[s.tone]} style={{ flexGrow: s.value, flexBasis: 0, minWidth: 4 }} />
+      ))}
+    </div>
+  );
+  if (inline) {
+    return (
+      <div className={cn(ROW, 'flex flex-col gap-2 md:flex-row md:items-center md:gap-4')}>
+        <div className="flex-none text-[12px] text-fg-muted">{label}</div>
+        {shown.length === 0 ? <div className="text-[13px] text-fg-faint">—</div> : <>{bar}<Legend segments={shown} /></>}
+      </div>
+    );
+  }
   return (
     <StatCell label={label}>
       {shown.length === 0 ? (
         <div className="text-[13px] text-fg-faint">—</div>
       ) : (
         <>
-          <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={label}>
-            {shown.map((s) => (
-              <div key={s.key} className={FILL[s.tone]} style={{ flexGrow: s.value, flexBasis: 0, minWidth: 4 }} />
-            ))}
-          </div>
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-fg-muted">
-            {shown.map((s) => {
-              const inner = (
-                <>
-                  <span className={cn('size-2 flex-none rounded-[2px]', FILL[s.tone])} aria-hidden />
-                  <span className="truncate">{s.label}</span>
-                  <span className="font-figures font-semibold text-fg">{s.display ?? s.value}</span>
-                </>
-              );
-              return (
-                <li key={s.key} className="min-w-0">
-                  {s.onClick ? (
-                    <button type="button" onClick={s.onClick} className="inline-flex max-w-full items-center gap-1.5 rounded-sm hover:text-fg">{inner}</button>
-                  ) : (
-                    <span className="inline-flex max-w-full items-center gap-1.5">{inner}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          {bar}
+          <Legend segments={shown} />
         </>
       )}
     </StatCell>
+  );
+}
+
+function Legend({ segments }: { segments: readonly StatSegment[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-fg-muted">
+      {segments.map((s) => {
+        const inner = (
+          <>
+            <span className={cn('size-2 flex-none rounded-[2px]', FILL[s.tone])} aria-hidden />
+            <span className="truncate">{s.label}</span>
+            <span className="font-figures font-semibold text-fg">{s.display ?? s.value}</span>
+          </>
+        );
+        return (
+          <li key={s.key} className="min-w-0">
+            {s.onClick ? (
+              <button type="button" onClick={s.onClick} className="inline-flex max-w-full items-center gap-1.5 rounded-sm hover:text-fg">{inner}</button>
+            ) : (
+              <span className="inline-flex max-w-full items-center gap-1.5">{inner}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

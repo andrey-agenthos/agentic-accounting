@@ -31,6 +31,8 @@ export const FIRM_NAV: NavItem[] = [
   { key: 'attention', label: 'nav.attention', short: 'nav.attention', icon: Inbox, to: 'firm', segment: 'attention' },
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['monthly-obligations'] },
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs' },
+  // The firm's own fee income (business 29). An accountant sees it only when the firm turns it on (Q-FC-01); the shell checks that.
+  { key: 'fees', label: 'nav.fees', icon: HandCoins, to: 'firm', segment: 'fees', roles: ['OWNER', 'ACCOUNTANT'] },
   // What came in: a pure group, always open. Mail is everything that reached the firm address (business 25.9); statements
   // are every SP's bank lines in one list. `all-statements` is its own URL segment: `statements` is the SP's row.
   {

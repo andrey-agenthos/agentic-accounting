@@ -12,6 +12,7 @@ import { api } from './client';
 export * from './customers';
 export * from './locations';
 export * from './obligations';
+export * from './fees';
 /* ---------------- invoices: the API (business slice 17) ---------------- */
 type InvoiceInput = z.input<typeof InvoiceCreateSchema>;
 export const listInvoices = (spId: string, input: ListInput): Promise<ListOutput<InvoiceRow>> => api.call(invoicesList, { params: { spId }, body: input });

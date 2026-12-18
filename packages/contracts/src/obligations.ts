@@ -356,6 +356,7 @@ export const feeSetSchedule = defineOperation({
   name: 'fees.set_schedule', method: 'PUT', path: '/sp/:spId/fee-schedule', scope: 'sp', permission: 'obligations:manage',
   params: SpParamsSchema, body: FeeScheduleSetSchema, output: FeeScheduleOutputSchema, read: false, errors: ['VALIDATION_FAILED', ...E], events: ['fee_schedule.changed'],
 });
+/** @deprecated Naplata reads `fees.collection_*` (tech 16.4); kept for MCP callers. */
 export const feeReport = defineOperation({
   name: 'fees.report', method: 'POST', path: '/firm/fees/report', scope: 'firm', permission: 'email_run:read',
   body: EmailRunMonthSchema, output: FeeReportOutputSchema, read: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'], mcp: { expose: true },

@@ -83,6 +83,38 @@ export class ObligationsRepository {
     return rows.length === 1;
   }
 
+  /* ---- payment history (business 29, tech 16.2): written for SERVICE_FEE only ---- */
+  async addPayment(tx: Tx, scope: Scope, v: { spId: string; obligationId: string; amount: string; paidOn: string; source: 'MANUAL' | 'STATEMENT'; lineId?: string | null; note?: string | null; allocationId?: string | null }): Promise<void> {
+    await tx.insert(schema.obligationPayment).values({
+      firmId: scope.firmId, spId: v.spId, obligationId: v.obligationId, amount: v.amount, paidOn: v.paidOn, source: v.source,
+      statementLineId: v.lineId ?? null, note: v.note ?? null, allocationId: v.allocationId ?? null, createdBy: scope.actorId, updatedBy: scope.actorId,
+    });
+  }
+
+  /** Removes the manual payments of a charge, or the payments one bank line made; returns the charges touched. */
+  async deletePayments(tx: Tx, spId: string, where: { obligationId: string; source: 'MANUAL' } | { lineId: string }): Promise<string[]> {
+    const cond = 'lineId' in where ? sql`statement_line_id = ${where.lineId}` : sql`obligation_id = ${where.obligationId} AND source = ${where.source}`;
+    const r = await tx.execute(sql`DELETE FROM obligation_payment WHERE sp_id = ${spId} AND ${cond} RETURNING obligation_id`);
+    return [...new Set((r.rows as { obligation_id: string }[]).map((x) => x.obligation_id))];
+  }
+
+  /**
+   * The paid state of a charge from its payment rows: the sum, the status (a waived charge stays waived) and the latest
+   * payment as `paid_on` / `paid_via` / `statement_line_id`. Every fee write path ends here, so the cache cannot drift.
+   */
+  async recomputeFromPayments(tx: Tx, scope: Scope, obligationId: string): Promise<void> {
+    await tx.execute(sql`
+      UPDATE obligation o SET
+        paid_amount = p.total,
+        status = CASE WHEN o.status = 'WAIVED' THEN 'WAIVED' WHEN p.total >= o.amount THEN 'PAID' WHEN p.total > 0 THEN 'PAID_PARTLY' ELSE 'OPEN' END,
+        paid_on = l.paid_on, paid_via = l.source, statement_line_id = l.statement_line_id,
+        version = o.version + 1, updated_at = now(), updated_by = ${scope.actorId}::uuid
+      FROM (SELECT coalesce(sum(amount), 0)::numeric(14,2) AS total FROM obligation_payment WHERE obligation_id = ${obligationId}) p
+      LEFT JOIN LATERAL (SELECT paid_on, source, statement_line_id FROM obligation_payment WHERE obligation_id = ${obligationId}
+        ORDER BY paid_on DESC, created_at DESC LIMIT 1) l ON TRUE
+      WHERE o.id = ${obligationId}`);
+  }
+
   /* ---- fee schedule ---- */
   async schedule(tx: Tx, spId: string): Promise<FeeScheduleItem[]> {
     const r = await tx.execute(sql`SELECT id, amount, valid_from_month, valid_to_month FROM fee_schedule WHERE sp_id = ${spId} ORDER BY valid_from_month DESC`);

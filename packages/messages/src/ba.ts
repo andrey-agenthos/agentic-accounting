@@ -5,6 +5,7 @@ import { baSecurity } from './ba.security';
 import { baOauth } from './ba.oauth';
 import { baInvoices2 } from './ba.invoices2';
 import { baObligations } from './ba.obligations';
+import { baFees } from './ba.fees';
 import { baDocuments } from './ba.documents';
 import { baTransactions } from './ba.transactions';
 import { baAttention } from './ba.attention';
@@ -1239,6 +1240,7 @@ export const ba = {
   "rules.hits_detail": "{hits} pogodaka, {reversals} poništenih",
   ...baDocuments,
   ...baObligations,
+  ...baFees,
   ...baOverLimit,
   ...baSecurity,
   ...baOauth,

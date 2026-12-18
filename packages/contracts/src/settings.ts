@@ -89,6 +89,8 @@ export const FirmSettingsFieldsSchema = z.object({
   fee_due_day: z.number().int().min(1, msg('settings.err_due_day')).max(28, msg('settings.err_due_day')),
   fee_charge_mode: z.enum(FEE_CHARGE_MODES),
   fee_slip_purpose: optional(200),
+  /** Accountants see Naplata for their assigned SPs (business 29.3). Left out: unchanged. */
+  fees_accountants_see_collection: z.boolean().optional(),
   /** Income book layout for every SP of the firm (business 26.3). */
   income_book_version: z.enum(INCOME_BOOK_VERSIONS).optional(),
 });
@@ -109,6 +111,7 @@ export const FirmSettingsSchema = z.object({
   fee_due_day: z.number().int(),
   fee_charge_mode: z.enum(FEE_CHARGE_MODES),
   fee_slip_purpose: z.string().nullable(),
+  fees_accountants_see_collection: z.boolean(),
   income_book_version: z.enum(INCOME_BOOK_VERSIONS),
   closed_at: z.string().nullable(),
   purge_after: z.string().nullable(),

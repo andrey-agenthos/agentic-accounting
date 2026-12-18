@@ -8,7 +8,7 @@ import { ArrowLeft, ChevronsUpDown, LogOut, Menu, Moon, MoreHorizontal, Sun, Use
 import { useQueryClient } from '@tanstack/react-query';
 import { signOut } from '@/api/auth';
 import { useState, type ReactNode } from 'react';
-import { fetchFirmTransactionsSummary, listSwitcherSps, type SwitcherSp } from '@/api';
+import { fetchFirmSettings, fetchFirmTransactionsSummary, listSwitcherSps, type SwitcherSp } from '@/api';
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useAttentionBadge } from '@/features/attention/attention-page';
@@ -126,7 +126,7 @@ function TabBadge() {
 }
 
 /** One top-level row and, while the user is inside it, its children (indented, no icons). */
-function NavRow({ item, spId, visible, onNavigate, tone = 'accent' }: { item: NavItem; spId: string; tone?: 'accent' | 'neutral'; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
+function NavRow({ item, spId, visible, onNavigate, tone = 'accent' }: { item: NavItem; spId: string; tone?: 'accent' | 'neutral'; visible: (i: { key?: string; roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
   const t = useT();
   const segment = useActiveSegment();
   const children = (item.children ?? []).filter(visible);
@@ -190,7 +190,7 @@ function Brand() {
 const headingCls = 'px-2.5 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-fg-faint';
 
 /** The firm context: the firm's pages, a way into one entrepreneur, and the last ones opened. */
-function FirmMenu({ spId, visible, onNavigate }: { spId: string; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
+function FirmMenu({ spId, visible, onNavigate }: { spId: string; visible: (i: { key?: string; roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
   const t = useT();
   const { data: sps = [] } = useSwitcherSps();
   const recent = recentSpIds().map((id) => sps.find((s) => s.id === id)).filter((s): s is SwitcherSp => !!s).slice(0, RECENT_MAX);
@@ -218,7 +218,7 @@ function FirmMenu({ spId, visible, onNavigate }: { spId: string; visible: (i: { 
 }
 
 /** The entrepreneur context: an accented header (way back, switcher) and the entrepreneur's pages in groups. */
-function SpMenu({ sp, role, visible, onNavigate }: { sp: SwitcherSp | undefined; role: Role | undefined; visible: (i: { roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
+function SpMenu({ sp, role, visible, onNavigate }: { sp: SwitcherSp | undefined; role: Role | undefined; visible: (i: { key?: string; roles?: readonly Role[] | undefined }) => boolean; onNavigate?: (() => void) | undefined }) {
   const t = useT();
   const me = useMe();
   const spId = sp?.id ?? '';
@@ -253,7 +253,10 @@ function NavBody({ sp, onNavigate }: { sp: SwitcherSp | undefined; onNavigate?: 
   const t = useT();
   const role = useMe()?.active?.role;
   const inSp = useRouterState({ select: (s) => s.location.pathname.startsWith('/sp/') }) || role === 'SP_USER';
-  const visible = (i: { roles?: readonly Role[] | undefined }) => !i.roles || (!!role && i.roles.includes(role));
+  // Naplata: owners always; an accountant only while the firm setting allows it (business 29.3).
+  const feesForAccountants = useQuery({ queryKey: ['firm', 'settings'], queryFn: fetchFirmSettings, enabled: role === 'ACCOUNTANT', staleTime: 60_000 }).data?.fees_accountants_see_collection;
+  const visible = (i: { key?: string; roles?: readonly Role[] | undefined }) =>
+    (!i.roles || (!!role && i.roles.includes(role))) && (i.key !== 'fees' || role === 'OWNER' || !!feesForAccountants);
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-2" aria-label={t('nav.menu')}>
       {inSp ? <SpMenu sp={sp} role={role} visible={visible} onNavigate={onNavigate} /> : <FirmMenu spId={sp?.id ?? ''} visible={visible} onNavigate={onNavigate} />}

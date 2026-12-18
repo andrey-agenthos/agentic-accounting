@@ -8,6 +8,7 @@ import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
 import { DATABASE } from '../platform/tokens';
 import { NotificationsService } from '../notifications/notifications.service';
+import { addMoney, compareMoney } from '@sp/domain';
 import { addDays, dueDate, previousMonth, todayIso } from './months';
 import { ObligationsRepository, type Scope } from './obligations.repository';
 import { OBLIGATION_SETTINGS, TAX_CALCULATOR, type ObligationSettingsProvider, type TaxCalculator } from './ports';
@@ -112,17 +113,22 @@ export class ObligationsService {
     }
   }
 
-  async markPaid(ctx: ScopedContext, spId: string, id: string, input: { paid_on: string; amount?: string | undefined; expected_version: number }): Promise<ObligationRow> {
+  async markPaid(ctx: ScopedContext, spId: string, id: string, input: { paid_on: string; amount?: string | undefined; expected_version: number }, extra?: { note: string | null; allocationId: string }): Promise<ObligationRow> {
     const today = todayIso();
     const row = await this.repo.find(ctx.tx, spId, id, today);
     if (!row) throw new AppError('NOT_FOUND');
     if (row.status !== 'OPEN' && row.status !== 'PAID_PARTLY') throw new AppError('INVALID_STATE');
     const amount = input.amount ?? row.remaining;
     if (Number(amount) <= 0 || Number(amount) > Number(row.remaining)) throw new AppError('VALIDATION_FAILED', undefined, { amount: 'invoice_form.err_price' });
-    const paid = (Math.round((Number(row.paid_amount) + Number(amount)) * 100) / 100).toFixed(2);
-    const status: ObligationStatus = Number(paid) >= Number(row.amount) ? 'PAID' : 'PAID_PARTLY';
-    const ok = await this.repo.pay(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, spId, id, input.expected_version, { paidAmount: paid, status, paidOn: input.paid_on, via: 'MANUAL' });
+    const paid = addMoney(row.paid_amount, amount);
+    const status: ObligationStatus = compareMoney(paid, row.amount) >= 0 ? 'PAID' : 'PAID_PARTLY';
+    const scope = { firmId: ctx.firmId, actorId: ctx.user.id };
+    const ok = await this.repo.pay(ctx.tx, scope, spId, id, input.expected_version, { paidAmount: paid, status, paidOn: input.paid_on, via: 'MANUAL' });
     if (!ok) throw new AppError('VERSION_CONFLICT');
+    if (row.kind === 'SERVICE_FEE') {
+      await this.repo.addPayment(ctx.tx, scope, { spId, obligationId: id, amount: addMoney(amount), paidOn: input.paid_on, source: 'MANUAL', note: extra?.note ?? null, allocationId: extra?.allocationId ?? null });
+      await this.repo.recomputeFromPayments(ctx.tx, scope, id);
+    }
     await recordAudit(ctx.tx, ctx, { action: 'obligation.paid', entity: 'obligation', entityId: id, spId, before: { status: row.status, paid_amount: row.paid_amount }, after: { status, paid_amount: paid, via: 'MANUAL' } });
     return (await this.repo.find(ctx.tx, spId, id, today))!;
   }
@@ -133,7 +139,13 @@ export class ObligationsService {
     const row = await this.repo.find(ctx.tx, spId, id, today);
     if (!row) throw new AppError('NOT_FOUND');
     if ((row.status !== 'PAID' && row.status !== 'PAID_PARTLY') || row.paid_via !== 'MANUAL') throw new AppError('INVALID_STATE');
-    if (!(await this.repo.unpay(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id }, spId, id, expectedVersion))) throw new AppError('VERSION_CONFLICT');
+    const scope = { firmId: ctx.firmId, actorId: ctx.user.id };
+    if (!(await this.repo.unpay(ctx.tx, scope, spId, id, expectedVersion))) throw new AppError('VERSION_CONFLICT');
+    // A fee keeps what bank lines paid: only the manual rows go, and the charge follows the rows left (tech 16.2).
+    if (row.kind === 'SERVICE_FEE') {
+      await this.repo.deletePayments(ctx.tx, spId, { obligationId: id, source: 'MANUAL' });
+      await this.repo.recomputeFromPayments(ctx.tx, scope, id);
+    }
     await recordAudit(ctx.tx, ctx, { action: 'obligation.unpaid', entity: 'obligation', entityId: id, spId, before: { status: row.status, paid_amount: row.paid_amount, paid_on: row.paid_on }, after: { status: 'OPEN', paid_amount: '0.00' } });
     return (await this.repo.find(ctx.tx, spId, id, today))!;
   }
@@ -186,8 +198,18 @@ export class ObligationsService {
     const r = await tx.execute(sql`SELECT id, amount, paid_amount, status, version, statement_line_id FROM obligation WHERE sp_id = ${v.spId} AND period = ${v.period} AND kind = ${v.kind} FOR UPDATE`);
     const row = r.rows[0] as { id: string; amount: string; paid_amount: string; status: string; version: number; statement_line_id: string | null } | undefined;
     if (!row || (row.status !== 'OPEN' && row.status !== 'PAID_PARTLY') || row.statement_line_id === v.lineId) return false;
-    const paid = (Math.round((Number(row.paid_amount) + Number(v.amount)) * 100) / 100).toFixed(2);
-    return this.repo.pay(tx, scope, v.spId, row.id, Number(row.version), { paidAmount: paid, status: Number(paid) >= Number(row.amount) ? 'PAID' : 'PAID_PARTLY', paidOn: v.paidOn, via: 'STATEMENT', lineId: v.lineId });
+    const paid = addMoney(row.paid_amount, v.amount);
+    const ok = await this.repo.pay(tx, scope, v.spId, row.id, Number(row.version), { paidAmount: paid, status: compareMoney(paid, row.amount) >= 0 ? 'PAID' : 'PAID_PARTLY', paidOn: v.paidOn, via: 'STATEMENT', lineId: v.lineId });
+    if (ok && v.kind === 'SERVICE_FEE') {
+      await this.repo.addPayment(tx, scope, { spId: v.spId, obligationId: row.id, amount: addMoney(v.amount), paidOn: v.paidOn, source: 'STATEMENT', lineId: v.lineId });
+      await this.repo.recomputeFromPayments(tx, scope, row.id);
+    }
+    return ok;
+  }
+
+  /** Undo of `recordStatementPayment` for a fee (the seam OUT-C8 will call, business 12.3.5): the charges follow the rows left. */
+  async releaseStatementPayment(tx: Tx, scope: Scope, v: { spId: string; lineId: string }): Promise<void> {
+    for (const id of await this.repo.deletePayments(tx, v.spId, { lineId: v.lineId })) await this.repo.recomputeFromPayments(tx, scope, id);
   }
 
   async waive(ctx: ScopedContext, spId: string, id: string, input: { reason: string; expected_version: number }): Promise<ObligationRow> {

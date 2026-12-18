@@ -72,6 +72,7 @@ export class SettingsService {
       defaultFee: fee === null ? null : (parseMoneyInput(fee) ?? null), feeDueDay: input.fee_due_day, feeChargeMode: input.fee_charge_mode,
       feeSlipPurpose: blank(input.fee_slip_purpose),
       ...(input.logo === undefined ? {} : { logo: blank(input.logo) }),
+      ...(input.fees_accountants_see_collection === undefined ? {} : { feesAccountantsSeeCollection: input.fees_accountants_see_collection }),
       ...(input.income_book_version ? { incomeBookVersion: input.income_book_version } : {}),
     }, input.name.trim());
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.getFirm(ctx) });
