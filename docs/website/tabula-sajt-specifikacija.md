@@ -14,7 +14,7 @@
 | **Šta je** | Jedna javna stranica (landing) i stranica „Privatnost“. |
 | **Za koga** | Vlasnici i knjigovođe biroa (knjigovodstvenih agencija) u Republici Srpskoj koji vode knjige samostalnih preduzetnika (SP). Preduzetnici su sporedna publika: za njih postoji jedan kratak odjeljak (§11). |
 | **Jedan cilj** | Posjetilac popuni zahtjev za pristup (poslovna spec 27). Svako primarno dugme na sajtu vodi tamo. |
-| **Tri poruke** | 1) TABULA je **AI radnik** koji radi posao, ne softver koji treba puniti. 2) **Vi odlučujete**: AI predlaže, knjigovođa odobrava, ništa se ne dešava iza leđa. 3) **Podaci su zaštićeni** i to možemo dokazati, tačku po tačku. |
+| **Tri poruke** | 1) TABULA je **AI asistent** koji radi posao, ne softver koji treba puniti. 2) **Vi odlučujete**: AI predlaže, knjigovođa odobrava, ništa se ne dešava iza leđa. 3) **Podaci su zaštićeni** i to možemo dokazati, tačku po tačku. |
 | **Ton** | Kao u ponudi: kratke rečenice, obraćanje sa „vi“, brojevi umjesto pridjeva, primjeri iz stvarnog posla (Upwork, 1002), a dobavljači i kupci u primjerima su izmišljeni (npr. Primjer Net d.o.o.), nikad stvarne firme. Bez riječi „revolucionarno“, „pametno rješenje“, „AI-powered“, „next-gen“. |
 
 ### 0.1 Rječnik za tekst sajta
@@ -23,7 +23,7 @@
 | SP, preduzetnik, „vaši SP-ovi“ | | Ponuda koristi i „klijent“ za SP-a; na sajtu je dozvoljeno, ali samo za SP-a. |
 | kupac | klijent (za kupca SP-a) | Kupac je onaj kome SP izdaje fakturu. |
 | biro, knjigovodstvena agencija | firma, kompanija | |
-| AI radnik, AI kolega | robot, bot, asistent | „Radnik“ u naslovima, „kolega“ u tekstu o saradnji. |
+| AI asistent, AI kolega | robot, bot, radnik | „Asistent“ u naslovima, „kolega“ u tekstu o saradnji. Čovjek u računici je „zaposleni“, ne „radnik“ (odluka 18.12.2026). |
 | knjigovođa | računovođa | Ponuda koristi „knjigovođa“. |
 | izvod, račun, faktura, obrazac 1002 / 1007 | | Tačni nazivi, bez objašnjavanja knjigovođi šta je izvod. |
 | bezbjednost podataka | sigurnost (dozvoljeno kao sinonim) | |
@@ -42,7 +42,7 @@
 | 5 | AI kolega | `#ai` | tamna | Kako AI odlučuje i kako uči. |
 | 6 | Vi odlučujete | `#kontrola` | papir | Razbijanje straha: šta TABULA nikad ne radi sama. |
 | 7 | Vaši podaci | `#podaci` | bijela | Bezbjednost i privatnost, konkretno. |
-| 8 | Računica | `#racunica` | papir | 130 − 20 = 110, plata radnika naspram 100 SP-ova. |
+| 8 | Računica | `#racunica` | papir | 130 − 20 = 110, plata zaposlenog naspram 100 SP-ova. |
 | 9 | Cijene | `#cijene` | papir | Cjenovnik iz ponude. |
 | 10 | Kako počinjemo | `#pocetak-rada` | amber | Četiri koraka do prvog mjeseca. |
 | 11 | Za preduzetnike | `#preduzetnici` | bijela | Kratko, za SP-a koji je stigao na sajt. |
@@ -104,7 +104,7 @@ Kontrast mora biti najmanje 4,5:1 za tekst. `--faint` na `--paper` se koristi sa
 - Lomne tačke: telefon < 768 px, tablet 768 do 1023 px, desktop ≥ 1024 px.
 
 ### 2.4 Pokret
-- Jedina animacija u heroju: isprekidane linije toka u ilustraciji polako „teku“ (pomjeranje `stroke-dashoffset`, 6 s, beskonačno). Sjaj oko radnika lagano pulsira (opacity 0.25 do 0.35, 4 s).
+- Jedina animacija u heroju: isprekidane linije toka u ilustraciji polako „teku“ (pomjeranje `stroke-dashoffset`, 6 s, beskonačno). Sjaj oko asistenta lagano pulsira (opacity 0.25 do 0.35, 4 s).
 - Sekcije se pojavljuju bez efekata ili sa kratkim pomakom (8 px, 300 ms) jednom.
 - Uz `prefers-reduced-motion: reduce` nema nikakve animacije.
 
@@ -124,14 +124,14 @@ Kontrast mora biti najmanje 4,5:1 za tekst. `--faint` na `--paper` se koristi sa
 7. Red sa tri brojke, preko cijele širine, odvojen gornjom linijom `--ink-line`, brojke odvojene uspravnim linijama. Prva brojka je amber i najveća.
 
 ### 3.2 Tekst
-Hero mora odmah reći dvije stvari: da je ovo **AI radnik** i da je **za SP-ove** (odluka 15.12.2026). Zato su obje u naslovu, u pločici i na ilustraciji.
+Hero mora odmah reći dvije stvari: da je ovo **AI asistent** i da je **za SP-ove** (odluka 15.12.2026). Zato su obje u naslovu, u pločici i na ilustraciji.
 
 - AI pločica: „AI“ · „Za agencije koje vode samostalne preduzetnike u RS“
-- H1: „Ovo nije softver.“ / „Ovo je AI radnik za vaše SP-ove.“ („za vaše SP-ove.“ se ne lomi u dva reda.)
+- H1: „Ovo nije softver.“ / „Ovo je AI asistent za vaše SP-ove.“ („za vaše SP-ove.“ se ne lomi u dva reda.)
 - Uvod: „TABULA za vašu agenciju vodi knjige samostalnih preduzetnika: od bankovnog izvoda do obrasca 1002 i emaila klijentu. Vama ostaje pregled i odobrenje, a možete voditi 200 ili 300 SP-ova bez novog zapošljavanja.“
 - Dugmad: **„Zatražite pristup“** (primarno) · „Pogledajte šta radi“ (sekundarno, skroluje na `#sta-radi`).
 - Ispod dugmadi, `--faint`, 14 px: „Javljamo se u roku od jednog radnog dana. Prvi mjesec je besplatan.“
-- Ilustracija, ulazi: „ULAZNI RAČUN“, „IZVOD SP-a“, „FAKTURA SP-a“. U sredini, ispod logotipa, amber oznaka „AI RADNIK“. Izlazi: „Knjige SP-a vođene · KPR, KR, KPO, PDV · upareno“, „Obrasci 1002 i 1007 · doprinosi i porez obračunati“, „Email svakom SP-u · obaveze, uplatnice, faktura“.
+- Ilustracija, ulazi: „ULAZNI RAČUN“, „IZVOD SP-a“, „FAKTURA SP-a“. U sredini, ispod logotipa, amber oznaka „AI ASISTENT“. Izlazi: „Knjige SP-a vođene · KPR, KR, KPO, PDV · upareno“, „Obrasci 1002 i 1007 · doprinosi i porez obračunati“, „Email svakom SP-u · obaveze, uplatnice, faktura“.
 - Brojke:
   - „**95%**“ · „posla oko malih SP-ova završava TABULA, a oko 90% kod velikih“
   - „**20 KM**“ · „košta TABULA za malog SP-a, kojem naplaćujete oko 130 KM“
@@ -139,12 +139,12 @@ Hero mora odmah reći dvije stvari: da je ovo **AI radnik** i da je **za SP-ove*
 
 ### 3.3 Ilustracija
 - Dvije verzije istog crteža, iste boje i isti tekst. Simbol logotipa u sredini je isti `#logo-cut` maskirani kvadrat sa amber tačkom.
-  - **Uspravna** (`viewBox="0 0 360 440"`): tri dokumenta u redu na vrhu, isprekidane linije prema radniku u sredini, ispod njega tri izlazne kartice jedna ispod druge. Koristi se na desktopu u desnoj koloni (najviše 460 px širine) i na telefonu preko cijele širine.
+  - **Uspravna** (`viewBox="0 0 360 440"`): tri dokumenta u redu na vrhu, isprekidane linije prema asistentu u sredini, ispod njega tri izlazne kartice jedna ispod druge. Koristi se na desktopu u desnoj koloni (najviše 460 px širine) i na telefonu preko cijele širine.
   - **Široka** (SVG iz ponude, `viewBox="0 0 720 250"`): na tabletu (768 do 1023 px), ispod dugmadi, do širine sadržaja.
 - **Animacija** (mora biti jasno vidljiva, ne samo nagoviještena):
-  - isprekidane linije teku prema radniku i od njega (2,5 s);
-  - amber tačke putuju linijama: od svakog dokumenta do radnika, pa od radnika do rezultata, jedna za drugom;
-  - isprekidani amber prsten oko radnika se polako okreće (14 s), sjaj iza njega pulsira (3 s);
+  - isprekidane linije teku prema asistentu i od njega (2,5 s);
+  - amber tačke putuju linijama: od svakog dokumenta do asistenta, pa od asistenta do rezultata, jedna za drugom;
+  - isprekidani amber prsten oko asistenta se polako okreće (14 s), sjaj iza njega pulsira (3 s);
   - dokumenti lagano lebde gore-dolje, svaki u svom ritmu;
   - ivica izlaznih kartica redom zasvijetli amber, jedna po jedna, kao da rezultati izlaze.
   - Uz `prefers-reduced-motion: reduce` sve stoji, a tačke se ne prikazuju.
@@ -355,8 +355,8 @@ Prenosi treću stranu ponude.
 Na telefonu se grafikon pretvara u četiri reda: broj SP-ova, „naplaćeno / TABULA“ u jednom redu teksta, iznos koji ostaje desno.
 
 **Dvije kartice:**
-- Tamna: „Jedna plata ili 100 SP-ova“ · Novi radnik 3.430 KM bruto mjesečno naspram TABULA 2.475 KM mjesečno za 100 SP-ova · izvor ispod (RZS RS, juli 2026, naš obračun bruto iznosa).
-- Svijetla: „Na platu radnika dolazi još“: laptop i licence, kancelarija, struja i internet, topli obrok i prevoz, bolovanja, godišnji odmor · „TABULA ovih troškova nema.“
+- Tamna: „Jedna plata ili 100 SP-ova“ · Novi zaposleni 3.430 KM bruto mjesečno naspram TABULA 2.475 KM mjesečno za 100 SP-ova · izvor ispod (RZS RS, juli 2026, naš obračun bruto iznosa).
+- Svijetla: „Na platu zaposlenog dolazi još“: laptop i licence, kancelarija, struja i internet, topli obrok i prevoz, bolovanja, godišnji odmor · „TABULA ovih troškova nema.“
 
 ---
 
@@ -408,7 +408,7 @@ Kratka sekcija za SP-a koji je stigao na sajt (preko poziva svog biroa ili prepo
 
 - H2 (manji, 32 px): „Vi ste preduzetnik?“
 - Tekst: „TABULA koristi vaš knjigovodstveni biro. Ako vaš biro radi u TABULI, pozvaće vas emailom i dobićete svoju prijavu: vidjećete svoje fakture, troškove, obaveze i koliko ste blizu limita, a fakture možete izdavati i sami. Izvode i račune šaljete emailom na adresu biroa, bez aplikacije.“
-- Link (ne primarno dugme): „Preporučite TABULU svom knjigovođi“ · otvara `mailto:` bez primaoca, sa predmetom „TABULA, AI radnik za knjigovodstvo SP-ova“ i kratkim tekstom sa linkom na sajt.
+- Link (ne primarno dugme): „Preporučite TABULU svom knjigovođi“ · otvara `mailto:` bez primaoca, sa predmetom „TABULA, AI asistent za knjigovodstvo SP-ova“ i kratkim tekstom sa linkom na sajt.
 
 ---
 
@@ -437,12 +437,12 @@ Obavještenje o privatnosti za: (a) posjetioce sajta i (b) zahtjeve za pristup (
 ## 15. Sekcija 13 · Završni poziv i podnožje
 
 **Završni poziv** (tamno, centrirano):
-- H2: „Probajte dodatnog radnika mjesec dana, besplatno.“
+- H2: „Probajte svog AI asistenta mjesec dana, besplatno.“
 - Tekst: „Ostavite podatke, a mi ćemo vam se javiti u roku od jednog radnog dana.“
 - Dugme **„Zatražite pristup“**.
 
 **Podnožje** (tamno, `--ink-line` gornja linija, 14 px, `#8a8d97`):
-- Lijevo: logo i „TABULA · AI radnik za knjigovodstvo SP-ova“.
+- Lijevo: logo i „TABULA · AI asistent za knjigovodstvo SP-ova“.
 - Sredina: linkovi na sekcije.
 - Desno: „Prijava“, „Privatnost“, kontakt email (P-04).
 - Red ispod: „© 2026 TABULA“ i naziv pravnog lica koje stoji iza proizvoda (P-04).
@@ -479,7 +479,7 @@ Obavještenje o privatnosti za: (a) posjetioce sajta i (b) zahtjeve za pristup (
 - Nema Google Analytics, Meta piksela ni spoljnih fontova. To je i poruka: sajt koji priča o privatnosti ne smije pratiti posjetioce.
 
 ### 17.4 SEO i dijeljenje
-- `<title>`: „TABULA · AI radnik za knjigovodstvo SP-ova“
+- `<title>`: „TABULA · AI asistent za knjigovodstvo SP-ova“
 - `meta description`: „TABULA čita izvode i račune, vodi knjige, računa obaveze i šalje ih vašim SP-ovima. Vi pregledate i odobrite. Za knjigovodstvene biroe u Republici Srpskoj.“
 - Open Graph slika 1200×630: tamna pozadina, logo, H1 iz heroja.
 - Strukturirani podaci `SoftwareApplication` sa cijenom od 20 KM mjesečno po SP-u (tek kad se odluči P-02).

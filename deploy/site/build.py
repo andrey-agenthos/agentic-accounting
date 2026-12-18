@@ -11,8 +11,8 @@ src = Path("docs/website/tabula-sajt.html").read_text(encoding="utf-8")
 out = src.replace(" Mockup: served from node_modules; the real site self-hosts them.", " Self-hosted.")
 out = re.sub(r"url\('\.\./\.\./node_modules/[^']*/files/([^']+\.woff2)'\)", r"url('/fonts/\1')", out)
 out = out.replace('href="/request-access', f'href="{APP}/request-access')
-head = """<meta name="description" content="TABULA je AI radnik za knjigovodstvene agencije koje vode samostalne preduzetnike u Republici Srpskoj. Završava do 95% posla, a vama ostaje pregled i odobrenje." />
-<meta property="og:title" content="TABULA · AI radnik za knjigovodstvo SP-ova" />
+head = """<meta name="description" content="TABULA je AI asistent za knjigovodstvene agencije koje vode samostalne preduzetnike u Republici Srpskoj. Završava do 95% posla, a vama ostaje pregled i odobrenje." />
+<meta property="og:title" content="TABULA · AI asistent za knjigovodstvo SP-ova" />
 <meta property="og:description" content="Knjige, obrasci 1002 i 1007, uplatnice i email klijentu. Vi samo pregledate i odobrite." />
 <meta property="og:url" content="https://www.tabula.ba/" />
 <meta property="og:type" content="website" />

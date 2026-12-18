@@ -102,7 +102,7 @@ export const enRegistration = {
   "signup.link_invalid_action": "Request access",
   "signup.email_locked_hint": "The address access was approved for.",
   "access_request.title": "Request access",
-  "access_request.intro": "TABULA is an AI worker that keeps the books of sole proprietors for your firm. We set the app up together with you. Leave your details and we will get back to you within one working day.",
+  "access_request.intro": "TABULA is an AI assistant that keeps the books of sole proprietors for your firm. We set the app up together with you. Leave your details and we will get back to you within one working day.",
   "access_request.first_name": "First name",
   "access_request.last_name": "Last name",
   "access_request.email": "Email",

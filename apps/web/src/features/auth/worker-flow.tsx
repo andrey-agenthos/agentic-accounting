@@ -131,7 +131,7 @@ export function WorkerFlow({ className }: { className?: string }) {
         <rect width="64" height="64" fill="white" mask={`url(#${id}cut)`} />
         <circle cx="47" cy="37" r="6.5" fill={DOT} />
       </g>
-      <rect x="323" y="157" width="74" height="18" rx="9" fill={DOT} />
+      <rect x="312" y="157" width="96" height="18" rx="9" fill={DOT} />
       <text
         x="360"
         y="169.3"
