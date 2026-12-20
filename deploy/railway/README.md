@@ -12,10 +12,14 @@ this repository: create the services, point each at its config file and set the 
 | `worker`   | same image as `api`           | `deploy/railway/worker.json` | Runs `pnpm --filter @sp/api worker`: queue consumers, repeatable jobs and the timers (statements, documents, digests, maintenance). No port, no health check. Run **one replica** until the statement tick is lock-guarded |
 | `site`     | `deploy/site` uploaded with `railway up` (not from git) | `deploy/site/Dockerfile` | Public website tabula.ba (Caddy, static). Rebuild the page with `python3 deploy/site/build.py`, then from `deploy/site`: `railway up --service site`. Health check `/`. Domains `www.tabula.ba` (canonical) and `tabula.ba` (redirects to www; the registrar's DNS cannot point the apex at Railway, so it forwards instead) |
 
-Environments: today only `production`. **Every push to `main` deploys `api` and `web` to production** (each service's
-source is the GitHub repo, branch `main`, set 2026-12-18). To skip a deploy, push to another branch. A `staging`
-environment and PR environments (tech spec 10 §10.2) are not set up yet; once they are, `main` should deploy to staging
-and production should become a manual promotion. `site` is still uploaded by hand. The API's pre-deploy migration runs before the new
+Environments: today only `production`. **A push to `main` deploys `api`, then `web`, to production from GitHub Actions**
+(job `deploy` in `.github/workflows/ci.yml`), and only after the `check`, `security` and `images` jobs pass. It runs
+`railway up --ci` on the tested checkout, so production runs exactly that commit. It needs the repository secret
+`RAILWAY_TOKEN`: a Railway **project token** (project Tabula → Settings → Tokens, environment `production`). Railway's own
+GitHub trigger is not used (the Railway GitHub app is not installed on the repo owner); do not install it, or every push
+would deploy twice and before CI. A `staging` environment and PR environments (tech spec 10 §10.2) are not set up yet;
+once they are, `main` should deploy to staging and production should become a manual promotion. `site` is still
+uploaded by hand. The API's pre-deploy migration runs before the new
 version starts, and every migration must work with the previous release (expand, then contract).
 
 ## Variables, `api`

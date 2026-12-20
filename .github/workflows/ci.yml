@@ -85,3 +85,29 @@ jobs:
         run: docker build -f deploy/api.Dockerfile -t sp-api:ci .
       - name: Build web image
         run: docker build -f deploy/web.Dockerfile -t sp-web:ci .
+
+  # Production deploy: a push to main deploys api, then web, once every job above has passed. Uploads this checkout
+  # with the Railway CLI, so production runs exactly the commit CI tested. Needs the repository secret RAILWAY_TOKEN
+  # (a Railway project token for the Tabula project, environment production). See deploy/railway/README.md.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, security, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One deploy at a time. A newer push cancels this whole run (workflow concurrency above); an upload that already
+    # reached Railway still finishes there, and the newer run then deploys its own commit.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment: production
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli@5.91.0
+      # api first: its pre-deploy step runs the migrations the new web may rely on.
+      - name: Deploy api
+        run: railway up --ci --service api --environment production
+      - name: Deploy web
+        run: railway up --ci --service web --environment production
