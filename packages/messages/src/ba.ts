@@ -164,6 +164,7 @@ export const ba = {
   "bulk.undone": "Poništeno",
   "bulk.undo_failed": "Poništavanje nije uspjelo, pokušajte ručno",
   "bulk.done": "{count, plural, one{Završeno za # stavku} few{Završeno za # stavke} other{Završeno za # stavki}}",
+  "bulk.done_skipped": "{count, plural, one{Završeno za # stavku} few{Završeno za # stavke} other{Završeno za # stavki}}, {skipped, plural, one{# preskočena} few{# preskočene} other{# preskočeno}}",
   "bulk.mark_sent": "Označi kao poslano",
   "bulk.mark_paid": "Označi kao plaćeno",
   "bulk.confirm": "Potvrdi prijedloge",

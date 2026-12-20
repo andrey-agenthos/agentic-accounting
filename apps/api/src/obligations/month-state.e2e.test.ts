@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, newId, schema, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
-import { MONTH_TASKS, sendDayOf, severityFromDue, type OverviewIssue } from '@sp/contracts';
+import { MONTH_TASKS, sendDayOf, severityAtRisk, type OverviewIssue } from '@sp/contracts';
+import { legalDues } from './legal-dues';
 import { addDays, currentMonth, monthEnd, previousMonth, todayIso } from './months';
 
 /**
@@ -19,8 +20,9 @@ type Row = {
   steps: { prepare: StepInfo; send: StepInfo; pay: StepInfo; file: StepInfo };
 };
 const SEND_DAY = sendDayOf(M, 5);
-/** The state of a step that is due on the send day: late once it is past (business 28.4). */
-const yoursOrLate = todayIso() > SEND_DAY ? 'late' : 'yours';
+const LEGAL = legalDues(M);
+/** Priprema and Slanje are due on the legal date they put at risk and late only after it (business 28.13.3, R-28.19, R-28.21). */
+const yoursOrLate = (due: string) => (todayIso() > due ? 'late' : 'yours');
 
 const sys = (fn: (tx: any) => Promise<unknown>) => h.t.db.runCrossFirm('test fixture', fn);
 const rowOf = async (spId: string, c = owner): Promise<Row> => (await c.call('POST', '/firm/overview/query', { first: 100, month: M })).body.items.find((r: Row) => r.id === spId);
@@ -79,13 +81,16 @@ describe('what is open for the month (business 6.2.1, 28.5)', () => {
     // Missing JMBG, municipality and contact are ONE task (R-28.9); the due obligations are one task, late or not.
     expect(codes(r)).toEqual(['contributions_unfiled', 'missing_data', 'missing_statement', 'obligations_due', 'tax_unfiled']);
     const missing = r.issues.find((i) => i.code === 'missing_statement')!;
-    expect(missing).toMatchObject({ step: 'prepare', due: SEND_DAY, severity: severityFromDue(SEND_DAY, todayIso(), 5) });
+    // AC-28.12: the deadline is the legal date of the unpaid tax (the earliest at risk), and "Iznos" is the unpaid sum,
+    // only its known part ("+") while the statement is missing and the tax cannot be final.
+    const atRisk = { kind: 'income_tax', due: LEGAL.income_tax } as const;
+    expect(missing).toMatchObject({ step: 'prepare', due: LEGAL.income_tax, at_risk: atRisk, severity: severityAtRisk(atRisk, SEND_DAY, todayIso(), 5), amount: '549.74', amount_partial: true });
     expect(r.issues.find((i) => i.code === 'missing_data')).toMatchObject({ step: 'prepare', count: 1, params: { missing: ['jmbg', 'municipality', 'contact'] } });
     expect(r.issues.find((i) => i.code === 'obligations_due')).toMatchObject({ step: 'pay', count: 2, severity: 'danger', due: yesterday });
     for (const i of r.issues) expect(i.step, i.code).toBe(MONTH_TASKS[i.code].step);
     // Rows, not units: two late obligations are one task.
     expect(r.open_count).toBe(r.issues.length);
-    expect(r.steps.prepare).toMatchObject({ state: yoursOrLate, due: SEND_DAY, count: 2 });
+    expect(r.steps.prepare).toMatchObject({ state: yoursOrLate(LEGAL.income_tax), due: LEGAL.income_tax, count: 2 });
     expect(r.steps.pay).toMatchObject({ state: 'late', due: yesterday, count: 1 });
     expect(r.steps.file).toMatchObject({ state: 'late', count: 2 });
 
@@ -93,7 +98,7 @@ describe('what is open for the month (business 6.2.1, 28.5)', () => {
     r = await rowOf(spOpen);
     expect(codes(r)).not.toContain('missing_statement');
     // Two of the three lines are the member's; the forwarded one is the entrepreneur's and is no task (Q-CV-01).
-    expect(r.issues.find((i) => i.code === 'open_lines')).toMatchObject({ step: 'prepare', count: 2 });
+    expect(r.issues.find((i) => i.code === 'open_lines')).toMatchObject({ step: 'prepare', count: 2, amount: '549.74', amount_partial: false });
     expect(codes(r)).not.toContain('waiting_sp');
     expect(r.open_count).toBe(r.issues.length);
     // Ordered by deadline, the ones without last.
@@ -145,7 +150,8 @@ describe('what is open for the month (business 6.2.1, 28.5)', () => {
     expect(missing.length).toBeGreaterThan(0);
     for (const i of missing) {
       expect(i.severity).not.toBe('danger');
-      expect(i.due).toBe(sendDayOf(currentMonth(), 5));
+      // No statement: the income tax is at risk on its legal date, which is next month (R-28.19).
+      expect(i.at_risk).toEqual({ kind: 'income_tax', due: legalDues(currentMonth()).income_tax });
     }
     expect(rows.every((r) => r.steps.prepare.state !== 'late')).toBe(true);
   });
@@ -164,13 +170,14 @@ describe('what is open for the month (business 6.2.1, 28.5)', () => {
     const r = await rowOf(spAc3);
     expect(r.state).toBe('ready');
     expect(r.steps.prepare.state).toBe('done');
-    expect(r.steps.send.state).toBe(yoursOrLate);
+    expect(r.steps.send).toMatchObject({ state: yoursOrLate(LEGAL.contributions), due: LEGAL.contributions });
     expect(r.steps.pay.state).toBe('not_yet');
     expect(r.steps.file.state).toBe('late');
     // Two tasks, the filing one first (its deadline is the earlier).
     expect(r.issues.map((i) => i.code)).toEqual(['tax_unfiled', 'ready_to_send']);
     expect(r.issues[0]).toMatchObject({ step: 'file', severity: 'danger' });
-    expect(r.issues[1]).toMatchObject({ step: 'send', due: SEND_DAY });
+    // The tax is paid, so the unsent email puts the contributions at risk (R-28.19).
+    expect(r.issues[1]).toMatchObject({ step: 'send', due: LEGAL.contributions, at_risk: { kind: 'contributions', due: LEGAL.contributions }, amount: '509.74' });
     expect(r.open_count).toBe(2);
     // The same two rows are in the list, with the same codes.
     const rows = (await owner.call('POST', '/firm/action-items/query', {})).body.items as { sp_id: string; code: string }[];
@@ -247,5 +254,44 @@ describe('filing marks (business 6.2.1)', () => {
   it('rejects an empty or invalid request', async () => {
     expect((await filing({ sp_ids: [], kind: 'INCOME_TAX', filed: true })).status).toBe(400);
     expect((await filing({ sp_ids: [spDone], kind: 'SERVICE_FEE', filed: true })).status).toBe(400);
+  });
+});
+
+describe('routine in one line and the month\'s progress (business 28.13.5, 28.13.6)', () => {
+  type Summary = { groups: { group: string; count: number }[]; total: number; month: { period: string; total: number; buckets: Record<string, number>; ready_only: number } };
+  it('counts entrepreneurs whose only task is "ready to send" as one task in the badges (AC-28.14, R-28.26)', async () => {
+    const before = (await owner.call('GET', '/firm/action-items/summary')).body as Summary;
+    const extra = [await h.fixtures.sp(firm, 'SP Rutina A'), await h.fixtures.sp(firm, 'SP Rutina B'), await h.fixtures.sp(firm, 'SP Rutina C')];
+    for (const sp of extra) {
+      await ready(sp);
+      await statement(sp);
+      await obligations(sp, addDays(todayIso(), 30));
+    }
+    await filing({ sp_ids: extra, kind: 'INCOME_TAX', filed: true });
+    await filing({ sp_ids: extra, kind: 'CONTRIBUTIONS', filed: true });
+    const items = (await owner.call('POST', '/firm/action-items/query', {})).body.items as { sp_id: string; code: string; group: string }[];
+    for (const sp of extra) expect(items.filter((i) => i.sp_id === sp).map((i) => i.code)).toEqual(['ready_to_send']);
+    const after = (await owner.call('GET', '/firm/action-items/summary')).body as Summary;
+    expect(after.month.ready_only).toBe(before.month.ready_only + 3);
+    const send = (s: Summary) => s.groups.find((g) => g.group === 'send')?.count ?? 0;
+    const rows = items.filter((i) => i.group === 'send').length;
+    // Every ready-only entrepreneur is one row in the list, but all of them together are one task in the badge.
+    expect(send(after)).toBe(rows - after.month.ready_only + (after.month.ready_only > 0 ? 1 : 0));
+  });
+
+  it('splits the active entrepreneurs into buckets that add up, each matching the overview filter (AC-28.15, R-28.28)', async () => {
+    const { month } = (await owner.call('GET', '/firm/action-items/summary')).body as Summary;
+    expect(month.period).toBe(M);
+    expect(Object.values(month.buckets).reduce((a, b) => a + b, 0)).toBe(month.total);
+    const all = (await owner.call('POST', '/firm/overview/query', { first: 100, month: M })).body.items as (Row & { sp_status: string; bucket: string })[];
+    expect(month.total).toBe(all.filter((r) => r.sp_status === 'ACTIVE').length);
+    expect(month.buckets['ready']).toBeGreaterThanOrEqual(3);
+    for (const [bucket, n] of Object.entries(month.buckets)) {
+      const res = await owner.call('POST', '/firm/overview/query', { first: 100, month: M, filter: { and: [{ bucket: { in: [bucket] } }] } });
+      expect(res.body.items.filter((r: { sp_status: string }) => r.sp_status === 'ACTIVE').length, bucket).toBe(n);
+    }
+    // "Čeka vas" is anyone with a task other than ready-to-send: they all have rows in the list.
+    const listed = new Set(((await owner.call('POST', '/firm/action-items/query', {})).body.items as { sp_id: string }[]).map((i) => i.sp_id));
+    for (const r of all.filter((x) => x.bucket === 'yours')) expect(listed.has(r.id), r.id).toBe(true);
   });
 });

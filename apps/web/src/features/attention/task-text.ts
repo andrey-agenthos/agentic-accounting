@@ -27,6 +27,8 @@ export function useTaskText() {
       if (missing !== undefined) {
         const list = Array.isArray(missing) ? missing : String(missing).split(',').filter(Boolean);
         out['missing'] = list.map((f) => t(`task.missing.${f}` as MessageKey)).join(', ');
+        // Why the app stopped (business 28.13.6, R-28.29): JMBG and municipality → slips and forms; PDV number → the PDV return; contact → sending.
+        out['why'] = list.includes('jmbg') || list.includes('municipality') ? 'slips' : list.includes('pdv_number') ? 'vat' : 'send';
       }
       return t(taskTitleKey(task.code) as MessageKey, out);
     },

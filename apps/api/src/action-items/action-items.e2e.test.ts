@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId, schema, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
 import { FakeEmailIntakeProvider } from '../email-intake/ports';
-import { sendDayOf, severityFromDue } from '@sp/contracts';
+import { isMonthTask, sendDayOf, severityAtRisk, severityFromDue, type AtRisk } from '@sp/contracts';
+import { legalDues } from '../obligations/legal-dues';
 import { addDays, previousMonth, todayIso } from '../obligations/months';
 
 /** "Čeka vas" (business 6.3, tech 13): everything waiting for a person, read from its sources, scoped by role and assignment. */
@@ -26,11 +27,13 @@ const hold = async (from: string) => {
   expect(res.statusCode).toBe(200);
 };
 const summary = async (c = owner) => (await c.call('GET', '/firm/action-items/summary')).body as { groups: { group: string; count: number; severity: string; also_listed: number }[]; total: number; waiting_others: number };
-type Item = { id: string; source: string; code: string; step: string | null; due: string | null; group: string; severity: string; sp_id: string | null; count: number; title_key: string; link: { to: string; search: Record<string, string> } };
+type Item = { id: string; source: string; code: string; step: string | null; due: string | null; at_risk: AtRisk | null; group: string; severity: string; sp_id: string | null; count: number; title_key: string; link: { to: string; search: Record<string, string> } };
 const items = async (c = owner, group?: string) => (await c.call('POST', '/firm/action-items/query', group ? { group } : {})).body.items as Item[];
 /** What the missing-statement task of the working month is, by the clock of the test run (business 28.3: due the send day). */
 const sendDay = sendDayOf(previousMonth(), 5);
-const sendSeverity = severityFromDue(sendDay, todayIso(), 5);
+/** No statement: the income tax is at risk on its legal date (business 28.13.3, R-28.19). */
+const taxAtRisk = { kind: 'income_tax', due: legalDues(previousMonth()).income_tax } as const;
+const sendSeverity = severityAtRisk(taxAtRisk, sendDay, todayIso(), 5);
 const count = (s: Awaited<ReturnType<typeof summary>>, group: string) => s.groups.find((g) => g.group === group)?.count ?? 0;
 const sys = (fn: (tx: any) => Promise<any>): Promise<any> => h.t.db.runCrossFirm('test', fn);
 const yesterday = addDays(todayIso(), -1);
@@ -57,11 +60,13 @@ describe('the hub', () => {
   it('is empty when nothing is open, and closed to SP users', async () => {
     const s = await summary();
     // The only open work of two fresh SPs: last month's statement (the overview's month check, tech 13.8).
-    // Two tasks (rows), urgent only once the send day has passed (R-28.4).
+    // Two tasks (rows), amber from the send day, red only after the legal date they put at risk (R-28.21).
     expect(s.groups.filter((g) => g.group !== 'account')).toEqual([{ group: 'send', count: 2, severity: sendSeverity, also_listed: 0 }]);
     const missing = await items(owner, 'send');
     expect(missing.map((r) => [r.source, r.sp_id, r.link.search['focus']]).sort()).toEqual([['month', sp1, 'missing_statement'], ['month', sp2, 'missing_statement']].sort());
-    expect(missing[0]).toMatchObject({ code: 'missing_statement', step: 'prepare', due: sendDay, title_key: 'task.missing_statement.title' });
+    expect(missing[0]).toMatchObject({
+      code: 'missing_statement', step: 'prepare', due: taxAtRisk.due, at_risk: taxAtRisk, amount: '0.00', amount_partial: true, title_key: 'task.missing_statement.title',
+    });
     expect(s.waiting_others).toBe(0);
     expect(await items(owner, 'email')).toEqual([]);
     expect((await spUser.call('GET', '/firm/action-items/summary')).status).toBe(403);
@@ -133,7 +138,14 @@ describe('the hub', () => {
   });
 
   it('never sets a severity by hand: it is the deadline that says it (tech 13.9)', async () => {
-    for (const r of await items(owner)) expect(r.severity, r.id).toBe(severityFromDue(r.due, todayIso(), 5, r.code === 'send_failed'));
+    // Priprema and Slanje take their tone from the legal date at risk and the send day (R-28.21), the rest from their deadline.
+    for (const r of await items(owner)) {
+      const failed = r.code === 'send_failed';
+      const expected = isMonthTask(r.code) && (r.step === 'prepare' || r.step === 'send')
+        ? severityAtRisk(r.at_risk, sendDay, todayIso(), 5, failed)
+        : severityFromDue(r.due, todayIso(), 5, failed);
+      expect(r.severity, r.id).toBe(expected);
+    }
     expect((await items(owner)).filter((r) => r.title_key.startsWith('attention.item.'))).toEqual([]);
   });
 });

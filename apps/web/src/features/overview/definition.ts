@@ -1,7 +1,7 @@
 import { CalendarCheck } from 'lucide-react';
 import { createElement } from 'react';
 import type { ListDefinition } from '@sp/ui';
-import { OVERVIEW_STATES, type OverviewRow } from '@sp/contracts';
+import { MONTH_BUCKETS, OVERVIEW_STATES, type OverviewRow } from '@sp/contracts';
 import { LimitBar } from './limit-bar';
 import { OverLimitBadge } from './over-limit-badge';
 import { CATEGORY_STATUSES, PDV_STATUS_TONES } from '../sps/definition';
@@ -74,6 +74,8 @@ export const overviewList: ListDefinition<OverviewRow> = {
   ],
   filterFields: [
     { key: 'state', label: 'overview.col.state', editor: 'multi_select', options: stateOpts },
+    // The progress line of "Čeka vas" links here with one bucket (business 28.13.6, R-28.28).
+    { key: 'bucket', label: 'overview.col.bucket', editor: 'multi_select', options: MONTH_BUCKETS.map((b) => ({ value: b, label: `month_bucket_name.${b}` as const })) },
     { key: 'tax_regime', label: 'sps.col.category', editor: 'multi_select', options: [{ value: 'SMALL_LUMP_SUM', label: 'sp_flag.small' }, { value: 'STANDARD', label: 'sp_flag.standard' }] },
     { key: 'pdv_status', label: 'sps.col.pdv', editor: 'multi_select', options: [{ value: 'NOT_IN_PDV', label: 'pdv_status.NOT_IN_PDV' }, { value: 'IN_PDV', label: 'sp_flag.pdv' }] },
     { key: 'activity_type', label: 'overview.col.activity', editor: 'multi_select', options: [{ value: 'PRIMARY', label: 'activity.PRIMARY' }, { value: 'SUPPLEMENTARY', label: 'activity.SUPPLEMENTARY' }, { value: 'ADDITIONAL', label: 'activity.ADDITIONAL' }] },

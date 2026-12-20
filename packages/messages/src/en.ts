@@ -166,6 +166,7 @@ export const en: Record<keyof typeof ba, string> = {
   "bulk.undone": "Undone",
   "bulk.undo_failed": "Undo failed, please revert manually",
   "bulk.done": "Done for {count, plural, one{# item} other{# items}}",
+  "bulk.done_skipped": "Done for {count, plural, one{# item} other{# items}}, {skipped} skipped",
   "bulk.mark_sent": "Mark as sent",
   "bulk.mark_paid": "Mark as paid",
   "bulk.confirm": "Confirm suggestions",

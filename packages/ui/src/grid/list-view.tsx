@@ -60,6 +60,11 @@ export type ListViewProps<Row extends GridRow> = {
   actions?: ReactNode;
   /** Optional figures strip between toolbar 1 and toolbar 2 (expenses, income book, taxes). */
   summary?: ReactNode;
+  /**
+   * Notice slot (tech 11.7.4): one or two lines above the figures and the table that say where the work stands or fold
+   * routine rows into one line with its action ("Čeka vas", business 28.13). Stays on phones, above the cards.
+   */
+  notice?: ReactNode;
   /** Page-owned tabs (usually `<ListTabs>`) shown after the title, in place of the definition's status tabs. */
   tabs?: ReactNode;
   /** Counts shown as coloured badges (the status's tone) on the definition's status tabs, keyed by tab value. */
@@ -125,12 +130,15 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
     setBulkRunning(true);
     try {
       const undo = await a.run(ids);
+      // Rows the action does not apply to are left alone, and the toast says so (business 28.13.7, R-28.30).
+      const skipped = ids.length - count;
+      const done = skipped > 0 ? t('bulk.done_skipped', { count, skipped }) : t('bulk.done', { count });
       if (typeof undo === 'function') {
-        toast(t('bulk.done', { count }), {
+        toast(done, {
           duration: props.undoToastMs ?? 7000,
           action: { label: t('bulk.undo'), onClick: () => { void undo().then(() => toast(t('bulk.undone'))).catch(() => toast.error(t('bulk.undo_failed'))); } },
         });
-      } else toast(t('bulk.done', { count }));
+      } else toast(done);
       setSelection({ sig: signature, ids: new Set() });
     } finally { setBulkRunning(false); setPendingBulk(undefined); }
   };
@@ -249,6 +257,7 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
         {tabs && !tabsAsSelect ? <div className="order-last -mx-1 w-full overflow-x-auto no-scrollbar px-1 md:order-none md:w-auto md:min-w-0">{tabs}</div> : null}
         <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{props.actions}</div>
       </div>
+      {props.notice && !mobile ? <div className="flex-none border-t border-line bg-surface px-4 py-2 md:px-6">{props.notice}</div> : null}
       {/* On a phone the figures scroll away with the cards (tech 11.11), so the list keeps the screen. */}
       {mobile ? null : props.summary}
       {/* toolbar 2: search, filters, views, table settings */}
@@ -256,8 +265,10 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
         {!mobile && selected.size > 0 ? (
           <div className="flex h-8 items-center gap-2">
             <span className="mr-1 text-[13px] font-medium">{t('grid.selected_count', { count: selected.size })}</span>
+            {/* Only the actions that apply to a selected row, each with the rows it will act on (business 28.13.7, R-28.30). */}
             {(definition.bulkActions ?? []).map((a) => {
               const applies = a.appliesTo ? a.appliesTo([...selected]) : selected.size;
+              if (applies === 0) return null;
               const Icon = a.icon;
               return (
                 <Button
@@ -265,11 +276,11 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
                   size="sm"
                   variant="secondary"
                   className={a.destructive ? 'text-danger' : undefined}
-                  disabled={applies === 0}
-                  onClick={() => (a.confirm ? setPendingBulk({ action: a, ids: [...selected] }) : void runBulk(a, [...selected], selected.size))}
+                  onClick={() => (a.confirm ? setPendingBulk({ action: a, ids: [...selected] }) : void runBulk(a, [...selected], applies))}
                 >
                   {Icon ? <Icon /> : null}
                   {t(a.label)}
+                  {a.appliesTo ? <span className="font-figures text-fg-muted">({applies})</span> : null}
                 </Button>
               );
             })}
@@ -312,7 +323,12 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
       <div className={cn('relative flex min-h-0 flex-1 flex-col', )}>
         {mobile ? (
           <CardList
-            header={props.summary}
+            header={props.notice || props.summary ? (
+              <>
+                {props.notice ? <div className="px-4 py-2">{props.notice}</div> : null}
+                {props.summary}
+              </>
+            ) : undefined}
             definition={definition}
             rows={rows}
             total={total}

@@ -1,4 +1,4 @@
-import { MONTH_STEPS, TASK_STEPS, isMonthTask, type ActionSeverity, type MonthTaskCode, type ObligationRow, type TaskParams, type TaskStep } from '@sp/contracts';
+import { MONTH_STEPS, TASK_STEPS, isMonthTask, type ActionSeverity, type AtRisk, type MonthTaskCode, type ObligationRow, type TaskParams, type TaskStep } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import {
@@ -110,7 +110,7 @@ function Stat({ label, children }: { label: ReactNode; children: ReactNode }) {
 }
 
 /** A task of the panel: a month task of the overview row, or a "Čeka vas" row of the entrepreneur that the overview does not carry. */
-type PanelTask = { code: string; step: TaskStep; due: string | null; severity: ActionSeverity; count: number; params: TaskParams };
+type PanelTask = { code: string; step: TaskStep; due: string | null; severity: ActionSeverity; count: number; params: TaskParams; at_risk?: AtRisk | null };
 
 /**
  * The month's tasks under their step (business 28.5, R-28.10): the same sentence, deadline tone and button as the row of the
@@ -152,7 +152,7 @@ function MonthTasks({ tasks, month, spId, focus, onOpenTask, groupRefs }: {
               data-focused={task.code === focus ? 'true' : undefined}
               className={`flex items-center gap-2 border-b border-line py-1.5 last:border-b-0 ${task.code === focus ? '-mx-2 rounded-md bg-accent-soft px-2' : ''}`}
             >
-              <div className="min-w-[7.75rem] flex-none whitespace-nowrap"><TaskDue due={task.due} severity={task.severity} /></div>
+              <div className="min-w-[7.75rem] flex-none whitespace-nowrap"><TaskDue due={task.due} severity={task.severity} atRisk={task.at_risk} /></div>
               <div className="min-w-0 flex-1 text-[13.5px]">{text.title(task, month)}</div>
               <div className="flex-none">{button(task)}</div>
             </div>
@@ -202,7 +202,7 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
   });
   const r = row.data;
   // The month's tasks, as the overview row carries them.
-  const tasks: PanelTask[] = r ? r.issues.map((i) => ({ code: i.code, step: i.step, due: i.due, severity: i.severity, count: i.count, params: i.params })) : [];
+  const tasks: PanelTask[] = r ? r.issues.map((i) => ({ code: i.code, step: i.step, due: i.due, severity: i.severity, count: i.count, params: i.params, at_risk: i.at_risk })) : [];
   const notice = tasks.filter((x) => x.step === 'limit');
   const monthTasks = tasks.filter((x) => x.step !== 'limit');
   const steps = r ? MONTH_STEPS.map((key, i) => ({

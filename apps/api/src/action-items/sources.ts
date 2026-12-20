@@ -1,10 +1,12 @@
 import { sql } from '@sp/db';
-import type { ActionGroup, ActionItemRow, LineGroup, MonthTaskCode, OtherTaskCode, OverviewIssueCode, Permission, TaskParams } from '@sp/contracts';
+import type { ActionGroup, ActionItemRow, AtRisk, AtRiskKind, LineGroup, MonthTaskCode, OtherTaskCode, OverviewIssueCode, Permission, TaskParams, TaskSeverity } from '@sp/contracts';
 import { LINE_GROUP_TYPES, MONTH_TASKS, OTHER_TASKS, groupOfStep, severityFromDue, taskTitleKey } from '@sp/contracts';
 import type { ScopedContext } from '../platform/operations';
 import type { EmailIntakeService } from '../email-intake/email-intake.service';
 import type { TransactionsService } from '../statements/transactions.service';
 import type { OverviewService } from '../obligations/overview.service';
+import type { OverviewRaw } from '../obligations/overview.repository';
+import { legalDues } from '../obligations/legal-dues';
 import { previousMonth } from '../obligations/months';
 
 /**
@@ -21,7 +23,11 @@ export type ActionSource = {
 };
 
 /** What the sources need to date a task (business 28.3): today, the firm's send day of a period, how close to its due date a payment becomes a task. */
-export type ActionContext = ScopedContext & { today: string; assignedTo: string | undefined; sendDayOf: (period: string) => string; soonDays: number };
+export type ActionContext = ScopedContext & {
+  today: string; assignedTo: string | undefined; sendDayOf: (period: string) => string; soonDays: number;
+  /** The overview rows of a month, read once per request: the month source and the progress line share them (business 28.13.6). */
+  monthRows: (period: string) => Promise<OverviewRaw[]>;
+};
 
 export type SourceDeps = { transactions: TransactionsService; intake: EmailIntakeService; overview: OverviewService };
 
@@ -45,6 +51,12 @@ type TaskInput = {
   link: ActionItemRow['link'];
   /** Overrides the group the step gives (lines, held mail, the firm address). */
   group?: ActionGroup;
+  /** What the task puts at risk and how much (business 28.13, R-28.19, R-28.23). */
+  at_risk?: AtRisk | null;
+  amount?: string | null;
+  amount_partial?: boolean;
+  /** The tone the month computation already derived from the deadline (`severityAtRisk`): passed through, never chosen here. */
+  derived?: TaskSeverity;
 };
 
 /** One row of "Čeka vas" from the catalog (business 28.5.2): the step, the group, the message keys and the severity all come from the code. */
@@ -53,8 +65,9 @@ const task = (ctx: Pick<ActionContext, 'today' | 'soonDays'>, i: TaskInput): Act
   const due = i.due ?? null;
   return {
     id: i.id, source: i.id.split(':')[0] as string, code: i.code, group: i.group ?? (step ? groupOfStep(step) : 'email'), step, due,
-    severity: severityFromDue(due, ctx.today, ctx.soonDays, i.failed ?? false),
+    severity: i.derived ?? severityFromDue(due, ctx.today, ctx.soonDays, i.failed ?? false),
     sp_id: i.sp_id ?? null, sp_name: i.sp_name ?? null, title_key: taskTitleKey(i.code), title_params: { ...(i.params ?? {}), count: i.count }, count: i.count, at: i.at ?? null, link: i.link,
+    at_risk: i.at_risk ?? null, amount: i.amount ?? null, amount_partial: i.amount_partial ?? false,
   };
 };
 
@@ -106,6 +119,10 @@ export const emailImportSource = (deps: SourceDeps): ActionSource => ({
   },
 });
 
+/** The obligation kind as what a task puts at risk (R-28.19). */
+const KIND_AT_RISK: Record<string, AtRiskKind> = { INCOME_TAX: 'income_tax', CONTRIBUTIONS: 'contributions', VAT: 'vat', SERVICE_FEE: 'fee' };
+const LEGAL_KIND: Record<string, 'income_tax' | 'contributions' | 'vat' | undefined> = { INCOME_TAX: 'income_tax', CONTRIBUTIONS: 'contributions', VAT: 'vat' };
+
 /** An obligations email that failed after its retries and has not been sent since (business 8.4). */
 export const failedSendSource = (): ActionSource => ({
   key: 'send_failed',
@@ -113,16 +130,26 @@ export const failedSendSource = (): ActionSource => ({
   permission: 'email_run:send',
   async rows(ctx) {
     const r = await ctx.tx.execute(sql`
-      SELECT e.sp_id::text AS sp_id, sp.name AS sp_name, e.period, max(e.updated_at)::text AS at
+      SELECT e.sp_id::text AS sp_id, sp.name AS sp_name, e.period, max(e.updated_at)::text AS at,
+        (SELECT coalesce(sum(o.amount - o.paid_amount), 0)::numeric(14,2)::text FROM obligation o
+          WHERE o.sp_id = e.sp_id AND o.period = e.period AND o.kind IN ('INCOME_TAX','CONTRIBUTIONS','VAT') AND o.status IN ('OPEN','PAID_PARTLY')) AS amount,
+        (SELECT array_agg(DISTINCT o.kind) FROM obligation o
+          WHERE o.sp_id = e.sp_id AND o.period = e.period AND o.kind IN ('INCOME_TAX','CONTRIBUTIONS','VAT') AND o.status IN ('OPEN','PAID_PARTLY')) AS kinds
       FROM obligation_email e JOIN sp ON sp.id = e.sp_id
       WHERE e.status = 'FAILED' AND ${spScope(ctx)}
         AND NOT EXISTS (SELECT 1 FROM obligation_email x WHERE x.sp_id = e.sp_id AND x.period = e.period AND x.status IN ('SENT','QUEUED'))
       GROUP BY e.sp_id, sp.name, e.period ORDER BY e.period, sp.name`);
-    return (r.rows as { sp_id: string; sp_name: string; period: string; at: string }[]).map((m) => task(ctx, {
-      code: 'send_failed', id: `send_failed:${m.sp_id}:${m.period}`, failed: true, due: ctx.sendDayOf(m.period) < ctx.today ? ctx.sendDayOf(m.period) : ctx.today,
-      sp_id: m.sp_id, sp_name: m.sp_name, count: 1, at: m.at, params: { period: m.period },
-      link: { to: '/attention', search: { tab: 'month', sp: m.sp_id, month: m.period, focus: 'send_failed' } },
-    }));
+    return (r.rows as { sp_id: string; sp_name: string; period: string; at: string; amount: string; kinds: string[] | null }[]).map((m) => {
+      // The legal date the unsent email puts at risk (R-28.19); the send day as a target when nothing unpaid is left.
+      const dues = legalDues(m.period);
+      const legal = (m.kinds ?? []).map((k) => LEGAL_KIND[k]).filter((k): k is keyof typeof dues => !!k);
+      const atRisk: AtRisk = legal.map((kind) => ({ kind, due: dues[kind] })).sort((x, y) => x.due.localeCompare(y.due))[0] ?? { kind: 'send_target', due: ctx.sendDayOf(m.period) };
+      return task(ctx, {
+        code: 'send_failed', id: `send_failed:${m.sp_id}:${m.period}`, failed: true, due: atRisk.due, at_risk: atRisk, amount: Number(m.amount) > 0 ? m.amount : null,
+        sp_id: m.sp_id, sp_name: m.sp_name, count: 1, at: m.at, params: { period: m.period },
+        link: { to: '/attention', search: { tab: 'month', sp: m.sp_id, month: m.period, focus: 'send_failed' } },
+      });
+    });
   },
 });
 
@@ -138,12 +165,14 @@ export const dueObligationsSource = (): ActionSource => ({
   permission: 'obligations:read',
   async rows(ctx) {
     const r = await ctx.tx.execute(sql`
-      SELECT o.sp_id::text AS sp_id, sp.name AS sp_name, count(*)::int AS n, min(o.due_date)::text AS due, sum(o.amount - o.paid_amount)::numeric(14,2)::text AS amount
+      SELECT o.sp_id::text AS sp_id, sp.name AS sp_name, count(*)::int AS n, min(o.due_date)::text AS due, sum(o.amount - o.paid_amount)::numeric(14,2)::text AS amount,
+        (array_agg(o.kind ORDER BY o.due_date, o.kind))[1] AS kind
       FROM obligation o JOIN sp ON sp.id = o.sp_id
       WHERE o.status IN ('OPEN','PAID_PARTLY') AND o.due_date <= (${ctx.today}::date + ${ctx.soonDays}::int) AND ${spScope(ctx)}
       GROUP BY o.sp_id, sp.name ORDER BY min(o.due_date), sp.name`);
-    return (r.rows as { sp_id: string; sp_name: string; n: number; due: string; amount: string }[]).map((m) => task(ctx, {
+    return (r.rows as { sp_id: string; sp_name: string; n: number; due: string; amount: string; kind: string }[]).map((m) => task(ctx, {
       code: 'obligations_due', id: `obligations_due:${m.sp_id}`, due: m.due, sp_id: m.sp_id, sp_name: m.sp_name, count: m.n, params: { amount: m.amount },
+      at_risk: { kind: KIND_AT_RISK[m.kind] ?? 'income_tax', due: m.due }, amount: m.amount,
       link: { to: '/attention', search: { tab: 'month', sp: m.sp_id, focus: 'obligations_due' } },
     }));
   },
@@ -164,11 +193,12 @@ export const monthSource = (deps: SourceDeps): ActionSource => ({
   permission: 'overview:read',
   async rows(ctx) {
     const period = previousMonth(new Date(`${ctx.today}T12:00:00Z`));
-    const sps = await deps.overview.rows(ctx, period);
+    const sps = await ctx.monthRows(period);
     return sps.flatMap((sp) => sp.issues.flatMap((i) => {
       if (!(MONTH_ITEM_CODES as readonly string[]).includes(i.code)) return [];
       return [task(ctx, {
         code: i.code, id: `month:${i.code}:${sp.id}:${period}`, due: i.due, sp_id: sp.id, sp_name: sp.name, count: i.count, params: { ...i.params, period },
+        at_risk: i.at_risk, amount: i.amount, amount_partial: i.amount_partial, derived: i.severity,
         link: { to: '/attention', search: { tab: 'month', sp: sp.id, month: period, focus: i.code } },
       })];
     }));

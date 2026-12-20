@@ -103,6 +103,16 @@
 | Q-ST-05 | Which deadline do Priprema and Slanje use? | The existing `notify.email_run_reminder_day`, shown in firm settings as "Dan slanja obaveza". |
 | Q-ST-06 | Pill names "Nije spremno" and "Čeka prijavu"? | As proposed. |
 
+## Decided 2026-12-20 (legal deadlines and routine in "Čeka vas", slice 28.13): all defaults approved
+| ID | Question | Decision |
+|---|---|---|
+| Q-ST-07 | Is a Priprema/Slanje task's deadline the legal due date it puts at risk (supersedes Q-ST-05)? | Yes; the send day stays a target and drives the email run. |
+| Q-ST-08 | When does such a task turn amber? | From the send day or `notify.due_days_before` before the legal date, whichever comes first; red only after the legal date. |
+| Q-ST-09 | Are entrepreneurs whose only task is "ready to send" one notice line instead of rows (extends Q-ST-04)? | Yes; the line counts as one in the badges. |
+| Q-ST-10 | Does the list get an "Iznos" column? | Yes, with "+" when tax cannot yet be computed. |
+| Q-ST-11 | Does the tab get the month's name and a progress line? | Yes. |
+| Q-ST-12 | Does `missing_statement` get a "Podsjeti preduzetnika" action? | Not in this slice; the sentence only says when a request was sent. |
+
 ## Decided 2026-12-15 (access requests, slice 27)
 | ID | Question | Decision |
 |---|---|---|

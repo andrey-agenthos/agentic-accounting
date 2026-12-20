@@ -4,6 +4,7 @@ import type { ListDefinition, StatusMap, StatusTone } from '@sp/ui';
 import { ListChecks } from 'lucide-react';
 import { firmTransactionList } from '../firm-transactions/definition';
 import { NO_DUE, TaskDue } from './task-due';
+import { TaskAmount } from './task-amount';
 import { createElement } from 'react';
 
 /**
@@ -82,11 +83,12 @@ export const attentionLineList: ListDefinition<FirmTransactionRow> = {
 };
 
 /** A row of the "Mjesec" list: `due` is never null (rows without a deadline carry `NO_DUE`, so they sort last). */
-export type ActionRow = Omit<ActionItemRow, 'due'> & { due: string; title_text: string };
+export type ActionRow = Omit<ActionItemRow, 'due'> & { due: string; title_text: string; /** `amount` as a sortable figure (0 when none). */ amount_value: string };
 
 /**
- * The "Mjesec" list (business 28.5.1): one row per task of the month. Columns Rok (the urgency), Šta, Preduzetnik, Korak and
- * the Radnja button; default sort by deadline, late first, no deadline last. A row opens the panel on its task (`focus=<code>`).
+ * The "Mjesec" list (business 28.5.1, 28.13): one row per task of the month. Columns Rok (the legal date at risk), Iznos (the
+ * sum at stake), Šta, Preduzetnik, Korak and the Radnja button; default sort by deadline (late first, none last), then the
+ * larger sum, then the entrepreneur (R-28.24). A row opens the panel on its task (`focus=<code>`).
  */
 export const actionItemList: ListDefinition<ActionRow> = {
   tableKey: 'attention-month',
@@ -96,11 +98,15 @@ export const actionItemList: ListDefinition<ActionRow> = {
   searchPlaceholder: 'attention.search',
   emptyTitle: 'attention.empty_title',
   emptyBody: 'attention.empty_body',
-  defaultSort: [{ field: 'due', direction: 'asc' }],
+  defaultSort: [{ field: 'due', direction: 'asc' }, { field: 'amount_value', direction: 'desc' }, { field: 'sp_name', direction: 'asc' }],
   columns: [
     {
-      key: 'due', header: 'attention.col.due', type: 'custom', width: { default: 130, min: 100 }, sortable: true, pinned: 'left',
-      render: (r) => createElement(TaskDue, { due: r.due === NO_DUE ? null : r.due, severity: r.severity }), text: (r) => (r.due === NO_DUE ? '' : r.due),
+      key: 'due', header: 'attention.col.due', type: 'custom', width: { default: 220, min: 120 }, sortable: true, pinned: 'left',
+      render: (r) => createElement(TaskDue, { due: r.due === NO_DUE ? null : r.due, severity: r.severity, atRisk: r.at_risk }), text: (r) => (r.due === NO_DUE ? '' : r.due),
+    },
+    {
+      key: 'amount_value', header: 'attention.col.amount', type: 'custom', align: 'end', width: { default: 130, min: 100 }, sortable: true,
+      render: (r) => createElement(TaskAmount, { amount: r.amount, partial: r.amount_partial }), text: (r) => r.amount ?? '',
     },
     { key: 'title_text', header: 'attention.col.what', type: 'text', width: { default: 340, min: 180 }, sortable: true },
     { key: 'sp_name', header: 'attention.col.sp', type: 'text', width: { default: 200, min: 120 }, sortable: true },
@@ -111,7 +117,14 @@ export const actionItemList: ListDefinition<ActionRow> = {
     { key: 'sp_name', label: 'attention.col.sp', editor: 'text' },
     { key: 'due', label: 'attention.filter.due', editor: 'date_range' },
   ],
-  card: { title: 'title_text', subtitle: 'sp_name', badge: 'due', meta: ['step'] },
+  card: { title: 'title_text', subtitle: 'sp_name', badge: 'due', meta: ['amount_value', 'step'] },
 };
 
 export const SEVERITY_RANK: Record<ActionSeverity, number> = { danger: 3, warning: 2, info: 1 };
+
+/** The entrepreneurs whose only "Mjesec" task is "ready to send" (business 28.13.5, R-28.25): the server's `readyOnlySps`, on the rows the list has. */
+export function readyOnlyIds(rows: readonly Pick<ActionItemRow, 'id' | 'sp_id' | 'code'>[]): Set<string> {
+  const bySp = new Map<string, Pick<ActionItemRow, 'id' | 'code'>[]>();
+  for (const r of rows) if (r.sp_id) bySp.set(r.sp_id, [...(bySp.get(r.sp_id) ?? []), r]);
+  return new Set([...bySp.values()].filter((own) => own.length === 1 && own[0]!.code === 'ready_to_send').map((own) => own[0]!.id));
+}

@@ -4,7 +4,7 @@ import { IdSchema, MoneyStringSchema, SpParamsSchema } from './common';
 import { PDV_STATUSES, TAX_REGIMES } from './books';
 import { ListInputSchema, listOutputSchema, type ListFieldSpec } from './list';
 import { defineOperation } from './operation';
-import { MonthStepsSchema, TASK_SEVERITIES, TASK_STEPS, TaskParamsSchema, type MonthTaskCode } from './month-tasks';
+import { AtRiskSchema, MONTH_BUCKETS, MonthStepsSchema, TASK_SEVERITIES, TASK_STEPS, TaskParamsSchema, type MonthTaskCode } from './month-tasks';
 
 const msg = (k: MessageKey) => ({ message: k });
 
@@ -47,6 +47,12 @@ export const OverviewIssueSchema = z.object({
   count: z.number().int(),
   /** What the sentence names: `missing` (fields), `amount`. */
   params: TaskParamsSchema,
+  /** The legal date the task puts at risk and what it is (R-28.19); `due` is its date. Null when there is none (limit). */
+  at_risk: AtRiskSchema.nullable(),
+  /** "Iznos" (R-28.23): the unpaid sum the task puts at risk, a decimal string; null when none (limit). */
+  amount: z.string().nullable(),
+  /** The sum is only the known part: income tax cannot be computed yet (no statement). Shown with "+". */
+  amount_partial: z.boolean(),
 });
 export type OverviewIssue = z.infer<typeof OverviewIssueSchema>;
 /** The returns the firm marks filed per month (business 6.2.1): 1007 and 1002. */
@@ -171,6 +177,8 @@ export const OverviewRowSchema = z.object({
   readiness: z.enum(READINESS),
   /** The SP's YTD collected income passed the limit by the end of this month (business 22.2): shown as "Preko limita". */
   over_limit: z.boolean(),
+  /** Where the SP stands in the month for the progress line of "Čeka vas" (business 28.13.6, R-28.28). */
+  bucket: z.enum(MONTH_BUCKETS),
 });
 export type OverviewRow = z.infer<typeof OverviewRowSchema>;
 
@@ -184,6 +192,7 @@ export const OVERVIEW_LIST_FIELDS = {
   tax_regime: { type: 'enum', sortable: true, filterable: true },
   pdv_status: { type: 'enum', sortable: true, filterable: true },
   state: { type: 'enum', sortable: true, filterable: true },
+  bucket: { type: 'enum', sortable: true, filterable: true },
   readiness: { type: 'enum', sortable: true, filterable: true },
   email_status: { type: 'enum', sortable: true, filterable: true },
   income: { type: 'money', sortable: true, filterable: true },

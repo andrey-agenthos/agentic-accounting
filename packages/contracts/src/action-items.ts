@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineOperation } from './operation';
 import type { ReviewType } from './statements';
-import { TASK_STEPS, TaskParamsSchema, type TaskStep } from './month-tasks';
+import { AtRiskSchema, TASK_STEPS, TaskParamsSchema, type TaskStep } from './month-tasks';
 
 /**
  * "Čeka vas" (business 6.3, tech 13): everything that needs a person to do something. An action item is a state of
@@ -56,6 +56,12 @@ export const ActionItemRowSchema = z.object({
   /** Since when it is open (a date). */
   at: z.string().nullable(),
   link: ActionLinkSchema,
+  /** The legal date the task puts at risk (R-28.19): the "Rok" cell names it. Null for tasks outside the month. */
+  at_risk: AtRiskSchema.nullable().default(null),
+  /** "Iznos" (R-28.23): the unpaid sum at risk, a decimal string; null when none. */
+  amount: z.string().nullable().default(null),
+  /** Only the known part of the sum (income tax not computable yet): shown with "+". */
+  amount_partial: z.boolean().default(false),
 });
 export type ActionItemRow = z.infer<typeof ActionItemRowSchema>;
 
@@ -66,6 +72,17 @@ export const ActionItemsSummarySchema = z.object({
   total: z.number().int(),
   /** Lines forwarded to the entrepreneur: waiting on someone else, outside `total` (business 6.3.1). */
   waiting_others: z.number().int(),
+  /**
+   * The working month's progress (business 28.13.6, R-28.28): active entrepreneurs by bucket, adding up to `total`; null
+   * for a member who cannot read the overview. `ready_only` are the SPs folded into the one notice line (R-28.25): they
+   * count as one in `groups` and `total` (R-28.26).
+   */
+  month: z.object({
+    period: z.string(),
+    total: z.number().int(),
+    buckets: z.object({ done: z.number().int(), ready: z.number().int(), waiting_sp: z.number().int(), yours: z.number().int() }),
+    ready_only: z.number().int(),
+  }).nullable().default(null),
 });
 export type ActionItemsSummary = z.infer<typeof ActionItemsSummarySchema>;
 
