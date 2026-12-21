@@ -94,7 +94,37 @@ export const emailIntakeUpdate = defineOperation({
   events: ['email_intake.updated'],
 });
 export const EmailAliasInputSchema = z.object({ alias: EmailAliasSchema });
-/** The old address stops working immediately (business R-25.2.3). */
+export const ALIAS_PROBLEMS = ['INVALID', 'RESERVED', 'TAKEN'] as const;
+export type AliasProblem = (typeof ALIAS_PROBLEMS)[number];
+
+/** A free-text alias to check while the owner types; the answer says why it cannot be used and offers free ones. */
+export const EmailAliasCheckInputSchema = z.object({ alias: z.string().max(80) });
+export const EmailAliasCheckSchema = z.object({
+  /** Trimmed and lower-cased, as it would be saved. */
+  alias: z.string(),
+  address: z.string(),
+  available: z.boolean(),
+  /** True when it is the firm's own current alias (available, nothing to change). */
+  current: z.boolean(),
+  reason: z.enum(ALIAS_PROBLEMS).nullable(),
+  /** Up to three free aliases close to the one typed, when it is reserved or taken. */
+  suggestions: z.array(z.string()),
+});
+export type EmailAliasCheck = z.infer<typeof EmailAliasCheckSchema>;
+
+/**
+ * Is the alias free? Asks the provider too: VorxOS addresses share one domain with other VorxOS customers, so "free" means free
+ * there, not only among this app's firms (business 25.2). A read: it changes nothing, and saving checks again.
+ */
+export const emailIntakeCheckAlias = defineOperation({
+  name: 'email_intake.check_alias', method: 'POST', path: '/firm/email-intake/alias-check', scope: 'firm', permission: 'email_intake:manage',
+  body: EmailAliasCheckInputSchema, output: EmailAliasCheckSchema, read: true, errors: ['VALIDATION_FAILED', 'FORBIDDEN'],
+});
+
+/**
+ * The old address stops working immediately (business R-25.2.3). A taken alias is `VALIDATION_FAILED` on `alias`
+ * (`email_intake.err_alias_taken`) with `params.suggestions`.
+ */
 export const emailIntakeSetAlias = defineOperation({
   name: 'email_intake.set_alias', method: 'PUT', path: '/firm/email-intake/alias', scope: 'firm', permission: 'email_intake:manage',
   body: EmailAliasInputSchema, output: EmailIntakeSchema, read: false, errors: ['VALIDATION_FAILED', 'READ_ONLY', 'FORBIDDEN'], events: ['email_intake.alias_changed'],

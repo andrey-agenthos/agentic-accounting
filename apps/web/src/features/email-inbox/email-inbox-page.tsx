@@ -59,6 +59,23 @@ function AddSenderDialog({ message, onClose, onDone }: { message: EmailMessageRo
   );
 }
 
+/** What became of the statements in an imported email (tech 12.3). */
+function ImportResult({ message }: { message: EmailMessageRow }) {
+  const t = useT();
+  const note = message.import_note ?? {};
+  const accounts = (note.unmatched_accounts ?? []).join(', ');
+  const state = message.import_state!;
+  return (
+    <div className="flex flex-col gap-1">
+      <span>{state === 'IMPORTED'
+        ? t('email_messages.import.IMPORTED', { count: note.statements ?? 0, sps: (note.sp_names ?? []).join(', ') })
+        : t(`email_messages.import.${state}` as MessageKey, { accounts })}</span>
+      {state === 'IMPORTED' && accounts ? <span className="text-fg-muted">{t('email_messages.import.unmatched', { accounts })}</span> : null}
+      {note.other_documents ? <span className="text-fg-muted">{t('email_messages.import.others', { count: note.other_documents })}</span> : null}
+    </div>
+  );
+}
+
 function Detail({ label, children }: { label: MessageKey; children: React.ReactNode }) {
   const t = useT();
   return (
@@ -117,6 +134,7 @@ function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageR
                   </ul>
                 )}
               </Detail>
+              {message.import_state ? <Detail label="email_messages.detail.import"><ImportResult message={message} /></Detail> : null}
             </dl>
           ) : null}
         </DialogContent>

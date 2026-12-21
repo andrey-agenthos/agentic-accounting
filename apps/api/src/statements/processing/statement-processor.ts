@@ -178,8 +178,11 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** One parsed statement into rows (business 11.5, 11.6, 11.7), then the matching engine over its lines. */
-  private async importStatement(tx: Tx, scope: { firmId: string; spId: string; uploadId: string; fileName: string }, p: ParsedStatement): Promise<string> {
+  /**
+   * One parsed statement into rows (business 11.5, 11.6, 11.7), then the matching engine over its lines. Also used for
+   * statements that came by email (tech 12.3), inside the firm's scope the caller holds.
+   */
+  async importStatement(tx: Tx, scope: { firmId: string; spId: string; uploadId: string; fileName: string }, p: ParsedStatement): Promise<string> {
     const accountDigits = digits(p.account_number);
     const accountId = await this.repo.findOrCreateAccount(tx, scope, { number: accountDigits, iban: p.iban, currency: p.currency, bankName: p.bank_name });
     const id = await this.repo.insertStatement(tx, {

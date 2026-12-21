@@ -20,9 +20,16 @@ export const emailIntake = pgTable(
     syncError: text('sync_error'),
     syncedAt: timestamp('synced_at', { withTimezone: true }),
     lastReceivedAt: timestamp('last_received_at', { withTimezone: true }),
+    /** The firm's client group at VorxOS (tech 12.2): created once, `external_ref` = firm id. */
+    vorxosGroupId: text('vorxos_group_id'),
+    /** The group inbox at VorxOS that receives for the firm. */
+    vorxosInboxId: text('vorxos_inbox_id'),
+    /** The address VorxOS answered with; shown as is (its domain is VorxOS's). Null until the first sync. */
+    address: text('address'),
   },
   (t) => [
     uniqueIndex('email_intake_firm_uq').on(t.firmId),
+    uniqueIndex('email_intake_vorxos_inbox_uq').on(t.vorxosInboxId),
     uniqueIndex('email_intake_alias_uq').on(t.alias),
     check('email_intake_alias_chk', sql`alias ~ '^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$'`),
     check('email_intake_sync_chk', sql`sync_state IN ('PENDING','SYNCED','FAILED')`),
@@ -72,10 +79,22 @@ export const emailMessage = pgTable(
     decidedBy: uuid('decided_by'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
+    /** The VorxOS job its files became (`EMAIL_IMPORTED`). */
+    vorxosJobId: text('vorxos_job_id'),
+    /**
+     * What became of the imported files here (tech 12.3): `PROCESSING` while VorxOS reads them, `IMPORTED` (statements made for
+     * an SP), `UNASSIGNED` (a statement whose account belongs to no SP of the firm), `NO_STATEMENT` (nothing in it is a bank
+     * statement), `FAILED`. Null for mail that was never imported.
+     */
+    importState: text('import_state'),
+    /** Details for the screen: statements made, unmatched account numbers, the failure reason. */
+    importNote: jsonb('import_note').$type<{ statements?: number; sp_ids?: string[]; sp_names?: string[]; unmatched_accounts?: string[]; other_documents?: number; reason?: string }>(),
   },
   (t) => [
     uniqueIndex('email_message_vorxos_uq').on(t.vorxosMessageId),
+    index('email_message_import_idx').on(t.importState),
     index('email_message_firm_status_idx').on(t.firmId, t.status, t.receivedAt),
     check('email_message_status_chk', sql`status IN ('HELD','IMPORTED','REJECTED','DECLINED','EXPIRED')`),
+    check('email_message_import_chk', sql`import_state IS NULL OR import_state IN ('PROCESSING','IMPORTED','UNASSIGNED','NO_STATEMENT','FAILED')`),
   ],
 );

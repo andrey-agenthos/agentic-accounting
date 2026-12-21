@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { ProviderRejectedError, type DocumentParser, type ParserJob, type Storage } from '../../ports';
+import { ProviderRejectedError, type DocumentParser, type EmailJob, type ParserJob, type Storage } from '../../ports';
 import type { VorxosClient } from './client';
-import { toParserJob } from './contract';
+import { toEmailJob, toParserJob } from './contract';
 import { VorxosHttpError, isLocalUrl } from './client';
 
 const SIGNED_URL_TTL_S = 3600;
@@ -34,6 +34,15 @@ export class VorxosParser implements DocumentParser {
       return toParserJob(await this.client.getJob(jobId));
     } catch (e) {
       // The job does not exist (account change, expiry): the user re-uploads. Anything else is transient: the caller keeps polling.
+      if (e instanceof VorxosHttpError && e.status === 404) return { status: 'FAILED', reason: 'INTERNAL' };
+      throw e;
+    }
+  }
+
+  async getEmailJob(jobId: string): Promise<EmailJob> {
+    try {
+      return toEmailJob(await this.client.getJob(jobId));
+    } catch (e) {
       if (e instanceof VorxosHttpError && e.status === 404) return { status: 'FAILED', reason: 'INTERNAL' };
       throw e;
     }

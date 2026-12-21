@@ -267,6 +267,13 @@
       "when": 1797624386160,
       "tag": "0038_fee_payment_history",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797885507966,
+      "tag": "0039_vorxos_email_intake",
+      "breakpoints": true
     }
   ]
 }

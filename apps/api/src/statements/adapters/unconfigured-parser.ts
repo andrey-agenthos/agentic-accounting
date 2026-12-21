@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { ProviderRejectedError, type DocumentParser, type ParserJob } from '../ports';
+import { ProviderRejectedError, type DocumentParser, type EmailJob, type ParserJob } from '../ports';
 
 /**
  * Production without a real parser (`PARSER_DRIVER` is not `vorxos`). The fake parser must never run here: it invents a
@@ -15,6 +15,10 @@ export class UnconfiguredDocumentParser implements DocumentParser {
   }
 
   async getJob(): Promise<ParserJob> {
+    return { status: 'FAILED', reason: 'INTERNAL' };
+  }
+
+  async getEmailJob(): Promise<EmailJob> {
     return { status: 'FAILED', reason: 'INTERNAL' };
   }
 }

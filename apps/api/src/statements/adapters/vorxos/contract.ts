@@ -2,7 +2,7 @@ import type { DocumentFailure, DocumentKind, ExtractedFields, ExtractedLine, Fai
 import { FAILURE_REASONS, DOCUMENT_FAILURES, ExtractedFieldsSchema, ExtractedLineSchema } from '@sp/contracts';
 import { addMoney } from '@sp/domain';
 import { z } from 'zod';
-import type { ParsedLine, ParsedStatement, ParserJob } from '../../ports';
+import type { EmailJob, ParsedLine, ParsedStatement, ParserJob } from '../../ports';
 
 /**
  * THE ONLY PLACE THAT KNOWS VORXOS' WIRE FORMAT.
@@ -135,6 +135,24 @@ function statementOf(data: unknown): ParsedStatement {
     total_in: money(h.total_in) ?? addMoney('0.00', ...ins), total_out: money(h.total_out) ?? addMoney('0.00', ...outs),
     warnings: warnings.map((w) => ({ code: w.code, row: w.row ?? null, detail: w.detail ?? null })), lines,
   };
+}
+
+/**
+ * A job VorxOS made from an email (classified, R22) → its bank statements. A document whose data is not a statement (an
+ * invoice, a contract) is counted, not failed: the email may carry both.
+ */
+export function toEmailJob(job: RawJob): EmailJob {
+  if (!VORXOS_TERMINAL.includes(job.status)) return { status: 'RUNNING' };
+  if (job.status === 'CANCELLED') return { status: 'FAILED', reason: 'INTERNAL' };
+  const real = job.documents.filter((d) => d.status !== 'SPLIT' && d.status !== 'SKIPPED');
+  const good = real.filter((d) => d.status === 'COMPLETED' || d.status === 'NEEDS_REVIEW');
+  if (good.length === 0 && real.some((d) => d.status === 'FAILED')) return { status: 'FAILED', reason: mapFailure(real.find((d) => d.status === 'FAILED')?.failure_reason ?? job.failure_reason) };
+  const statements: ParsedStatement[] = [];
+  let otherDocuments = 0;
+  for (const d of good) {
+    try { statements.push(statementOf(d.data)); } catch (e) { if (e instanceof ContractMismatch) otherDocuments++; else throw e; }
+  }
+  return { status: 'DONE', statements, otherDocuments };
 }
 
 /** A finished (or running) statement job → the port's `ParserJob`. */

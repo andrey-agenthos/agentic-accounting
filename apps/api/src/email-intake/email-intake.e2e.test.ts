@@ -90,6 +90,45 @@ describe('email intake (business 25.2, 25.3, 25.7)', () => {
     expect((await owner.call('GET', '/firm/email-intake')).body.alias).toBe('lescesen');
   });
 
+  it('checks an alias while the owner types: format, reserved, other firms, the provider, with free suggestions', async () => {
+    const check = async (alias: string, c = owner) => (await c.call('POST', '/firm/email-intake/alias-check', { alias })).body;
+    expect(await check('Lescesen')).toMatchObject({ alias: 'lescesen', available: true, current: true, reason: null, suggestions: [] });
+    expect(await check('slobodan-naziv')).toMatchObject({ available: true, current: false, address: 'slobodan-naziv@in.example.test' });
+    expect(await check('a--b')).toMatchObject({ available: false, reason: 'INVALID', suggestions: [] });
+    const reserved = await check('info');
+    expect(reserved).toMatchObject({ available: false, reason: 'RESERVED' });
+    expect(reserved.suggestions).toEqual(['info-2', 'info-3', 'info-4']);
+    const otherFirm = await check('drugi-biro');
+    expect(otherFirm).toMatchObject({ available: false, reason: 'TAKEN' });
+    expect(otherFirm.suggestions[0]).toBe('drugi-biro-2');
+    // Another VorxOS customer has it: the provider says so, and its own suggestions come first.
+    const provider = h.app.get(FakeEmailIntakeProvider);
+    provider.takenElsewhere.add('andrey');
+    const elsewhere = await check('andrey');
+    expect(elsewhere).toMatchObject({ available: false, reason: 'TAKEN' });
+    expect(elsewhere.suggestions).toEqual(['andrey-2', 'andrey-3', 'andrey-4']);
+    expect((await acc.call('POST', '/firm/email-intake/alias-check', { alias: 'andrey' })).status).toBe(403);
+  });
+
+  it('refuses on save an alias the provider says is taken, with suggestions, and changes nothing', async () => {
+    const res = await owner.call('PUT', '/firm/email-intake/alias', { alias: 'andrey' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.field_errors.alias).toBe('email_intake.err_alias_taken');
+    expect(res.body.error.params.suggestions).toEqual(['andrey-2', 'andrey-3', 'andrey-4']);
+    expect((await owner.call('GET', '/firm/email-intake')).body).toMatchObject({ alias: 'lescesen', sync_state: 'SYNCED' });
+    expect((await owner.call('PUT', '/firm/email-intake/alias', { alias: 'andrey-2' })).body).toMatchObject({ alias: 'andrey-2', address: 'andrey-2@in.example.test', sync_state: 'SYNCED' });
+    expect((await owner.call('PUT', '/firm/email-intake/alias', { alias: 'lescesen' })).body.alias).toBe('lescesen');
+  });
+
+  it('takes a free suggestion when a new firm\'s generated alias is taken at the provider', async () => {
+    h.app.get(FakeEmailIntakeProvider).takenElsewhere.add('treci-biro');
+    const f = await h.fixtures.firm('Treći Biro');
+    await h.fixtures.member(f, 'treci@e.test', 'OWNER');
+    const c = h.client();
+    await c.signIn('treci@e.test');
+    expect((await c.call('GET', '/firm/email-intake')).body).toMatchObject({ alias: 'treci-biro-2', sync_state: 'SYNCED' });
+  });
+
   it('removes a sender, and keeps other firms and SP users out', async () => {
     const list = (await owner.call('GET', '/firm/email-intake')).body.senders as { id: string; value: string }[];
     const id = list.find((s) => s.value === 'banka.ba')!.id;

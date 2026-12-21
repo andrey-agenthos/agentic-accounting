@@ -99,6 +99,16 @@ export class VorxosClient {
     return parsed.data;
   }
 
+  /**
+   * Any other VorxOS endpoint (email intake, client groups): JSON in, JSON out (null for 204), same auth, retries and error
+   * mapping. A refusal (4xx) is a `VorxosHttpError` whose `body` is VorxOS's error JSON, so callers can read `error.details`.
+   */
+  async json<T = unknown>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+    const res = await this.call(method, path, body, headers);
+    if (res.status === 204) return null as T;
+    return (await res.json().catch(() => null)) as T;
+  }
+
   /** `t=<unix>,v1=<hex>` over `<t>.<raw body>`; five minutes of clock tolerance. */
   verifySignature(rawBody: string, header: string | undefined): boolean {
     return verifyVorxosSignature(this.cfg.webhookSecret, rawBody, header, this.cfg.now);
@@ -114,7 +124,7 @@ export class VorxosClient {
     return job;
   }
 
-  private async call(method: 'GET' | 'POST', path: string, body?: unknown, extra: Record<string, string> = {}): Promise<Response> {
+  private async call(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, extra: Record<string, string> = {}): Promise<Response> {
     const max = this.cfg.maxAttempts ?? 4;
     const base = this.cfg.baseDelayMs ?? 500;
     let last: unknown;
@@ -151,10 +161,23 @@ export class VorxosClient {
     try { const j = JSON.parse(text) as { error?: { code?: string } | string; code?: string }; code = typeof j.error === 'string' ? j.error : (j.error?.code ?? j.code); } catch { /* not JSON */ }
     const reason: FailureReason | null = res.status === 402 ? 'INSUFFICIENT_CREDITS' : res.status === 413 ? 'FILE_TOO_LARGE' : (res.status === 400 || res.status === 415 || res.status === 422) && mapFailure(code) !== 'INTERNAL' ? mapFailure(code) : null;
     if (reason) return new ProviderRejectedError(reason, `VorxOS ${res.status}`);
-    return new VorxosHttpError(res.status, text.slice(0, 200));
+    let body: unknown = null;
+    try { body = JSON.parse(text); } catch { /* not JSON */ }
+    return new VorxosHttpError(res.status, text.slice(0, 200), body);
   }
 }
 
 export class VorxosHttpError extends Error {
-  constructor(readonly status: number, detail: string) { super(`VorxOS HTTP ${status}: ${detail}`); }
+  constructor(readonly status: number, detail: string, readonly body: unknown = null) { super(`VorxOS HTTP ${status}: ${detail}`); }
+
+  /** VorxOS's `error.details.reason` (e.g. `ADDRESS_TAKEN`), when it sent one. */
+  get reason(): string | undefined {
+    const r = (this.body as { error?: { details?: { reason?: unknown } } } | null)?.error?.details?.reason;
+    return typeof r === 'string' ? r : undefined;
+  }
+
+  get details(): Record<string, unknown> {
+    const d = (this.body as { error?: { details?: unknown } } | null)?.error?.details;
+    return d && typeof d === 'object' ? (d as Record<string, unknown>) : {};
+  }
 }

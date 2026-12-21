@@ -10,7 +10,7 @@ import { UnconfiguredDocumentParser } from './adapters/unconfigured-parser';
 import { R2Storage } from './adapters/r2-storage';
 import { VORXOS_CLIENT, VorxosClient } from './adapters/vorxos/client';
 import { VorxosParser } from './adapters/vorxos/parser';
-import { VorxosWebhookHttp } from './adapters/vorxos/webhook';
+import { VorxosEmailEventSink, VorxosWebhookHttp } from './adapters/vorxos/webhook';
 import { LocalStorage, MemoryStorage } from './adapters/storage';
 import { NoopUploadScanner } from './adapters/stubs';
 import { DOCUMENT_PARSER, EVENT_HUB, STORAGE, UPLOAD_SCANNER, type Storage } from './ports';
@@ -54,6 +54,7 @@ import { TransactionsService } from './transactions.service';
       },
     },
     { provide: UPLOAD_SCANNER, useClass: NoopUploadScanner },
+    VorxosEmailEventSink,
     // Redis pub/sub when REDIS_URL is set (the worker publishes, every API instance streams), in-process otherwise.
     { provide: EVENT_HUB, inject: [ENV], useFactory: (e: Env) => (e.REDIS_URL ? new RedisEventHub(createRedis(e.REDIS_URL, { name: 'sp-hub-pub' }), createRedis(e.REDIS_URL, { name: 'sp-hub-sub' }), `${e.QUEUE_PREFIX}:`) : new InProcessEventHub()) },
     // The concrete fake is also provided by class so tests can reach and program it.
@@ -61,6 +62,6 @@ import { TransactionsService } from './transactions.service';
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
   // Shared with the documents and notifications slices (same storage, scanner and live stream).
-  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository, TransactionsService, VORXOS_CLIENT],
+  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository, TransactionsService, VORXOS_CLIENT, VorxosEmailEventSink, StatementProcessor, DOCUMENT_PARSER, FakeDocumentParser],
 })
 export class StatementsModule {}

@@ -2,8 +2,13 @@ import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
-import type { VorxosEmailEvent } from './email-events';
+import type { ParsedStatement } from '../statements/ports';
+import { FakeDocumentParser } from '../statements/adapters/fake-parser';
+import { EmailStatementImporter } from './email-statement-importer';
 import { FakeEmailIntakeProvider } from './ports';
+
+type EventType = 'EMAIL_HELD' | 'EMAIL_IMPORTED' | 'EMAIL_REJECTED' | 'EMAIL_DISCARDED';
+type LegacyEvent = { id: string; type: EventType; inbox_address: string; job_id?: string; message: { id: string; from: string; subject: string; received_at: string; reason: string | null; attachments: { filename: string; size: number; outcome: null }[] } };
 
 /** Held mail and its decisions (business 25.4, AC-25.2; tech 12.3, 12.5, 12.8). */
 const SECRET = 'vorxos-webhook-secret-for-tests';
@@ -24,7 +29,7 @@ const post = (event: unknown, opts: { signed?: boolean } = {}) => {
     headers: { 'content-type': 'application/json', 'x-vorxos-signature': opts.signed === false ? 't=1,v1=00' : sign(raw) },
   });
 };
-const event = (type: VorxosEmailEvent['type'], p: { inbox?: string; id?: string; from: string; subject?: string; reason?: string | null; files?: string[] }): VorxosEmailEvent => ({
+const event = (type: EventType, p: { inbox?: string; id?: string; from: string; subject?: string; reason?: string | null; files?: string[] }): LegacyEvent => ({
   id: `evt_${newId()}`, type, inbox_address: p.inbox ?? address,
   message: { id: p.id ?? `msg_${newId()}`, from: p.from, subject: p.subject ?? 'Izvod', received_at: new Date().toISOString(), reason: p.reason ?? null, attachments: (p.files ?? ['izvod.pdf']).map((filename) => ({ filename, size: 52_000, outcome: null })) },
 });
@@ -39,6 +44,25 @@ async function arrive(from: string, over: { inbox?: string; firmId?: string; fil
 const listAll = async (c = owner, filter: unknown = undefined) => (await c.call('POST', '/firm/email-messages/query', { first: 100, ...(filter ? { filter } : {}) })).body.items as { id: string; from_address: string; status: string; reason: string | null; file_names: string }[];
 const byFrom = async (from: string) => (await listAll()).filter((m) => m.from_address === from);
 const sys = (fn: (tx: any) => Promise<any>): Promise<any> => h.t.db.runCrossFirm('test', fn);
+/** VorxOS's own envelope (R25 V-4): the inbox by id, the message under `data.email_message`. */
+const real = (type: EventType, p: { inboxId: string; id?: string; from: string; reason?: string | null; jobId?: string; files?: string[] }) => ({
+  id: `evt_${newId()}`, type, created_at: new Date().toISOString(),
+  data: {
+    email_message: { id: p.id ?? `msg_${newId()}`, inbox_id: p.inboxId, group_id: 'grp', from: p.from, subject: 'Izvod za novembar', received_at: new Date().toISOString(), status: type.slice(6),
+      attachments: (p.files ?? ['izvod.pdf']).map((filename, index) => ({ index, filename, size: 61_000, outcome: 'OK' })) },
+    client_group: { id: 'grp', external_ref: firm },
+    ...(p.reason ? { reason: p.reason } : {}), ...(p.jobId ? { job_id: p.jobId } : {}),
+  },
+});
+const inboxIdOf = async (firmId: string) => ((await sys((tx) => tx.execute(sql`SELECT vorxos_inbox_id FROM email_intake WHERE firm_id = ${firmId}`))).rows[0] as { vorxos_inbox_id: string }).vorxos_inbox_id;
+const ACCOUNT_1 = '5551000012345678';
+const statement = (account: string, no: string): ParsedStatement => ({
+  bank_name: 'Nova banka', account_number: account, iban: null, statement_number: no, period_from: '2026-11-01', period_to: '2026-11-30', currency: 'BAM',
+  opening_balance: '100.00', closing_balance: '150.00', total_in: '50.00', total_out: '0.00', warnings: [],
+  lines: [{ posted_at: '2026-11-10', value_date: null, amount: '50.00', description: 'Uplata po fakturi 12/2026', counterparty_name: 'Drina Trade d.o.o.', counterparty_account: null, reference: null, bank_reference: `ref-${no}`, fee: null, balance_after: '150.00', revenue_code: null, tax_period_from: null, tax_period_to: null }],
+});
+const messageRow = async (vorxosId: string) => (await sys((tx) => tx.execute(sql`SELECT status, reason, import_state, import_note, vorxos_job_id FROM email_message WHERE vorxos_message_id = ${vorxosId}`))).rows[0] as
+  { status: string; reason: string | null; import_state: string | null; import_note: Record<string, unknown> | null; vorxos_job_id: string | null };
 
 beforeAll(async () => {
   h = await startHarness({ env: { VORXOS_WEBHOOK_SECRET: SECRET } });
@@ -209,6 +233,71 @@ describe('held mail from an unknown sender', () => {
     const held = await listAll(owner, { and: [{ status: { in: ['HELD'] } }] });
     expect(held.every((m) => m.status === 'HELD')).toBe(true);
     expect((await owner.call('GET', '/firm/email-messages/waiting')).body.held).toBe(held.length);
+  });
+});
+
+describe('VorxOS events and emailed statements (tech 12.3)', () => {
+  it('reads VorxOS\'s own envelope and finds the firm by inbox id', async () => {
+    const res = await post(real('EMAIL_HELD', { inboxId: await inboxIdOf(firm), from: 'Nova@Klijent.ba', reason: 'UNVERIFIED_SENDER' }));
+    expect(res.json()).toMatchObject({ status: 'applied' });
+    expect((await byFrom('nova@klijent.ba'))[0]).toMatchObject({ status: 'HELD', reason: 'UNVERIFIED_SENDER' });
+    expect((await post(real('EMAIL_HELD', { inboxId: 'not-ours', from: 'x@y.ba' }))).json()).toMatchObject({ status: 'unknown_inbox' });
+  });
+
+  it('imports an emailed statement for the SP that owns the account', async () => {
+    await sys((tx) => tx.execute(sql`INSERT INTO bank_account (id, firm_id, sp_id, kind, account_number, currency) VALUES (gen_random_uuid(), ${firm}, ${sp1}, 'DOMESTIC', ${ACCOUNT_1}, 'BAM')`));
+    const parser = h.app.get(FakeDocumentParser);
+    const importer = h.app.get(EmailStatementImporter);
+    const ev = real('EMAIL_IMPORTED', { inboxId: await inboxIdOf(firm), from: 'izvodi@novabanka.ba', jobId: 'job-ok' });
+    await post(ev);
+    expect(await messageRow(ev.data.email_message.id)).toMatchObject({ status: 'IMPORTED', import_state: 'PROCESSING', vorxos_job_id: 'job-ok' });
+    // Still running at VorxOS: nothing happens.
+    expect(await importer.tick()).toBe(0);
+    parser.emailJobs.set('job-ok', { status: 'DONE', statements: [statement('555-1000012345678', 'E-1')], otherDocuments: 1 });
+    expect(await importer.tick()).toBe(1);
+    const row = await messageRow(ev.data.email_message.id);
+    expect(row).toMatchObject({ import_state: 'IMPORTED', import_note: { statements: 1, sp_names: ['SP Jedan'], other_documents: 1 } });
+    const uploads = (await sys((tx) => tx.execute(sql`SELECT sp_id, source, status, statement_count FROM statement_upload WHERE provider_job_id = 'job-ok'`))).rows;
+    expect(uploads).toEqual([{ sp_id: sp1, source: 'EMAIL', status: 'COMPLETED', statement_count: 1 }]);
+    const st = (await sys((tx) => tx.execute(sql`SELECT sp_id, line_count FROM statement WHERE statement_number = 'E-1'`))).rows;
+    expect(st).toEqual([{ sp_id: sp1, line_count: 1 }]);
+    // Read once: a second pass changes nothing.
+    expect(await importer.tick()).toBe(0);
+    const listed = (await listAll()).find((m) => m.id && m.from_address === 'izvodi@novabanka.ba') as unknown as { import_state: string };
+    expect(listed.import_state).toBe('IMPORTED');
+  });
+
+  it('routes by the SP a sender is bound to, and leaves an unknown account unassigned', async () => {
+    const parser = h.app.get(FakeDocumentParser);
+    const importer = h.app.get(EmailStatementImporter);
+    await owner.call('POST', '/firm/email-senders', { kind: 'EMAIL', value: 'knjigovodja@dva.ba', sp_id: sp2 });
+    const bound = real('EMAIL_IMPORTED', { inboxId: await inboxIdOf(firm), from: 'knjigovodja@dva.ba', jobId: 'job-bound' });
+    const stray = real('EMAIL_IMPORTED', { inboxId: await inboxIdOf(firm), from: 'neko@banka.ba', jobId: 'job-stray' });
+    const none = real('EMAIL_IMPORTED', { inboxId: await inboxIdOf(firm), from: 'fakture@dobavljac.ba', jobId: 'job-none' });
+    for (const e of [bound, stray, none]) await post(e);
+    parser.emailJobs.set('job-bound', { status: 'DONE', statements: [statement('5559999999999999', 'E-2')], otherDocuments: 0 });
+    parser.emailJobs.set('job-stray', { status: 'DONE', statements: [statement('5558888888888888', 'E-3')], otherDocuments: 0 });
+    parser.emailJobs.set('job-none', { status: 'DONE', statements: [], otherDocuments: 2 });
+    expect(await importer.tick()).toBe(3);
+    expect(await messageRow(bound.data.email_message.id)).toMatchObject({ import_state: 'IMPORTED', import_note: { sp_names: ['SP Dva'] } });
+    expect(await messageRow(stray.data.email_message.id)).toMatchObject({ import_state: 'UNASSIGNED', import_note: { statements: 0, unmatched_accounts: ['5558888888888888'] } });
+    expect(await messageRow(none.data.email_message.id)).toMatchObject({ import_state: 'NO_STATEMENT', import_note: { other_documents: 2 } });
+  });
+
+  it('remembers the job of mail a person approved, and declines held mail from a blocked domain itself', async () => {
+    const inboxId = await inboxIdOf(firm);
+    const held = real('EMAIL_HELD', { inboxId, from: 'odobri@firma.ba', reason: 'UNVERIFIED_SENDER' });
+    await post(held);
+    const [msg] = await byFrom('odobri@firma.ba');
+    await owner.call('POST', `/firm/email-messages/${msg!.id}/approve-once`);
+    await post(real('EMAIL_IMPORTED', { inboxId, id: held.data.email_message.id, from: 'odobri@firma.ba', jobId: 'job-approved' }));
+    expect(await messageRow(held.data.email_message.id)).toMatchObject({ status: 'IMPORTED', vorxos_job_id: 'job-approved', import_state: 'PROCESSING' });
+
+    await owner.call('POST', '/firm/email-senders', { kind: 'BLOCK', value: 'spam.ba' });
+    const spam = real('EMAIL_HELD', { inboxId, from: 'ponuda@spam.ba', reason: 'UNVERIFIED_SENDER' });
+    await post(spam);
+    expect(await messageRow(spam.data.email_message.id)).toMatchObject({ status: 'DECLINED', reason: 'BLOCKED' });
+    expect(provider.decisions).toContainEqual({ vorxosMessageId: spam.data.email_message.id, decision: 'DECLINE' });
   });
 });
 

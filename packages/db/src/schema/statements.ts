@@ -69,6 +69,10 @@ export const statementUpload = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     /** Statements created from this upload (a PDF may split into several). */
     statementCount: integer('statement_count').notNull().default(0),
+    /** `UPLOAD` (a person uploaded the file) or `EMAIL` (it came to the firm address; tech 12.3). */
+    source: text('source').notNull().default('UPLOAD'),
+    /** The email it came in, for `EMAIL` uploads. */
+    emailMessageId: uuid('email_message_id'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -76,6 +80,7 @@ export const statementUpload = pgTable(
     index('statement_upload_queue_idx').on(t.status, t.queuedAt),
     // Identical content for the same SP is never processed twice (business 11.2, AC-9.5); race-safe.
     uniqueIndex('statement_upload_sha_uq').on(t.spId, t.sha256).where(sql`status IN ('QUEUED','PROCESSING','COMPLETED') AND sha256 IS NOT NULL`),
+    check('statement_upload_source_chk', sql`source IN ('UPLOAD','EMAIL')`),
     check('statement_upload_status_chk', sql`status IN ('PENDING_UPLOAD','QUEUED','PROCESSING','COMPLETED','FAILED','DUPLICATE')`),
   ],
 );

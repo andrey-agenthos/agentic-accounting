@@ -12,6 +12,9 @@ export type EmailMessageStatus = (typeof EMAIL_MESSAGE_STATUSES)[number];
 export const EMAIL_MESSAGE_REASONS = ['UNVERIFIED_SENDER', 'NOT_PROVEN', 'NO_CREDITS', 'TOO_MANY_WAITING', 'BLOCKED', 'VIRUS', 'UNSUPPORTED', 'EXPIRED', 'OTHER'] as const;
 export type EmailMessageReason = (typeof EMAIL_MESSAGE_REASONS)[number];
 
+export const EMAIL_IMPORT_STATES = ['PROCESSING', 'IMPORTED', 'UNASSIGNED', 'NO_STATEMENT', 'FAILED'] as const;
+export type EmailImportState = (typeof EMAIL_IMPORT_STATES)[number];
+
 export const EmailAttachmentSchema = z.object({ filename: z.string(), size: z.number().int().nonnegative(), outcome: z.string().nullable() });
 
 export const EmailMessageRowSchema = z.object({
@@ -28,6 +31,16 @@ export const EmailMessageRowSchema = z.object({
   expires_at: z.string().nullable(),
   /** The sender's domain is a public mail service: a `DOMAIN` rule would be refused (business R-25.3.2). */
   domain_is_public: z.boolean(),
+  /** What became of the imported files here (tech 12.3); null while nothing was imported. */
+  import_state: z.enum(EMAIL_IMPORT_STATES).nullable(),
+  /** Statements made, SPs they went to, account numbers no SP has, documents that are not statements, failure reason. */
+  import_note: z.object({
+    statements: z.number().int().optional(),
+    sp_names: z.array(z.string()).optional(),
+    unmatched_accounts: z.array(z.string()).optional(),
+    other_documents: z.number().int().optional(),
+    reason: z.string().optional(),
+  }).nullable(),
   version: z.number().int(),
 });
 export type EmailMessageRow = z.infer<typeof EmailMessageRowSchema>;

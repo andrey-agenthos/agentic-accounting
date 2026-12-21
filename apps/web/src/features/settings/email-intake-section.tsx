@@ -12,6 +12,7 @@ import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { addEmailSender, fetchEmailIntake, listSps, removeEmailSender, setEmailAlias, updateEmailIntake } from '@/api';
 import { useCan } from '../statements/use-role';
+import { AliasField, suggestionsOf } from './alias-field';
 import { Card, SettingsSection, fieldError, useErrorToast } from './common';
 
 const NONE = '__none';
@@ -55,13 +56,14 @@ function StatusCard({ intake }: { intake: EmailIntake }) {
 function ChangeAliasDialog({ intake, open, onOpenChange }: { intake: EmailIntake; open: boolean; onOpenChange: (o: boolean) => void }) {
   const t = useT();
   const domain = intake.address.split('@')[1] ?? '';
-  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<{ alias: string }>({
+  const [saveSuggestions, setSaveSuggestions] = useState<string[]>([]);
+  const { register, handleSubmit, reset, setError, setValue, watch, formState: { errors } } = useForm<{ alias: string }>({
     resolver: zodResolver(EmailAliasInputSchema), values: { alias: intake.alias },
   });
   const change = useIntakeMutation((v: { alias: string }) => setEmailAlias(v.alias), 'email_intake.replaced');
   const submit = handleSubmit((v) => change.mutate(v, {
-    onSuccess: () => { reset(); onOpenChange(false); },
-    onError: (e) => { const m = (e as { fieldErrors?: Record<string, string> }).fieldErrors?.alias; if (m) setError('alias', { message: m }); },
+    onSuccess: () => { reset(); setSaveSuggestions([]); onOpenChange(false); },
+    onError: (e) => { const m = (e as { fieldErrors?: Record<string, string> }).fieldErrors?.alias; if (m) setError('alias', { message: m }); setSaveSuggestions(suggestionsOf(e)); },
   }));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -71,12 +73,12 @@ function ChangeAliasDialog({ intake, open, onOpenChange }: { intake: EmailIntake
       >
         <form noValidate className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <p className="text-[13.5px] text-fg-muted">{t('email_intake.replace_body')}</p>
-          <Field label={t('email_intake.alias')} hint={t('email_intake.alias_hint')} error={fieldError(t, errors.alias?.message)}>
-            <div className="flex items-center gap-2">
-              <Input autoComplete="off" className="min-w-0 flex-1" {...register('alias')} />
-              <span className="flex-none font-mono text-[13px] text-fg-muted">@{domain}</span>
-            </div>
-          </Field>
+          <AliasField
+            label={t('email_intake.alias')} value={watch('alias') ?? ''} current={intake.alias} domain={domain}
+            error={fieldError(t, errors.alias?.message)} saveSuggestions={saveSuggestions}
+            onPick={(a) => { setValue('alias', a, { shouldValidate: true }); setSaveSuggestions([]); }}
+            inputProps={register('alias')}
+          />
         </form>
       </DialogContent>
     </Dialog>

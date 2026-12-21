@@ -76,7 +76,17 @@ export interface DocumentParser {
   /** `storageKey`: our copy of the file, so a real provider can fetch it from a signed URL instead of receiving the bytes. */
   createJob(input: { fileName: string; bytes: Uint8Array; idempotencyKey: string; storageKey?: string }): Promise<{ jobId: string }>;
   getJob(jobId: string): Promise<ParserJob>;
+  /**
+   * A job the provider made from an email (tech 12.3): the files were classified, so it may hold statements and other
+   * documents. Only the bank statements are returned; the rest are counted. Undefined while it runs.
+   */
+  getEmailJob(jobId: string): Promise<EmailJob>;
 }
+
+export type EmailJob =
+  | { status: 'RUNNING' }
+  | { status: 'FAILED'; reason: FailureReason }
+  | { status: 'DONE'; statements: ParsedStatement[]; otherDocuments: number };
 
 /** The provider refused the job for a reason that retrying cannot fix (no credits, file too large...): the upload fails with `reason` at once. */
 export class ProviderRejectedError extends Error {

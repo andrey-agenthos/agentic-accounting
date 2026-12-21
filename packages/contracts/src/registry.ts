@@ -55,7 +55,7 @@ import {
   dashboardGet, emailRunPreview, emailRunReadiness, emailRunRetry, emailRunStart, emailRunStatus, feeReport, feeSchedule, feeSetSchedule,
   obligationsGenerate, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, overviewGet, overviewList, overviewSetFiling,
 } from './obligations';
-import { emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from './email-intake';
+import { emailIntakeCheckAlias, emailIntakeGet, emailIntakeSetAlias, emailIntakeUpdate, emailSendersAdd, emailSendersRemove } from './email-intake';
 import { actionItemsList, actionItemsSummary } from './action-items';
 import { emailMessagesApproveAndAdd, emailMessagesApproveOnce, emailMessagesDecline, emailMessagesDeclineAndBlock, emailMessagesList, emailMessagesWaiting } from './email-messages';
 import { pdvSetAdjustment, pdvYear, supplierInvoicesCreate, supplierInvoicesDelete, supplierInvoicesGet, supplierInvoicesList, supplierInvoicesUpdate } from './pdv';
@@ -96,7 +96,7 @@ export const operations: readonly AnyOperation[] = [
   overviewList, overviewGet, overviewSetFiling, obligationsList, obligationsMarkPaid, obligationsUnmarkPaid, obligationsWaive, obligationsGenerate, feeSchedule, feeSetSchedule, feeReport,
   feesCollectionSummary, feesCollectionList, feesLedger, feesRecordPayment, feesMarkPaidBulk,
   locationsList, municipalitiesList,
-  emailIntakeGet, emailIntakeUpdate, emailIntakeSetAlias, emailSendersAdd, emailSendersRemove,
+  emailIntakeGet, emailIntakeUpdate, emailIntakeSetAlias, emailIntakeCheckAlias, emailSendersAdd, emailSendersRemove,
   actionItemsSummary, actionItemsList,
   emailMessagesList, emailMessagesWaiting, emailMessagesApproveOnce, emailMessagesApproveAndAdd, emailMessagesDecline, emailMessagesDeclineAndBlock,
   emailRunReadiness, emailRunPreview, emailRunStart, emailRunStatus, emailRunRetry, dashboardGet,

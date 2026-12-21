@@ -1,13 +1,33 @@
 import { z } from 'zod';
 
+const Attachment = z.object({ filename: z.string().max(255), size: z.number().int().nonnegative(), outcome: z.string().max(60).nullish() });
+const TYPES = ['EMAIL_HELD', 'EMAIL_IMPORTED', 'EMAIL_REJECTED', 'EMAIL_DISCARDED'] as const;
+
 /**
- * The VorxOS webhook events about mail on a firm's inbox (tech spec 12.3, 12.6 V-4). VorxOS has not published the payload yet;
- * this is the shape the app asks for: the inbox address (which names the firm), the message and why it was held or refused.
+ * VorxOS's webhook envelope for mail on an inbox (R25 V-4, `libs/nest/src/webhook-events.service.ts` `emailEvent`):
+ * `{ id, type, data: { email_message: { id, inbox_id, group_id, from, subject, received_at, status, attachments }, client_group, reason?, job_id? } }`.
  */
-export const VorxosEmailEventSchema = z.object({
-  /** Unique per delivery attempt group; the message id makes the handling idempotent. */
+const VorxosEnvelopeSchema = z.object({
   id: z.string().min(1),
-  type: z.enum(['EMAIL_HELD', 'EMAIL_IMPORTED', 'EMAIL_REJECTED', 'EMAIL_DISCARDED']),
+  type: z.enum(TYPES),
+  data: z.object({
+    email_message: z.object({
+      id: z.string().min(1),
+      inbox_id: z.string().min(1),
+      from: z.string().max(320).nullish(),
+      subject: z.string().max(1000).nullish(),
+      received_at: z.string(),
+      attachments: z.array(Attachment).max(50).default([]),
+    }),
+    reason: z.string().max(60).nullish(),
+    job_id: z.string().nullish(),
+  }),
+});
+
+/** The shape the app asked for before VorxOS published its own (tech 12.5); still read so recorded fixtures keep working. */
+const LegacySchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(TYPES),
   inbox_address: z.string().min(3),
   message: z.object({
     id: z.string().min(1),
@@ -15,7 +35,41 @@ export const VorxosEmailEventSchema = z.object({
     subject: z.string().max(1000).optional(),
     received_at: z.string(),
     reason: z.string().max(60).nullish(),
-    attachments: z.array(z.object({ filename: z.string().max(255), size: z.number().int().nonnegative(), outcome: z.string().max(60).nullish() })).max(50).default([]),
+    attachments: z.array(Attachment).max(50).default([]),
   }),
+  job_id: z.string().nullish(),
 });
-export type VorxosEmailEvent = z.infer<typeof VorxosEmailEventSchema>;
+
+/** One event, whichever shape it came in: the inbox is named by VorxOS id or by address. */
+export type VorxosEmailEvent = {
+  id: string;
+  type: (typeof TYPES)[number];
+  inbox: { id: string } | { address: string };
+  message: { id: string; from: string; subject: string; received_at: string; reason: string | null; attachments: { filename: string; size: number; outcome: string | null }[] };
+  /** The job the files became (`EMAIL_IMPORTED`). */
+  jobId: string | null;
+};
+
+export function parseVorxosEmailEvent(json: unknown): VorxosEmailEvent | null {
+  const real = VorxosEnvelopeSchema.safeParse(json);
+  if (real.success) {
+    const { data } = real.data;
+    const m = data.email_message;
+    return {
+      id: real.data.id, type: real.data.type, inbox: { id: m.inbox_id },
+      message: { id: m.id, from: m.from ?? '', subject: m.subject ?? '', received_at: m.received_at, reason: data.reason ?? null, attachments: m.attachments.map((a) => ({ ...a, outcome: a.outcome ?? null })) },
+      jobId: data.job_id ?? null,
+    };
+  }
+  const old = LegacySchema.safeParse(json);
+  if (!old.success) return null;
+  const m = old.data.message;
+  return {
+    id: old.data.id, type: old.data.type, inbox: { address: old.data.inbox_address },
+    message: { id: m.id, from: m.from, subject: m.subject ?? '', received_at: m.received_at, reason: m.reason ?? null, attachments: m.attachments.map((a) => ({ ...a, outcome: a.outcome ?? null })) },
+    jobId: old.data.job_id ?? null,
+  };
+}
+
+/** True for the `EMAIL_*` event types, so the job webhook can hand them over when VorxOS posts every event to one URL. */
+export const isVorxosEmailEventType = (type: unknown): boolean => typeof type === 'string' && (TYPES as readonly string[]).includes(type);

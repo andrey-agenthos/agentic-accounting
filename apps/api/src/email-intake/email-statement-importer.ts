@@ -1,0 +1,140 @@
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { asc, inArray, schema, sql, type Database, type Tx } from '@sp/db';
+import { runsBackground, type Env } from '../env';
+import { recordAudit } from '../platform/audit';
+import { DATABASE, ENV } from '../platform/tokens';
+import { DOCUMENT_PARSER, EVENT_HUB, type DocumentParser, type EventHub, type ParsedStatement } from '../statements/ports';
+import { StatementProcessor } from '../statements/processing/statement-processor';
+
+type Pending = { id: string; firmId: string; jobId: string; receivedAt: Date };
+type Message = typeof schema.emailMessage.$inferSelect;
+
+/** After this long a job that never finished is given up (VorxOS keeps nothing that long anyway). */
+const GIVE_UP_MS = 3 * 86_400_000;
+const digits = (s: string) => s.replace(/\D/g, '');
+
+/**
+ * Bank statements that came by email (tech 12.3 steps 1-5, business 25.5). When VorxOS imports an email it makes a job; this
+ * reads the finished job, routes each statement to an SP of the firm and imports it like an upload (`statement_upload` with
+ * `source = EMAIL`, then the same import and matching as an uploaded file).
+ *
+ * Routing, in order: the sender is bound to an SP (an `EMAIL` or `DOMAIN` rule with an SP, business 25.5); else the
+ * statement's account number or IBAN belongs to exactly one SP of the firm. A statement nobody owns is not imported: the email
+ * shows "Nije dodijeljeno" with the account numbers, so the accountant can add the account to the SP and send it again.
+ * Other documents (invoices, bills) are counted and left alone for now.
+ */
+@Injectable()
+export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger('EmailStatementImporter');
+  private timer: NodeJS.Timeout | undefined;
+  private running = false;
+
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(DOCUMENT_PARSER) private readonly parser: DocumentParser,
+    @Inject(StatementProcessor) private readonly processor: StatementProcessor,
+    @Inject(EVENT_HUB) private readonly hub: EventHub,
+  ) {}
+
+  onModuleInit(): void {
+    // Same switch as the statement queue: the process that does background work polls (tests call `tick()`).
+    if (this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL && runsBackground(this.env)) {
+      this.timer = setInterval(() => void this.tick(), 15_000).unref();
+    }
+  }
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** One pass over emails whose job is not read yet. Never overlaps itself. */
+  async tick(): Promise<number> {
+    if (this.running) return 0;
+    this.running = true;
+    try {
+      const pending = await this.db.runCrossFirm('email statements: list emails whose VorxOS job is not read yet', async (tx) =>
+        (await tx.execute(sql`SELECT id, firm_id AS "firmId", vorxos_job_id AS "jobId", received_at AS "receivedAt"
+          FROM email_message WHERE import_state = 'PROCESSING' AND vorxos_job_id IS NOT NULL ORDER BY received_at LIMIT 50`)).rows as Pending[]);
+      let done = 0;
+      for (const p of pending) if (await this.one(p).catch((e: unknown) => { this.log.error(`email ${p.id}: ${e instanceof Error ? e.stack : String(e)}`); return false; })) done++;
+      return done;
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async one(p: Pending): Promise<boolean> {
+    const job = await this.parser.getEmailJob(p.jobId);
+    if (job.status === 'RUNNING') {
+      if (Date.now() - new Date(p.receivedAt).getTime() < GIVE_UP_MS) return false;
+      return this.finish(p, 'FAILED', { reason: 'TIMEOUT' });
+    }
+    if (job.status === 'FAILED') return this.finish(p, 'FAILED', { reason: job.reason });
+    if (job.statements.length === 0) return this.finish(p, 'NO_STATEMENT', { other_documents: job.otherDocuments });
+
+    const published: { spId: string; id: string }[] = [];
+    const applied = await this.scoped(p.firmId, async (tx) => {
+      // Locked and re-checked: two workers never import the same email twice.
+      const [msg] = (await tx.execute(sql`SELECT * FROM email_message WHERE id = ${p.id} AND import_state = 'PROCESSING' FOR UPDATE SKIP LOCKED`)).rows as Record<string, unknown>[];
+      if (!msg) return false;
+      const from = String(msg['from_address']);
+      const fromDomain = String(msg['from_domain']);
+      const fileName = ((msg['attachments'] ?? []) as Message['attachments'])[0]?.filename ?? 'email.pdf';
+      const bound = await this.spOfSender(tx, from, fromDomain);
+
+      const bySp = new Map<string, ParsedStatement[]>();
+      const unmatched: string[] = [];
+      for (const s of job.statements) {
+        const spId = bound ?? (await this.spOfAccount(tx, s));
+        if (!spId) { unmatched.push(s.iban ?? s.account_number); continue; }
+        bySp.set(spId, [...(bySp.get(spId) ?? []), s]);
+      }
+      for (const [spId, statements] of bySp) {
+        const [upload] = await tx.insert(schema.statementUpload).values({
+          firmId: p.firmId, spId, fileName, storageKey: `vorxos:job/${p.jobId}`, sizeBytes: 0, status: 'PROCESSING', providerJobId: p.jobId,
+          source: 'EMAIL', emailMessageId: p.id, startedAt: new Date(),
+        }).returning({ id: schema.statementUpload.id });
+        for (const s of statements) published.push({ spId, id: await this.processor.importStatement(tx, { firmId: p.firmId, spId, uploadId: upload!.id, fileName }, s) });
+        await tx.update(schema.statementUpload).set({ status: 'COMPLETED', statementCount: statements.length, finishedAt: new Date(), updatedAt: new Date() }).where(sql`${schema.statementUpload.id} = ${upload!.id}`);
+      }
+      const spIds = [...bySp.keys()];
+      const names = spIds.length ? (await tx.select({ name: schema.sp.name }).from(schema.sp).where(inArray(schema.sp.id, spIds)).orderBy(asc(schema.sp.name))).map((r) => r.name) : [];
+      const state = spIds.length > 0 ? 'IMPORTED' : 'UNASSIGNED';
+      const note = { statements: published.length, sp_ids: spIds, sp_names: names, ...(unmatched.length ? { unmatched_accounts: unmatched } : {}), ...(job.otherDocuments ? { other_documents: job.otherDocuments } : {}) };
+      await tx.execute(sql`UPDATE email_message SET import_state = ${state}, import_note = ${JSON.stringify(note)}::jsonb, version = version + 1, updated_at = now() WHERE id = ${p.id}`);
+      await recordAudit(tx, { firmId: p.firmId, actor: { type: 'system', id: null }, requestId: `email:${p.id}` }, {
+        action: 'email_message.statements_imported', entity: 'email_message', entityId: p.id, after: { state, ...note },
+      });
+      return true;
+    });
+    for (const s of published) this.hub.publish({ firmId: p.firmId, spId: s.spId }, { type: 'statement.imported', entity: 'statement', id: s.id, status: 'PARSED' });
+    return applied;
+  }
+
+  /** The SP a sender rule names (business 25.5: the first routing hint); an address rule wins over a domain rule. */
+  private async spOfSender(tx: Tx, from: string, fromDomain: string): Promise<string | null> {
+    const rows = (await tx.execute(sql`SELECT sp_id FROM email_sender WHERE sp_id IS NOT NULL AND ((kind = 'EMAIL' AND value = ${from}) OR (kind = 'DOMAIN' AND value = ${fromDomain}))
+      ORDER BY CASE kind WHEN 'EMAIL' THEN 0 ELSE 1 END LIMIT 1`)).rows as { sp_id: string }[];
+    return rows[0]?.sp_id ?? null;
+  }
+
+  /** The one SP of the firm with this account (number or IBAN, business 11.7). Two SPs with the same account: nobody. */
+  private async spOfAccount(tx: Tx, s: ParsedStatement): Promise<string | null> {
+    const number = digits(s.account_number);
+    const iban = s.iban ? s.iban.replace(/\s+/g, '').toUpperCase() : null;
+    if (!number && !iban) return null;
+    const rows = (await tx.execute(sql`SELECT DISTINCT sp_id FROM bank_account WHERE is_active
+      AND (${number ? sql`account_number = ${number}` : sql`false`} OR ${iban ? sql`iban = ${iban}` : sql`false`})`)).rows as { sp_id: string }[];
+    return rows.length === 1 ? rows[0]!.sp_id : null;
+  }
+
+  private async finish(p: Pending, state: 'FAILED' | 'NO_STATEMENT', note: Record<string, unknown>): Promise<boolean> {
+    await this.scoped(p.firmId, (tx) => tx.execute(sql`UPDATE email_message SET import_state = ${state}, import_note = ${JSON.stringify(note)}::jsonb, version = version + 1, updated_at = now()
+      WHERE id = ${p.id} AND import_state = 'PROCESSING'`));
+    return true;
+  }
+
+  private scoped<T>(firmId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.runInScope({ firmId, actor: { type: 'system', id: null } }, fn);
+  }
+}

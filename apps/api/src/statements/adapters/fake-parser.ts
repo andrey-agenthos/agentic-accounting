@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { FailureReason } from '@sp/contracts';
 import { addMoney } from '@sp/domain';
-import type { DocumentParser, ParsedLine, ParsedStatement, ParserJob } from '../ports';
+import type { DocumentParser, EmailJob, ParsedLine, ParsedStatement, ParserJob } from '../ports';
 
 /**
  * Fake VorxOS (no network). What it does with a file:
@@ -31,6 +31,13 @@ export class FakeDocumentParser implements DocumentParser {
     if (!job) return { status: 'FAILED', reason: 'INTERNAL' };
     if (job.polls++ < this.pollsBeforeDone) return { status: 'PROCESSING' };
     return job.result;
+  }
+
+  /** Email jobs tests set up: `emailJobs.set(jobId, result)`. An unknown one is still running. */
+  readonly emailJobs = new Map<string, EmailJob>();
+
+  async getEmailJob(jobId: string): Promise<EmailJob> {
+    return this.emailJobs.get(jobId) ?? { status: 'RUNNING' };
   }
 
   private resolve(text: string, hash: string): ParserJob {

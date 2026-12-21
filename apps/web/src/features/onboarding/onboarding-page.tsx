@@ -14,6 +14,7 @@ import { fetchEmailIntake, fetchFirmSettings, inviteMember, saveFirmSettings, se
 import { createFirm, fetchMe, finishOnboarding, signOut } from '@/api/auth';
 import { TabulaLogo } from '@/app/logo';
 import { errorText } from '@/shared/error-text';
+import { AliasField, suggestionsOf } from '../settings/alias-field';
 
 export const STEPS = ['firm', 'email', 'team'] as const;
 type StepKey = (typeof STEPS)[number];
@@ -130,12 +131,13 @@ function EmailStep({ onBack, onDone }: { onBack: () => void; onDone: () => void 
   const t = useT();
   const qc = useQueryClient();
   const intake = useQuery({ queryKey: ['firm', 'email-intake'], queryFn: fetchEmailIntake });
-  const { register, handleSubmit, setError, formState: { errors } } = useForm<{ alias: string }>({ resolver: zodResolver(EmailAliasInputSchema), values: { alias: intake.data?.alias ?? '' } });
+  const [saveSuggestions, setSaveSuggestions] = useState<string[]>([]);
+  const { register, handleSubmit, setError, setValue, watch, formState: { errors } } = useForm<{ alias: string }>({ resolver: zodResolver(EmailAliasInputSchema), values: { alias: intake.data?.alias ?? '' } });
   const save = useMutation({
     mutationFn: (v: { alias: string }) => (v.alias === intake.data?.alias ? Promise.resolve(intake.data) : setEmailAlias(v.alias)),
     onSuccess: (data) => { qc.setQueryData(['firm', 'email-intake'], data); onDone(); },
     onError: (e) => {
-      if (e instanceof ApiError && e.fieldErrors?.['alias']) setError('alias', { message: e.fieldErrors['alias'] });
+      if (e instanceof ApiError && e.fieldErrors?.['alias']) { setError('alias', { message: e.fieldErrors['alias'] }); setSaveSuggestions(suggestionsOf(e)); }
       else toast.error(errorText(t, e));
     },
   });
@@ -145,12 +147,13 @@ function EmailStep({ onBack, onDone }: { onBack: () => void; onDone: () => void 
   return (
     <StepFrame title={t('onboarding.email.title')} hint={t('onboarding.email.hint')}>
       <form noValidate id="email-step" className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit((v) => save.mutate(v))(e)}>
-        <Field label={t('onboarding.email.alias')} error={msg(t, errors.alias?.message)} hint={t('onboarding.email.senders_hint')}>
-          <div className="flex items-center gap-2">
-            <Input autoFocus autoCapitalize="none" spellCheck={false} {...register('alias')} />
-            <span className="shrink-0 text-[14px] text-fg-muted">@{domain}</span>
-          </div>
-        </Field>
+        <AliasField
+          label={t('onboarding.email.alias')} value={watch('alias') ?? ''} current={intake.data.alias} domain={domain}
+          error={msg(t, errors.alias?.message)} saveSuggestions={saveSuggestions}
+          onPick={(a) => { setValue('alias', a, { shouldValidate: true }); setSaveSuggestions([]); }}
+          inputProps={{ autoFocus: true, ...register('alias') }}
+        />
+        <p className="text-[12.5px] text-fg-muted">{t('onboarding.email.senders_hint')}</p>
       </form>
       <div className="flex justify-between">
         <Button variant="ghost" onClick={onBack}>{t('onboarding.back')}</Button>
