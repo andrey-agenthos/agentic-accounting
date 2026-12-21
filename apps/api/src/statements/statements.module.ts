@@ -6,6 +6,7 @@ import { InProcessEventHub } from './adapters/event-hub';
 import { RedisEventHub } from './adapters/redis-event-hub';
 import { createRedis } from '../platform/redis';
 import { FakeDocumentParser } from './adapters/fake-parser';
+import { UnconfiguredDocumentParser } from './adapters/unconfigured-parser';
 import { R2Storage } from './adapters/r2-storage';
 import { VORXOS_CLIENT, VorxosClient } from './adapters/vorxos/client';
 import { VorxosParser } from './adapters/vorxos/parser';
@@ -46,7 +47,12 @@ import { TransactionsService } from './transactions.service';
         ? new VorxosClient({ baseUrl: e.VORXOS_BASE_URL!, apiKey: e.VORXOS_API_KEY!, webhookSecret: e.VORXOS_WEBHOOK_SECRET!, webhookUrl: `${e.API_BASE_URL.replace(/\/$/, '')}/api/webhooks/vorxos` })
         : null,
     },
-    { provide: DOCUMENT_PARSER, inject: [ENV, VORXOS_CLIENT, STORAGE], useFactory: (e: Env, c: VorxosClient | null, s: Storage) => (c ? new VorxosParser(c, s, e.API_BASE_URL) : new FakeDocumentParser()) },
+    { provide: DOCUMENT_PARSER, inject: [ENV, VORXOS_CLIENT, STORAGE], useFactory: (e: Env, c: VorxosClient | null, s: Storage) => {
+        if (c) return new VorxosParser(c, s, e.API_BASE_URL);
+        // The fake invents statements whatever the file holds: never in production.
+        return e.NODE_ENV === 'production' ? new UnconfiguredDocumentParser() : new FakeDocumentParser();
+      },
+    },
     { provide: UPLOAD_SCANNER, useClass: NoopUploadScanner },
     // Redis pub/sub when REDIS_URL is set (the worker publishes, every API instance streams), in-process otherwise.
     { provide: EVENT_HUB, inject: [ENV], useFactory: (e: Env) => (e.REDIS_URL ? new RedisEventHub(createRedis(e.REDIS_URL, { name: 'sp-hub-pub' }), createRedis(e.REDIS_URL, { name: 'sp-hub-sub' }), `${e.QUEUE_PREFIX}:`) : new InProcessEventHub()) },

@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { StatementsModule } from '../statements/statements.module';
 import { FakeOcrProvider } from './adapters/fake-ocr';
+import { UnconfiguredOcrProvider } from './adapters/unconfigured-ocr';
 import { VorxosOcrProvider } from './adapters/vorxos-ocr';
 import { VORXOS_CLIENT, type VorxosClient } from '../statements/adapters/vorxos/client';
 import { STORAGE, type Storage } from '../statements/ports';
@@ -24,7 +25,12 @@ import { OCR_PROVIDER } from './ports';
   imports: [StatementsModule, InvoicesModule, PdvModule],
   providers: [
     DocumentsRepository, CreditsService, DocumentsService, DocumentProcessor, DocumentsOperations,
-    { provide: OCR_PROVIDER, inject: [ENV, VORXOS_CLIENT, STORAGE], useFactory: (e: Env, c: VorxosClient | null, s: Storage) => (c ? new VorxosOcrProvider(c, s, e.API_BASE_URL) : new FakeOcrProvider()) },
+    { provide: OCR_PROVIDER, inject: [ENV, VORXOS_CLIENT, STORAGE], useFactory: (e: Env, c: VorxosClient | null, s: Storage) => {
+        if (c) return new VorxosOcrProvider(c, s, e.API_BASE_URL);
+        // The fake invents document fields whatever the file holds: never in production.
+        return e.NODE_ENV === 'production' ? new UnconfiguredOcrProvider() : new FakeOcrProvider();
+      },
+    },
     // The concrete fake is also provided by class so tests can reach it.
     { provide: FakeOcrProvider, useExisting: OCR_PROVIDER },
   ],

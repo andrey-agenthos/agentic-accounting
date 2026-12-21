@@ -3,7 +3,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import type { Env } from '../env';
 import { ENV } from '../platform/tokens';
-import { verifyVorxosSignature } from '../statements/adapters/vorxos/client';
+import { verifyVorxosSignature, vorxosSignatureHeader } from '../statements/adapters/vorxos/client';
 import { VorxosEmailEventSchema } from './email-events';
 import { EmailMessagesService } from './email-messages.service';
 
@@ -29,8 +29,7 @@ export class EmailWebhookRoute implements OnApplicationBootstrap {
         const secret = this.env.VORXOS_WEBHOOK_SECRET;
         if (!secret) return reply.code(503).send({ error: 'webhook_not_configured' });
         const raw = typeof req.body === 'string' ? req.body : '';
-        const sig = req.headers['x-vorxos-signature'];
-        if (!verifyVorxosSignature(secret, raw, Array.isArray(sig) ? sig[0] : sig)) return reply.code(401).send({ error: 'invalid_signature' });
+        if (!verifyVorxosSignature(secret, raw, vorxosSignatureHeader(req.headers))) return reply.code(401).send({ error: 'invalid_signature' });
         let json: unknown;
         try { json = JSON.parse(raw); } catch { return reply.code(400).send({ error: 'invalid_json' }); }
         const event = VorxosEmailEventSchema.safeParse(json);

@@ -202,12 +202,14 @@ describe('webhook', () => {
     await f.ready();
     return { f, c };
   }
-  const post = (f: ReturnType<typeof Fastify>, body: string, signature?: string) =>
-    f.inject({ method: 'POST', url: '/api/webhooks/vorxos', headers: { 'content-type': 'application/json', ...(signature ? { 'x-vorxos-signature': signature } : {}) }, payload: body });
+  // VorxOS's real headers and body: `X-Extract-Signature`, and the job resource under `data.job`.
+  const post = (f: ReturnType<typeof Fastify>, body: string, signature?: string, header = 'x-extract-signature') =>
+    f.inject({ method: 'POST', url: '/api/webhooks/vorxos', headers: { 'content-type': 'application/json', ...(signature ? { [header]: signature } : {}) }, payload: body });
+  const event = (type: string, jobId: string) => JSON.stringify({ id: 'evt_1', type, created_at: '2026-12-21T12:00:00Z', environment: 'LIVE', data: { job: { id: jobId, status: 'COMPLETED' } } });
 
   it('rejects missing, wrong, tampered and stale signatures', async () => {
     const { f } = await app();
-    const body = JSON.stringify({ event: 'job.completed', job_id: 'j1' });
+    const body = event('JOB_COMPLETED', 'j1');
     expect((await post(f, body)).statusCode).toBe(401);
     expect((await post(f, body, sign(body, undefined, 'another-secret-0123456789'))).statusCode).toBe(401);
     expect((await post(f, body + ' ', sign(body))).statusCode).toBe(401);
@@ -219,7 +221,7 @@ describe('webhook', () => {
     const seen: string[] = [];
     const { f, c } = await app((id) => seen.push(id));
     jobs.set('j1', { id: 'j1', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: STATEMENT_DATA }] });
-    const body = JSON.stringify({ event: 'job.completed', job_id: 'j1' });
+    const body = event('JOB_COMPLETED', 'j1');
     expect((await post(f, body, sign(body))).statusCode).toBe(200);
     expect((await post(f, body, sign(body))).statusCode).toBe(200); // duplicate delivery
     await new Promise((r) => setTimeout(r, 100));
@@ -231,10 +233,37 @@ describe('webhook', () => {
     expect(hits).toHaveLength(before + 1);
   });
 
-  it('answers 400 to a signed body without a job id', async () => {
-    const { f } = await app();
-    const body = '{"event":"x"}';
-    expect((await post(f, body, sign(body))).statusCode).toBe(400);
+  it('still accepts the legacy X-Vorxos-Signature header and a top-level job_id', async () => {
+    const seen: string[] = [];
+    const { f } = await app((id) => seen.push(id));
+    jobs.set('j2', { id: 'j2', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: STATEMENT_DATA }] });
+    const body = JSON.stringify({ event: 'job.completed', job_id: 'j2' });
+    expect((await post(f, body, sign(body), 'x-vorxos-signature')).statusCode).toBe(200);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(seen).toEqual(['j2']);
+  });
+
+  it('reads the job of a document event (data.job_id)', async () => {
+    const seen: string[] = [];
+    const { f } = await app((id) => seen.push(id));
+    jobs.set('j3', { id: 'j3', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: STATEMENT_DATA }] });
+    const body = JSON.stringify({ id: 'evt_2', type: 'DOCUMENT_NEEDS_REVIEW', data: { document: { id: 'd1' }, job_id: 'j3' } });
+    expect((await post(f, body, sign(body))).statusCode).toBe(200);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(seen).toEqual(['j3']);
+  });
+
+  it('acknowledges a signed event without a job (PING) and does nothing; bad JSON is a 400', async () => {
+    const seen: string[] = [];
+    const { f } = await app((id) => seen.push(id));
+    const ping = JSON.stringify({ id: 'evt_3', type: 'PING', data: {} });
+    const res = await post(f, ping, sign(ping));
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true, ignored: true });
+    const bad = '{not json';
+    expect((await post(f, bad, sign(bad))).statusCode).toBe(400);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(seen).toEqual([]);
   });
 });
 

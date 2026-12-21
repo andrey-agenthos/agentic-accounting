@@ -31,6 +31,26 @@ const RETRY_AFTER_CAP_MS = 30_000;
 const CACHE_TTL_MS = 60 * 60_000;
 const CACHE_MAX = 500;
 
+/**
+ * The signature header of a VorxOS webhook. VorxOS sends `X-Extract-Signature`; `X-Vorxos-Signature` was our assumed
+ * name before the real contract was known and is still read so older senders and fixtures keep working.
+ */
+export function vorxosSignatureHeader(headers: Record<string, string | string[] | undefined>): string | undefined {
+  const v = headers['x-extract-signature'] ?? headers['x-vorxos-signature'];
+  return Array.isArray(v) ? v[0] : v;
+}
+
+/**
+ * The job a VorxOS webhook is about. Job events carry the job resource (`data.job.id`), document events `data.job_id`;
+ * a top-level `job_id` was our assumed shape before the real contract. Undefined for events without a job (`PING`).
+ */
+export function vorxosWebhookJobId(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const b = body as { job_id?: unknown; data?: { job?: { id?: unknown }; job_id?: unknown } };
+  const id = b.data?.job?.id ?? b.data?.job_id ?? b.job_id;
+  return typeof id === 'string' && id ? id : undefined;
+}
+
 /** The VorxOS webhook signature (`t=<unix>,v1=<hex>` over `<t>.<raw body>`), shared by every route VorxOS posts to. */
 export function verifyVorxosSignature(secret: string, rawBody: string, header: string | undefined, nowFn: () => number = Date.now): boolean {
   if (!header) return false;
