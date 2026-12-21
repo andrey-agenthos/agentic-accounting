@@ -2,19 +2,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ApproveAndAddSchema, type EmailMessageRow, type ListInput } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, ListView, RadioGroup, RadioItem, Select, StatusBadge, toast } from '@sp/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, ListView, RadioGroup, RadioItem, StatusBadge, toast } from '@sp/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, FileText, UserPlus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { approveAndAddEmailMessage, approveEmailMessage, declineAndBlockEmailMessage, declineEmailMessage, listEmailMessages, listSps } from '@/api';
+import { approveAndAddEmailMessage, approveEmailMessage, declineAndBlockEmailMessage, declineEmailMessage, listEmailMessages } from '@/api';
 import { errorText } from '@/shared/error-text';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
+import { SpCombobox } from '@/shared/sp-combobox';
 import { useCan } from '../statements/use-role';
 import { embeddedHeldList, emailMessagesListDef, type InboxRow } from './definition';
 
-const NONE = '__none';
 const reasonText = (t: ReturnType<typeof useT>, code: string | null) => (code ? t(`email_messages.reason.${code}` as MessageKey) : '');
 const STATUS_TONE = { HELD: 'warning', IMPORTED: 'success', REJECTED: 'danger', DECLINED: 'muted', EXPIRED: 'muted' } as const;
 
@@ -23,7 +23,6 @@ type AddForm = z.input<typeof ApproveAndAddSchema>;
 /** "Odobri i dodaj pošiljaoca": the rule to add (the address, or its domain unless public) and an optional SP. */
 function AddSenderDialog({ message, onClose, onDone }: { message: EmailMessageRow | undefined; onClose: () => void; onDone: (m: EmailMessageRow) => void }) {
   const t = useT();
-  const sps = useQuery({ queryKey: ['sps', 'options'], queryFn: () => listSps({ first: 200, sort: [{ field: 'name', direction: 'asc' }] }), enabled: !!message });
   const { control, handleSubmit, reset } = useForm<AddForm>({ resolver: zodResolver(ApproveAndAddSchema), defaultValues: { kind: 'EMAIL', sp_id: null } });
   const run = useMutation({
     mutationFn: (v: AddForm) => approveAndAddEmailMessage(message!.id, v),
@@ -47,10 +46,7 @@ function AddSenderDialog({ message, onClose, onDone }: { message: EmailMessageRo
           </Field>
           <Field label={t('email_messages.add_sp')}>
             <Controller control={control} name="sp_id" render={({ field }) => (
-              <Select
-                value={field.value ?? NONE} onValueChange={(v) => field.onChange(v === NONE ? null : v)}
-                options={[{ value: NONE, label: t('email_messages.add_sp_none') }, ...(sps.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))]}
-              />
+              <SpCombobox value={field.value} onChange={field.onChange} noneLabel={t('email_messages.add_sp_none')} />
             )} />
           </Field>
         </form>

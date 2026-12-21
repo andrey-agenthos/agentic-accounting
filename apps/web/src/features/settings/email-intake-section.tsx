@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { EmailAliasInputSchema, EmailSenderInputSchema, SENDER_KINDS, type EmailIntake, type EmailSender, type SenderKind } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, Input, RadioGroup, RadioItem, Select, StatusBadge, Switch, toast, type StatusTone } from '@sp/ui';
+import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, Input, RadioGroup, RadioItem, StatusBadge, Switch, toast, type StatusTone } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Copy, Inbox, Mail, Trash2 } from 'lucide-react';
@@ -10,12 +10,12 @@ import { useEmailWaiting } from '../email-inbox/use-email-waiting';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { addEmailSender, fetchEmailIntake, listSps, removeEmailSender, setEmailAlias, updateEmailIntake } from '@/api';
+import { addEmailSender, fetchEmailIntake, removeEmailSender, setEmailAlias, updateEmailIntake } from '@/api';
+import { SpCombobox } from '@/shared/sp-combobox';
 import { useCan } from '../statements/use-role';
 import { AliasField, suggestionsOf } from './alias-field';
 import { Card, SettingsSection, fieldError, useErrorToast } from './common';
 
-const NONE = '__none';
 const QUERY_KEY = ['firm', 'email-intake'];
 const TONE: Record<EmailIntake['state'], StatusTone> = { NOT_READY: 'warning', WAITING: 'info', ACTIVE: 'success', PAUSED: 'muted' };
 
@@ -108,7 +108,6 @@ type SenderForm = z.input<typeof EmailSenderInputSchema>;
 
 function AddSenderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const t = useT();
-  const sps = useQuery({ queryKey: ['sps', 'options'], queryFn: () => listSps({ first: 200, sort: [{ field: 'name', direction: 'asc' }] }), enabled: open });
   const { control, register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<SenderForm>({
     resolver: zodResolver(EmailSenderInputSchema), defaultValues: { kind: 'EMAIL', value: '', sp_id: null },
   });
@@ -140,10 +139,7 @@ function AddSenderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           {kind === 'BLOCK' ? null : (
             <Field label={t('email_intake.sp')}>
               <Controller control={control} name="sp_id" render={({ field }) => (
-                <Select
-                  value={field.value ?? NONE} onValueChange={(v) => field.onChange(v === NONE ? null : v)}
-                  options={[{ value: NONE, label: t('email_intake.sp_none') }, ...(sps.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))]}
-                />
+                <SpCombobox value={field.value} onChange={field.onChange} noneLabel={t('email_intake.sp_none')} />
               )} />
             </Field>
           )}

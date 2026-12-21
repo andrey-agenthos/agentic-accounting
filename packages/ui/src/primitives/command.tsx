@@ -67,7 +67,8 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Modal: inside a dialog the page's scroll lock would otherwise swallow the wheel over the list.
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           id={control.id}

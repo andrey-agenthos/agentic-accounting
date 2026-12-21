@@ -33,6 +33,13 @@ export const enableSpUser = (spId: string) => api.call(spUsersEnable, { params: 
 export type SwitcherSp = Pick<SpRow, 'id' | 'name' | 'owner_name' | 'activity_code' | 'over_limit_since' | 'pdv_status' | 'books'>;
 export async function listSwitcherSps(spId: string | null): Promise<SwitcherSp[]> {
   if (spId) return [await fetchSp(spId)];
-  const page = await api.call(spsList, { body: { first: 200, sort: [{ field: 'name', direction: 'asc' }] } });
-  return page.items;
+  // 200 is the most one page may hold; a bigger firm needs the following pages too.
+  const items: SwitcherSp[] = [];
+  let after: string | undefined;
+  do {
+    const page = await api.call(spsList, { body: { first: 200, sort: [{ field: 'name', direction: 'asc' }], ...(after ? { after } : {}) } });
+    items.push(...page.items);
+    after = page.page_info.has_next ? (page.page_info.end_cursor ?? undefined) : undefined;
+  } while (after);
+  return items;
 }
