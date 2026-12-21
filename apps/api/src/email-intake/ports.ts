@@ -51,7 +51,7 @@ export class FakeEmailIntakeProvider implements EmailIntakeProvider {
   /** Aliases another provider customer holds: provisioning them fails as taken, and the check says so. */
   readonly takenElsewhere = new Set<string>();
   readonly decisions: { vorxosMessageId: string; decision: 'APPROVE' | 'DECLINE' }[] = [];
-  private readonly rules = new Map<string, SenderRule[]>();
+  readonly rules = new Map<string, SenderRule[]>();
   /** firm id → alias it holds here. */
   private readonly held = new Map<string, string>();
 

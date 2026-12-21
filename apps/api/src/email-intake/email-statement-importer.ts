@@ -5,6 +5,7 @@ import { recordAudit } from '../platform/audit';
 import { DATABASE, ENV } from '../platform/tokens';
 import { DOCUMENT_PARSER, EVENT_HUB, type DocumentParser, type EventHub, type ParsedStatement } from '../statements/ports';
 import { StatementProcessor } from '../statements/processing/statement-processor';
+import { EmailIntakeService } from './email-intake.service';
 
 type Pending = { id: string; firmId: string; jobId: string; receivedAt: Date };
 type Message = typeof schema.emailMessage.$inferSelect;
@@ -27,6 +28,7 @@ const digits = (s: string) => s.replace(/\D/g, '');
 export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('EmailStatementImporter');
   private timer: NodeJS.Timeout | undefined;
+  private provisioner: NodeJS.Timeout | undefined;
   private running = false;
 
   constructor(
@@ -35,16 +37,22 @@ export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
     @Inject(DOCUMENT_PARSER) private readonly parser: DocumentParser,
     @Inject(StatementProcessor) private readonly processor: StatementProcessor,
     @Inject(EVENT_HUB) private readonly hub: EventHub,
+    @Inject(EmailIntakeService) private readonly intake: EmailIntakeService,
   ) {}
 
   onModuleInit(): void {
     // Same switch as the statement queue: the process that does background work polls (tests call `tick()`).
     if (this.env.STATEMENT_WORKER === 'on' && this.env.NODE_ENV !== 'test' && !!this.env.DATABASE_SYSTEM_URL && runsBackground(this.env)) {
       this.timer = setInterval(() => void this.tick(), 15_000).unref();
+      // Firm addresses not at VorxOS yet (new, failed, or from before the connection): soon after start, then every 5 minutes.
+      const provision = () => void this.intake.provisionPending().catch((e: unknown) => this.log.error(`provisioning: ${String(e)}`));
+      setTimeout(provision, 20_000).unref();
+      this.provisioner = setInterval(provision, 300_000).unref();
     }
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
+    if (this.provisioner) clearInterval(this.provisioner);
   }
 
   /** One pass over emails whose job is not read yet. Never overlaps itself. */

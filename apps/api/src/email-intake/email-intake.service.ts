@@ -31,6 +31,8 @@ function* nearAliases(alias: string): Generator<string> {
 type Update = z.infer<typeof EmailIntakeUpdateSchema>;
 type SenderInput = z.infer<typeof EmailSenderInputSchema>;
 type IntakeRow = Awaited<ReturnType<EmailIntakeRepository['intake']>>;
+/** What syncing needs: a request's context, or the background pass acting as the system. */
+type Scope = Pick<ScopedContext, 'tx' | 'firmId'> & { actor: { id: string | null } };
 
 /**
  * The firm's email address, verified senders and switches (business 25.2, 25.3, 25.7). The address lives at VorxOS (tech 12.2):
@@ -48,15 +50,34 @@ export class EmailIntakeService {
   async get(ctx: ScopedContext): Promise<EmailIntake> {
     let row = await this.intakeRow(ctx);
     // A failure never blocks the owner: the state shows what is wrong, and the next read tries again (tech 12.2).
-    if (row.syncState !== 'SYNCED') row = await this.sync(ctx, row);
+    // No inbox id: a firm from before the VorxOS connection (the stand-in marked it synced), so make it now.
+    if (row.syncState !== 'SYNCED' || !row.vorxosInboxId) row = await this.sync(ctx, row);
     return this.view(ctx, row);
+  }
+
+  /**
+   * Gives every firm whose address is not at the provider yet (new, failed, or from before the VorxOS connection) its inbox,
+   * so mail works without anyone opening the settings screen. Runs in the background; one firm's failure never stops the rest.
+   */
+  async provisionPending(limit = 50): Promise<number> {
+    const firms = await this.db.runCrossFirm('email intake: firms whose address is not at the provider yet', async (tx) =>
+      ((await tx.execute(sql`SELECT firm_id FROM email_intake WHERE sync_state <> 'SYNCED' OR vorxos_inbox_id IS NULL ORDER BY updated_at LIMIT ${limit}`)).rows as { firm_id: string }[]).map((r) => r.firm_id));
+    let synced = 0;
+    for (const firmId of firms) {
+      const ok = await this.db.runInScope({ firmId, actor: { type: 'system', id: null } }, async (tx) => {
+        const scope: Scope = { tx, firmId, actor: { id: null } };
+        return (await this.sync(scope, await this.intakeRow(scope))).syncState === 'SYNCED';
+      }).catch(() => false);
+      if (ok) synced++;
+    }
+    return synced;
   }
 
   /**
    * Makes the provider's inbox match the row. When the provider says the alias is someone else's (an alias picked before the
    * provider was asked, or taken there meanwhile), the first free suggestion is taken instead; the owner can change it.
    */
-  private async sync(ctx: ScopedContext, row: IntakeRow): Promise<IntakeRow> {
+  private async sync(ctx: Scope, row: IntakeRow): Promise<IntakeRow> {
     let result = await this.provision(ctx, row, row.alias);
     if (!result.ok && result.taken) {
       const free = await this.firstFree(ctx, result.taken.suggestions);
@@ -65,10 +86,20 @@ export class EmailIntakeService {
     await this.repo.update(ctx.tx, ctx.firmId, ctx.actor.id, result.ok
       ? { syncState: 'SYNCED', syncError: null, syncedAt: new Date(), vorxosGroupId: result.inbox.groupId, vorxosInboxId: result.inbox.inboxId, address: result.inbox.address }
       : { syncState: 'FAILED', syncError: result.error });
+    // A new inbox starts with no senders and active: give it the firm's verified senders and its pause, or all mail is held.
+    if (result.ok && result.inbox.inboxId !== row.vorxosInboxId) await this.pushSettings(ctx, result.inbox.inboxId, row.paused);
     return this.intakeRow(ctx);
   }
 
-  private async provision(ctx: ScopedContext, row: IntakeRow, alias: string): Promise<ProvisionInboxResult> {
+  private async pushSettings(ctx: Scope, inboxId: string, paused: boolean): Promise<void> {
+    for (const s of await this.repo.senders(ctx.tx)) {
+      if (s.kind === 'BLOCK') continue; // kept in the app (V-9 not built)
+      await this.provider.syncSender({ firmId: ctx.firmId, inboxId, action: 'ADD', rule: { kind: s.kind as 'EMAIL' | 'DOMAIN', value: s.value, spId: s.spId } });
+    }
+    if (paused) await this.provider.setPaused({ firmId: ctx.firmId, inboxId, paused: true });
+  }
+
+  private async provision(ctx: Scope, row: IntakeRow, alias: string): Promise<ProvisionInboxResult> {
     return this.provider.provisionInbox({ firmId: ctx.firmId, firmName: await this.repo.firmName(ctx.tx, ctx.firmId), alias, groupId: row.vorxosGroupId, inboxId: row.vorxosInboxId });
   }
 
@@ -175,7 +206,7 @@ export class EmailIntakeService {
     return out;
   }
 
-  private async firstFree(ctx: ScopedContext, candidates: string[]): Promise<string | null> {
+  private async firstFree(ctx: Scope, candidates: string[]): Promise<string | null> {
     for (const c of candidates) if (EmailAliasSchema.safeParse(c).success && !(await this.heldByAnotherFirm(c, ctx.firmId))) return c;
     return null;
   }
@@ -188,7 +219,7 @@ export class EmailIntakeService {
     return `${row.alias}@${this.domainOf(row)}`;
   }
 
-  private async intakeRow(ctx: ScopedContext) {
+  private async intakeRow(ctx: Scope) {
     return this.repo.intake(ctx.tx, ctx.firmId, ctx.actor.id, aliasCandidates(await this.repo.firmName(ctx.tx, ctx.firmId)));
   }
 

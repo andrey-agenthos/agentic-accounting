@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
+import { EmailIntakeService } from './email-intake.service';
 import { FakeEmailIntakeProvider } from './ports';
 
 let h: Harness;
@@ -127,6 +129,29 @@ describe('email intake (business 25.2, 25.3, 25.7)', () => {
     const c = h.client();
     await c.signIn('treci@e.test');
     expect((await c.call('GET', '/firm/email-intake')).body).toMatchObject({ alias: 'treci-biro-2', sync_state: 'SYNCED' });
+  });
+
+  it('gives a firm from before the connection its inbox in the background, with its senders and pause', async () => {
+    const provider = h.app.get(FakeEmailIntakeProvider);
+    const f = await h.fixtures.firm('Stari Biro');
+    await h.fixtures.member(f, 'stari@e.test', 'OWNER');
+    const c = h.client();
+    await c.signIn('stari@e.test');
+    await c.call('POST', '/firm/email-senders', { kind: 'EMAIL', value: 'izvodi@banka.ba' });
+    await c.call('POST', '/firm/email-senders', { kind: 'BLOCK', value: 'spam.ba' });
+    await c.call('PATCH', '/firm/email-intake', { paused: true });
+    // As the stand-in left it: marked synced, no inbox at the provider, nothing pushed.
+    await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`UPDATE email_intake SET sync_state = 'SYNCED', vorxos_inbox_id = NULL, vorxos_group_id = NULL WHERE firm_id = ${f}`));
+    provider.rules.delete(f);
+    provider.paused.delete(f);
+    expect(await h.app.get(EmailIntakeService).provisionPending()).toBeGreaterThanOrEqual(1);
+    const row = (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT vorxos_inbox_id, sync_state FROM email_intake WHERE firm_id = ${f}`))).rows[0];
+    expect(row).toMatchObject({ vorxos_inbox_id: `fake-inbox-${f}`, sync_state: 'SYNCED' });
+    expect(provider.rules.get(f)).toEqual([expect.objectContaining({ kind: 'EMAIL', value: 'izvodi@banka.ba' })]);
+    expect(provider.paused.get(f)).toBe(true);
+    // Nothing left to do on the next pass for this firm.
+    await h.app.get(EmailIntakeService).provisionPending();
+    expect(provider.rules.get(f)).toHaveLength(1);
   });
 
   it('removes a sender, and keeps other firms and SP users out', async () => {
