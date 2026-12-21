@@ -111,7 +111,7 @@ Single tracking file for how complete the app is. Updated after every merge or c
 | bigger SPs, books and PDV | `claude/bigger-sp-books-pdv-8a488e` | business 26 / tech 14, phases 1-7 | merged (fast-forward of `origin/main` to `d1fc7b8`) |
 | bigger SPs follow-ups | `claude/bigger-sps-followups` | tech 14.8 follow-ups 1-8 | merged |
 | statuses and action items | `claude/statuses-action-items` | business 28 / tech 13.9: steps, deadlines, task catalog, `MonthSteps`, hub and panel; 28.13 legal deadlines, Iznos, routine in one line, month progress (tech 13.9.1) | on `origin/main` (28.1-28.12 `f9ca2fa`, 28.13 `82af434`) and deployed to production 2026-12-20 |
-| VorxOS email intake | `claude/vorxos-email-intake` (worktree `.claude/worktrees/vorxos-email-intake`); VorxOS side `feature/email-inbox-chosen-address` in `vorxos-services` | tech 12.5a: real provider, chosen address with availability check, emailed statements | merged to `main` without a PR and pushed 2026-12-21 (deploys through GitHub Actions); VorxOS V-11 pushed to its `main` |
+| VorxOS email intake | `claude/vorxos-email-intake` (worktree `.claude/worktrees/vorxos-email-intake`); VorxOS side `feature/email-inbox-chosen-address` in `vorxos-services` | tech 12.5a: real provider, chosen address with availability check, emailed statements | on `main` and deployed to production 2026-12-21 (`6cb70be`, GitHub Actions); VorxOS V-11 pushed to its `main`, its deploy not checked |
 | fee collection | `claude/fee-collection` (worktree `.claude/worktrees/fee-collection`) | business 29 / tech 16: Naplata | merged to `main` 2026-12-18, not deployed |
 
 Finished branches are merged into the integration branch only after the user agrees. Merge order and conflict notes go in the log below.
