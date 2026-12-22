@@ -5,6 +5,7 @@ import { startHarness, type Harness } from '../test/harness';
 import type { ParsedStatement } from '../statements/ports';
 import { FakeDocumentParser } from '../statements/adapters/fake-parser';
 import { EmailStatementImporter } from './email-statement-importer';
+import { EmailMessagesService } from './email-messages.service';
 import { FakeEmailIntakeProvider } from './ports';
 
 type EventType = 'EMAIL_HELD' | 'EMAIL_IMPORTED' | 'EMAIL_REJECTED' | 'EMAIL_DISCARDED';
@@ -14,6 +15,7 @@ type LegacyEvent = { id: string; type: EventType; inbox_address: string; job_id?
 const SECRET = 'vorxos-webhook-secret-for-tests';
 let h: Harness;
 let provider: FakeEmailIntakeProvider;
+let service: EmailMessagesService;
 let firm: string, sp1: string, sp2: string;
 let owner: ReturnType<Harness['client']>, acc: ReturnType<Harness['client']>, spUser: ReturnType<Harness['client']>, other: ReturnType<Harness['client']>;
 let address: string, otherAddress: string, otherFirm: string;
@@ -41,7 +43,7 @@ async function arrive(from: string, over: { inbox?: string; firmId?: string; fil
   expect(res.statusCode).toBe(200);
   return ev.message.id;
 }
-const listAll = async (c = owner, filter: unknown = undefined) => (await c.call('POST', '/firm/email-messages/query', { first: 100, ...(filter ? { filter } : {}) })).body.items as { id: string; from_address: string; status: string; reason: string | null; file_names: string }[];
+const listAll = async (c = owner, filter: unknown = undefined) => (await c.call('POST', '/firm/email-messages/query', { first: 100, ...(filter ? { filter } : {}) })).body.items as { id: string; from_address: string; status: string; reason: string | null; file_names: string; expires_at: string | null }[];
 const byFrom = async (from: string) => (await listAll()).filter((m) => m.from_address === from);
 const sys = (fn: (tx: any) => Promise<any>): Promise<any> => h.t.db.runCrossFirm('test', fn);
 /** VorxOS's own envelope (R25 V-4): the inbox by id, the message under `data.email_message`. */
@@ -54,6 +56,7 @@ const real = (type: EventType, p: { inboxId: string; id?: string; from: string; 
     ...(p.reason ? { reason: p.reason } : {}), ...(p.jobId ? { job_id: p.jobId } : {}),
   },
 });
+const vorxosIdOf = async (id: string) => ((await sys((tx) => tx.execute(sql`SELECT vorxos_message_id FROM email_message WHERE id = ${id}`))).rows[0] as { vorxos_message_id: string }).vorxos_message_id;
 const inboxIdOf = async (firmId: string) => ((await sys((tx) => tx.execute(sql`SELECT vorxos_inbox_id FROM email_intake WHERE firm_id = ${firmId}`))).rows[0] as { vorxos_inbox_id: string }).vorxos_inbox_id;
 const ACCOUNT_1 = '5551000012345678';
 const statement = (account: string, no: string): ParsedStatement => ({
@@ -67,6 +70,7 @@ const messageRow = async (vorxosId: string) => (await sys((tx) => tx.execute(sql
 beforeAll(async () => {
   h = await startHarness({ env: { VORXOS_WEBHOOK_SECRET: SECRET } });
   provider = h.app.get(FakeEmailIntakeProvider);
+  service = h.app.get(EmailMessagesService);
   firm = await h.fixtures.firm('Biro Marić');
   sp1 = await h.fixtures.sp(firm, 'SP Jedan');
   sp2 = await h.fixtures.sp(firm, 'SP Dva');
@@ -192,16 +196,77 @@ describe('held mail from an unknown sender', () => {
     const [msg] = await byFrom('spam@reklame.ba');
     const res = await owner.call('POST', `/firm/email-messages/${msg!.id}/decline`);
     expect(res.body).toMatchObject({ status: 'DECLINED', reason: 'UNVERIFIED_SENDER' });
-    expect(provider.decisions.at(-1)).toMatchObject({ decision: 'DECLINE' });
+    // The files are kept for 7 days: the provider is not told yet.
+    const days = (new Date(res.body.expires_at).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(6.9);
+    expect(days).toBeLessThanOrEqual(7);
+    expect(provider.decisions).not.toContainEqual({ vorxosMessageId: await vorxosIdOf(msg!.id), decision: 'DECLINE' });
     expect((await owner.call('GET', '/firm/email-intake')).body.senders.map((s: { value: string }) => s.value)).not.toContain('spam@reklame.ba');
     await arrive('spam@reklame.ba');
     expect((await byFrom('spam@reklame.ba')).map((m) => m.status).sort()).toEqual(['DECLINED', 'HELD']);
   });
 
+  it('a declined message can still be approved while its files are kept', async () => {
+    await arrive('predomislio@klijent2.ba');
+    const [msg] = await byFrom('predomislio@klijent2.ba');
+    await owner.call('POST', `/firm/email-messages/${msg!.id}/decline`);
+    expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/decline`)).status).toBe(409);
+    const res = await acc.call('POST', `/firm/email-messages/${msg!.id}/approve-and-add`, { kind: 'EMAIL', sp_id: sp1 });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'IMPORTED', expires_at: null });
+    expect(provider.decisions.at(-1)).toEqual({ vorxosMessageId: await vorxosIdOf(msg!.id), decision: 'APPROVE' });
+    // Approved mail is never purged.
+    await service.purgeDeclined();
+    expect(provider.decisions).not.toContainEqual({ vorxosMessageId: await vorxosIdOf(msg!.id), decision: 'DECLINE' });
+  });
+
+  it('deletes the files of declined mail when the time to undo is over, and retries a refused deletion', async () => {
+    await arrive('istek@klijent2.ba');
+    const [msg] = await byFrom('istek@klijent2.ba');
+    const vorxosId = await vorxosIdOf(msg!.id);
+    await owner.call('POST', `/firm/email-messages/${msg!.id}/decline`);
+    expect(await service.purgeDeclined()).toBe(0);
+    await sys((tx) => tx.execute(sql`UPDATE email_message SET expires_at = now() - interval '1 minute' WHERE id = ${msg!.id}`));
+    // Too late to approve, even before the deletion ran.
+    expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/approve-once`)).status).toBe(409);
+    provider.failDecisionWith = 'provider down';
+    expect(await service.purgeDeclined()).toBe(0);
+    provider.failDecisionWith = null;
+    expect((await byFrom('istek@klijent2.ba'))[0]!.expires_at).not.toBeNull();
+    expect(await service.purgeDeclined()).toBe(1);
+    expect(provider.decisions.filter((d) => d.vorxosMessageId === vorxosId)).toEqual([{ vorxosMessageId: vorxosId, decision: 'DECLINE' }]);
+    expect((await byFrom('istek@klijent2.ba'))[0]).toMatchObject({ status: 'DECLINED', expires_at: null });
+    expect(await service.purgeDeclined()).toBe(0);
+  });
+
+  it('never keeps declined files past the day held mail expires, and follows what the provider does meanwhile', async () => {
+    const soon = event('EMAIL_HELD', { from: 'stari@klijent2.ba', reason: 'UNVERIFIED_SENDER' });
+    soon.message.received_at = new Date(Date.now() - 28 * 86_400_000).toISOString();
+    await post(soon);
+    const [msg] = await byFrom('stari@klijent2.ba');
+    const res = await owner.call('POST', `/firm/email-messages/${msg!.id}/decline`);
+    expect((new Date(res.body.expires_at).getTime() - Date.now()) / 86_400_000).toBeLessThan(2.1);
+    // VorxOS dropped it: no undo any more, and the reason shown stays the original one.
+    await post({ ...soon, type: 'EMAIL_DISCARDED', message: { ...soon.message, reason: 'EXPIRED' } });
+    expect((await byFrom('stari@klijent2.ba'))[0]).toMatchObject({ status: 'DECLINED', reason: 'UNVERIFIED_SENDER', expires_at: null });
+    expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/approve-once`)).status).toBe(409);
+
+    // Imported at VorxOS itself while declined here: its statements are read.
+    const there = event('EMAIL_HELD', { from: 'tamo@klijent2.ba', reason: 'UNVERIFIED_SENDER' });
+    await post(there);
+    await owner.call('POST', `/firm/email-messages/${(await byFrom('tamo@klijent2.ba'))[0]!.id}/decline`);
+    await post({ ...there, type: 'EMAIL_IMPORTED', job_id: 'job-tamo' });
+    expect(await messageRow(there.message.id)).toMatchObject({ status: 'IMPORTED', vorxos_job_id: 'job-tamo', import_state: 'PROCESSING' });
+    await sys((tx) => tx.execute(sql`UPDATE email_message SET import_state = 'NO_STATEMENT' WHERE vorxos_message_id = ${there.message.id}`));
+  });
+
   it('decline and block: future mail is declined without being held', async () => {
     await arrive('loser@prevara.ba');
     const [msg] = await byFrom('loser@prevara.ba');
-    expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/decline-and-block`)).body.status).toBe('DECLINED');
+    // Final: the files go at once.
+    expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/decline-and-block`)).body).toMatchObject({ status: 'DECLINED', expires_at: null });
+    expect(provider.decisions.at(-1)).toEqual({ vorxosMessageId: await vorxosIdOf(msg!.id), decision: 'DECLINE' });
+    expect((await owner.call('POST', `/firm/email-messages/${msg!.id}/approve-once`)).status).toBe(409);
     expect((await owner.call('GET', '/firm/email-intake')).body.senders).toContainEqual(expect.objectContaining({ kind: 'BLOCK', value: 'loser@prevara.ba' }));
     await arrive('loser@prevara.ba');
     const all = await byFrom('loser@prevara.ba');

@@ -9,10 +9,15 @@ import type { ScopedContext } from '../platform/operations';
 import { DATABASE, ENV } from '../platform/tokens';
 import type { VorxosEmailEvent } from './email-events';
 import { EmailIntakeRepository } from './email-intake.repository';
-import { EMAIL_INTAKE_PROVIDER, type EmailIntakeProvider } from './ports';
+import { EMAIL_INTAKE_PROVIDER, FILES_GONE, type EmailIntakeProvider } from './ports';
 
 /** `email.held_days` (business 25.4). */
 const HELD_DAYS = 30;
+/** `email.declined_undo_days` (business 25.4): how long a declined message keeps its files, so a person can still approve it. */
+const DECLINED_UNDO_DAYS = 7;
+
+/** A declined message whose files are still at the provider: `expires_at` is when they go, and null once they are gone. */
+const keepsFiles = (m: Row): boolean => m.status === 'DECLINED' && !!m.expiresAt && m.expiresAt.getTime() > Date.now();
 
 const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
 const LIST: ListSpec = {
@@ -90,12 +95,15 @@ export class EmailMessagesService {
       // The job of a message a person approved here arrives later with EMAIL_IMPORTED: remember it, so its statements are read.
       const job = event.jobId
         ? await tx.execute(sql`UPDATE email_message SET vorxos_job_id = ${event.jobId}, import_state = 'PROCESSING', version = version + 1, updated_at = now()
-            WHERE vorxos_message_id = ${m.id} AND vorxos_job_id IS NULL AND status IN ('HELD','IMPORTED') RETURNING id`)
+            WHERE vorxos_message_id = ${m.id} AND vorxos_job_id IS NULL AND (status IN ('HELD','IMPORTED') OR (status = 'DECLINED' AND expires_at IS NOT NULL)) RETURNING id`)
         : { rows: [] };
-      // Already known. Only a held message may move on (the provider imported or discarded it); the rest is a replay.
+      // Already known. Only a held message (or a declined one that keeps its files) may move on; the rest is a replay.
       if (status === 'HELD') return job.rows.length > 0 ? ('inserted' as const) : ('duplicate' as const);
       const moved = await tx.execute(sql`UPDATE email_message SET status = ${status}, reason = coalesce(${reason}, reason), expires_at = NULL, version = version + 1, updated_at = now()
-        WHERE vorxos_message_id = ${m.id} AND status = 'HELD' RETURNING id`);
+        WHERE vorxos_message_id = ${m.id} AND (status = 'HELD' OR (${status} = 'IMPORTED' AND status = 'DECLINED' AND expires_at IS NOT NULL)) RETURNING id`);
+      // Declined here with its files still kept, and now thrown away at the provider: it can no longer be approved.
+      if (status !== 'IMPORTED') await tx.execute(sql`UPDATE email_message SET expires_at = NULL, version = version + 1, updated_at = now()
+        WHERE vorxos_message_id = ${m.id} AND status = 'DECLINED' AND expires_at IS NOT NULL`);
       return moved.rows.length > 0 || job.rows.length > 0 ? ('inserted' as const) : ('duplicate' as const);
     });
     if (outcome === 'duplicate') return 'duplicate';
@@ -173,24 +181,50 @@ export class EmailMessagesService {
     return this.approve(ctx, id, input);
   }
 
+  /** Can be undone: the files stay at the provider until `expires_at`, then `purgeDeclined` deletes them (business 25.4). */
   async decline(ctx: ScopedContext, id: string): Promise<EmailMessageRow> {
     return this.refuse(ctx, id, false);
   }
 
-  /** Also puts the sender on the block list: its future mail is declined without being held (business 25.4). */
+  /** Final: the files are deleted at once. Also puts the sender on the block list: its future mail is declined without being held (business 25.4). */
   async declineAndBlock(ctx: ScopedContext, id: string): Promise<EmailMessageRow> {
     return this.refuse(ctx, id, true);
   }
 
-  private async held(ctx: ScopedContext, id: string): Promise<Row> {
-    const [row] = await ctx.tx.select().from(schema.emailMessage).where(sql`${schema.emailMessage.id} = ${id}`);
+  /**
+   * Deletes the files of declined messages whose time to undo is over: tells the provider, then clears `expires_at`. The row
+   * is locked, so it cannot be approved meanwhile. One the provider refuses is tried again on the next pass (and the provider
+   * drops undecided mail by itself after `email.held_days`).
+   */
+  async purgeDeclined(): Promise<number> {
+    const due = await this.db.runCrossFirm('email messages: list declined mail whose files are due for deletion', async (tx) =>
+      (await tx.execute(sql`SELECT id, firm_id AS "firmId" FROM email_message WHERE status = 'DECLINED' AND expires_at <= now() ORDER BY expires_at LIMIT 200`)).rows as { id: string; firmId: string }[]);
+    let done = 0;
+    for (const d of due) {
+      const purged = await this.db.runInScope({ firmId: d.firmId, actor: { type: 'system', id: null } }, async (tx) => {
+        const [row] = (await tx.execute(sql`SELECT vorxos_message_id AS "messageId" FROM email_message
+          WHERE id = ${d.id} AND status = 'DECLINED' AND expires_at <= now() FOR UPDATE SKIP LOCKED`)).rows as { messageId: string }[];
+        if (!row) return false;
+        const sent = await this.provider.decide({ firmId: d.firmId, vorxosMessageId: row.messageId, decision: 'DECLINE' });
+        if (!sent.ok) { this.log.warn(`files of declined mail ${row.messageId} not deleted at the provider: ${sent.error}`); return false; }
+        await tx.execute(sql`UPDATE email_message SET expires_at = NULL, version = version + 1, updated_at = now() WHERE id = ${d.id}`);
+        return true;
+      }).catch((e: unknown) => { this.log.error(`purging declined mail ${d.id}: ${e instanceof Error ? e.stack : String(e)}`); return false; });
+      if (purged) done++;
+    }
+    return done;
+  }
+
+  /** The message, locked for a decision. `undo` also accepts a declined one that still has its files. */
+  private async decidable(ctx: ScopedContext, id: string, undo: boolean): Promise<Row> {
+    const [row] = await ctx.tx.select().from(schema.emailMessage).where(sql`${schema.emailMessage.id} = ${id}`).for('update');
     if (!row) throw new AppError('NOT_FOUND');
-    if (row.status !== 'HELD') throw new AppError('INVALID_STATE');
+    if (row.status !== 'HELD' && !(undo && keepsFiles(row))) throw new AppError('INVALID_STATE');
     return row;
   }
 
   private async approve(ctx: ScopedContext, id: string, add: { kind: 'EMAIL' | 'DOMAIN'; sp_id?: string | null } | null): Promise<EmailMessageRow> {
-    const msg = await this.held(ctx, id);
+    const msg = await this.decidable(ctx, id, true);
     let rule: { kind: 'EMAIL' | 'DOMAIN'; value: string; spId: string | null } | null = null;
     if (add) {
       if (add.kind === 'DOMAIN' && PUBLIC_EMAIL_DOMAINS.includes(msg.fromDomain)) throw new AppError('VALIDATION_FAILED', undefined, { kind: 'email_intake.err_public_domain' });
@@ -198,28 +232,34 @@ export class EmailMessagesService {
       if (add.sp_id) await assertSpAccess(ctx.tx, { role: ctx.role, userId: ctx.user.id, firmId: ctx.firmId }, add.sp_id);
       rule = { kind: add.kind, value: add.kind === 'EMAIL' ? msg.fromAddress : msg.fromDomain, spId: add.sp_id ?? null };
     }
-    // The provider first: if it refuses, nothing here changes and the message stays held.
+    // The provider first: if it refuses, nothing here changes.
     const sent = await this.provider.decide({ firmId: ctx.firmId, vorxosMessageId: msg.vorxosMessageId, decision: 'APPROVE' });
-    if (!sent.ok) throw new AppError('EMAIL_FAILED');
+    if (!sent.ok) throw new AppError(sent.error === FILES_GONE ? 'INVALID_STATE' : 'EMAIL_FAILED');
     if (rule) await this.addRule(ctx, rule);
-    const after = await this.settle(ctx, msg, 'IMPORTED');
-    await recordAudit(ctx.tx, ctx, { action: 'email_message.approved', entity: 'email_message', entityId: id, before: { status: 'HELD' }, after: { status: 'IMPORTED', rule: rule ? { kind: rule.kind, value: rule.value, sp_id: rule.spId } : null } });
+    const after = await this.settle(ctx, msg, 'IMPORTED', null);
+    await recordAudit(ctx.tx, ctx, { action: 'email_message.approved', entity: 'email_message', entityId: id, before: { status: msg.status }, after: { status: 'IMPORTED', rule: rule ? { kind: rule.kind, value: rule.value, sp_id: rule.spId } : null } });
     return toRow(after);
   }
 
   private async refuse(ctx: ScopedContext, id: string, block: boolean): Promise<EmailMessageRow> {
-    const msg = await this.held(ctx, id);
-    const sent = await this.provider.decide({ firmId: ctx.firmId, vorxosMessageId: msg.vorxosMessageId, decision: 'DECLINE' });
-    if (!sent.ok) throw new AppError('EMAIL_FAILED');
-    if (block) await this.addRule(ctx, { kind: 'BLOCK', value: msg.fromAddress, spId: null });
-    const after = await this.settle(ctx, msg, 'DECLINED');
+    const msg = await this.decidable(ctx, id, false);
+    let filesUntil: Date | null = null;
+    if (block) {
+      const sent = await this.provider.decide({ firmId: ctx.firmId, vorxosMessageId: msg.vorxosMessageId, decision: 'DECLINE' });
+      if (!sent.ok) throw new AppError('EMAIL_FAILED');
+      await this.addRule(ctx, { kind: 'BLOCK', value: msg.fromAddress, spId: null });
+    } else {
+      // Never past the day the provider drops held mail itself.
+      filesUntil = new Date(Math.min(Date.now() + DECLINED_UNDO_DAYS * 86_400_000, msg.expiresAt?.getTime() ?? Infinity));
+    }
+    const after = await this.settle(ctx, msg, 'DECLINED', filesUntil);
     await recordAudit(ctx.tx, ctx, { action: 'email_message.declined', entity: 'email_message', entityId: id, before: { status: 'HELD' }, after: { status: 'DECLINED', blocked: block } });
     return toRow(after);
   }
 
-  private async settle(ctx: ScopedContext, msg: Row, status: 'IMPORTED' | 'DECLINED'): Promise<Row> {
+  private async settle(ctx: ScopedContext, msg: Row, status: 'IMPORTED' | 'DECLINED', expiresAt: Date | null): Promise<Row> {
     const [row] = await ctx.tx.update(schema.emailMessage)
-      .set({ status, decidedBy: ctx.user.id, decidedAt: new Date(), expiresAt: null, version: sql`${schema.emailMessage.version} + 1`, updatedAt: new Date(), updatedBy: ctx.user.id })
+      .set({ status, decidedBy: ctx.user.id, decidedAt: new Date(), expiresAt, version: sql`${schema.emailMessage.version} + 1`, updatedAt: new Date(), updatedBy: ctx.user.id })
       .where(sql`${schema.emailMessage.id} = ${msg.id}`).returning();
     return row!;
   }

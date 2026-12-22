@@ -28,6 +28,7 @@ export const EmailMessageRowSchema = z.object({
   attachments: z.array(EmailAttachmentSchema),
   file_names: z.string(),
   decided_at: z.string().nullable(),
+  /** When the files are deleted: a held message then expires; a declined one can be approved until then. Null once they are gone. */
   expires_at: z.string().nullable(),
   /** The sender's domain is a public mail service: a `DOMAIN` rule would be refused (business R-25.3.2). */
   domain_is_public: z.boolean(),

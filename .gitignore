@@ -7,3 +7,4 @@ dist
 .env.local
 src/route-tree.gen.ts
 .data
+apps/api/.env.prod

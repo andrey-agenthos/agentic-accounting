@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { VorxosHttpError, type VorxosClient } from '../statements/adapters/vorxos/client';
-import type { AliasAvailability, EmailIntakeProvider, ProvisionInboxResult, ProvisionResult, SenderRule } from './ports';
+import { FILES_GONE, type AliasAvailability, type EmailIntakeProvider, type ProvisionInboxResult, type ProvisionResult, type SenderRule } from './ports';
 
 type Inbox = { id: string; address: string; group_id: string | null; senders: { id: string; kind: string; value: string }[] };
 type Group = { id: string };
@@ -74,9 +74,21 @@ export class VorxosEmailIntakeProvider implements EmailIntakeProvider {
       await this.client.json('POST', path);
       return { ok: true };
     } catch (e) {
-      // Already decided at VorxOS (a retry, or the same decision made there): the outcome stands, so it counts as done.
-      if (e instanceof VorxosHttpError && e.reason === 'EMAIL_DECIDED') return { ok: true };
+      // Already decided at VorxOS (a retry, or decided there). A decline is done either way; an approval only when VorxOS did
+      // not throw the message away.
+      if (e instanceof VorxosHttpError && e.reason === 'EMAIL_DECIDED') return input.decision === 'DECLINE' ? { ok: true } : this.approvedThere(input.vorxosMessageId);
+      // Nothing left to delete.
+      if (e instanceof VorxosHttpError && e.status === 404 && input.decision === 'DECLINE') return { ok: true };
       this.log.warn(`decision ${input.decision} on ${input.vorxosMessageId} failed: ${e instanceof Error ? e.message : String(e)}`);
+      return { ok: false, error: failure(e) };
+    }
+  }
+
+  private async approvedThere(vorxosMessageId: string): Promise<ProvisionResult> {
+    try {
+      const { status } = await this.client.json<{ status: string }>('GET', `/v1/email-messages/${enc(vorxosMessageId)}`);
+      return status === 'DISCARDED' || status === 'REJECTED' ? { ok: false, error: FILES_GONE } : { ok: true };
+    } catch (e) {
       return { ok: false, error: failure(e) };
     }
   }

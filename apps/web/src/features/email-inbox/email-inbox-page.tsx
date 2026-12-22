@@ -3,12 +3,13 @@ import { ApproveAndAddSchema, type EmailMessageRow, type ListInput } from '@sp/c
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, DateText, Dialog, DialogContent, Field, ListView, RadioGroup, RadioItem, StatusBadge, toast } from '@sp/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@sp/api-client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, FileText, UserPlus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { approveAndAddEmailMessage, approveEmailMessage, declineAndBlockEmailMessage, declineEmailMessage, listEmailMessages } from '@/api';
+import { addEmailSender, approveAndAddEmailMessage, approveEmailMessage, declineAndBlockEmailMessage, declineEmailMessage, fetchEmailIntake, listEmailMessages } from '@/api';
 import { errorText } from '@/shared/error-text';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { SpCombobox } from '@/shared/sp-combobox';
@@ -18,22 +19,31 @@ import { embeddedHeldList, emailMessagesListDef, type InboxRow } from './definit
 const reasonText = (t: ReturnType<typeof useT>, code: string | null) => (code ? t(`email_messages.reason.${code}` as MessageKey) : '');
 const STATUS_TONE = { HELD: 'warning', IMPORTED: 'success', REJECTED: 'danger', DECLINED: 'muted', EXPIRED: 'muted' } as const;
 
+/** A declined message keeps its files until `expires_at`; until then it can still be approved (business 25.4). */
+const keepsFiles = (m: EmailMessageRow) => m.status === 'DECLINED' && !!m.expires_at && new Date(m.expires_at).getTime() > Date.now();
+
 type AddForm = z.input<typeof ApproveAndAddSchema>;
 
-/** "Odobri i dodaj pošiljaoca": the rule to add (the address, or its domain unless public) and an optional SP. */
-function AddSenderDialog({ message, onClose, onDone }: { message: EmailMessageRow | undefined; onClose: () => void; onDone: (m: EmailMessageRow) => void }) {
+/** "Odobri i dodaj pošiljaoca": the rule to add (the address, or its domain unless public) and an optional SP. `filesGone`: only the rule, there is nothing left to approve. */
+function AddSenderDialog({ message, filesGone, onClose, onDone }: { message: EmailMessageRow | undefined; filesGone: boolean; onClose: () => void; onDone: () => void }) {
   const t = useT();
   const { control, handleSubmit, reset } = useForm<AddForm>({ resolver: zodResolver(ApproveAndAddSchema), defaultValues: { kind: 'EMAIL', sp_id: null } });
   const run = useMutation({
-    mutationFn: (v: AddForm) => approveAndAddEmailMessage(message!.id, v),
-    onSuccess: (m) => { toast.success(t('email_messages.approved_added')); reset(); onDone(m); },
-    onError: (e) => toast.error(errorText(t, e)),
+    mutationFn: async (v: AddForm) => {
+      if (filesGone) await addEmailSender({ ...v, value: v.kind === 'DOMAIN' ? message!.from_domain : message!.from_address });
+      else await approveAndAddEmailMessage(message!.id, v);
+    },
+    onSuccess: () => { toast.success(t(filesGone ? 'email_messages.sender_added' : 'email_messages.approved_added')); reset(); onDone(); },
+    onError: (e) => {
+      const field = e instanceof ApiError ? Object.values(e.fieldErrors ?? {})[0] : undefined;
+      toast.error(field ? t(field as MessageKey) : errorText(t, e));
+    },
   });
   return (
     <Dialog open={!!message} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
         title={t('email_messages.add_title')} description={t('email_messages.add_hint')}
-        footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={run.isPending} onClick={() => void handleSubmit((v) => run.mutate(v))()}>{t('email_messages.add_confirm')}</Button></>}
+        footer={<><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={run.isPending} onClick={() => void handleSubmit((v) => run.mutate(v))()}>{t(filesGone ? 'email_messages.add_only' : 'email_messages.add_confirm')}</Button></>}
       >
         <form noValidate className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void handleSubmit((v) => run.mutate(v))(); }}>
           <Field label={t('email_messages.add_kind')} hint={message?.domain_is_public ? t('email_messages.add_domain_public') : undefined}>
@@ -82,7 +92,7 @@ function Detail({ label, children }: { label: MessageKey; children: React.ReactN
   );
 }
 
-/** The message opened from the list (`?item=`): what arrived, and for held mail the four decisions. */
+/** The message opened from the list (`?item=`): what arrived, the four decisions for held mail, and for declined mail the way back. */
 function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageRow | undefined; canDecide: boolean; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
@@ -90,24 +100,37 @@ function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageR
   const [confirm, setConfirm] = useState<'decline' | 'block' | null>(null);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['firm', 'email-messages'] }); void qc.invalidateQueries({ queryKey: ['firm', 'email-intake'] }); };
   const done = (key: MessageKey) => () => { toast.success(t(key)); refresh(); setConfirm(null); onClose(); };
-  const fail = (e: unknown) => toast.error(errorText(t, e));
+  // A refusal can mean the message changed meanwhile (its files are gone): show it as it is now.
+  const fail = (e: unknown) => { toast.error(errorText(t, e)); refresh(); };
   const approve = useMutation({ mutationFn: () => approveEmailMessage(message!.id), onSuccess: done('email_messages.approved'), onError: fail });
   const decline = useMutation({ mutationFn: () => declineEmailMessage(message!.id), onSuccess: done('email_messages.declined'), onError: fail });
   const block = useMutation({ mutationFn: () => declineAndBlockEmailMessage(message!.id), onSuccess: done('email_messages.declined_blocked'), onError: fail });
   const held = message?.status === 'HELD';
+  const kept = !!message && keepsFiles(message);
+  const filesGone = message?.status === 'DECLINED' && !kept;
+  const intake = useQuery({ queryKey: ['firm', 'email-intake'], queryFn: fetchEmailIntake, enabled: filesGone });
+  const rules = (intake.data?.senders ?? []).filter((s) => s.value === message?.from_address || s.value === message?.from_domain);
+  const blocked = rules.some((s) => s.kind === 'BLOCK');
+  const canAdd = filesGone && !!intake.data && rules.length === 0 && !!message?.from_address;
+  const hint = held ? 'email_messages.detail_hint' : kept ? 'email_messages.declined_kept_hint'
+    : filesGone && intake.data ? (blocked ? 'email_messages.declined_gone_blocked_hint' : rules.length ? 'email_messages.declined_gone_listed_hint' : 'email_messages.declined_gone_hint') : undefined;
   const busy = approve.isPending || decline.isPending || block.isPending;
   return (
     <>
       <Dialog open={!!message && !adding} onOpenChange={(o) => { if (!o) onClose(); }}>
         <DialogContent
-          width="lg" title={message?.subject || t('email_messages.detail.no_subject')} description={held ? t('email_messages.detail_hint') : undefined}
-          footer={held && canDecide ? (
+          width="lg" title={message?.subject || t('email_messages.detail.no_subject')} description={hint ? t(hint) : undefined}
+          footer={canDecide && canAdd ? (
+            <Button variant="primary" onClick={() => setAdding(true)}><UserPlus />{t('email_messages.add_only')}</Button>
+          ) : canDecide && (held || kept) ? (
             <div className="flex w-full flex-wrap justify-between gap-2">
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" disabled={busy} onClick={() => setConfirm('decline')}><X />{t('email_messages.decline')}</Button>
-                <Button variant="secondary" disabled={busy} onClick={() => setConfirm('block')}><Ban />{t('email_messages.decline_and_block')}</Button>
-              </div>
-              <div className="flex flex-wrap gap-2">
+              {held ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" disabled={busy} onClick={() => setConfirm('decline')}><X />{t('email_messages.decline')}</Button>
+                  <Button variant="secondary" disabled={busy} onClick={() => setConfirm('block')}><Ban />{t('email_messages.decline_and_block')}</Button>
+                </div>
+              ) : null}
+              <div className="ml-auto flex flex-wrap gap-2">
                 <Button variant="secondary" disabled={busy} onClick={() => setAdding(true)}><UserPlus />{t('email_messages.approve_and_add')}</Button>
                 <Button variant="primary" disabled={busy} onClick={() => approve.mutate()}><Check />{t('email_messages.approve_once')}</Button>
               </div>
@@ -123,6 +146,7 @@ function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageR
                 {message.reason ? <span className="ml-2">{reasonText(t, message.reason)}</span> : null}
               </Detail>
               {held && message.expires_at ? <Detail label="email_messages.detail.expires"><DateText value={message.expires_at} /></Detail> : null}
+              {kept && message.expires_at ? <Detail label="email_messages.detail.files_deleted_on"><DateText value={message.expires_at} /></Detail> : null}
               <Detail label="email_messages.detail.files">
                 {message.attachments.length === 0 ? <span className="text-fg-faint">{t('email_messages.detail.no_files')}</span> : (
                   <ul className="flex flex-col gap-1">
@@ -135,7 +159,7 @@ function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageR
           ) : null}
         </DialogContent>
       </Dialog>
-      <AddSenderDialog message={adding ? message : undefined} onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(); onClose(); }} />
+      <AddSenderDialog message={adding ? message : undefined} filesGone={filesGone} onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh(); onClose(); }} />
       <ConfirmDialog
         open={confirm !== null} onOpenChange={(o) => { if (!o) setConfirm(null); }} destructive pending={decline.isPending || block.isPending}
         title={t(confirm === 'block' ? 'email_messages.block_confirm_title' : 'email_messages.decline_confirm_title')}

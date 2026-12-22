@@ -8,6 +8,9 @@
  */
 export const EMAIL_INTAKE_PROVIDER = Symbol('EMAIL_INTAKE_PROVIDER');
 
+/** `decide` error: approving came too late, the provider no longer has the message's files. */
+export const FILES_GONE = 'FILES_GONE';
+
 export type ProvisionResult = { ok: true } | { ok: false; error: string };
 
 /** Where the firm's inbox lives at the provider. `address` is null when the provider leaves it to `EMAIL_INBOUND_DOMAIN`. */
@@ -35,7 +38,7 @@ export interface EmailIntakeProvider {
   provisionInbox(input: { firmId: string; firmName: string; alias: string; groupId: string | null; inboxId: string | null }): Promise<ProvisionInboxResult>;
   /** Whether the provider would give this alias to the firm. Null when it cannot tell now (the save checks again). */
   checkAlias(alias: string): Promise<AliasAvailability | null>;
-  /** A person's decision on a held message: approve imports it (once), decline deletes its files. Idempotent on the message id. */
+  /** A person's decision on a held message: approve imports it (once), decline deletes its files at once. Idempotent on the message id. */
   decide(input: { firmId: string; vorxosMessageId: string; decision: 'APPROVE' | 'DECLINE' }): Promise<ProvisionResult>;
   /** The copy of a sender rule VorxOS keeps (the app is the source of truth). Best effort: a failure never blocks the user. */
   syncSender(input: { firmId: string; inboxId: string | null; action: 'ADD' | 'REMOVE'; rule: SenderRule }): Promise<ProvisionResult>;

@@ -6,6 +6,7 @@ import { DATABASE, ENV } from '../platform/tokens';
 import { DOCUMENT_PARSER, EVENT_HUB, type DocumentParser, type EventHub, type ParsedStatement } from '../statements/ports';
 import { StatementProcessor } from '../statements/processing/statement-processor';
 import { EmailIntakeService } from './email-intake.service';
+import { EmailMessagesService } from './email-messages.service';
 
 type Pending = { id: string; firmId: string; jobId: string; receivedAt: Date };
 type Message = typeof schema.emailMessage.$inferSelect;
@@ -29,6 +30,7 @@ export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('EmailStatementImporter');
   private timer: NodeJS.Timeout | undefined;
   private provisioner: NodeJS.Timeout | undefined;
+  private purger: NodeJS.Timeout | undefined;
   private running = false;
 
   constructor(
@@ -38,6 +40,7 @@ export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
     @Inject(StatementProcessor) private readonly processor: StatementProcessor,
     @Inject(EVENT_HUB) private readonly hub: EventHub,
     @Inject(EmailIntakeService) private readonly intake: EmailIntakeService,
+    @Inject(EmailMessagesService) private readonly messages: EmailMessagesService,
   ) {}
 
   onModuleInit(): void {
@@ -48,11 +51,14 @@ export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
       const provision = () => void this.intake.provisionPending().catch((e: unknown) => this.log.error(`provisioning: ${String(e)}`));
       setTimeout(provision, 20_000).unref();
       this.provisioner = setInterval(provision, 300_000).unref();
+      // Files of declined mail that can no longer be approved.
+      this.purger = setInterval(() => void this.messages.purgeDeclined().catch((e: unknown) => this.log.error(`purging declined mail: ${String(e)}`)), 300_000).unref();
     }
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
     if (this.provisioner) clearInterval(this.provisioner);
+    if (this.purger) clearInterval(this.purger);
   }
 
   /** One pass over emails whose job is not read yet. Never overlaps itself. */

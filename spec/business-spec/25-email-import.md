@@ -38,8 +38,8 @@
 A held email appears in **Email inbox → Na čekanju** with its sender, subject, received time and file names (files can be previewed). Actions:
 - **Odobri jednom** (import this email only).
 - **Odobri i dodaj pošiljaoca** (adds an `EMAIL` rule, optionally bound to an SP, then imports). A `DOMAIN` rule can be chosen instead when the domain is not public.
-- **Odbij** (decline: files deleted, the email stays in the log as declined).
-- **Odbij i blokiraj** (also adds the sender to a firm block list: its future mail is declined without being held).
+- **Odbij** (decline: the email moves to the log as declined). Its files are kept for `email.declined_undo_days` = 7 days, never past the day a held email would expire. Until then it can still be approved with **Odobri jednom** or **Odobri i dodaj pošiljaoca**; the screen shows the day the files are deleted. After that the files are gone and it can no longer be approved: the screen says so and offers **Dodaj pošiljaoca**, so the sender's next email is imported. (Decided 2026-12-22.)
+- **Odbij i blokiraj** (final: the files are deleted at once; also adds the sender to a firm block list: its future mail is declined without being held).
 
 Held emails expire after `email.held_days` = 30 days (files deleted, status EXPIRED). At most `email.max_held` = 50 held emails per firm; beyond that new unverified mail is declined with reason "too many waiting", and OWNERs are notified.
 
@@ -108,6 +108,7 @@ This is the normal path when the accountant has not yet entered an SP's bank acc
 ## 25.11 Acceptance
 - AC-25.1 An email from a verified, proven sender with a statement for an SP whose account is on file creates a parsed statement in that SP's Izvodi within the normal parsing time, with the history line "Primljeno emailom od …".
 - AC-25.2 The same email from an address not on the list appears under Na čekanju and creates nothing in any SP until a person approves it. "Odobri i dodaj pošiljaoca" makes the next email from that address import without holding.
+- AC-25.2a A declined email can be approved for 7 days and then imports like a held one. After 7 days its files are deleted at the provider and approving is refused. One declined with "Odbij i blokiraj" can never be approved.
 - AC-25.3 A verified From address with a failing DMARC and no aligned DKIM is held as "not proven", even though the address is on the list.
 - AC-25.4 A statement for an account no SP has is parsed and appears under Nedodijeljeno with the account number shown. Assigning it to SP X adds the account to X; the next statement for that account goes to X automatically.
 - AC-25.5 Entering an SP's bank account during onboarding auto-assigns the open Unassigned statements of that account.
