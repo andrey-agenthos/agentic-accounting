@@ -4,13 +4,13 @@ import { subMoney } from '@sp/domain';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DATABASE } from '../platform/tokens';
 import { TaxesService } from '../taxes/service/taxes.service';
-import { MATCHING_ENGINE, STATEMENT_HOOKS, type MatchingEngine, type StatementHooks } from './ports';
-import { StatementBooking } from './statement-booking';
+import { MATCHING_ENGINE, STATEMENT_HOOKS, type DuplicatePair, type MatchingEngine, type StatementHooks } from './ports';
+import { StatementDuplicateGuard } from './statement-duplicate-guard';
 
 export type BackfillTotals = {
   /** Statements that were waiting for the button and are booked now. */
   statements_booked: number;
-  /** Statements that stay unbooked: the balance does not add up or a warning is open. */
+  /** Statements that stay unbooked: the balance does not add up, a warning is open, or another statement repeats them. */
   statements_blocked: number;
   invoice_payments: number; invoice_payments_sum: string;
   income_entries: number; income_sum: string;
@@ -18,6 +18,8 @@ export type BackfillTotals = {
   tax_obligations: number; tax_payments: number; tax_payments_sum: string;
   /** Lines waiting for an answer: fewer when a payment found its obligation, more when a manual expense looks like the same one. */
   open_questions: number;
+  /** Statements, booked ones too, that VorxOS says repeat another one. Nothing is written from them. */
+  statements_duplicate: number;
 };
 export type BackfillSp = { firm_id: string; sp_id: string; sp_name: string; changes?: BackfillTotals; error?: string };
 
@@ -36,7 +38,7 @@ export class StatementBackfill {
 
   constructor(
     @Inject(DATABASE) private readonly db: Database,
-    @Inject(StatementBooking) private readonly booking: StatementBooking,
+    @Inject(StatementDuplicateGuard) private readonly duplicates: StatementDuplicateGuard,
     @Inject(STATEMENT_HOOKS) private readonly hooks: StatementHooks,
     @Inject(MATCHING_ENGINE) private readonly engine: MatchingEngine,
     @Inject(TaxesService) private readonly taxes: TaxesService,
@@ -56,11 +58,14 @@ export class StatementBackfill {
   private async one(sp: { sp_id: string; firm_id: string; sp_name: string }, apply: boolean): Promise<BackfillSp> {
     let changes: BackfillTotals | undefined;
     try {
+      // Asked before the transaction; without an answer this SP is reported as failed and nothing is written.
+      const pairs = await this.duplicates.openPairs();
+      let held = 0;
       // Nobody is mailed about months-old income, and a dry run must not mail at all: notifications have their own transaction.
       await this.notifications.muted(() => this.db.runInScope({ firmId: sp.firm_id, actor: { type: 'system', id: null } }, async (tx) => {
         const before = await totals(tx, sp.sp_id);
-        await this.work(tx, sp.firm_id, sp.sp_id);
-        changes = difference(before, await totals(tx, sp.sp_id));
+        held = await this.work(tx, sp.firm_id, sp.sp_id, pairs);
+        changes = { ...difference(before, await totals(tx, sp.sp_id)), statements_duplicate: held };
         if (!apply) throw new DryRun();
       }));
     } catch (e) {
@@ -72,7 +77,7 @@ export class StatementBackfill {
     return { ...sp, ...(changes ? { changes } : {}) };
   }
 
-  private async work(tx: Tx, firmId: string, spId: string): Promise<void> {
+  private async work(tx: Tx, firmId: string, spId: string, pairs: readonly DuplicatePair[]): Promise<number> {
     const ctx = { tx, firmId, spId, actorId: null };
     const requestId = 'statement-backfill';
     await this.taxes.recalculateAll({ tx, firmId, actor: { type: 'system', id: null }, requestId }, spId);
@@ -80,10 +85,10 @@ export class StatementBackfill {
     await this.engine.match(ctx, { obligations: true });
     const statements = (await tx.execute(sql`SELECT id, status FROM statement WHERE sp_id = ${spId} AND status IN ('PARSED','BOOKED')
       ORDER BY period_to NULLS LAST, created_at, id`)).rows as { id: string; status: string }[];
-    for (const s of statements) {
-      if (s.status === 'PARSED') await this.booking.bookIfReady({ tx, firmId, requestId }, spId, s.id);
-      else await this.hooks.onBooked(ctx, s.id, { recheckDuplicates: true });
-    }
+    const { open } = await this.duplicates.settle(tx, { firmId, spId, requestId }, new Set(statements.filter((s) => s.status === 'PARSED').map((s) => s.id)), pairs);
+    // Two booked copies would each write the same expenses: they are reported and left as they are.
+    for (const s of statements) if (s.status === 'BOOKED' && !open.has(s.id)) await this.hooks.onBooked(ctx, s.id, { recheckDuplicates: true });
+    return open.size;
   }
 }
 
@@ -104,7 +109,7 @@ async function totals(tx: Tx, spId: string): Promise<Record<string, string>> {
   return r.rows[0] as Record<string, string>;
 }
 
-function difference(a: Record<string, string>, b: Record<string, string>): BackfillTotals {
+function difference(a: Record<string, string>, b: Record<string, string>): Omit<BackfillTotals, 'statements_duplicate'> {
   const n = (k: string) => Number(b[k]) - Number(a[k]);
   const m = (k: string) => subMoney(b[k]!, a[k]!);
   return {

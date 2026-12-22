@@ -7,6 +7,7 @@ import { VorxosOcrProvider } from '../../../documents/adapters/vorxos-ocr';
 import { ProviderRejectedError } from '../../ports';
 import { VorxosClient } from './client';
 import { toEmailJob, toMoney, toOcrOutcome, toParserJob, type RawDocument, type RawJob } from './contract';
+import { VorxosDuplicates } from './duplicates';
 import { VorxosParser, mimeOf } from './parser';
 import { registerVorxosWebhook } from './webhook';
 
@@ -354,5 +355,31 @@ describe('VorxosOcrProvider', () => {
     expect(await ocr.extract(input)).toEqual({ status: 'FAILED', reason: 'NO_CONTENT' });
     script.push((_h, res) => (res.writeHead(500).end(), true));
     await expect(ocr.extract(input)).rejects.toThrow(/HTTP 500/);
+  });
+});
+
+describe('duplicate statements', () => {
+  const side = (id: string) => ({ document_id: id, job_id: `j-${id}`, file_name: 'x.pdf', status: 'COMPLETED', account_holder: 'Somebody', period_start: '2026-05-01', period_end: '2026-05-31', statement_number: '202605', currency: 'BAM', extracted_rows: 11 });
+  const answer = (body: unknown, status = 200) => script.push((_h, res) => { res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body)); return true; });
+
+  it('reads the open pairs and dismisses one; a pair that is gone is settled', async () => {
+    const source = new VorxosDuplicates(client());
+    answer({ data: [{ object: 'statement_duplicate', id: 'p1', kind: 'CONTAINED', matched_rows: 11, keep_document_id: 'b', dismissed_at: null, statements: [side('a'), side('b')] }], suggested_removals: ['a'], total_count: 1 });
+    const pairs = await source.openPairs();
+    expect(hits[0]).toMatchObject({ method: 'GET', url: '/v1/statement-duplicates?status=open' });
+    expect(pairs).toMatchObject([{ id: 'p1', kind: 'CONTAINED', statements: [{ documentId: 'a', jobId: 'j-a', periodFrom: '2026-05-01', statementNumber: '202605' }, { documentId: 'b' }] }]);
+    answer({ id: 'p1' });
+    await source.dismiss('p1');
+    expect(hits[1]).toMatchObject({ method: 'POST', url: '/v1/statement-duplicates/p1/dismiss' });
+    answer({ error: { code: 'NOT_FOUND', message: 'x' } }, 404);
+    await source.dismiss('p2');
+  });
+
+  it('an answer that does not fit, a refusal and an outage are never "no duplicates"', async () => {
+    const source = new VorxosDuplicates(client({ maxAttempts: 1 }));
+    for (const [body, status] of [[{ nope: 1 }, 200], [{ data: [{ id: 'p', kind: 'NEW_KIND', statements: [side('a'), side('b')] }] }, 200], [{ error: { code: 'FORBIDDEN' } }, 403], [{}, 503]] as const) {
+      answer(body, status);
+      await expect(source.openPairs()).rejects.toThrow();
+    }
   });
 });

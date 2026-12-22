@@ -11,7 +11,7 @@ import type { Database } from '@sp/db';
 import type { ScopedContext } from '../platform/operations';
 import { StatementProcessor } from './processing/statement-processor';
 import { StatementPurger } from './processing/statement-purger';
-import { EVENT_HUB, STATEMENT_HOOKS, STORAGE, UPLOAD_SCANNER, type EventHub, type StatementHooks, type Storage, type UploadScanner } from './ports';
+import { EVENT_HUB, MATCHING_ENGINE, STATEMENT_HOOKS, STORAGE, UPLOAD_SCANNER, type EventHub, type MatchingEngine, type StatementHooks, type Storage, type UploadScanner } from './ports';
 import { StatementBooking, bookingBlocker } from './statement-booking';
 import { StatementsRepository } from './statements.repository';
 
@@ -33,6 +33,7 @@ export class StatementsService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(STATEMENT_HOOKS) private readonly hooks: StatementHooks,
     @Inject(StatementBooking) private readonly booking: StatementBooking,
+    @Inject(MATCHING_ENGINE) private readonly engine: MatchingEngine,
   ) {}
 
   /* ---------------- upload path (tech spec 05 §5.4) ---------------- */
@@ -128,25 +129,53 @@ export class StatementsService {
   }
 
   async get(ctx: ScopedContext, spId: string, id: string): Promise<StatementDetail> {
-    const row = await this.repo.findStatement(ctx.tx, spId, id);
-    if (!row) throw new AppError('NOT_FOUND');
+    const found = await this.repo.findStatement(ctx.tx, spId, id);
+    if (!found) throw new AppError('NOT_FOUND');
+    const { duplicateCheck, duplicateOf, ...row } = found;
     const summary = await this.repo.summary(ctx.tx, id);
     const full = Object.fromEntries(
       (['PENDING', 'AUTO', 'CONFIRMED', 'MANUAL', 'REVIEW', 'REVIEW_NO_SUGGESTION', 'SKIPPED_OVERLAP', 'IGNORED'] as const).map((k) => [k, summary[k] ?? 0]),
     ) as StatementDetail['summary'];
-    const blocker = row.status === 'PARSED' ? bookingBlocker(row) : undefined;
-    return { ...row, summary: full, bookable: row.status === 'PARSED' && !blocker, blocked_by: blocker?.reason ?? null };
+    // Never asked (imported before statements booked themselves): the button asks, so it is offered.
+    const blocker = row.status === 'PARSED' ? bookingBlocker(found) : undefined;
+    const reason = blocker?.reason === 'DUPLICATE_CHECK' && duplicateCheck === null ? null : (blocker?.reason ?? null);
+    return {
+      ...row, summary: full, bookable: row.status === 'PARSED' && !reason, blocked_by: reason,
+      duplicates: reason === 'DUPLICATE_STATEMENT' ? await this.repo.duplicatesOf(ctx.tx, spId, duplicateOf) : [],
+    };
   }
 
-  /** "Proknjiži" for a statement that did not book itself (business 11.4, AC-11.2): the same rule, whatever the provider says. */
+  /** "Proknjiži" for a statement that did not book itself (business 11.4, AC-11.2): the same rule. A statement nobody checked for duplicates is checked first and then books itself. */
   async book(ctx: ScopedContext, spId: string, id: string, expectedVersion: number): Promise<StatementDetail> {
     const before = await this.get(ctx, spId, id);
     if (before.version !== expectedVersion) throw new AppError('VERSION_CONFLICT', { current: before });
     if (before.status !== 'PARSED') throw new AppError('INVALID_STATE');
-    const blocker = bookingBlocker(before);
+    const blocker = bookingBlocker((await this.repo.findStatement(ctx.tx, spId, id))!);
+    if (blocker?.reason === 'DUPLICATE_CHECK') {
+      await this.askAboutDuplicates(ctx, id);
+      return this.get(ctx, spId, id);
+    }
     if (blocker) throw new AppError('STATEMENT_NOT_BOOKABLE', blocker);
     if (!(await this.booking.book(ctx, spId, id, { expectedVersion }))) throw new AppError('VERSION_CONFLICT');
     this.announceBooked(ctx, spId, id);
+    return this.get(ctx, spId, id);
+  }
+
+  /** The provider is asked right after this transaction, never inside it. */
+  private async askAboutDuplicates(ctx: ScopedContext, id: string): Promise<void> {
+    await this.repo.requestDuplicateCheck(ctx.tx, id);
+    ctx.afterCommit(async () => this.processor.kick());
+  }
+
+  /** "Računaj oba" (business 11.5): the statements it was held back by are different ones. The check then books it. */
+  async countBoth(ctx: ScopedContext, spId: string, id: string): Promise<StatementDetail> {
+    const row = await this.repo.findStatement(ctx.tx, spId, id);
+    if (!row) throw new AppError('NOT_FOUND');
+    if (row.status !== 'PARSED' || row.duplicateCheck !== 'OPEN') throw new AppError('INVALID_STATE');
+    const others = row.duplicateOf.map((x) => x.statement_id);
+    await this.repo.updateStatement(ctx.tx, spId, id, undefined, { countedWith: sql`counted_with || ${`{${others.join(',')}}`}::uuid[]` as never, updatedBy: ctx.actor.id });
+    await recordAudit(ctx.tx, ctx, { action: 'statement.counted_with_duplicate', entity: 'statement', entityId: id, spId, after: { statements: others } });
+    await this.askAboutDuplicates(ctx, id);
     return this.get(ctx, spId, id);
   }
 
@@ -164,6 +193,7 @@ export class StatementsService {
     await this.repo.updateStatement(ctx.tx, spId, id, undefined, { warnings, updatedBy: ctx.actor.id });
     await recordAudit(ctx.tx, ctx, { action: 'statement.warning_resolved', entity: 'statement', entityId: id, spId, after: { index, code: w.code } });
     if (await this.booking.bookIfReady(ctx, spId, id)) this.announceBooked(ctx, spId, id);
+    else if (row.open_warnings === 1) await this.askAboutDuplicates(ctx, id);
     return this.get(ctx, spId, id);
   }
 
@@ -178,8 +208,16 @@ export class StatementsService {
     await this.repo.deleteLines(ctx.tx, id);
     await this.repo.updateStatement(ctx.tx, spId, id, undefined, { status: 'DELETED', lineCount: 0, updatedBy: ctx.actor.id });
     await this.repo.deleteUploadIfEmpty(ctx.tx, id);
+    // What other statements skipped because this one had it is theirs now; the ones it held back are checked again.
+    const scope = { tx: ctx.tx, firmId: ctx.firmId, spId, actorId: ctx.actor.id };
+    for (const s of await this.repo.reviveOverlaps(ctx.tx, spId)) {
+      await this.engine.match(scope, { statementId: s.id });
+      if (s.status === 'BOOKED') await this.hooks.onBooked(scope, s.id);
+    }
+    await this.repo.recheckHeld(ctx.tx, spId);
     await recordAudit(ctx.tx, ctx, { action: 'statement.deleted', entity: 'statement', entityId: id, spId, before: { status: row.status, lines: row.line_count, file: row.file_name } });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'statement.deleted', entity: 'statement', id, status: 'DELETED' }));
     ctx.afterCommit(async () => this.purger.kick());
+    ctx.afterCommit(async () => this.processor.kick());
   }
 }

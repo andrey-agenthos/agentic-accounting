@@ -7,6 +7,7 @@ import type { Tx } from '@sp/db';
  */
 
 export const STORAGE = Symbol('STORAGE');
+export const STATEMENT_DUPLICATES = Symbol('STATEMENT_DUPLICATES');
 export const DOCUMENT_PARSER = Symbol('DOCUMENT_PARSER');
 export const MATCHING_ENGINE = Symbol('MATCHING_ENGINE');
 export const UPLOAD_SCANNER = Symbol('UPLOAD_SCANNER');
@@ -48,6 +49,8 @@ export type ParsedLine = {
   tax_period_to?: string | null;
 };
 export type ParsedStatement = {
+  /** The provider's id of the document; what its duplicate pairs name. */
+  document_id?: string | null;
   bank_name: string | null;
   account_number: string;
   iban: string | null;
@@ -102,6 +105,22 @@ export type EmailJob =
 /** The provider refused the job for a reason that retrying cannot fix (no credits, file too large...): the upload fails with `reason` at once. */
 export class ProviderRejectedError extends Error {
   constructor(readonly reason: FailureReason, message: string) { super(message); }
+}
+
+export const DUPLICATE_KINDS = ['SAME_FILE', 'SAME_STATEMENT', 'CONTAINED', 'OVERLAP'] as const;
+export type DuplicateKind = (typeof DUPLICATE_KINDS)[number];
+/** One side of a pair, as the provider names it. */
+export type ProviderStatement = { documentId: string; jobId: string; periodFrom: string | null; periodTo: string | null; statementNumber: string | null; currency: string | null };
+export type DuplicatePair = { id: string; kind: DuplicateKind; statements: [ProviderStatement, ProviderStatement] };
+/**
+ * Statements that carry the same transactions (business 11.5). VorxOS finds them; we only ask. The list covers the whole
+ * provider account, so a caller uses a pair only when both sides are statements of one SP, and shows or logs nothing of the rest.
+ */
+export interface StatementDuplicates {
+  /** Pairs nobody has settled yet. Throws when the provider cannot answer: then nothing may be booked. */
+  openPairs(): Promise<DuplicatePair[]>;
+  /** Both statements count: the pair is not a duplicate. */
+  dismiss(pairId: string): Promise<void>;
 }
 
 /** Virus-scan hook (business 23.1); the default adapter returns CLEAN. */

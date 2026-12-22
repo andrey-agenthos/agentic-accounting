@@ -11,12 +11,12 @@ import {
   ProviderRejectedError, type DocumentParser, type EventHub, type MatchingEngine, type ParsedStatement, type StatementHooks, type Storage,
 } from '../ports';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { StatementBooking } from '../statement-booking';
+import { StatementDuplicateGuard } from '../statement-duplicate-guard';
 import { StatementsRepository, type LineInsert } from '../statements.repository';
 
 type Claimed = { id: string; firmId: string; spId: string; fileName: string; storageKey: string };
-/** What an import made; a statement nothing blocks is booked in the same transaction. */
-export type ImportedStatement = { id: string; status: 'PARSED' | 'BOOKED' };
+/** What an import made. Booking follows once the provider was asked about duplicates (`StatementDuplicateGuard`). */
+export type ImportedStatement = { id: string; status: 'PARSED' };
 type Processing = { id: string; firmId: string; spId: string; providerJobId: string | null; startedAt: Date };
 
 /** Repeatable BullMQ job in the `statements` queue (concurrency 1). The work itself is claimed in Postgres with SKIP LOCKED. */
@@ -48,7 +48,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
     @Inject(EVENT_HUB) private readonly hub: EventHub,
     @Inject(StatementsRepository) private readonly repo: StatementsRepository,
     @Inject(STATEMENT_HOOKS) private readonly hooks: StatementHooks,
-    @Inject(StatementBooking) private readonly booking: StatementBooking,
+    @Inject(StatementDuplicateGuard) private readonly duplicates: StatementDuplicateGuard,
     @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
     @Optional() @Inject(JOBS) private readonly jobs?: Jobs,
   ) {}
@@ -74,7 +74,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
     else if (this.auto) setImmediate(() => void this.tick());
   }
 
-  /** One pass: start what the rate allows, then poll running jobs. Never overlaps itself. */
+  /** One pass: start what the rate allows, poll running jobs, then book what no duplicate holds back. Never overlaps itself. */
   async tick(): Promise<{ started: number; finished: number }> {
     if (this.running) { this.again = true; return { started: 0, finished: 0 }; }
     this.running = true;
@@ -85,6 +85,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
         await this.requeueStuck();
         result.started += await this.startQueued();
         result.finished += await this.pollRunning();
+        await this.duplicates.run();
       } while (this.again);
       return result;
     } catch (err) {
@@ -184,8 +185,8 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * One parsed statement into rows (business 11.5, 11.6, 11.7), then the matching engine over its lines, then booking
-   * when nothing blocks it (business 12.1.8). Also used for statements that came by email (tech 12.3), inside the firm's
+   * One parsed statement into rows (business 11.5, 11.6, 11.7), then the matching engine over its lines. The
+   * statement is left for the duplicate check, which books it (business 12.1.8). Also used for statements that came by email (tech 12.3), inside the firm's
    * scope the caller holds.
    */
   async importStatement(tx: Tx, scope: { firmId: string; spId: string; uploadId: string; fileName: string }, p: ParsedStatement): Promise<ImportedStatement> {
@@ -196,6 +197,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
       bankName: p.bank_name, accountNumber: p.account_number, iban: p.iban, statementNumber: p.statement_number,
       periodFrom: p.period_from, periodTo: p.period_to, currency: p.currency,
       openingBalance: p.opening_balance, closingBalance: p.closing_balance, totalIn: p.total_in, totalOut: p.total_out, lineCount: p.lines.length,
+      providerDocumentId: p.document_id ?? null, duplicateCheck: 'PENDING',
       warnings: p.warnings.map((w) => ({ code: w.code, row: w.row ?? null, detail: w.detail ?? null, resolved: w.resolved ?? false })),
     });
 
@@ -225,12 +227,10 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
     // The payments the lines may settle must exist before they are matched (business 12.1.7).
     await this.hooks.beforeMatching({ tx, firmId: scope.firmId, spId: scope.spId, actorId: null }, id);
     await this.engine.match({ tx, firmId: scope.firmId, spId: scope.spId }, { statementId: id });
-    const requestId = `upload:${scope.uploadId}`;
-    await recordAudit(tx, { firmId: scope.firmId, actor: { type: 'system', id: null }, requestId }, {
+    await recordAudit(tx, { firmId: scope.firmId, actor: { type: 'system', id: null }, requestId: `upload:${scope.uploadId}` }, {
       action: 'statement.imported', entity: 'statement', entityId: id, spId: scope.spId, after: { lines: rows.length, file: scope.fileName },
     });
-    const booked = await this.booking.bookIfReady({ tx, firmId: scope.firmId, requestId }, scope.spId, id);
-    return { id, status: booked ? 'BOOKED' : 'PARSED' };
+    return { id, status: 'PARSED' };
   }
 
   private scoped<T>(firmId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {

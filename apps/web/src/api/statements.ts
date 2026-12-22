@@ -1,5 +1,5 @@
 import {
-  firmTransactionsList, firmTransactionsSummary, matchingRun, reviewDecide, statementUploadsList, statementsBook, statementsCreate, statementsDelete, statementsGet, statementsList,
+  firmTransactionsList, firmTransactionsSummary, matchingRun, reviewDecide, statementUploadsList, statementsBook, statementsCountBoth, statementsCreate, statementsDelete, statementsGet, statementsList,
   statementsResolveWarning, statementsUploadUrls, transactionsGet, transactionsList,
   type Decision, type FirmTransactionRow, type FirmTransactionsSummary, type ListInput, type ListOutput, type StatementRow, type TransactionRow, type UploadRow,
 } from '@sp/contracts';
@@ -22,6 +22,7 @@ export const listStatements = (spId: string, input: ListInput): Promise<ListOutp
 export const fetchStatement = (spId: string, id: string) => api.call(statementsGet, { params: { spId, id } });
 export const bookStatement = (spId: string, id: string, version: number) => api.call(statementsBook, { params: { spId, id }, body: { expected_version: version } });
 export const resolveStatementWarning = (spId: string, id: string, index: number) => api.call(statementsResolveWarning, { params: { spId, id, index } });
+export const countStatementWithDuplicate = (spId: string, id: string) => api.call(statementsCountBoth, { params: { spId, id } });
 export const deleteStatement = (spId: string, id: string) => api.call(statementsDelete, { params: { spId, id } });
 export const fetchUploads = async (spId: string): Promise<UploadRow[]> => (await api.call(statementUploadsList, { params: { spId } })).items;
 

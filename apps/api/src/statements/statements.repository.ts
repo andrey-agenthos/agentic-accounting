@@ -3,7 +3,7 @@ import {
   and, asc, desc, eq, inArray, ne, or, queryList, schema, sql, type FieldDef, type ListSpec, type SQL, type Tx,
 } from '@sp/db';
 import type {
-  FirmTransactionRow, FirmTransactionsSummary, LineQueue, ListInput, ListOutput, Resolution, StatementRow, StatementWarning, Suggestion, TransactionDetail, TransactionRow, UploadRow,
+  FirmTransactionRow, FirmTransactionsSummary, LineQueue, ListInput, ListOutput, Resolution, StatementDetail, StatementRow, StatementWarning, Suggestion, TransactionDetail, TransactionRow, UploadRow,
 } from '@sp/contracts';
 import { addMoney, subMoney } from '@sp/domain';
 
@@ -36,7 +36,7 @@ const STATEMENT_COLUMNS = sql.raw(`
   statement.id, statement.file_name, statement.bank_name, statement.account_number, statement.iban, statement.statement_number,
   statement.period_from::text AS period_from, statement.period_to::text AS period_to, statement.currency,
   statement.opening_balance, statement.closing_balance, statement.total_in, statement.total_out, statement.line_count,
-  statement.status, statement.warnings, statement.booked_at, statement.version,
+  statement.status, statement.warnings, statement.booked_at, statement.version, statement.duplicate_check, statement.duplicate_of,
   (SELECT count(*)::int FROM statement_line l WHERE l.statement_id = statement.id AND l.resolution IN ('REVIEW','REVIEW_NO_SUGGESTION')) AS review_count`);
 
 export const warningsOf = (raw: unknown): StatementWarning[] =>
@@ -49,7 +49,14 @@ export const warningsOf = (raw: unknown): StatementWarning[] =>
 export const balanceDiff = (r: { opening_balance: string; total_in: string; total_out: string; closing_balance: string }): string =>
   subMoney(subMoney(addMoney(r.opening_balance, r.total_in), r.total_out), r.closing_balance);
 
-export type StatementWithWarnings = StatementRow & { warnings: StatementWarning[] };
+export type DuplicateCheck = 'PENDING' | 'CLEAR' | 'OPEN' | null;
+export type DuplicateRef = { statement_id: string; kind: string };
+export type StatementWithWarnings = StatementRow & { warnings: StatementWarning[]; duplicateCheck: DuplicateCheck; duplicateOf: DuplicateRef[] };
+/** A statement that is not deleted, with what ties it to a provider document. */
+export type LiveStatement = {
+  id: string; status: string; documentId: string | null; jobId: string | null; source: string; countedWith: string[]; duplicateCheck: DuplicateCheck;
+  periodFrom: string; periodTo: string; statementNumber: string | null; currency: string;
+};
 
 export function toStatementRow(r: Raw): StatementRow {
   const row = {
@@ -230,7 +237,67 @@ export class StatementsRepository {
   async findStatement(tx: Tx, spId: string, id: string): Promise<StatementWithWarnings | undefined> {
     const r = await tx.execute(sql`SELECT ${STATEMENT_COLUMNS} FROM statement WHERE statement.id = ${id} AND statement.sp_id = ${spId} AND statement.status <> 'DELETED'`);
     const raw = r.rows[0] as Raw | undefined;
-    return raw ? { ...toStatementRow(raw), warnings: warningsOf(raw['warnings']) } : undefined;
+    return raw ? {
+      ...toStatementRow(raw), warnings: warningsOf(raw['warnings']),
+      duplicateCheck: (raw['duplicate_check'] ?? null) as DuplicateCheck, duplicateOf: (raw['duplicate_of'] ?? []) as DuplicateRef[],
+    } : undefined;
+  }
+
+  /* duplicates (business 11.5) */
+  /** Locked, so two passes over one SP take turns. */
+  async liveForDuplicates(tx: Tx, spId: string): Promise<LiveStatement[]> {
+    const r = await tx.execute(sql`SELECT s.id, s.status, s.provider_document_id AS "documentId", u.provider_job_id AS "jobId", u.source, to_json(s.counted_with) AS "countedWith", s.duplicate_check AS "duplicateCheck",
+        s.period_from::text AS "periodFrom", s.period_to::text AS "periodTo", s.statement_number AS "statementNumber", trim(s.currency) AS currency
+      FROM statement s JOIN statement_upload u ON u.id = s.upload_id
+      WHERE s.sp_id = ${spId} AND s.status IN ('PARSED','BOOKED') ORDER BY s.period_to, s.created_at, s.id FOR UPDATE OF s`);
+    return r.rows as LiveStatement[];
+  }
+  /** Not a user's change: the version stays. */
+  async setDuplicateCheck(tx: Tx, id: string, check: 'CLEAR' | 'OPEN', duplicateOf: readonly DuplicateRef[]): Promise<void> {
+    await tx.update(st).set({ duplicateCheck: check, duplicateCheckedAt: new Date(), duplicateOf: [...duplicateOf] }).where(eq(st.id, id));
+  }
+  /** The provider did not answer: ask again in a minute. */
+  async postponeDuplicateCheck(tx: Tx, ids: readonly string[]): Promise<void> {
+    await tx.update(st).set({ duplicateCheckedAt: sql`now() - CASE ${st.duplicateCheck} WHEN 'OPEN' THEN interval '14 minutes' ELSE interval '0' END` }).where(inArray(st.id, [...ids]));
+  }
+  /** Ask at the next pass. A statement in an open pair keeps showing it until the answer is there. */
+  async requestDuplicateCheck(tx: Tx, id: string): Promise<void> {
+    await tx.update(st).set({ duplicateCheck: sql`coalesce(${st.duplicateCheck}, 'PENDING')`, duplicateCheckedAt: null }).where(eq(st.id, id));
+  }
+  /** A statement is gone: the ones it held back are asked about again. */
+  async recheckHeld(tx: Tx, spId: string): Promise<void> {
+    await tx.update(st).set({ duplicateCheckedAt: null }).where(and(eq(st.spId, spId), eq(st.status, 'PARSED'), eq(st.duplicateCheck, 'OPEN')));
+  }
+  async duplicatesOf(tx: Tx, spId: string, refs: readonly DuplicateRef[]): Promise<StatementDetail['duplicates']> {
+    if (refs.length === 0) return [];
+    const r = await tx.execute(sql`SELECT id, file_name, statement_number, period_from::text AS period_from, period_to::text AS period_to, status FROM statement
+      WHERE sp_id = ${spId} AND status <> 'DELETED' AND id IN (${sql.join(refs.map((x) => sql`${x.statement_id}::uuid`), sql`, `)}) ORDER BY period_to, created_at, id`);
+    const kind = new Map(refs.map((x) => [x.statement_id, x.kind]));
+    return (r.rows as Raw[]).map((x) => ({
+      statement_id: String(x['id']), file_name: String(x['file_name']), statement_number: str(x['statement_number']),
+      period_from: dateOnly(x['period_from']), period_to: dateOnly(x['period_to']), status: x['status'] as StatementRow['status'],
+      kind: kind.get(String(x['id'])) as StatementDetail['duplicates'][number]['kind'],
+    }));
+  }
+  /**
+   * Lines skipped because a statement that is gone now had them (business 11.5, layer 2) are open again. One statement at a
+   * time: of two that both skipped a line, only the first takes it. Returns the statements that got lines back.
+   */
+  async reviveOverlaps(tx: Tx, spId: string): Promise<{ id: string; status: string }[]> {
+    const holders = (await tx.execute(sql`SELECT s.id, s.status FROM statement s WHERE s.sp_id = ${spId} AND s.status <> 'DELETED'
+      AND EXISTS (SELECT 1 FROM statement_line l WHERE l.statement_id = s.id AND l.resolution = 'SKIPPED_OVERLAP') ORDER BY s.created_at, s.id`)).rows as { id: string; status: string }[];
+    const revived: { id: string; status: string }[] = [];
+    for (const s of holders) {
+      const r = await tx.execute(sql`UPDATE statement_line l SET resolution = 'PENDING', version = l.version + 1, updated_at = now()
+        FROM statement own WHERE own.id = l.statement_id AND l.statement_id = ${s.id} AND l.resolution = 'SKIPPED_OVERLAP' AND NOT EXISTS (
+          SELECT 1 FROM statement_line o JOIN statement os ON os.id = o.statement_id
+          WHERE o.sp_id = ${spId} AND os.status <> 'DELETED' AND o.resolution <> 'SKIPPED_OVERLAP' AND o.id <> l.id
+            AND (o.fingerprint = l.fingerprint OR (l.bank_reference IS NOT NULL AND o.bank_reference = l.bank_reference
+              AND o.posted_at = l.posted_at AND o.amount = l.amount AND os.account_number = own.account_number)))
+        RETURNING l.id`);
+      if (r.rows.length > 0) revived.push(s);
+    }
+    return revived;
   }
   async summary(tx: Tx, statementId: string): Promise<Partial<Record<Resolution, number>>> {
     const r = await tx.execute(sql`SELECT resolution, count(*)::int AS n FROM statement_line WHERE statement_id = ${statementId} GROUP BY resolution`);

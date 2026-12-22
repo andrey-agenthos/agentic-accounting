@@ -19,7 +19,7 @@ import {
   teamAssign, teamChangeRole, teamDisable, teamEnable, teamInvite, teamList, teamRemove, teamResend, teamRevoke,
 } from './team';
 import {
-  matchingRun, reviewDecide, reviewList, statementUploadsList, statementsBook, statementsCreate, statementsDelete, statementsGet,
+  matchingRun, reviewDecide, reviewList, statementUploadsList, statementsBook, statementsCountBoth, statementsCreate, statementsDelete, statementsGet,
   statementsList, statementsResolveWarning, statementsUploadUrls, transactionsGet, transactionsList, firmTransactionsList, firmTransactionsSummary,
 } from './statements';
 import {
@@ -76,7 +76,7 @@ export const operations: readonly AnyOperation[] = [
   spUsersInvite, spUsersResend, spUsersRevoke, spUsersDisable, spUsersEnable,
   teamList, teamInvite, teamResend, teamRevoke, teamChangeRole, teamDisable, teamEnable, teamRemove, teamAssign,
   invitationsPreview, invitationsAccept, invitationsAcceptSignedIn,
-  statementsUploadUrls, statementsCreate, statementUploadsList, statementsList, statementsGet, statementsBook, statementsResolveWarning, statementsDelete,
+  statementsUploadUrls, statementsCreate, statementUploadsList, statementsList, statementsGet, statementsBook, statementsCountBoth, statementsResolveWarning, statementsDelete,
   transactionsList, transactionsGet, firmTransactionsList, firmTransactionsSummary, reviewList, reviewDecide, matchingRun,
   // settings, billing, export, deletion, calculators
   accountGet, accountUpdate, accountPreferences, accountExport, accountDelete,
