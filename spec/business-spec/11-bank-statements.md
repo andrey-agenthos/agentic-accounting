@@ -27,6 +27,7 @@
 - Provider warnings per value: PASS_DISAGREEMENT (and `_EMPTY`), LOW_CONFIDENCE, CITATION_CONFLICT, MISREAD_FIXED, INVALID_IBAN, POSSIBLE_DUPLICATE_ROW, BALANCE_MISMATCH, RUNNING_BALANCE_BREAK, TOTALS_MISMATCH, ROW_COUNT_MISMATCH, AMBIGUOUS_DATE_FORMAT, TRUNCATED_TABLE, DUPLICATE_ROW_MERGED, FIELD_COERCED, WRONG_DOCUMENT_TYPE. Keep the current Bosnian help texts. Each warning names what is wrong and offers: pick an alternative, type another value, "Da, tačno je", "Provjereno, u redu je", or undo.
 - Corrections are saved to the provider. Then the statement is "marked as checked" (COMPLETED) and becomes eligible for booking.
 - A statement with unresolved warnings cannot be booked.
+- **Built (2026-12-22): a statement books itself.** As soon as its lines are matched it is booked by the system, whichever way it came in (upload, email, moved from Dokumenti), if the balance rule holds and no warning is open. Otherwise it stays `PARSED` and its sheet says why; resolving the last warning books it. The "Proknjiži" button remains for a statement that is bookable but still unbooked.
 - **Balance rule (new, enforced in our DB):** `opening + Σ credits − Σ debits = closing`, with tolerance 0.01. If it fails, booking is blocked with "Saldo se ne slaže" even if the provider status is COMPLETED.
 - **Change (decided Q-ST-02):** a booked statement can be corrected. Saving a correction re-imports the statement as a new version. The engine diffs the lines by fingerprint and reverses or rebooks only the changed lines. The current "delete and re-upload" rule (409 `already_booked`) is dropped (Q-ST-02).
 
@@ -64,7 +65,7 @@ Matching state lives on the line (slice 12): `resolution`, `confidence`, `decide
 
 ## 11.9 Acceptance
 - AC-11.1 Uploading 25 PDFs for 5 SPs at once never shows a rate-limit error. All jobs finish, and the queue position is visible.
-- AC-11.2 A statement whose balance check fails cannot be booked, and the message names the difference ("razlika 12,40 KM").
+- AC-11.2 A statement whose balance check fails cannot be booked, and the message names the difference ("razlika 12,40 KM"). A statement that adds up and has no open warning is `BOOKED` right after import, with no click.
 - AC-11.3 Reloading the browser during processing loses nothing. The "waiting for confirmation" list is rebuilt from the server.
 - AC-11.4 Correcting one amount on a booked statement changes only the bookings of that line. The activity log shows "Ispravka izvoda: stavka 14, 120,00 → 102,00".
 - AC-11.5 Gap detection: an SP with statements 1-5 and 7 shows "Nedostaje izvod br. 6".

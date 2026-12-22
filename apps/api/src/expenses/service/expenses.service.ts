@@ -30,6 +30,9 @@ export type StatementExpenseInput = {
   obligationIds?: string[];
 };
 
+/** A user's expense that a bank line took over, as it was before (for undo). */
+export type LinkedExpense = { expenseId: string; date: string };
+
 /** BAM at the date's rate: 1:1, EUR at the currency-board peg, anything else has no rate (R-14.3). */
 export function toBam(amount: string, currency: Currency): string | null {
   return currency === 'BAM' ? amount : currency === 'EUR' ? mulMoney(amount, EUR_BAM_RATE) : null;
@@ -210,6 +213,40 @@ export class ExpensesService {
     await this.repo.remove(ctx.tx, spId, before.id);
     await recordAudit(ctx.tx, ctx, { action: 'expense.deleted', entity: 'expense', entityId: before.id, spId, before });
     return true;
+  }
+
+  /** The expense the user linked to this bank line by hand (business 14.3), if there is one. */
+  async linkedToLine(ctx: LedgerContext, spId: string, lineId: string): Promise<LinkedExpense | undefined> {
+    const row = await this.repo.findByLine(ctx.tx, spId, lineId);
+    return row ? { expenseId: row.id, date: row.date } : undefined;
+  }
+
+  /**
+   * A bank line turns out to be an expense typed by hand (business 12.3.4): that expense gets the line and the bank date
+   * instead of a second one. Its date never leaves its year, so the expense book keeps its numbers. Undefined when the
+   * expense is gone or already has a line.
+   */
+  async linkToLine(ctx: LedgerContext, spId: string, id: string, v: { lineId: string; date: string }): Promise<LinkedExpense | undefined> {
+    const before = await this.repo.find(ctx.tx, spId, id);
+    if (!before || before.source !== 'MANUAL' || before.status !== 'ACTIVE' || before.statement_line_id) return undefined;
+    const date = v.date.slice(0, 4) === before.date.slice(0, 4) ? v.date : before.date;
+    await this.repo.setLine(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id, { statementLineId: v.lineId, source: 'STATEMENT', date });
+    await recordAudit(ctx.tx, ctx, { action: 'expense.linked', entity: 'expense', entityId: id, spId, before: { date: before.date, source: before.source }, after: { date, source: 'STATEMENT', statement_line_id: v.lineId } });
+    return { expenseId: id, date: before.date };
+  }
+
+  /** Undo of `linkToLine`, or of a link made by hand: the expense is the user's again, as it was. */
+  async releaseFromLine(ctx: LedgerContext, spId: string, lineId: string, was?: LinkedExpense): Promise<void> {
+    const before = await this.repo.findByLine(ctx.tx, spId, lineId);
+    if (!before) return;
+    const date = was?.date ?? before.date;
+    await this.repo.setLine(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, before.id, { statementLineId: null, source: 'MANUAL', date });
+    await recordAudit(ctx.tx, ctx, { action: 'expense.unlinked', entity: 'expense', entityId: before.id, spId, before: { date: before.date, statement_line_id: lineId }, after: { date, source: 'MANUAL' } });
+  }
+
+  /** Before the lines of a statement are deleted: expenses still linked to them by hand stay with the user. */
+  async releaseFromStatement(ctx: LedgerContext, spId: string, statementId: string): Promise<void> {
+    for (const lineId of await this.repo.linesWithExpense(ctx.tx, spId, statementId)) await this.releaseFromLine(ctx, spId, lineId);
   }
 
   // ── internals ───────────────────────────────────────────────────────────────────────────

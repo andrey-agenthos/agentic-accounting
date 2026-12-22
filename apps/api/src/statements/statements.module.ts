@@ -16,6 +16,7 @@ import { NoopUploadScanner } from './adapters/stubs';
 import { DOCUMENT_PARSER, EVENT_HUB, STORAGE, UPLOAD_SCANNER, type Storage } from './ports';
 import { StatementProcessor } from './processing/statement-processor';
 import { StatementPurger } from './processing/statement-purger';
+import { StatementBooking } from './statement-booking';
 import { StatementsHttp } from './statements.http';
 import { StatementsOperations } from './statements.operations';
 import { StatementsRepository } from './statements.repository';
@@ -30,7 +31,7 @@ import { TransactionsService } from './transactions.service';
 @Module({
   imports: [forwardRef(() => MatchingModule)],
   providers: [
-    StatementsRepository, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor, StatementPurger, VorxosWebhookHttp,
+    StatementsRepository, StatementBooking, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor, StatementPurger, VorxosWebhookHttp,
     {
       provide: STORAGE,
       inject: [ENV],
@@ -63,6 +64,6 @@ import { TransactionsService } from './transactions.service';
     { provide: MemoryStorage, useExisting: STORAGE },
   ],
   // Shared with the documents and notifications slices (same storage, scanner and live stream).
-  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository, TransactionsService, VORXOS_CLIENT, VorxosEmailEventSink, StatementProcessor, DOCUMENT_PARSER, FakeDocumentParser],
+  exports: [STORAGE, UPLOAD_SCANNER, EVENT_HUB, StatementsRepository, StatementBooking, TransactionsService, VORXOS_CLIENT, VorxosEmailEventSink, StatementProcessor, DOCUMENT_PARSER, FakeDocumentParser],
 })
 export class StatementsModule {}

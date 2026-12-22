@@ -35,6 +35,6 @@ export type EffectScope = { firmId: string; spId: string; actorId: string | null
 
 /** What applying a line writes elsewhere (business 12.1.6). `false` means it could not be applied (the invoice is no longer open). */
 export interface LineEffectsPort {
-  apply(tx: Tx, scope: EffectScope, lineId: string): Promise<boolean>;
+  apply(tx: Tx, scope: EffectScope, lineId: string, opts?: { recheckDuplicates?: boolean }): Promise<boolean>;
   reverse(tx: Tx, scope: EffectScope, lineId: string): Promise<void>;
 }

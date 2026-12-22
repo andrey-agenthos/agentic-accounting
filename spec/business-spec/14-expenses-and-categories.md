@@ -34,6 +34,7 @@ Two kinds:
 
 ## 14.4 Rules
 - R-14.1 A statement-sourced expense cannot be deleted. The user changes the line decision ("Nije trošak") instead.
+- R-14.1a A booked outflow of class `EXPENSE` or `BANK_FEE` makes its expense by itself (12.1.6, built 2026-12-22). A manual expense linked to a line is released, not deleted, when the line's decision is undone or its statement is deleted.
 - R-14.2 Deleting a manual expense linked to an obligation asks whether the obligation is unpaid again.
 - R-14.3 A foreign-currency expense with no rate is flagged, and totals exclude it with a visible count ("2 bez kursa"). It is never counted as if it were BAM (current bug).
 

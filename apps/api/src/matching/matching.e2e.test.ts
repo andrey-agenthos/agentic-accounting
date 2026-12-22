@@ -57,7 +57,9 @@ const lineOf = async (statementNo: string, text: string) => (await lines(stateme
 const invoice = async (key: string) => (await owner.call('GET', `/sp/${spA1}/invoices/${inv[key]}`)).body;
 const decide = (c: typeof owner, l: { id: string; version: number }, body: Record<string, unknown>) =>
   c.call('POST', `/sp/${spA1}/transactions/${l.id}/decide`, { expected_version: l.version, ...body });
-const book = async (s: { id: string; version: number }) => accountant.call('POST', `/sp/${spA1}/statements/${s.id}/book`, { expected_version: s.version });
+/** A statement with one open warning stays unbooked, so what is decided before booking can be seen; resolving the warning books it. */
+const held = (s: ParsedStatement): ParsedStatement => ({ ...s, warnings: [{ code: 'LOW_CONFIDENCE', row: 1, detail: 'amount' }] });
+const release = async (s: { id: string }) => accountant.call('POST', `/sp/${spA1}/statements/${s.id}/warnings/0/resolve`);
 /** Live income-book entries of SP A1 (business 13.3.1: every booked inflow is one entry per payment). */
 const entries = async () => (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT total::text AS total, source, description, posted_at::text AS posted_at, invoice_payment_id FROM income_entry WHERE sp_id = ${spA1} AND status = 'ACTIVE' ORDER BY entry_number`))).rows as any[];
 const payments = async () => (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT source, amount, line_id FROM invoice_payment WHERE sp_id = ${spA1} ORDER BY created_at`))).rows as any[];
@@ -98,13 +100,14 @@ afterAll(async () => { await h?.stop(); });
 describe('inflows: decide, book, undo (AC-12.2.1 to 12.2.7)', () => {
   let s1: any;
   it('applies CERTAIN lines and asks about the rest; nothing is written until the statement is booked', async () => {
-    s1 = await importStatement(statement([
+    s1 = await importStatement(held(statement([
       { posted_at: '2026-10-05', amount: '1200.00', counterparty_name: 'ACME DOO', description: 'Uplata po fakturi 2026-014' },
       { posted_at: '2026-10-06', amount: '600.00', counterparty_name: 'BETA DOO', description: 'placanje 2026-020 i 2026-021' },
       { posted_at: '2026-10-07', amount: '977.92', counterparty_name: 'GAMMA GMBH', description: 'invoice 2026-030' },
       { posted_at: '2026-10-08', amount: '1165.00', counterparty_name: 'EPSILON DOO', description: 'faktura 2026-050' },
       { posted_at: '2026-10-09', amount: '250.00', counterparty_name: 'DELTA DOO', description: 'rata po fakturi 2026-040' },
-    ], '10/2026', '2026-10'), 's1');
+    ], '10/2026', '2026-10')), 's1');
+    expect(s1.status).toBe('PARSED');
     expect(await lineOf('10/2026', 'ACME')).toMatchObject({ resolution: 'AUTO', class: 'CUSTOMER_PAYMENT', band: 'CERTAIN', matched_invoice_id: inv['14'] });
     expect(await lineOf('10/2026', 'BETA')).toMatchObject({ resolution: 'AUTO', class: 'CUSTOMER_PAYMENT' });
     expect(await lineOf('10/2026', 'GAMMA')).toMatchObject({ resolution: 'AUTO' });
@@ -115,8 +118,8 @@ describe('inflows: decide, book, undo (AC-12.2.1 to 12.2.7)', () => {
   });
 
   it('booking writes the payments and recomputes the invoices (EUR peg exact, split in two)', async () => {
-    const res = await book(s1);
-    expect(res.status).toBe(200);
+    const res = await release(s1);
+    expect(res.body).toMatchObject({ status: 'BOOKED', bookable: false, blocked_by: null });
     expect(await invoice('14')).toMatchObject({ status: 'PAID', paid_amount: '1200.00', open_amount: '0.00' });
     expect(await invoice('20')).toMatchObject({ status: 'PAID' });
     expect(await invoice('21')).toMatchObject({ status: 'PAID' });
@@ -203,12 +206,11 @@ describe('inflows: decide, book, undo (AC-12.2.1 to 12.2.7)', () => {
   });
 
   it('income without an invoice decided before booking is written when the statement is booked', async () => {
-    const s = await importStatement(statement([{ posted_at: '2026-11-03', amount: '75.50', counterparty_name: 'NEPOZNAT UPLATILAC', description: 'Uplata' }], '11/2026', '2026-11'), 's-income');
+    const s = await importStatement(held(statement([{ posted_at: '2026-11-03', amount: '75.50', counterparty_name: 'NEPOZNAT UPLATILAC', description: 'Uplata' }], '11/2026', '2026-11')), 's-income');
     const line = await lineOf('11/2026', 'NEPOZNAT');
     expect((await decide(accountant, line, { action: 'CHOOSE', class: 'INCOME_NO_INVOICE' })).status).toBe(200);
     expect(await entries()).toHaveLength(0);
-    const fresh = (await accountant.call('POST', `/sp/${spA1}/statements/query`, { first: 50 })).body.items.find((x: any) => x.id === s.id);
-    expect((await book(fresh)).status).toBe(200);
+    expect((await release(s)).body.status).toBe('BOOKED');
     expect(await entries()).toEqual([expect.objectContaining({ total: '75.50', posted_at: '2026-11-03', description: 'NEPOZNAT UPLATILAC · Izvod 11/2026' })]);
     const after = (await accountant.call('POST', `/sp/${spA1}/statements/query`, { first: 50 })).body.items.find((x: any) => x.id === s.id);
     expect((await accountant.call('DELETE', `/sp/${spA1}/statements/${after.id}`)).status).toBe(200);
@@ -222,7 +224,7 @@ describe('suggestions, bulk accept and learning', () => {
       { posted_at: '2026-10-10', amount: '700.00', counterparty_name: 'ZETA DOO', description: 'placanje' },
       { posted_at: '2026-10-11', amount: '-10.00', counterparty_name: 'NEPOZNATO', description: 'nesto' },
     ], '10/2026-b', '2026-10'), 's2');
-    await book(s2);
+    expect(s2.status).toBe('BOOKED');
     const zeta = await lineOf('10/2026-b', 'ZETA');
     expect(zeta).toMatchObject({ resolution: 'REVIEW', band: 'HIGH' });
     const unknown = await lineOf('10/2026-b', 'NEPOZNATO');
@@ -334,14 +336,13 @@ describe('an uploaded invoice meets the payment that waited for it (business 12.
     ], '90'), 'uploaded-invoice');
   });
 
-  it('started from a line: confirming links the line to the invoice, whoever the payer is, and booking pays it', async () => {
+  it('started from a line: confirming links the line to the invoice, whoever the payer is, and pays it at once in the booked statement', async () => {
     const line = await lineOf('90', 'Nepoznat');
     expect(line.resolution).toBe('REVIEW_NO_SUGGESTION');
     const done = await uploadInvoice(accountant, 'UP-777/26', '777.00', { line_id: line.id });
     expect(done.status).toBe(200);
     expect(await lineOf('90', 'Nepoznat')).toMatchObject({ resolution: 'MANUAL', class: 'CUSTOMER_PAYMENT' });
-    s = (await accountant.call('GET', `/sp/${spA1}/statements/${s.id}`)).body;
-    expect((await book(s)).status).toBe(200);
+    expect((await accountant.call('GET', `/sp/${spA1}/statements/${s.id}`)).body.status).toBe('BOOKED');
     expect((await owner.call('GET', `/sp/${spA1}/invoices/${done.body.result.id}`)).body).toMatchObject({ status: 'PAID', source: 'UPLOADED' });
   });
 

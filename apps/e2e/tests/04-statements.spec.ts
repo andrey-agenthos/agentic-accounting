@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { confirm, dialog, listRow, openRow, pick, search, spId, toastShown } from '../support/app';
+import { dialog, listRow, openRow, pick, search, spId, toastShown } from '../support/app';
 import { as, expect, test, uniq } from '../support/fixtures';
 import { dot, issueInvoice, shown, uniqCents } from '../support/invoices';
 
@@ -85,12 +85,11 @@ test.describe('bank statements and matching @phone', () => {
       await toastShown(page, t('review.undo_toast'));
     }
 
-    // Booking the statement applies the decisions: the invoice is paid.
+    // Nobody books it: the statement is booked on import and each decision acts at once.
     await page.goto(`/sp/${sp}/statement-files?q=${statementNumber}`);
     await openRow(page, statementNumber);
-    await dialog(page).getByRole('button', { name: t('statement_files.book') }).click();
-    await confirm(page, t('statement_files.book'));
-    await toastShown(page, t('statement_files.booked'));
+    await expect(dialog(page).getByText(t('statement_status.BOOKED')).first()).toBeVisible();
+    await expect(dialog(page).getByRole('button', { name: t('statement_files.book'), exact: true })).toHaveCount(0);
     await page.goto(`/sp/${sp}/invoices?q=${dot(invoiceCents)}`);
     await expect(page.getByText(t('invoice_status.paid')).first()).toBeVisible();
 
@@ -99,6 +98,20 @@ test.describe('bank statements and matching @phone', () => {
     await expect(listRow(page, shown(invoiceCents)).first()).toBeVisible();
     await page.goto(`/sp/${sp}/income-book?q=${run}`);
     await expect(listRow(page, shown(unknownCents)).first()).toBeVisible();
+    // The phone bill is an expense.
+    await page.goto(`/sp/${sp}/expenses?q=${run}`);
+    await expect(listRow(page, shown(-expenseCents)).first()).toBeVisible();
+  });
+
+  test('a statement that does not add up stays unbooked and says why', async ({ page, t }) => {
+    const number = `E2E-${uniq()}`;
+    const broken = statementPdf(number, [{ day: today(), cents: 10_000, payer: 'Platilac', description: 'Uplata' }]).toString().replace('"closing_balance":"1100.00"', '"closing_balance":"1.00"');
+    const row = await upload(page, spId(3), Buffer.from(broken));
+    await expect(row.getByText(t('statements.upload_statements', { count: 1 }))).toBeVisible({ timeout: 30_000 });
+    await page.goto(`/sp/${spId(3)}/statement-files?q=${number}`);
+    await openRow(page, number);
+    await expect(dialog(page).getByText(t('statement_files.blocked.BALANCE_MISMATCH'))).toBeVisible();
+    await expect(dialog(page).getByRole('button', { name: t('statement_files.book'), exact: true })).toBeDisabled();
   });
 
   test('a file the parser cannot read is reported', async ({ page, t }) => {

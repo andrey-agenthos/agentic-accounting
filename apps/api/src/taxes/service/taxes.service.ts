@@ -1,14 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   AppError, type Breakdown, type TaxAdvance, type TaxDetail, type TaxKind, type TaxRow, type TaxSummary, type TaxSyncOutput, type ListInput, type ListOutput,
 } from '@sp/contracts';
-import { sql } from '@sp/db';
+import { sql, type Tx } from '@sp/db';
 import { addMoney, applyCredits, monthStart, parseMoneyInput, subMoney, type Bracket, type LifecycleEvent } from '@sp/domain';
 import { krSource } from '../../books/books.sql';
 import { translate } from '@sp/messages';
 import type { z } from 'zod';
 import type { MarkTaxPaidSchema } from '@sp/contracts';
-import { recordAudit } from '../../platform/audit';
+import { lockAuditChain, recordAudit } from '../../platform/audit';
 import type { ScopedContext } from '../../platform/operations';
 import { asAppError, RsConfig } from '../config/rs-config';
 import { TaxClock } from '../config/clock';
@@ -24,6 +24,9 @@ export function missingForTaxes(sp: { registrationDate: string | null; activityT
 
 @Injectable()
 export class TaxesService {
+  private readonly log = new Logger('TaxesService');
+  private readonly listeners: ((ctx: TaxContext, spId: string) => Promise<void>)[] = [];
+
   constructor(
     @Inject(TaxesRepository) private readonly repo: TaxesRepository,
     @Inject(RsConfig) private readonly config: RsConfig,
@@ -141,7 +144,44 @@ export class TaxesService {
 
   private async resyncFrom(ctx: TaxContext, spId: string, fromYear: number): Promise<void> {
     const thisYear = Number(this.clock.today().slice(0, 4));
-    for (let y = fromYear; y <= thisYear; y++) await this.sync(ctx, spId, y);
+    for (let y = fromYear; y <= thisYear; y++) await this.recalculate(ctx, spId, y);
+  }
+
+  /** The matching slice listens here: payments that came in before an obligation existed are looked at again (business 12.1.7). */
+  onRecalculated(fn: (ctx: TaxContext, spId: string) => Promise<void>): void {
+    this.listeners.push(fn);
+  }
+
+  /** `sync` on its own account (the button, the monthly run, a new advance): whoever waits for obligations is told. */
+  async recalculate(ctx: TaxContext, spId: string, year: number): Promise<TaxSyncOutput> {
+    const out = await this.sync(ctx, spId, year);
+    if (out.created + out.updated > 0) for (const fn of this.listeners) await fn(ctx, spId);
+    return out;
+  }
+
+  /**
+   * `sync` around a bank import, which must not fail because a year has no legal configuration: such a year is skipped
+   * and logged. Returns whether any obligation was created or changed; the caller decides what follows.
+   */
+  async ensureYears(ctx: TaxContext, spId: string, years: readonly number[]): Promise<boolean> {
+    let changed = false;
+    for (const year of [...new Set(years)].sort((a, b) => a - b)) {
+      try {
+        const out = await ctx.tx.transaction((inner) => this.sync({ ...ctx, tx: inner as unknown as Tx }, spId, year));
+        if (out.created + out.updated > 0) changed = true;
+      } catch (e) {
+        if (!(e instanceof AppError) || e.code !== 'CONFIG_MISSING') throw e;
+        this.log.warn(`obligations of ${year} for SP ${spId} skipped: no legal configuration (${JSON.stringify(e.params ?? null)})`);
+      }
+    }
+    return changed;
+  }
+
+  /** The SP got the data its calculation was waiting for (business 05 step 1): every year with bank lines or income, and this one. */
+  async recalculateAll(ctx: TaxContext, spId: string): Promise<void> {
+    const thisYear = Number(this.clock.today().slice(0, 4));
+    const years = (await this.repo.activeYears(ctx.tx, spId)).filter((y) => y <= thisYear);
+    if (await this.ensureYears(ctx, spId, [...years, thisYear])) for (const fn of this.listeners) await fn(ctx, spId);
   }
 
   /**
@@ -159,7 +199,7 @@ export class TaxesService {
     const events = await this.repo.events(ctx.tx, spId);
     const lifecycle = withInitialActivity(events, sp.registrationDate, sp.activityType as 'PRIMARY');
     const close = lifecycle.filter((e) => e.kind === 'CLOSE').map((e) => e.on).sort()[0] ?? null;
-    const existing = await this.repo.existing(ctx.tx, spId, year);
+    let existing = await this.repo.existing(ctx.tx, spId, year);
     const incomeByMonth = await this.repo.monthlyIncome(ctx.tx, spId, year, { from: sp.registrationDate, to: close });
     const regimeByMonth = await this.repo.regimeByMonth(ctx.tx, spId, year);
     const advances = [...regimeByMonth.values()].includes('STANDARD')
@@ -177,6 +217,13 @@ export class TaxesService {
       out.over_limit = r.overLimit;
     } catch (e) {
       throw asAppError(e);
+    }
+
+    // Two imports at once must not create the same month twice. The audit chain's lock is the one every writer of the firm
+    // takes in the end; taking it first keeps the order the same for all of them.
+    if (drafts.some((d) => !existing.some((e) => e.kind === d.kind && e.month === d.month))) {
+      await lockAuditChain(ctx.tx, ctx.firmId);
+      existing = await this.repo.existing(ctx.tx, spId, year);
     }
 
     const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };

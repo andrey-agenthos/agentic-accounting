@@ -4,7 +4,7 @@ import { runsBackground, type Env } from '../env';
 import { recordAudit } from '../platform/audit';
 import { DATABASE, ENV } from '../platform/tokens';
 import { DOCUMENT_PARSER, EVENT_HUB, type DocumentParser, type EventHub, type ParsedStatement } from '../statements/ports';
-import { StatementProcessor } from '../statements/processing/statement-processor';
+import { StatementProcessor, type ImportedStatement } from '../statements/processing/statement-processor';
 import { EmailIntakeService } from './email-intake.service';
 import { EmailMessagesService } from './email-messages.service';
 
@@ -123,7 +123,7 @@ export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
     if (job.status === 'FAILED') return this.finish(p, 'FAILED', { reason: job.reason });
     if (job.statements.length === 0) return this.finish(p, 'NO_STATEMENT', { other_documents: job.otherDocuments });
 
-    const published: { spId: string; id: string }[] = [];
+    const published: ({ spId: string } & ImportedStatement)[] = [];
     const applied = await this.scoped(p.firmId, async (tx) => {
       // Locked and re-checked: two workers never import the same email twice.
       const [msg] = (await tx.execute(sql`SELECT * FROM email_message WHERE id = ${p.id} AND import_state = 'PROCESSING' FOR UPDATE SKIP LOCKED`)).rows as Record<string, unknown>[];
@@ -145,7 +145,7 @@ export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
           firmId: p.firmId, spId, fileName, storageKey: `vorxos:job/${p.jobId}`, sizeBytes: 0, status: 'PROCESSING', providerJobId: p.jobId,
           source: 'EMAIL', emailMessageId: p.id, startedAt: new Date(),
         }).returning({ id: schema.statementUpload.id });
-        for (const s of statements) published.push({ spId, id: await this.processor.importStatement(tx, { firmId: p.firmId, spId, uploadId: upload!.id, fileName }, s) });
+        for (const s of statements) published.push({ spId, ...(await this.processor.importStatement(tx, { firmId: p.firmId, spId, uploadId: upload!.id, fileName }, s)) });
         await tx.update(schema.statementUpload).set({ status: 'COMPLETED', statementCount: statements.length, finishedAt: new Date(), updatedAt: new Date() }).where(sql`${schema.statementUpload.id} = ${upload!.id}`);
       }
       const spIds = [...bySp.keys()];
@@ -158,7 +158,7 @@ export class EmailStatementImporter implements OnModuleInit, OnModuleDestroy {
       });
       return true;
     });
-    for (const s of published) this.hub.publish({ firmId: p.firmId, spId: s.spId }, { type: 'statement.imported', entity: 'statement', id: s.id, status: 'PARSED' });
+    for (const s of published) this.hub.publish({ firmId: p.firmId, spId: s.spId }, { type: 'statement.imported', entity: 'statement', id: s.id, status: s.status });
     return applied;
   }
 

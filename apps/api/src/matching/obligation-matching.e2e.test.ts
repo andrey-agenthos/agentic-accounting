@@ -34,8 +34,8 @@ async function importAndBook(s: ParsedStatement, salt: string) {
   await processor.tick();
   const list = (await accountant.call('POST', `/sp/${spA1}/statements/query`, { first: 50 })).body.items as any[];
   const st = list.find((x) => x.statement_number === s.statement_number)!;
-  const booked = await accountant.call('POST', `/sp/${spA1}/statements/${st.id}/book`, { expected_version: st.version });
-  expect(booked.status).toBe(200);
+  // Nobody books it: a statement that adds up books itself (business 12.1.8).
+  expect(st.status).toBe('BOOKED');
   return st;
 }
 const lines = async (statementNo: string) =>

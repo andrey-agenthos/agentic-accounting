@@ -2,7 +2,7 @@ import { ApiError } from '@sp/api-client';
 import type { StatementDetail } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
-import { Button, Code, ConfirmDialog, DateText, Money, NumberText, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
+import { Button, Callout, Code, ConfirmDialog, DateText, Money, NumberText, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookCheck, Check, Info, Scale, Trash2, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -36,10 +36,11 @@ export function StatementFileSheet({ spId, id, onClose }: { spId: string; id: st
             title={s.statement_number ? t('statement_files.sheet_title', { number: s.statement_number }) : s.file_name}
             description={<><DateText value={s.period_from} /> – <DateText value={s.period_to} /></>}
             footer={
-              manage && s.status === 'PARSED' ? (
+              manage && (s.status === 'PARSED' || s.status === 'BOOKED') ? (
                 <>
                   <Button variant="ghost" onClick={() => setConfirm('delete')}><Trash2 />{t('statement_files.delete')}</Button>
-                  <Button className="flex-1" disabled={!s.bookable || book.isPending} onClick={() => setConfirm('book')}><BookCheck />{t('statement_files.book')}</Button>
+                  {/* A statement books itself; the button is for one that could not (business 12.1.8). */}
+                  {s.status === 'PARSED' ? <Button className="flex-1" disabled={!s.bookable || book.isPending} onClick={() => setConfirm('book')}><BookCheck />{t('statement_files.book')}</Button> : null}
                 </>
               ) : undefined
             }
@@ -52,6 +53,9 @@ export function StatementFileSheet({ spId, id, onClose }: { spId: string; id: st
                 </div>
                 {status ? <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge> : null}
               </div>
+              {s.status === 'PARSED' ? (
+                <Callout tone="warning" className="mt-3">{t(s.blocked_by ? `statement_files.blocked.${s.blocked_by}` : 'statement_files.blocked.NONE')}</Callout>
+              ) : null}
             </DetailSection>
             <DetailSection icon={Scale} title={t('statement_files.balance')}>
               <dl>
@@ -101,7 +105,7 @@ export function StatementFileSheet({ spId, id, onClose }: { spId: string; id: st
       />
       <ConfirmDialog
         open={confirm === 'delete'} onOpenChange={(o) => !o && setConfirm(null)} pending={remove.isPending} destructive
-        title={t('statement_files.delete_title')} description={t('statement_files.delete_body')}
+        title={t('statement_files.delete_title')} description={t(s?.status === 'BOOKED' ? 'statement_files.delete_booked_body' : 'statement_files.delete_body')}
         confirmLabel={t('statement_files.delete')} cancelLabel={t('common.cancel')} onConfirm={() => remove.mutate()}
       />
     </>

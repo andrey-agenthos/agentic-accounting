@@ -222,8 +222,7 @@ describe('credit notes (AC-17.2.6, AC-17.2.7)', () => {
     });
     expect(decided.body.error ?? decided.status).toBe(200);
     const fresh = (await accountant.call('POST', `/sp/${spA1}/statements/query`, { first: 50 })).body.items.find((x: any) => x.id === s.id);
-    const booked = await accountant.call('POST', `/sp/${spA1}/statements/${s.id}/book`, { expected_version: fresh.version });
-    expect(booked.status).toBe(200);
+    expect(fresh.status).toBe('BOOKED');
 
     const entries = (await owner.call('POST', `/sp/${spA1}/income-book/query`, { first: 100 })).body.items as any[];
     const refunds = entries.filter((e) => e.source === 'REFUND');

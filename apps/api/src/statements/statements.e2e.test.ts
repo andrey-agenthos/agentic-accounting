@@ -111,7 +111,7 @@ describe('upload path', () => {
     expect(done).toMatchObject({ status: 'COMPLETED', statement_count: 1, queue_position: null });
 
     const [s] = await statementsOf(spA1);
-    expect(s).toMatchObject({ statement_number: '10/2026', line_count: 2, status: 'PARSED', balance_diff: '0.00', currency: 'BAM' });
+    expect(s).toMatchObject({ statement_number: '10/2026', line_count: 2, status: 'BOOKED', balance_diff: '0.00', currency: 'BAM' });
     const lines = await linesOf(spA1);
     expect(lines.map((l) => l.amount)).toEqual(['1200.00', '-45.90']);
     expect(typeof lines[0].amount).toBe('string');
@@ -393,7 +393,10 @@ describe('overlap, balance and booking', () => {
     const all = await statementsOf(sp);
     const b = all.find((s) => s.statement_number === '6/2026');
     const w = all.find((s) => s.statement_number === '5/2026');
-    expect(b.balance_diff).toBe('12.40');
+    expect(b).toMatchObject({ balance_diff: '12.40', status: 'PARSED' });
+    expect(w.status).toBe('PARSED');
+    expect((await owner.call('GET', `/sp/${sp}/statements/${b.id}`)).body.blocked_by).toBe('BALANCE_MISMATCH');
+    expect((await owner.call('GET', `/sp/${sp}/statements/${w.id}`)).body.blocked_by).toBe('OPEN_WARNINGS');
     const blocked = await accountant.call('POST', `/sp/${sp}/statements/${b.id}/book`, { expected_version: b.version });
     expect(blocked.status).toBe(403); // not assigned to this SP
     const res = await owner.call('POST', `/sp/${sp}/statements/${b.id}/book`, { expected_version: b.version });
@@ -403,10 +406,11 @@ describe('overlap, balance and booking', () => {
     const open = await owner.call('POST', `/sp/${sp}/statements/${w.id}/book`, { expected_version: w.version });
     expect(open.body.error).toMatchObject({ code: 'STATEMENT_NOT_BOOKABLE', params: { reason: 'OPEN_WARNINGS', count: 1 } });
     const resolved = await owner.call('POST', `/sp/${sp}/statements/${w.id}/warnings/0/resolve`);
-    expect(resolved.body).toMatchObject({ open_warnings: 0, bookable: true });
-    const booked = await owner.call('POST', `/sp/${sp}/statements/${w.id}/book`, { expected_version: resolved.body.version });
-    expect(booked.body).toMatchObject({ status: 'BOOKED', bookable: false });
-    expect((await owner.call('POST', `/sp/${sp}/statements/${w.id}/book`, { expected_version: booked.body.version })).status).toBe(409);
+    // The last open warning: the statement books itself, and the audit says the system did it.
+    expect(resolved.body).toMatchObject({ open_warnings: 0, status: 'BOOKED', bookable: false, blocked_by: null });
+    const audit = (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT actor_type, actor_id, after->>'automatic' AS automatic FROM audit_event WHERE action = 'statement.booked' AND entity_id = ${w.id}`))).rows;
+    expect(audit).toEqual([{ actor_type: 'system', actor_id: null, automatic: 'true' }]);
+    expect((await owner.call('POST', `/sp/${sp}/statements/${w.id}/book`, { expected_version: resolved.body.version })).status).toBe(409);
   });
 });
 

@@ -20,7 +20,7 @@ export class TaxesTaxCalculator implements TaxCalculator {
     const [y, m] = month.split('-').map(Number) as [number, number];
     const firm = (await tx.execute(sql`SELECT firm_id FROM sp WHERE id = ${spId}`)).rows[0] as { firm_id: string } | undefined;
     if (!firm) return { incomeTax: '0.00', contributions: '0.00', vat: '0.00' };
-    await this.taxes.sync({ tx, firmId: firm.firm_id, actor: { type: 'system', id: null }, requestId: 'obligations-run' }, spId, y);
+    await this.taxes.recalculate({ tx, firmId: firm.firm_id, actor: { type: 'system', id: null }, requestId: 'obligations-run' }, spId, y);
     const rows = (await tx.execute(sql`
       SELECT kind, amount::text AS amount FROM tax_obligation
       WHERE sp_id = ${spId} AND period_year = ${y} AND period_month = ${m}`)).rows as { kind: string; amount: string }[];

@@ -88,18 +88,25 @@ Stored on the line: `class`, `resolution`, `confidence_band`, `score`, `evidence
 ## 12.1.6 Effects (what "apply" does), atomically per line
 Inflow to invoice: create `invoice_payment(source=STATEMENT, line_id, amount_in_invoice_currency, amount_bam, paid_at=posted_at)` → recompute the invoice status → create an income book entry (slice 13), always automatic (decided Q-MA-01). It is visible in the "Automatski upisano" feed with an undo.
 Outflow to obligation: link the payment to the obligation(s) → recompute the obligation status (PAID / PAID_PARTLY) → create an expense.
+Outflow of class `EXPENSE` or `BANK_FEE`: create one expense on the bank date, in the line's currency (12.3.4). *Built 2026-12-22.*
+After effects that change collected income, contributions and income tax of that year are recalculated once per statement, or once per decision (15.2).
 Every effect carries `line_id` and is reversed when the line's decision is undone or the statement is deleted.
 
 ## 12.1.7 When the engine runs
 | Trigger | Scope |
 |---|---|
-| A statement is confirmed for booking | All lines of that statement. |
+| A statement is imported | All lines of that statement, before it is booked. |
 | An invoice is created, edited, cancelled or deleted | Pending inflow lines of that SP (last `matching.rematch_window_days` = 180 days). *Built for a confirmed uploaded invoice (2026-12-22): only the lines the new invoice explains change, with no AI call. Not built for invoices made in the form, edited, cancelled or deleted.* |
-| An obligation is created or recalculated | Pending outflow lines with public-revenue facts. |
+| An obligation is created or recalculated | Pending outflow lines that are, or would now be, read as paying an obligation. *Built 2026-12-22: no AI call; a line whose decision was undone waits for the human.* |
 | A supplier document (ulazna faktura) is uploaded | Booked and pending outflows (last 180 days) for document linking. |
 | A rule is created or edited | Pending lines that the rule now covers (preview count first, 12.5). |
 | A customer is created or edited (new alias) | Pending inflows. |
 | Manual "Ponovo upari" | The SP's pending lines (full pipeline, including outflow duplicates; the current app skipped those). |
 
-## 12.1.8 Preview before booking (kept, simplified)
+## 12.1.8 Booking
+**Built (2026-12-22): there is no confirmation step.** After matching, the statement is booked in the same transaction when it is bookable (11.4): certain lines act at once, uncertain ones wait in the review queue and act when they are answered. The audit entry `statement.booked` has the system as actor and `automatic: true`. If booking fails, the import is kept and the statement stays `PARSED`.
+
+**Statements imported before this** are brought to the same state by an operator command, `pnpm --filter @sp/api statements:backfill` (a dry run; `--apply` writes, `--firm <id>` limits it). It is not part of a deploy. It creates missing obligations, books what is bookable, and gives booked statements the expenses they never made. It sends no notifications and makes no AI call, and repeating it changes nothing. A line that looks like a manual expense becomes a question instead of a second expense.
+
+*The earlier design, not built:*
 Booking a statement shows a summary before anything is written: counts per class and resolution ("38 automatski · 4 za potvrdu · 1 nepoznato · 2 duple stavke") and the list. The accountant presses **"Potvrdi i proknjiži"**. The preview is computed by the same engine in dry-run mode and stored with a hash. If data changed between preview and confirm, the user sees the new preview. Setting `matching.skip_preview` (per firm, default `false`) books directly once the firm trusts the system.

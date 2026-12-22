@@ -162,7 +162,7 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, spName, notice,
       ...(allocations ? { allocations, write_off: writeOff } : {}),
     });
   };
-  const primaryLabel = t(`review.primary.${line.review_type && ['IN_MATCH', 'IN_DIFF', 'IN_UNKNOWN', 'OUT_CATEGORY'].includes(line.review_type) ? line.review_type : 'generic'}` as MessageKey);
+  const primaryLabel = t(`review.primary.${line.review_type && ['IN_MATCH', 'IN_DIFF', 'IN_UNKNOWN', 'OUT_CATEGORY', 'OUT_DUPLICATE'].includes(line.review_type) ? line.review_type : 'generic'}` as MessageKey);
   const hasSuggestions = line.suggestions.length > 0;
   const altNode = reviewer && open && alternatives ? alternatives(line) : null;
   return (

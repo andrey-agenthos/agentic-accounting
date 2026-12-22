@@ -21,7 +21,7 @@ export class TaxesOperations implements OnModuleInit {
     r.scoped(taxesList, (ctx, { params, body }) => this.taxes.list(ctx, params.spId, body));
     r.scoped(taxesSummary, (ctx, { params, body }) => this.taxes.summary(ctx, params.spId, body.year, body.kind));
     r.scoped(taxesGet, (ctx, { params }) => this.taxes.get(ctx, params.spId, params.id));
-    r.scoped(taxesSync, (ctx, { params, body }) => this.taxes.sync(ctx, params.spId, body.year));
+    r.scoped(taxesSync, (ctx, { params, body }) => this.taxes.recalculate(ctx, params.spId, body.year));
     r.scoped(taxesMarkPaid, (ctx, { params, body }) => this.taxes.markPaid(ctx, params.spId, params.id, body));
     r.scoped(taxesUnmarkPaid, (ctx, { params }) => this.taxes.unmarkPaid(ctx, params.spId, params.id, params.paymentId));
     r.scoped(taxAdvancesList, (ctx, { params }) => this.taxes.advances(ctx, params.spId));

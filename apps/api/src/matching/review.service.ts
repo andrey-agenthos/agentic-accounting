@@ -9,18 +9,23 @@ import { EVENT_HUB, MATCHING_ENGINE, type EventHub, type MatchingEngine } from '
 import { StatementsRepository, toTransactionDetail, type LineRow } from '../statements/statements.repository';
 import { EffectsService } from './effects.service';
 import { MatchingRepository } from './matching.repository';
+import { TaxFollowUp } from './tax-follow-up';
 
 const IN_CLASSES: readonly LineClass[] = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'];
 const OUT_CLASSES: readonly LineClass[] = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'];
 const DECIDED = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
 const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
 const TOLERANCE = '0.01';
+/** Decisions that change collected income, so contributions and income tax follow (business 15.2). */
+const INCOME_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'REFUND_OUT'];
 
 type Alloc = { invoice_id: string; amount: string; write_off?: boolean };
 type Decided = {
   resolution: 'CONFIRMED' | 'MANUAL' | 'IGNORED'; class: LineClass; customerId: string | null; allocations: Alloc[]; remember: boolean;
   /** An accepted obligation payment: the months it pays, as stored on the line (business 12.3.2). */
   obligations: ObligationAllocation[];
+  /** An accepted duplicate: the manual expense this outflow is (business 12.3.4). */
+  expenseId?: string | null;
 };
 
 /**
@@ -36,6 +41,7 @@ export class ReviewService {
     @Inject(EffectsService) private readonly effects: EffectsService,
     @Inject(MATCHING_ENGINE) private readonly engine: MatchingEngine,
     @Inject(EVENT_HUB) private readonly hub: EventHub,
+    @Inject(TaxFollowUp) private readonly followUp: TaxFollowUp,
   ) {}
 
   /* ---------------- reading ---------------- */
@@ -70,7 +76,8 @@ export class ReviewService {
     this.assertMayAnswer(ctx, line);
     if (line.version !== d.expected_version) throw new AppError('VERSION_CONFLICT', { current: await this.detail(ctx, spId, id) });
     const before = await this.detail(ctx, spId, id);
-    await this.apply(ctx, spId, line, statementStatus, d);
+    const year = await this.apply(ctx, spId, line, statementStatus, d);
+    if (year) await this.followUp.incomeChanged({ tx: ctx.tx, firmId: ctx.firmId, spId }, [year]);
     const after = await this.detail(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: `transaction.${d.action.toLowerCase()}`, entity: 'statement_line', entityId: id, spId, before: this.audit(before), after: this.audit(after) });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'transaction.decided', entity: 'statement_line', id, status: after.resolution }));
@@ -83,7 +90,9 @@ export class ReviewService {
     if (!line.askSp) throw new AppError('FORBIDDEN');
   }
 
-  private async apply(ctx: ScopedContext, spId: string, line: LineRow, statementStatus: string, d: Decision): Promise<void> {
+  /** Returns the year whose collected income the decision changed, if it did; the caller recalculates it once. */
+  private async apply(ctx: ScopedContext, spId: string, line: LineRow, statementStatus: string, d: Decision): Promise<number | undefined> {
+    const incomeYear = (cls: string | null) => (statementStatus === 'BOOKED' && INCOME_CLASSES.includes(cls ?? '') ? Number(line.postedAt.slice(0, 4)) : undefined);
     const actorType = ctx.actor.type === 'sp_user' ? 'sp_user' : 'member';
     const decidedBy = `${actorType}:${ctx.actor.id}`;
     const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
@@ -99,20 +108,21 @@ export class ReviewService {
         matchedCustomerId: null, matchedInvoiceId: null, appliedRuleId: null, decidedBy: null, decidedAt: null,
       });
       await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { lineIds: [line.id], holdAuto: true });
-      return;
+      return incomeYear(line.class);
     }
     if (!OPEN.includes(line.resolution)) throw new AppError('INVALID_STATE');
 
     const decided = await this.resolve(ctx, spId, line, d);
     await this.repo.updateLine(ctx.tx, line.id, {
       resolution: decided.resolution, class: decided.class, matchedCustomerId: decided.customerId, matchedInvoiceId: decided.allocations[0]?.invoice_id ?? null,
-      allocations: decided.obligations.length > 0 ? decided.obligations : decided.allocations, decidedBy, decidedAt: now, appliedRuleId: null, reviewType: null, askSp: false,
+      allocations: decided.obligations.length > 0 ? decided.obligations : decided.expenseId ? [{ expense_id: decided.expenseId }] : decided.allocations, decidedBy, decidedAt: now, appliedRuleId: null, reviewType: null, askSp: false,
       confidenceBand: decided.resolution === 'CONFIRMED' ? (line.confidenceBand ?? 'CERTAIN') : 'CERTAIN', score: 100,
     });
-    // A decision in a booked statement acts at once; otherwise at "Potvrdi i proknjiži" (business 12.1.8).
+    // A decision in a booked statement acts at once; otherwise when the statement is booked (business 12.1.8).
     if (statementStatus === 'BOOKED' && !(await this.effects.apply(ctx.tx, scope, line.id))) throw new AppError('INVALID_STATE');
     // A rule cannot say which month a tax payment is for, so an obligation payment teaches nothing (business 12.3.2).
     if (decided.remember) await this.learn(ctx, spId, line, decided, actorType);
+    return incomeYear(decided.class);
   }
 
   /** The decision as data: class, customer and allocations, validated against what is really open. */
@@ -131,6 +141,8 @@ export class ReviewService {
         if ((top.obligations ?? []).length === 0) throw new AppError('INVALID_STATE');
         return { resolution: 'CONFIRMED', class: top.class, customerId: null, allocations: [], obligations: top.obligations, remember: false };
       }
+      // "Isti trošak": the manual expense gets this line. What it was filed under says nothing about the payee, so nothing is learned.
+      if (top.expense_id) return { resolution: 'CONFIRMED', class: top.class, customerId: null, allocations: [], obligations: [], expenseId: top.expense_id, remember: false };
       cls = top.class;
       customerId = top.customer_id;
       allocations = (top.allocations ?? []).map((a) => ({ invoice_id: a.invoice_id, amount: a.amount, ...(top.write_off ? { write_off: true } : {}) }));
@@ -224,6 +236,7 @@ export class ReviewService {
     if (lineId && (await this.linkInvoice(ctx, spId, invoiceId, lineId))) return;
     const s = await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { invoiceId });
     if (s.processed === 0) return;
+    await this.followUp.incomeChanged({ tx: ctx.tx, firmId: ctx.firmId, spId }, s.incomeYears);
     await recordAudit(ctx.tx, ctx, { action: 'matching.run', entity: 'sp', entityId: spId, spId, after: { ...s, invoice: invoiceId } });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'matching.run', entity: 'sp', id: spId, status: 'DONE' }));
   }
@@ -248,13 +261,16 @@ export class ReviewService {
   async acceptAll(ctx: ScopedContext, spId: string, ids: readonly string[]): Promise<{ done: number; skipped: number }> {
     const rows = await this.repo.linesByIds(ctx.tx, spId, ids);
     let done = 0;
+    const years = new Set<number>();
     for (const { line, statementStatus } of rows) {
       const top = (line.suggestions as Suggestion[])[0];
       if (line.resolution !== 'REVIEW' || line.confidenceBand !== 'HIGH' || !top) continue;
-      await this.apply(ctx, spId, line, statementStatus, { action: 'ACCEPT', expected_version: line.version, remember: true, suggestion_index: 0 });
+      const year = await this.apply(ctx, spId, line, statementStatus, { action: 'ACCEPT', expected_version: line.version, remember: true, suggestion_index: 0 });
+      if (year) years.add(year);
       await recordAudit(ctx.tx, ctx, { action: 'transaction.accept', entity: 'statement_line', entityId: line.id, spId, after: { bulk: true } });
       done++;
     }
+    await this.followUp.incomeChanged({ tx: ctx.tx, firmId: ctx.firmId, spId }, [...years]);
     if (done > 0) ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'transaction.decided', entity: 'sp', id: spId, status: 'BULK' }));
     return { done, skipped: ids.length - done };
   }
@@ -275,7 +291,10 @@ export class ReviewService {
 
   /** "Ponovo upari": the engine over the SP's pending and review lines. Idempotent. */
   async run(ctx: ScopedContext, spId: string): Promise<{ processed: number; auto: number; review: number }> {
-    const s = await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { spPending: true });
+    const scope = { tx: ctx.tx, firmId: ctx.firmId, spId };
+    await this.followUp.beforeMatching(scope);
+    const s = await this.engine.match(scope, { spPending: true });
+    await this.followUp.incomeChanged(scope, s.incomeYears);
     await recordAudit(ctx.tx, ctx, { action: 'matching.run', entity: 'sp', entityId: spId, spId, after: s });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'matching.run', entity: 'sp', id: spId, status: 'DONE' }));
     return { processed: s.processed, auto: s.auto, review: s.review + s.noSuggestion };

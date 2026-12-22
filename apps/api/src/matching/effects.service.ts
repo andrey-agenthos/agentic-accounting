@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, schema, sql, type Tx } from '@sp/db';
-import { addMoney, compareMoney, convertAtPeg, subMoney } from '@sp/domain';
-import type { IncomeBookColumn } from '@sp/contracts';
+import { addMoney, compareMoney, convertAtPeg, findManualTwin, subMoney } from '@sp/domain';
+import type { Currency, IncomeBookColumn } from '@sp/contracts';
 import { translate } from '@sp/messages';
-import { ExpensesService } from '../expenses/service/expenses.service';
+import { ExpensesService, type LinkedExpense } from '../expenses/service/expenses.service';
 import { IncomeBookService } from '../income-book/service/income-book.service';
 import { ObligationsService, type MirrorState } from '../obligations/obligations.service';
 import { TaxesService, type ClaimedPayment } from '../taxes/service/taxes.service';
-import { fromStored, type StoredObligation } from './matching.repository';
+import { fromStored, twinLine, MatchingRepository, type StoredObligation } from './matching.repository';
 import type { EffectScope, LineEffectsPort } from './ports';
 
+/** Outflows that are one expense and nothing else (business 12.3.4, 14.1). */
+const EXPENSE_CLASSES = ['EXPENSE', 'BANK_FEE'];
 const OBLIGATION_CLASSES = ['CONTRIBUTION_PAYMENT', 'INCOME_TAX_PAYMENT'];
 type ObligationDetails = { claimed?: ClaimedPayment; mirror?: MirrorState; kind: 'CONTRIBUTIONS' | 'INCOME_TAX'; period: string };
 
@@ -38,6 +40,7 @@ export class EffectsService implements LineEffectsPort {
     @Inject(TaxesService) private readonly taxes: TaxesService,
     @Inject(ObligationsService) private readonly obligations: ObligationsService,
     @Inject(ExpensesService) private readonly expenses: ExpensesService,
+    @Inject(MatchingRepository) private readonly repo: MatchingRepository,
   ) {}
 
   /** The ledger services take a request-shaped context; a line applied by a job or a review has the same fields. */
@@ -45,11 +48,12 @@ export class EffectsService implements LineEffectsPort {
     return { tx, firmId: scope.firmId, actor: { type: 'system' as const, id: scope.actorId }, requestId: `line-effects` };
   }
 
-  async apply(tx: Tx, scope: EffectScope, lineId: string): Promise<boolean> {
+  async apply(tx: Tx, scope: EffectScope, lineId: string, opts: { recheckDuplicates?: boolean } = {}): Promise<boolean> {
     const [line] = await tx.select().from(schema.statementLine).where(eq(schema.statementLine.id, lineId));
     if (line?.class === 'REFUND_OUT') return this.applyRefund(tx, scope, line);
     if (line && OBLIGATION_CLASSES.includes(line.class ?? '')) return this.applyObligationWhole(tx, scope, line);
     if (line?.class === 'INCOME_NO_INVOICE' && line.direction === 'IN') return this.applyIncome(tx, scope, line);
+    if (line && EXPENSE_CLASSES.includes(line.class ?? '') && line.direction === 'OUT') return this.applyExpense(tx, scope, line, opts.recheckDuplicates === true);
     if (!line || line.class !== 'CUSTOMER_PAYMENT') return true;
     const allocations = line.allocations as Alloc[];
     if (allocations.length === 0) return true;
@@ -119,6 +123,42 @@ export class EffectsService implements LineEffectsPort {
       statementLineId: line.id, postedAt: line.postedAt, amount,
       description: [line.counterpartyName, await this.statementLabel(tx, line.statementId)].filter(Boolean).join(' · '),
       column: (settings?.column as IncomeBookColumn | undefined) ?? 'services', customerId: line.matchedCustomerId ?? null,
+    });
+    return true;
+  }
+
+  /**
+   * An outflow that is an expense (business 12.3.4, 14.1): one expense on the bank date in the line's currency. A manual
+   * expense the user accepted as the same one, or linked to the line by hand, is taken over instead of doubled. False when
+   * that manual expense is gone, or when an automatic line meets a manual expense nobody was asked about yet.
+   */
+  private async applyExpense(tx: Tx, scope: EffectScope, line: typeof schema.statementLine.$inferSelect, recheck: boolean): Promise<boolean> {
+    const [done] = await tx.select({ id: schema.matchEffect.id }).from(schema.matchEffect).where(eq(schema.matchEffect.lineId, line.id)).limit(1);
+    if (done) return true;
+    const ctx = this.ledger(tx, scope);
+    const amount = line.amount.replace('-', '');
+    const accepted = (line.allocations as { expense_id?: string }[])[0]?.expense_id;
+    let linked: LinkedExpense | undefined = await this.expenses.linkedToLine(ctx, scope.spId, line.id);
+    let expenseId = linked?.expenseId;
+    if (!expenseId && accepted) {
+      linked = await this.expenses.linkToLine(ctx, scope.spId, accepted, { lineId: line.id, date: line.postedAt });
+      if (!linked) return false;
+      expenseId = linked.expenseId;
+    }
+    if (!expenseId) {
+      if ((recheck || line.resolution === 'AUTO') && findManualTwin(twinLine(line), await this.repo.manualExpenses(tx, scope.spId))) return false;
+      const fee = line.class === 'BANK_FEE';
+      const party = line.counterpartyName.trim();
+      const text = line.description.trim();
+      const expense = await this.expenses.createFromStatementLine(ctx, scope.spId, {
+        statementLineId: line.id, date: line.postedAt, amount, currency: line.currency.trim() as Currency, class: fee ? 'BANK_FEE' : 'EXPENSE',
+        title: (fee ? text || party : party || text) || translate('ba', fee ? 'matching.expense_title_fee' : 'matching.expense_title'), supplier: party || null,
+      });
+      expenseId = expense.id;
+    }
+    await tx.insert(schema.matchEffect).values({
+      firmId: scope.firmId, spId: scope.spId, lineId: line.id, kind: 'EXPENSE', entityId: expenseId, targetId: null, amount,
+      details: linked ? { linked } : {}, createdBy: scope.actorId, updatedBy: scope.actorId,
     });
     return true;
   }
@@ -261,7 +301,11 @@ export class EffectsService implements LineEffectsPort {
         await this.obligations.unmirrorLinePayment(tx, scope, { spId: scope.spId, mirror: d.mirror, paid: state?.paid ?? '0.00', lastStatement: state?.lastStatement ?? null });
       }
     }
-    if (effects.some((x) => x.kind === 'EXPENSE')) await this.expenses.removeForStatementLine(ctx, scope.spId, lineId);
+    const expense = effects.find((x) => x.kind === 'EXPENSE');
+    // An expense the user typed goes back to being theirs; one the line made goes with the line's decision.
+    const linked = (expense?.details as { linked?: LinkedExpense } | undefined)?.linked;
+    if (linked) await this.expenses.releaseFromLine(ctx, scope.spId, lineId, linked);
+    else if (expense) await this.expenses.removeForStatementLine(ctx, scope.spId, lineId);
     await tx.delete(schema.matchEffect).where(eq(schema.matchEffect.lineId, lineId));
   }
 

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   firmActionUrl, NOTIFICATION_CATALOGUE, NOTIFICATION_TYPES, OPEN_STATE_NOTIFICATION_TYPES, type ListInput, type ListOutput, type NotificationRow, type NotificationType, type Recipient, type Severity,
@@ -66,8 +67,16 @@ export class NotificationsService {
     @Inject(EVENT_HUB) private readonly hub: EventHub,
   ) {}
 
+  private readonly silence = new AsyncLocalStorage<true>();
+
+  /** Runs `fn` without sending or storing any notification it causes: work on old data that nobody should be told about. */
+  muted<T>(fn: () => Promise<T>): Promise<T> {
+    return this.silence.run(true, fn);
+  }
+
   /** Best effort: a failed notification is logged and never fails the business action that caused it. */
   async emit(p: EmitInput): Promise<void> {
+    if (this.silence.getStore()) return;
     try {
       const sent = await this.db.runInScope({ firmId: p.firmId, actor: { type: 'system', id: null } }, (tx) => this.write(tx, p));
       for (const m of sent.mails) {

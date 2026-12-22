@@ -111,8 +111,15 @@ export interface UploadScanner {
 
 /** `holdAuto`: an undone decision comes back as a question with the same suggestion, never applied again by itself (business 12.2.9, AC-12.2.7). */
 /** `invoiceId`: an invoice that has just appeared. Only recent open inflows it explains are touched; no AI call is made (business 12.1.7). */
-export type MatchTarget = { statementId: string } | { spPending: true } | { lineIds: string[]; holdAuto?: boolean } | { invoiceId: string };
-export type MatchSummary = { processed: number; auto: number; review: number; noSuggestion: number };
+export type MatchTarget =
+  | { statementId: string } | { spPending: true } | { lineIds: string[]; holdAuto?: boolean } | { invoiceId: string }
+  /** Obligations were created or recalculated: the open outflows they may explain (business 12.1.7), except those of a statement being deleted. */
+  | { obligations: true; exceptStatementId?: string | undefined };
+export type MatchSummary = {
+  processed: number; auto: number; review: number; noSuggestion: number;
+  /** Years whose collected income changed because lines of booked statements were applied at once. */
+  incomeYears: number[];
+};
 /**
  * The whole engine behind one port (tech spec 05 §5.5): the in-house implementation is the default adapter and a
  * `VorxosMatchingEngine` could replace it without touching resolutions, the review queue or learning.
@@ -131,10 +138,12 @@ export interface EventHub {
 
 export const STATEMENT_HOOKS = Symbol('STATEMENT_HOOKS');
 /**
- * What the matching slice does when a statement changes state (business 12.1.6, 12.1.7): booking writes the effects of
- * every decided line, deleting reverses them. The statements slice calls this port and knows nothing of invoices.
+ * What the matching slice does when a statement changes state (business 12.1.6, 12.1.7): before the lines are matched the
+ * obligations they may pay are made sure to exist, booking writes the effects of every decided line, deleting reverses them. The statements slice calls this port and knows nothing of invoices.
  */
 export interface StatementHooks {
-  onBooked(ctx: { tx: Tx; firmId: string; spId: string; actorId: string | null }, statementId: string): Promise<void>;
+  beforeMatching(ctx: { tx: Tx; firmId: string; spId: string; actorId: string | null }, statementId: string): Promise<void>;
+  /** Repeating it changes nothing. `recheckDuplicates`: statements booked before outflows made expenses. */
+  onBooked(ctx: { tx: Tx; firmId: string; spId: string; actorId: string | null }, statementId: string, opts?: { recheckDuplicates?: boolean }): Promise<{ applied: number; questions: number }>;
   onDeleting(ctx: { tx: Tx; firmId: string; spId: string; actorId: string | null }, statementId: string): Promise<void>;
 }

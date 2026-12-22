@@ -104,6 +104,8 @@ export const StatementDetailSchema = StatementRowSchema.extend({
   /** Counts by resolution for the booking summary ("38 automatski · 4 za potvrdu", business 12.1.8). */
   summary: z.record(z.enum(RESOLUTIONS), z.number().int()),
   bookable: z.boolean(),
+  /** Why a PARSED statement did not book itself (business 12.1.8); null when nothing blocks it or it is booked. */
+  blocked_by: z.enum(['BALANCE_MISMATCH', 'OPEN_WARNINGS']).nullable(),
 });
 export type StatementDetail = z.infer<typeof StatementDetailSchema>;
 
@@ -156,6 +158,8 @@ export const SuggestionSchema = z.object({
   source: z.enum(['RULE', 'DETERMINISTIC', 'AI']).default('DETERMINISTIC'),
   /** For an obligation payment: the month(s) it pays and how much each receives. */
   obligations: z.array(ObligationAllocationSchema).default([]),
+  /** For `OUT_DUPLICATE`: the manual expense this outflow seems to be (business 12.3.4). Accepting links the two. */
+  expense_id: IdSchema.nullable().default(null),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 

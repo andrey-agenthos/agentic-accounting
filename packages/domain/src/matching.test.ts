@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountBand, convertAtPeg, mergeAi, nameKey, scoreLine, type MatchContext, type MatchLine, type MatchRuleInput } from './matching';
+import { amountBand, convertAtPeg, findManualTwin, mergeAi, nameKey, scoreLine, type ManualExpense, type MatchContext, type MatchLine, type MatchRuleInput } from './matching';
 
 const line = (o: Partial<MatchLine> = {}): MatchLine => ({
   direction: 'IN', amount: '1200.00', currency: 'BAM', description: '', counterpartyName: '', counterpartyAccount: null, reference: null, fee: null, ...o,
@@ -164,5 +164,24 @@ describe('toCyrillic (business 26.2, Q-BK-10)', () => {
     expect(toCyrillic('LJUBINJE Džamija Đurđević')).toBe('ЉУБИЊЕ Џамија Ђурђевић');
     expect(toCyrillic('Faktura F-12/2026 za Wix d.o.o.')).toBe('Фактура Ф-12/2026 за Wix д.о.о.');
     expect(toCyrillic('II. Obaveze prema dobavljačima; IME I PREZIME')).toBe('II. Обавезе према добављачима; ИМЕ И ПРЕЗИМЕ');
+  });
+});
+
+describe('findManualTwin (business 12.3.4)', () => {
+  const line = { postedAt: '2026-10-07', amount: '89.90', currency: 'BAM', text: 'TELEKOM SRPSKE A.D. Mjesecni racun' };
+  const e = (over: Partial<ManualExpense>): ManualExpense => ({ id: 'e1', date: '2026-10-01', title: 'Telekom oktobar', supplier: null, amount: '89.90', currency: 'BAM', ...over });
+
+  it('needs the exact amount and currency, 42 days and a shared word', () => {
+    expect(findManualTwin(line, [e({})])?.id).toBe('e1');
+    expect(findManualTwin(line, [e({ title: 'Oktobar', supplier: 'Telekom Srpske' })])?.id).toBe('e1');
+    expect(findManualTwin(line, [e({ amount: '89.91' })])).toBeUndefined();
+    expect(findManualTwin(line, [e({ currency: 'EUR' })])).toBeUndefined();
+    expect(findManualTwin(line, [e({ title: 'Gorivo' })])).toBeUndefined();
+    expect(findManualTwin(line, [e({ date: '2026-08-26' })])?.id).toBe('e1'); // 42 days
+    expect(findManualTwin(line, [e({ date: '2026-08-25' })])).toBeUndefined();
+  });
+
+  it('takes the nearest in time', () => {
+    expect(findManualTwin(line, [e({ id: 'far', date: '2026-09-07' }), e({ id: 'near', date: '2026-10-09' })])?.id).toBe('near');
   });
 });
