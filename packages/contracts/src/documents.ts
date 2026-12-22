@@ -114,8 +114,8 @@ export const DocumentDetailSchema = DocumentRowSchema.extend({
   extraction: ExtractionSchema.nullable(),
   /** A customer of this SP found by tax id or name (business 9.3.5); null for a bill or no match. */
   suggested_customer_id: IdSchema.nullable(),
-  /** `supplier_invoice` for a bill of a `STANDARD` SP (business 26.7), `supplier_document` for a small SP's bill. */
-  result: z.object({ entity: z.enum(['invoice', 'supplier_document', 'supplier_invoice']), id: IdSchema.nullable() }).nullable(),
+  /** `supplier_invoice` for a bill of a `STANDARD` SP (business 26.7), `supplier_document` for a small SP's bill, `statement` (id of the statement upload) for a file that was a bank statement. */
+  result: z.object({ entity: z.enum(['invoice', 'supplier_document', 'supplier_invoice', 'statement']), id: IdSchema.nullable() }).nullable(),
   history: z.array(DocumentHistoryItemSchema),
 });
 export type DocumentDetail = z.infer<typeof DocumentDetailSchema>;

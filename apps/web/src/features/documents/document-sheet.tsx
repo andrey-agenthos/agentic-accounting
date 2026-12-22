@@ -184,6 +184,8 @@ export function DocumentSheet({ spId, id, onClose, onBack, lineId, onConfirmed, 
     onSuccess: (r) => { refresh(); toast.success(t('documents.scan.started', { credits: r.charged })); }, onError: fail,
   });
   const status = doc ? DOCUMENT_STATUS[doc.status] : undefined;
+  // It turned out to be a bank statement: gone from this list, but the open sheet says where it went.
+  const moved = doc?.result?.entity === 'statement';
   const reviewing = doc?.status === 'EXTRACTED' || doc?.status === 'MANUAL';
   // UPLOADED: the upload dialog was closed before scanning; the file goes on from here.
   const retry = doc?.status === 'FAILED' || doc?.status === 'UPLOADED';
@@ -195,7 +197,7 @@ export function DocumentSheet({ spId, id, onClose, onBack, lineId, onConfirmed, 
             width="lg"
             onBack={onBack} backLabel={onBack ? t('common.back') : undefined}
             title={doc.file_name}
-            description={t(doc.kind === 'ISSUED_INVOICE' ? 'documents.review.title_invoice' : 'documents.review.title_bill')}
+            description={t(moved ? 'documents.review.result_statement' : doc.kind === 'ISSUED_INVOICE' ? 'documents.review.title_invoice' : 'documents.review.title_bill')}
             footer={reviewing || retry ? (
               <>
                 <Button variant="ghost" onClick={() => setConfirm(true)}><Trash2 />{t('documents.review.discard')}</Button>
@@ -207,7 +209,7 @@ export function DocumentSheet({ spId, id, onClose, onBack, lineId, onConfirmed, 
           >
             <DetailSection>
               <div className="mb-3 flex items-center justify-between gap-3">
-                {status ? <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge> : null}
+                {status && !moved ? <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge> : null}
                 {doc.failure_reason ? <span className="text-[12.5px] text-fg-muted">{t(`documents.failure.${doc.failure_reason}` as MessageKey)}</span> : null}
               </div>
               {doc.status === 'SCANNING' ? <p role="status" className="mb-3 text-[13px] text-fg-muted">{t('documents.review.scanning')}</p> : null}
@@ -215,8 +217,13 @@ export function DocumentSheet({ spId, id, onClose, onBack, lineId, onConfirmed, 
             </DetailSection>
             {reviewing ? <ReviewForm spId={spId} doc={doc} lineId={lineId} onDone={(saved) => { refresh(); onConfirmed?.(saved); }} /> : null}
             {doc.result ? (
-              <DetailSection icon={FileCheck} title={t('documents.review.result_' + (doc.result.entity === 'invoice' ? 'invoice' : 'bill') as MessageKey)}>
-                {doc.result.entity === 'invoice' && doc.result.id
+              <DetailSection icon={FileCheck} title={t('documents.review.result_' + (moved ? 'statement' : doc.result.entity === 'invoice' ? 'invoice' : 'bill') as MessageKey)}>
+                {moved ? (
+                  <div className="space-y-2 text-[13px]">
+                    <p className="text-fg-muted">{t('documents.review.moved_to_statements')}</p>
+                    <Link to="/sp/$spId/statement-files" params={{ spId }} className="text-accent underline">{t('documents.review.open_statements')}</Link>
+                  </div>
+                ) : doc.result.entity === 'invoice' && doc.result.id
                   ? onOpenInvoice ? <Button variant="secondary" size="sm" onClick={() => onOpenInvoice(doc.result!.id!)}>{t('documents.review.open_invoice')}</Button> : <Link to="/sp/$spId/invoices" params={{ spId }} search={{ item: doc.result.id }} className="text-[13px] text-accent underline">{t('documents.review.open_invoice')}</Link>
                   : doc.result.entity === 'supplier_invoice'
                     ? <Link to="/sp/$spId/receivables-book" params={{ spId }} search={{ tab: 'payables' }} className="text-[13px] text-accent underline">{t('documents.result_supplier_invoice')}</Link>

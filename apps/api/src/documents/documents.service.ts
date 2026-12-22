@@ -180,7 +180,8 @@ export class DocumentsService {
 
   async get(ctx: ScopedContext, spId: string, id: string): Promise<DocumentDetail> {
     const doc = await this.repo.find(ctx.tx, spId, id);
-    const row = doc && doc.status !== 'DISCARDED' ? await this.repo.row(ctx.tx, spId, id) : undefined;
+    // A document that turned out to be a bank statement stays readable, so an open sheet can say where it went.
+    const row = doc && (doc.status !== 'DISCARDED' || doc.resultEntity === 'statement') ? await this.repo.row(ctx.tx, spId, id) : undefined;
     if (!doc || !row) throw new AppError('NOT_FOUND');
     const extraction = extractionOf(doc.extraction);
     const name = extraction?.fields.counterparty_name;
@@ -198,7 +199,7 @@ export class DocumentsService {
       ...row,
       file_url: await this.storage.signGet(doc.storageKey, GET_TTL_SECONDS),
       extraction, suggested_customer_id: suggested,
-      result: doc.resultEntity ? { entity: doc.resultEntity as 'invoice' | 'supplier_document', id: doc.resultId } : null,
+      result: doc.resultEntity ? { entity: doc.resultEntity as NonNullable<DocumentDetail['result']>['entity'], id: doc.resultId } : null,
       history,
     };
   }

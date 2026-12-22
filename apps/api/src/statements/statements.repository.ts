@@ -202,6 +202,11 @@ export class StatementsRepository {
       .where(and(eq(up.spId, spId), eq(up.sha256, sha), ne(up.id, excludeId), inArray(up.status, ['QUEUED', 'PROCESSING', 'COMPLETED']))).limit(1);
     return !!row;
   }
+  async liveUploadWithHash(tx: Tx, spId: string, sha: string): Promise<string | undefined> {
+    const [row] = await tx.select({ id: up.id }).from(up)
+      .where(and(eq(up.spId, spId), eq(up.sha256, sha), inArray(up.status, ['QUEUED', 'PROCESSING', 'COMPLETED']))).limit(1);
+    return row?.id;
+  }
   /** What the upload panel shows: unfinished work and the last day's results. */
   async recentUploads(tx: Tx, spId: string): Promise<(typeof up.$inferSelect)[]> {
     return tx.select().from(up)

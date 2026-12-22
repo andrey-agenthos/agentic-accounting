@@ -3,6 +3,8 @@ import { sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
 import { MemoryStorage } from '../statements/adapters/storage';
 import { FakeOcrProvider } from './adapters/fake-ocr';
+import { FakeDocumentParser } from '../statements/adapters/fake-parser';
+import { StatementProcessor } from '../statements/processing/statement-processor';
 import { DocumentProcessor } from './documents.processor';
 
 let h: Harness;
@@ -139,10 +141,55 @@ describe('scan, extraction and refund', () => {
     await processor.drain();
     expect(await detail(owner, spA1, empty.body.items[0].id)).toMatchObject({ status: 'FAILED', failure_reason: 'NO_CONTENT' });
 
-    const wrong = await upload(owner, spA1, 'ISSUED_INVOICE', [{ name: 'pogresno.pdf', bytes: pdf({ ...bill(), detected_kind: 'SUPPLIER_BILL' }) }]);
+    const wrong = await upload(owner, spA1, 'ISSUED_INVOICE', [{ name: 'pogresno.pdf', bytes: Buffer.concat([Buffer.from('%PDF-1.4\n%FAKE-FAIL:NO_CONTENT\n'), pdf({ ...bill(), detected_kind: 'SUPPLIER_BILL' })]) }]);
     await owner.call('POST', `/sp/${spA1}/documents/scan`, { document_ids: [wrong.body.items[0].id] });
     await processor.drain();
     expect(await detail(owner, spA1, wrong.body.items[0].id)).toMatchObject({ status: 'FAILED', failure_reason: 'WRONG_DOCUMENT_TYPE' });
+    expect((await credits()).balance).toBe(before);
+  });
+
+  it('moves a bank statement uploaded as an issued invoice to the statements, refunded, and imports it once', async () => {
+    const before = (await credits()).balance;
+    const parser = h.app.get(FakeDocumentParser, { strict: false });
+    const statements = h.app.get(StatementProcessor, { strict: false });
+    const parsed = {
+      bank_name: 'Nova banka', account_number: '555-000-0077777-11', iban: null, statement_number: '31/2026', period_from: '2026-12-01', period_to: '2026-12-01', currency: 'BAM',
+      opening_balance: '100.00', closing_balance: '150.00', total_in: '50.00', total_out: '0.00', warnings: [],
+      lines: [{ posted_at: '2026-12-01', amount: '50.00', description: 'Uplata', counterparty_name: 'Neko d.o.o.' }],
+    };
+    const file = (warnings: unknown[] = []) => Buffer.from(`%PDF-1.4\n<< /Type /Page >>\n%FAKE-OCR-FAIL:WRONG_DOCUMENT_TYPE\n%FAKE-STATEMENTS${JSON.stringify([{ ...parsed, warnings }])}`);
+    const scan = async (bytes: Buffer) => {
+      const up = await upload(owner, spA1, 'ISSUED_INVOICE', [{ name: 'Izvod 31.pdf', bytes }]);
+      const id = up.body.items[0].id as string;
+      expect((await owner.call('POST', `/sp/${spA1}/documents/scan`, { document_ids: [id] })).status).toBe(200);
+      await processor.drain();
+      return id;
+    };
+    const listed = async (id: string) => ((await owner.call('POST', `/sp/${spA1}/documents/query`, { first: 100 })).body.items as { id: string }[]).some((r) => r.id === id);
+    const imported = async () => ((await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT upload_id FROM statement WHERE sp_id = ${spA1} AND statement_number = '31/2026'`))).rows as { upload_id: string }[]).map((r) => r.upload_id);
+
+    // Something else that only looks readable as a statement stays a failed document; scanning it again is refunded again.
+    const letter = await scan(file([{ code: 'WRONG_DOCUMENT_TYPE' }]));
+    expect(await detail(owner, spA1, letter)).toMatchObject({ status: 'FAILED', failure_reason: 'WRONG_DOCUMENT_TYPE' });
+    await owner.call('POST', `/sp/${spA1}/documents/scan`, { document_ids: [letter] });
+    await processor.drain();
+    expect((await credits()).balance).toBe(before);
+
+    const id = await scan(file());
+    const d = await detail(owner, spA1, id);
+    expect(d).toMatchObject({ status: 'DISCARDED', result: { entity: 'statement' } });
+    expect(await listed(id)).toBe(false);
+    expect((await credits()).balance).toBe(before);
+    await statements.tick();
+    expect(await imported()).toEqual([d.result.id]);
+
+    // The same file again: already among the statements, so it is neither read nor imported a second time.
+    const jobs = parser.created.length;
+    const again = await scan(file());
+    expect((await detail(owner, spA1, again)).result).toEqual(d.result);
+    expect(parser.created.length).toBe(jobs);
+    await statements.tick();
+    expect(await imported()).toHaveLength(1);
     expect((await credits()).balance).toBe(before);
   });
 

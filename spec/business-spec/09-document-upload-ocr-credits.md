@@ -28,6 +28,7 @@ Accepted files: PDF, JPG, PNG, WebP, HEIC. Max `ocr.max_file_mb` = 10 MB. Max `o
    - If the balance < cost: "Nemate dovoljno preostalih stranica (potrebno 5, ostalo 2)" and "Nove stranice za skeniranje stižu 1. u mjesecu". Actions: scan only the first N files that fit · enter manually.
    - A member setting "Ne pitaj ponovo za skeniranja do 2 kredita" (per member, off by default). Even then, the cost is shown in the toast.
 3. Credits are **reserved** when confirmed (ledger `SCAN` pending) and **refunded** automatically if the provider fails, returns no usable data (no amount or total), or the document is not of the expected type.
+   - **A bank statement uploaded as an invoice or bill** (decided 2026-12-22): when the scan says a PDF is not of the picked kind, it is read as a bank statement. If it is one, it leaves Dokumenti, its pages are refunded and it is imported in Izvodi like any uploaded statement (11.2); a file already there is not imported twice. Anything else stays "Neuspjelo".
 4. Results open a **review form** prefilled with highlighted fields and confidence markers per field (low confidence = amber outline). Nothing is saved until the user confirms. Side by side with the document image or PDF.
 5. On confirm: invoice or supplier document created; the customer or supplier is matched by tax id or name, or created (prefilled, confirm).
 

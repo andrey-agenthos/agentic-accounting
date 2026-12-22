@@ -80,9 +80,9 @@ export class CreditsService {
   /** Gives back what a document's SCAN rows took, once (AC-9.2: SCAN -2 then REFUND +2). Expired grant credits stay expired. */
   async refund(tx: Tx, firmId: string, documentId: string): Promise<number> {
     await this.lock(tx, firmId);
-    const done = await tx.execute(sql`SELECT 1 FROM credit_ledger WHERE document_id = ${documentId} AND reason = 'REFUND' LIMIT 1`);
-    if (done.rows.length > 0) return 0;
-    const scans = await tx.execute(sql`SELECT delta, bucket, period, member_id AS "memberId", sp_ref AS "spRef" FROM credit_ledger WHERE document_id = ${documentId} AND reason = 'SCAN'`);
+    // What is spent and not given back yet: a document scanned again after a refund is refunded again.
+    const scans = await tx.execute(sql`SELECT sum(delta)::int AS delta, bucket, period, member_id AS "memberId", sp_ref AS "spRef" FROM credit_ledger
+      WHERE document_id = ${documentId} AND reason IN ('SCAN','REFUND') GROUP BY bucket, period, member_id, sp_ref HAVING sum(delta) < 0`);
     const rows = scans.rows as { delta: number; bucket: 'GRANT' | 'PACK'; period: string | null; memberId: string | null; spRef: string | null }[];
     if (rows.length === 0) return 0;
     await tx.insert(ledger).values(rows.map((r) => ({
