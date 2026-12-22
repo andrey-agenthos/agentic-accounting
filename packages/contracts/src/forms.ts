@@ -60,6 +60,7 @@ export const DocumentReviewFormSchema = z
     customer_country: z.string().trim().max(2).optional(),
     customer_address: z.string().trim().max(200).optional(),
     customer_city: z.string().trim().max(100).optional(),
+    customer_postal_code: z.string().trim().max(20).optional(),
   })
   .refine((v) => v.due_at >= v.issued_at, { ...msg('invoice_form.err_due'), path: ['due_at'] });
 export type DocumentReviewForm = z.infer<typeof DocumentReviewFormSchema>;

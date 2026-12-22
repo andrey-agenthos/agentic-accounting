@@ -7,6 +7,7 @@ import { baInvoices2 } from './ba.invoices2';
 import { baObligations } from './ba.obligations';
 import { baFees } from './ba.fees';
 import { baDocuments } from './ba.documents';
+import { baCountries } from './ba.countries';
 import { baTransactions } from './ba.transactions';
 import { baAttention } from './ba.attention';
 import { baEmailIntake } from './ba.emailintake';
@@ -482,6 +483,7 @@ export const ba = {
   "customer_form.kind": "Vrsta kupca",
   "customer_form.jib": "JIB / PIB",
   "customer_form.country": "Država",
+  "customer_form.country_ph": "Izaberite državu",
   "customer_form.city": "Grad",
   "customer_form.email": "E-pošta",
   "customer_form.currency": "Valuta",
@@ -1252,6 +1254,7 @@ export const ba = {
   "rules.amount_range": "Zabilježeni iznosi",
   "rules.hits_detail": "{hits} pogodaka, {reversals} poništenih",
   ...baDocuments,
+  ...baCountries,
   ...baObligations,
   ...baFees,
   ...baOverLimit,

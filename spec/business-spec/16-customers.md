@@ -6,8 +6,8 @@
 | Field | Required | Rule |
 |---|---|---|
 | `name` | yes | |
-| `country` (ISO-2) | yes | Searchable list. |
-| `type` | yes | `DOMESTIC_COMPANY` (pravno lice / SP u BiH), `DOMESTIC_PERSON` (fizičko lice), `FOREIGN`. Country ≠ BA forces FOREIGN. |
+| `country` (ISO-2) | yes | Searchable list by country name; default Bosna i Hercegovina. |
+| `type` | yes | `DOMESTIC_COMPANY` (pravno lice / SP u BiH), `DOMESTIC_PERSON` (fizičko lice), `FOREIGN`. Country ≠ BA forces FOREIGN. Every type can be picked at any time, on create and on edit: a domestic type sets the country to BA, "Strani" clears BA so a country has to be picked. Switching between domestic and foreign resets the currency, document language and number format to that type's defaults. |
 | `tax_id` | DOMESTIC_COMPANY: required, decided Q-CU-01 (13 digits + checksum) | JIB 13 digits for BiH (with format validation); free text for foreign companies (VAT ID). |
 | `pdv_number` | no | 12 digits, if the customer is in PDV. |
 | `email`, `phone` | no | Email validated. |

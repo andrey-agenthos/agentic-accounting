@@ -76,7 +76,7 @@ export function Combobox({
           aria-describedby={control['aria-describedby']}
           type="button"
           className={cn(
-            'inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-3 text-left text-[14px] focus-visible:border-accent',
+            'inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-3 text-left text-[14px] focus-visible:border-accent aria-[invalid=true]:border-danger',
             !selected && 'text-fg-faint',
             className,
           )}
@@ -94,6 +94,8 @@ export function Combobox({
               <CommandItem
                 key={o.value}
                 value={`${o.label} ${o.hint ?? ''}`}
+                // "Njemacka" finds "Njemačka".
+                keywords={[o.label.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')]}
                 onSelect={() => {
                   onChange(o.value);
                   setOpen(false);

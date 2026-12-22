@@ -1,5 +1,6 @@
 import type { CustomerRow } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
+import { countryName } from '@/shared/countries';
 import { Button, Code, ConfirmDialog, Money, Sheet, SheetContent, StatusBadge, NumberText, DateText, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, Contact, FileText, Pencil, Trash2 } from 'lucide-react';
@@ -19,14 +20,14 @@ export function CustomerDetailSheet({ spId, id, onClose, onEdit }: { spId: strin
   const fail = (e: unknown) => { toast.error(errorText(t, e)); setConfirm(null); };
   const archive = useMutation({ mutationFn: (row: CustomerRow) => archiveCustomer(spId, row), onSuccess: (_, row) => done(row.archived ? 'customers.unarchived' : 'customers.archived'), onError: fail });
   const remove = useMutation({ mutationFn: () => deleteCustomer(spId, id!), onSuccess: () => { qc.removeQueries({ queryKey: ['sp', spId, 'customer', id] }); done('customers.deleted'); onClose(); }, onError: fail });
-  const address = c ? [c.address, [c.postal_code, c.city].filter(Boolean).join(' '), c.country].filter(Boolean).join(', ') : '';
+  const address = c ? [c.address, [c.postal_code, c.city].filter(Boolean).join(' '), countryName(c.country, t)].filter(Boolean).join(', ') : '';
   return (
     <>
       <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
         {c ? (
           <SheetContent
             title={c.name}
-            description={[c.city, c.country].filter(Boolean).join(', ')}
+            description={[c.city, countryName(c.country, t)].filter(Boolean).join(', ')}
             actions={<Button variant="ghost" size="icon-sm" aria-label={t('common.edit')} onClick={() => onEdit(c.id)}><Pencil /></Button>}
             footer={
               <>

@@ -1,4 +1,17 @@
-import type { CustomerForm, CustomerRow } from '@sp/contracts';
+import type { CustomerForm, CustomerRow, CustomerType } from '@sp/contracts';
+
+/**
+ * Type and country move together (business 16.1): a domestic type means BA, any other country means foreign. Either
+ * control may be changed first. Going to "foreign" from BA empties the country, so it has to be picked.
+ */
+export function pairTypeAndCountry(now: { type: CustomerType; country: string }, change: { type: CustomerType } | { country: string }): { type: CustomerType; country: string } {
+  if ('type' in change) {
+    if (change.type !== 'FOREIGN') return { type: change.type, country: 'BA' };
+    return { type: 'FOREIGN', country: now.country === 'BA' ? '' : now.country };
+  }
+  if (change.country !== 'BA') return { type: 'FOREIGN', country: change.country };
+  return { type: now.type === 'FOREIGN' ? 'DOMESTIC_COMPANY' : now.type, country: 'BA' };
+}
 
 export const emptyCustomerForm = (): CustomerForm => ({
   name: '', type: 'DOMESTIC_COMPANY', country: 'BA', tax_id: '', pdv_number: '', email: '', phone: '',

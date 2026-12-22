@@ -1,5 +1,5 @@
 import { ApiError } from '@sp/api-client';
-import { CustomerInputSchema, effectiveCustomerType, type CustomerForm } from '@sp/contracts';
+import { CustomerInputSchema, effectiveCustomerType, type CustomerForm, type CustomerType } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Dialog, DialogContent, Field, Input, RadioGroup, RadioItem, Select, Skeleton, toast } from '@sp/ui';
@@ -8,8 +8,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { fetchCustomer, saveCustomer } from '@/api';
-import { emptyCustomerForm, rowToForm } from './form';
+import { CountryCombobox } from '@/shared/country-combobox';
 import { errorText } from '@/shared/error-text';
+import { revealFirstError } from '@/shared/reveal-error';
+import { emptyCustomerForm, pairTypeAndCountry, rowToForm } from './form';
 
 const FORM_ID = 'customer-form';
 const CURRENCIES = [{ value: 'BAM', label: 'KM' }, { value: 'EUR', label: 'EUR' }, { value: 'USD', label: 'USD' }];
@@ -19,13 +21,23 @@ function Body({ spId, id, version, initial, onClose, onSaved }: { spId: string; 
   const t = useT();
   const qc = useQueryClient();
   const [duplicate, setDuplicate] = useState<string | null>(null);
-  const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<CustomerForm>({
+  const { control, register, handleSubmit, setError, setValue, formState: { errors, isSubmitted } } = useForm<CustomerForm>({
     resolver: zodResolver(CustomerInputSchema),
     defaultValues: initial,
   });
   const country = useWatch({ control, name: 'country' });
   const type = useWatch({ control, name: 'type' });
   const effective = effectiveCustomerType(country ?? 'BA', type ?? 'DOMESTIC_COMPANY');
+  const change = (to: Parameters<typeof pairTypeAndCountry>[1]) => {
+    const next = pairTypeAndCountry({ type: effective, country: country ?? '' }, to);
+    setValue('type', next.type, { shouldDirty: true });
+    setValue('country', next.country, { shouldDirty: true, shouldValidate: isSubmitted });
+    if ((next.type === 'FOREIGN') === (effective === 'FOREIGN')) return;
+    // Domestic <-> foreign: the currency follows, and the server picks the document language and format again.
+    setValue('default_currency', next.type === 'FOREIGN' ? 'EUR' : 'BAM');
+    setValue('document_language', undefined);
+    setValue('number_format', undefined);
+  };
 
   const save = useMutation({
     mutationFn: ({ form, allowDuplicate }: { form: CustomerForm; allowDuplicate: boolean }) => saveCustomer(spId, form, { ...(id ? { id } : {}), ...(version ? { version } : {}), allowDuplicate }),
@@ -35,6 +47,7 @@ function Body({ spId, id, version, initial, onClose, onSaved }: { spId: string; 
       if (e.code === 'CUSTOMER_DUPLICATE') return setDuplicate(String(e.params?.['name'] ?? ''));
       if (e.fieldErrors) {
         for (const [path, key] of Object.entries(e.fieldErrors)) setError(path as keyof CustomerForm, { message: key });
+        revealFirstError(FORM_ID);
         return;
       }
       toast.error(errorText(t, e));
@@ -66,34 +79,20 @@ function Body({ spId, id, version, initial, onClose, onSaved }: { spId: string; 
             </div>
           ) : null}
           <Field label={t('customer_form.kind')}>
-            <Controller
-              control={control}
-              name="type"
-              render={({ field }) => (
-                <RadioGroup value={effective} onValueChange={field.onChange} className="flex flex-wrap gap-x-5 gap-y-2">
-                  {TYPES.map((k) => (
-                    <label key={k} className="flex items-center gap-2 text-[14px]"><RadioItem value={k} disabled={country.toUpperCase() !== 'BA' && k !== 'FOREIGN'} />{t(`customer_type.${k}`)}</label>
-                  ))}
-                </RadioGroup>
-              )}
-            />
+            <RadioGroup value={effective} onValueChange={(k) => change({ type: k as CustomerType })} className="flex flex-wrap gap-x-5 gap-y-2">
+              {TYPES.map((k) => (
+                <label key={k} className="flex items-center gap-2 text-[14px]"><RadioItem value={k} />{t(`customer_type.${k}`)}</label>
+              ))}
+            </RadioGroup>
           </Field>
           <Field label={t('customer_form.name')} error={err(errors.name?.message)}><Input autoFocus {...register('name')} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('customer_form.tax_id')} error={err(errors.tax_id?.message)}><Input inputMode="numeric" className="font-figures" {...register('tax_id')} /></Field>
             <Field label={t('customer_form.pdv')} error={err(errors.pdv_number?.message)}><Input inputMode="numeric" className="font-figures" {...register('pdv_number')} /></Field>
           </div>
-          <div className="grid grid-cols-[6rem_1fr] gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <Field label={t('customer_form.country')} error={err(errors.country?.message)}>
-              <Input
-                className="uppercase"
-                maxLength={2}
-                {...register('country', {
-                  onChange: (e: { target: { value: string } }) => {
-                    if (e.target.value.toUpperCase() !== 'BA') { setValue('type', 'FOREIGN'); setValue('default_currency', 'EUR'); }
-                  },
-                })}
-              />
+              <Controller control={control} name="country" render={({ field }) => <CountryCombobox value={field.value} onChange={(c) => change({ country: c })} />} />
             </Field>
             <Field label={t('customer_form.city')} error={err(errors.city?.message)}><Input {...register('city')} /></Field>
           </div>

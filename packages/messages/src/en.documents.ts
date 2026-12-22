@@ -78,6 +78,8 @@ export const enDocuments = {
   "documents.review.notes": "Notes",
   "documents.review.customer": "Customer on file",
   "documents.review.customer_new": "— create a new customer —",
+  "documents.review.customer_new_hint": "The customer is added when you confirm the invoice. Check their details below.",
+  "documents.review.check_fields": "Not saved: check the marked fields",
   "documents.review.customer_matched": "Matched by tax id or name",
   "documents.review.lines": "Lines",
   "documents.review.vat": "VAT (informational)",

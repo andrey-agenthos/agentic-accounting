@@ -78,6 +78,8 @@ export const baDocuments = {
   "documents.review.notes": "Napomena",
   "documents.review.customer": "Kupac iz evidencije",
   "documents.review.customer_new": "— kreiraj novog kupca —",
+  "documents.review.customer_new_hint": "Kupac će biti dodat kad potvrdite fakturu. Provjerite njegove podatke ispod.",
+  "documents.review.check_fields": "Nije sačuvano: provjerite označena polja",
   "documents.review.customer_matched": "Pronađen po JIB-u ili nazivu",
   "documents.review.lines": "Stavke",
   "documents.review.vat": "PDV (informativno)",

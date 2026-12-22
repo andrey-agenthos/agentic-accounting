@@ -7,6 +7,7 @@ import { enInvoices2 } from './en.invoices2';
 import { enObligations } from './en.obligations';
 import { enFees } from './en.fees';
 import { enDocuments } from './en.documents';
+import { enCountries } from './en.countries';
 import { enTransactions } from './en.transactions';
 import { enAttention } from './en.attention';
 import { enEmailIntake } from './en.emailintake';
@@ -484,6 +485,7 @@ export const en: Record<keyof typeof ba, string> = {
   "customer_form.kind": "Customer type",
   "customer_form.jib": "Tax ID",
   "customer_form.country": "Country",
+  "customer_form.country_ph": "Choose a country",
   "customer_form.city": "City",
   "customer_form.email": "Email",
   "customer_form.currency": "Currency",
@@ -1254,6 +1256,7 @@ export const en: Record<keyof typeof ba, string> = {
   "rules.amount_range": "Observed amounts",
   "rules.hits_detail": "{hits} hits, {reversals} reversed",
   ...enDocuments,
+  ...enCountries,
   ...enObligations,
   ...enFees,
   ...enOverLimit,

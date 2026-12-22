@@ -27,7 +27,7 @@ export async function uploadDocuments(spId: string, kind: DocumentKind, files: F
 }
 
 /** "Kreiraj novog kupca" from the counterparty of an uploaded invoice; the user confirmed it in the review form. */
-export type NewCustomer = { name: string; type: CustomerType; country: string; tax_id?: string; address?: string; city?: string };
+export type NewCustomer = { name: string; type: CustomerType; country: string; tax_id?: string; address?: string; city?: string; postal_code?: string };
 export const createCustomerFrom = (spId: string, customer: NewCustomer) =>
   api.call(customersCreate, { params: { spId }, body: { ...customer, allow_duplicate: true } });
 

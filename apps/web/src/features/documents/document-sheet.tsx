@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError } from '@sp/api-client';
-import { CUSTOMER_TYPES, DocumentReviewFormSchema, effectiveCustomerType, type DocumentConfirm, type DocumentDetail, type DocumentReviewForm } from '@sp/contracts';
+import { CUSTOMER_TYPES, DocumentReviewFormSchema, effectiveCustomerType, type CustomerType, type DocumentConfirm, type DocumentDetail, type DocumentReviewForm } from '@sp/contracts';
 import { parseMoneyInput } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
@@ -12,10 +12,15 @@ import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { confirmDocument, createCustomerFrom, discardDocument, fetchDocument, markManual, quoteScan, scanDocuments, useCustomerOptions } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { pairTypeAndCountry } from '../customers/form';
 import { DOCUMENT_STATUS } from './definition';
+import { guessAddress } from '@/shared/countries';
+import { CountryCombobox } from '@/shared/country-combobox';
 import { errorText } from '@/shared/error-text';
+import { revealFirstError } from '@/shared/reveal-error';
 
 const NEW_CUSTOMER = '__new__';
+const FORM_ID = 'document-review';
 /** Where the customer operation's field errors show in this form. */
 const CUSTOMER_ERRORS: Record<string, keyof DocumentReviewForm> = { name: 'counterparty_name', tax_id: 'counterparty_tax_id', country: 'customer_country', address: 'customer_address', city: 'customer_city' };
 /** Fields the scanner read with confidence below this get the amber outline (business 9.3.4). */
@@ -24,14 +29,13 @@ const SCAN_POLL_MS = 2000;
 
 const toForm = (d: DocumentDetail): DocumentReviewForm => {
   const x = d.extraction?.fields;
-  // The scanner may read a country as a word; only a code is usable here.
-  const country = /^[A-Za-z]{2}$/.test(x?.counterparty_country ?? '') ? x!.counterparty_country!.toUpperCase() : 'BA';
+  const at = guessAddress({ address: x?.counterparty_address, country: x?.counterparty_country, tax_id: x?.counterparty_tax_id });
   return {
     number: x?.number ?? '', issued_at: x?.issued_at ?? '', due_at: x?.due_at ?? x?.issued_at ?? '', currency: x?.currency ?? 'BAM', total: x?.total ?? '',
     counterparty_name: x?.counterparty_name ?? '', counterparty_tax_id: x?.counterparty_tax_id ?? '', counterparty_account: x?.counterparty_account ?? '',
     payment_reference: x?.payment_reference ?? '', category: x?.suggested_category ?? '', notes: x?.notes ?? '', vat_amount: x?.vat_amount ?? '',
     customer_id: d.suggested_customer_id ?? NEW_CUSTOMER,
-    customer_type: country === 'BA' ? 'DOMESTIC_COMPANY' : 'FOREIGN', customer_country: country, customer_address: x?.counterparty_address ?? '', customer_city: '',
+    customer_type: at.country === 'BA' ? 'DOMESTIC_COMPANY' : 'FOREIGN', customer_country: at.country, customer_address: at.address, customer_city: at.city, customer_postal_code: at.postal_code,
   };
 };
 
@@ -54,11 +58,19 @@ function ReviewForm({ spId, doc, lineId, onDone }: { spId: string; doc: Document
   const qc = useQueryClient();
   const customers = useCustomerOptions(spId);
   const invoice = doc.kind === 'ISSUED_INVOICE';
-  const { control, register, handleSubmit, reset, setError, setValue, formState: { errors } } = useForm<DocumentReviewForm>({ resolver: zodResolver(DocumentReviewFormSchema), defaultValues: toForm(doc) });
+  const { control, register, handleSubmit, reset, setError, setValue, formState: { errors, isSubmitted } } = useForm<DocumentReviewForm>({ resolver: zodResolver(DocumentReviewFormSchema), defaultValues: toForm(doc) });
   useEffect(() => { reset(toForm(doc)); }, [doc.id, doc.version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const newCustomer = useWatch({ control, name: 'customer_id' }) === NEW_CUSTOMER && invoice;
-  const country = (useWatch({ control, name: 'customer_country' }) || 'BA').toUpperCase();
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const newCustomer = invoice && (!customerId || customerId === NEW_CUSTOMER);
+  const country = useWatch({ control, name: 'customer_country' }) ?? '';
   const customerType = effectiveCustomerType(country, useWatch({ control, name: 'customer_type' }) ?? 'DOMESTIC_COMPANY');
+  const change = (to: Parameters<typeof pairTypeAndCountry>[1]) => {
+    const next = pairTypeAndCountry({ type: customerType, country }, to);
+    setValue('customer_type', next.type);
+    setValue('customer_country', next.country, { shouldValidate: isSubmitted });
+  };
+  /** The form is longer than the sheet and the button is outside it: an error must never stay out of sight. */
+  const showErrors = () => { toast.error(t('documents.review.check_fields')); revealFirstError(FORM_ID); };
   const conf = doc.extraction?.confidence ?? {};
   const flag = (key: string) => (doc.extraction && conf[key] !== undefined && conf[key]! < LOW ? 'border-st-warning ring-1 ring-st-warning/40' : '');
   const err = (m?: string) => (m ? t(m as MessageKey) : undefined);
@@ -68,7 +80,7 @@ function ReviewForm({ spId, doc, lineId, onDone }: { spId: string; doc: Document
       if (invoice && !customerId) {
         customerId = (await createCustomerFrom(spId, {
           name: f.counterparty_name, type: customerType, country,
-          ...(f.counterparty_tax_id ? { tax_id: f.counterparty_tax_id } : {}), ...(f.customer_address ? { address: f.customer_address } : {}), ...(f.customer_city ? { city: f.customer_city } : {}),
+          ...(f.counterparty_tax_id ? { tax_id: f.counterparty_tax_id } : {}), ...(f.customer_address ? { address: f.customer_address } : {}), ...(f.customer_city ? { city: f.customer_city } : {}), ...(f.customer_postal_code ? { postal_code: f.customer_postal_code } : {}),
         })).id;
         // Should the confirmation itself fail, the next try uses this customer instead of making another.
         await qc.invalidateQueries({ queryKey: ['sp', spId, 'customer-options'] });
@@ -87,18 +99,18 @@ function ReviewForm({ spId, doc, lineId, onDone }: { spId: string; doc: Document
     },
     onSuccess: (saved) => { void qc.invalidateQueries({ queryKey: ['sp', spId] }); toast.success(t('documents.review.confirmed')); onDone(saved); },
     onError: (e) => {
-      if (e instanceof ApiError && (e.code === 'DOCUMENT_DUPLICATE' || e.code === 'INVOICE_NUMBER_TAKEN')) return setError('number', { message: e.messageKey });
+      if (e instanceof ApiError && (e.code === 'DOCUMENT_DUPLICATE' || e.code === 'INVOICE_NUMBER_TAKEN')) { setError('number', { message: e.messageKey }); return revealFirstError(FORM_ID); }
       if (e instanceof ApiError && e.fieldErrors) {
         const shown = Object.entries(e.fieldErrors).filter(([k]) => CUSTOMER_ERRORS[k]);
         for (const [k, message] of shown) setError(CUSTOMER_ERRORS[k]!, { message });
-        if (shown.length > 0) return;
+        if (shown.length > 0) return showErrors();
       }
       toast.error(errorText(t, e));
     },
   });
   const options = [...(invoice ? [{ value: NEW_CUSTOMER, label: t('documents.review.customer_new') }] : []), ...customers];
   return (
-    <form noValidate id="document-review" className="flex flex-col gap-3 px-5 py-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f))(e)}>
+    <form noValidate id={FORM_ID} className="flex flex-col gap-3 px-5 py-4" onSubmit={(e) => void handleSubmit((f) => save.mutate(f), showErrors)(e)}>
       <p className="text-[12.5px] text-fg-muted">{t(doc.source === 'MANUAL' ? 'documents.review.manual_hint' : 'documents.review.hint')}</p>
       {doc.extraction?.warnings.map((w) => (
         <p key={w.code} className="rounded-md bg-st-warning-bg px-3 py-2 text-[12.5px] text-st-warning">{t(`documents.review.warning.${w.code}` as MessageKey, { detail: w.detail ?? '' })}</p>
@@ -117,18 +129,21 @@ function ReviewForm({ spId, doc, lineId, onDone }: { spId: string; doc: Document
       </Field>
       <Field label={t('documents.review.tax_id')} error={err(errors.counterparty_tax_id?.message)}><Input className={flag('counterparty_tax_id')} {...register('counterparty_tax_id')} /></Field>
       {invoice ? (
-        <Field label={t('documents.review.customer')} hint={doc.suggested_customer_id ? t('documents.review.customer_matched') : undefined}>
-          <Controller control={control} name="customer_id" render={({ field }) => <Select value={field.value ?? NEW_CUSTOMER} onValueChange={field.onChange} options={options.map((o) => ({ value: o.value, label: o.label }))} />} />
+        <Field label={t('documents.review.customer')} hint={newCustomer ? t('documents.review.customer_new_hint') : customerId === doc.suggested_customer_id ? t('documents.review.customer_matched') : undefined}>
+          <Controller control={control} name="customer_id" render={({ field }) => <Select value={field.value || NEW_CUSTOMER} onValueChange={field.onChange} options={options.map((o) => ({ value: o.value, label: o.label }))} />} />
         </Field>
       ) : null}
       {newCustomer ? (
         <>
           <Field label={t('customer_form.kind')}>
-            <Controller control={control} name="customer_type" render={({ field }) => <Select value={customerType} onValueChange={field.onChange} options={CUSTOMER_TYPES.filter((k) => (country === 'BA') === (k !== 'FOREIGN')).map((k) => ({ value: k, label: t(`customer_type.${k}`) }))} />} />
+            <Select value={customerType} onValueChange={(k) => change({ type: k as CustomerType })} options={CUSTOMER_TYPES.map((k) => ({ value: k, label: t(`customer_type.${k}`) }))} />
           </Field>
-          <Field label={t('customer_form.address')} error={err(errors.customer_address?.message)}><Input {...register('customer_address')} /></Field>
-          <div className="grid grid-cols-[6rem_1fr] gap-3">
-            <Field label={t('customer_form.country')} error={err(errors.customer_country?.message)}><Input className="uppercase" maxLength={2} {...register('customer_country')} /></Field>
+          <div className="grid grid-cols-[1fr_8rem] gap-3">
+            <Field label={t('customer_form.address')} error={err(errors.customer_address?.message)}><Input {...register('customer_address')} /></Field>
+            <Field label={t('customer_form.postal_code')}><Input {...register('customer_postal_code')} /></Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('customer_form.country')} error={err(errors.customer_country?.message)}><Controller control={control} name="customer_country" render={({ field }) => <CountryCombobox value={field.value} onChange={(c) => change({ country: c })} />} /></Field>
             <Field label={t('customer_form.city')} error={err(errors.customer_city?.message)}><Input {...register('customer_city')} /></Field>
           </div>
         </>
@@ -203,7 +218,7 @@ export function DocumentSheet({ spId, id, onClose, onBack, lineId, onConfirmed, 
                 <Button variant="ghost" onClick={() => setConfirm(true)}><Trash2 />{t('documents.review.discard')}</Button>
                 {retry ? <Button variant="secondary" disabled={manual.isPending} onClick={() => manual.mutate()}>{t('documents.review.manual')}</Button> : null}
                 {retry ? <Button className="flex-1" disabled={again.isPending} onClick={() => again.mutate()}>{doc.status === 'UPLOADED' ? t('documents.scan.submit', { cost: doc.page_count ?? 0 }) : t('documents.review.scan_again')}</Button> : null}
-                {reviewing ? <Button className="flex-1" type="submit" form="document-review"><Check />{t('documents.review.confirm')}</Button> : null}
+                {reviewing ? <Button className="flex-1" type="submit" form={FORM_ID}><Check />{t('documents.review.confirm')}</Button> : null}
               </>
             ) : undefined}
           >
