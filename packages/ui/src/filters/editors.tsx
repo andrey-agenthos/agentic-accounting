@@ -46,6 +46,8 @@ export function chipText(chip: FilterChip, field: FilterFieldDef, t: TFunction, 
       return { label, value: `${fmt(a)} – ${fmt(b)}` };
     }
     default:
+      // A link from another screen may name several exact values (`in`).
+      if (chip.op === 'in') return { label, value: values.length > CHIP_LIST_MAX ? t('filter.n_selected', { count: values.length }) : values.join(', ') };
       return { label, value: `${t(chip.op === 'eq' ? 'filter.op_eq' : 'filter.op_contains')} “${String(values[0] ?? '')}”` };
   }
 }

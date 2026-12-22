@@ -36,6 +36,7 @@ export const statementFilesList: ListDefinition<StatementRow> = {
     { key: 'status', label: 'statement_files.col.status', editor: 'multi_select', options: opts(['PARSED', 'BOOKED', 'SUPERSEDED']) },
     { key: 'period_to', label: 'statement_files.col.to', editor: 'date_range' },
     { key: 'statement_number', label: 'statement_files.col.number', editor: 'text' },
+    { key: 'account_number', label: 'statement_files.col.account', editor: 'text' },
   ],
   card: { title: 'statement_number', subtitle: 'bank_name', amount: 'total_in', badge: 'status', meta: ['period_from', 'period_to'] },
 };
