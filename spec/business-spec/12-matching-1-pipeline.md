@@ -94,7 +94,7 @@ Every effect carries `line_id` and is reversed when the line's decision is undon
 | Trigger | Scope |
 |---|---|
 | A statement is confirmed for booking | All lines of that statement. |
-| An invoice is created, edited, cancelled or deleted | Pending inflow lines of that SP (last `matching.rematch_window_days` = 180 days). |
+| An invoice is created, edited, cancelled or deleted | Pending inflow lines of that SP (last `matching.rematch_window_days` = 180 days). *Built for a confirmed uploaded invoice (2026-12-22): only the lines the new invoice explains change, with no AI call. Not built for invoices made in the form, edited, cancelled or deleted.* |
 | An obligation is created or recalculated | Pending outflow lines with public-revenue facts. |
 | A supplier document (ulazna faktura) is uploaded | Booked and pending outflows (last 180 days) for document linking. |
 | A rule is created or edited | Pending lines that the rule now covers (preview count first, 12.5). |

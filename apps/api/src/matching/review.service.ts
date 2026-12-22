@@ -212,6 +212,36 @@ export class ReviewService {
     return { resolution: t.resolution, class: t.class, customer: t.matched_customer_id, invoice: t.matched_invoice_id };
   }
 
+  /* ---------------- a new invoice ---------------- */
+
+  /**
+   * An invoice that has just been issued meets the payments that waited for it (business 12.1.7). `lineId` is the bank
+   * line the user started from: their choice, so it is decided against the invoice at once. When that is not possible
+   * (the line was settled meanwhile, a currency without a peg) the invoice stays and the line stays open. Without a line the
+   * engine looks through the SP's recent open inflows.
+   */
+  async matchNewInvoice(ctx: ScopedContext, spId: string, invoiceId: string, lineId?: string): Promise<void> {
+    if (lineId && (await this.linkInvoice(ctx, spId, invoiceId, lineId))) return;
+    const s = await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { invoiceId });
+    if (s.processed === 0) return;
+    await recordAudit(ctx.tx, ctx, { action: 'matching.run', entity: 'sp', entityId: spId, spId, after: { ...s, invoice: invoiceId } });
+    ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'matching.run', entity: 'sp', id: spId, status: 'DONE' }));
+  }
+
+  private async linkInvoice(ctx: ScopedContext, spId: string, invoiceId: string, lineId: string): Promise<boolean> {
+    const found = await this.repo.findLine(ctx.tx, spId, lineId);
+    if (!found) throw new AppError('NOT_FOUND');
+    if (found.line.direction !== 'IN' || !OPEN.includes(found.line.resolution)) return false;
+    try {
+      await this.decide(ctx, spId, lineId, { action: 'CHOOSE', class: 'CUSTOMER_PAYMENT', invoice_id: invoiceId, expected_version: found.line.version });
+      return true;
+    } catch (e) {
+      // Refused by validation, before anything was written.
+      if (e instanceof AppError && e.code === 'VALIDATION_FAILED') return false;
+      throw e;
+    }
+  }
+
   /* ---------------- bulk and forwarding ---------------- */
 
   /** "Prihvati sve predložene": the HIGH suggestion of each listed item, nothing else (business 12.5.2). */

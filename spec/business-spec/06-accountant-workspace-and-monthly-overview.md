@@ -164,7 +164,7 @@ One drawer for one entrepreneur, the same on every firm screen. It opens from a 
 | New expense, also from an outflow line | Expense dialog (14) | Panel; an outflow line | Expense saved; the line is linked to it |
 | New customer | Customer dialog over the invoice dialog (Q-WP-03) | "+ Novi kupac" in the invoice's customer field | The new customer is selected in the invoice |
 | Upload a statement | Statement upload dialog (11), entrepreneur already chosen | Panel; "Nedostaje" items; a `STMT_GAP` line | The item clears when the statement covers the gap |
-| Upload a document | Document upload dialog (9) | Panel | As in 9 |
+| Upload a document | Document upload dialog (9), then its review drawer | Panel; an inflow line in the review sheet | As in 9. Started from a line: confirming the invoice matches the line to it at once |
 | Answer a line | Review sheet (12.5) | Every list of lines; the panel | The line leaves the open set; next line gets focus |
 | Obligation: see it, mark paid, download slip or form | Obligation drawer (15) | Panel; "Rokovi" items | The item clears when paid |
 | Send obligations to this entrepreneur | Email preview with "Pošalji" (8) | Panel; "Slanje" items | Email status of the row changes |

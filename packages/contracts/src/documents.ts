@@ -158,6 +158,8 @@ export const DocumentConfirmSchema = z.object({
   customer_id: IdSchema.optional(),
   /** A bill of a `STANDARD` SP: the PDV in `total`, the input PDV of the supplier invoice (business 26.5.3). */
   vat_amount: PriceSchema.optional(),
+  /** An issued invoice uploaded from a bank line: the payment it is linked to once it is saved (business 12.5.5). */
+  line_id: IdSchema.optional(),
 });
 export type DocumentConfirm = z.input<typeof DocumentConfirmSchema>;
 

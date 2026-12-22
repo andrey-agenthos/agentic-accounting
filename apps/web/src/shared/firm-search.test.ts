@@ -11,6 +11,7 @@ describe('firm search params (tech 11.15)', () => {
   it('parses kind and id and rejects unknown kinds', () => {
     expect(parseTask('invoice:42')).toEqual({ kind: 'invoice', id: '42' });
     expect(parseTask('invoice.new')).toEqual({ kind: 'invoice.new', id: undefined });
+    expect(parseTask('document:7')).toEqual({ kind: 'document', id: '7' });
     expect(parseTask('nope:1')).toBeNull();
     expect(taskParam('expense.edit', '7')).toBe('expense.edit:7');
   });

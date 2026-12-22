@@ -5,6 +5,9 @@ import { amountBand, subMoney, type ExpectedPayment, type MatchInvoice, type Mat
 import type { MatchTarget } from '../statements/ports';
 import type { LineRow } from '../statements/statements.repository';
 
+/** `matching.rematch_window_days` seed (business 12.1.7). */
+const REMATCH_WINDOW_DAYS = 180;
+
 const ln = schema.statementLine;
 const r = schema.matchRule;
 
@@ -62,7 +65,8 @@ export class MatchingRepository {
   async lineScope(tx: Tx, spId: string, target: MatchTarget): Promise<LineWithStatement[]> {
     const base = and(eq(ln.spId, spId), inArray(ln.resolution, ['PENDING', 'REVIEW', 'REVIEW_NO_SUGGESTION']), sql`${schema.statement.status} <> 'DELETED'`);
     const where = 'statementId' in target ? and(base, eq(ln.statementId, target.statementId))
-      : 'lineIds' in target ? and(base, inArray(ln.id, target.lineIds)) : base;
+      : 'lineIds' in target ? and(base, inArray(ln.id, target.lineIds))
+        : 'invoiceId' in target ? and(base, eq(ln.direction, 'IN'), sql`${ln.postedAt} >= current_date - ${REMATCH_WINDOW_DAYS}::int`) : base;
     const rows = await tx.select({ line: ln, statementStatus: schema.statement.status }).from(ln)
       .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId)).where(where).orderBy(asc(ln.postedAt), asc(ln.rowIndex));
     return rows;

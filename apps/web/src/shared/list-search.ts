@@ -13,11 +13,18 @@ export type ListSearch = {
   edit?: string | undefined;
   /** Wizard step of `?new` / `?edit` dialogs. */
   step?: number | undefined;
+  /** Upload dialog of a list that also has a `?new` form (invoices). */
+  upload?: boolean | undefined;
+  /** Open uploaded document of such a list, in its review drawer. */
+  document?: string | undefined;
 };
 
 const str = (v: unknown) => (typeof v === 'string' && v.length > 0 ? v : undefined);
 /** Free text: the router turns `?q=1234.56` into a number, which is still the text the user searched for. */
 const text = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : str(v));
+
+/** The router parses `?new=1` to the number 1 and `?new=true` to a boolean; both open the dialog. */
+const flag = (v: unknown) => (v === true || v === 'true' || v === 1 || v === '1' ? true : undefined);
 
 export function validateListSearch(raw: Record<string, unknown>): ListSearch {
   return {
@@ -27,10 +34,11 @@ export function validateListSearch(raw: Record<string, unknown>): ListSearch {
     match: raw['match'] === 'any' ? 'any' : undefined,
     tab: str(raw['tab']),
     item: str(raw['item']),
-    // The router parses `?new=1` to the number 1 and `?new=true` to a boolean; both open the dialog.
-    new: raw['new'] === true || raw['new'] === 'true' || raw['new'] === 1 || raw['new'] === '1' ? true : undefined,
+    new: flag(raw['new']),
     edit: str(raw['edit']),
     step: Number.isInteger(Number(raw['step'])) && Number(raw['step']) >= 1 && Number(raw['step']) <= 9 ? Number(raw['step']) : undefined,
+    upload: flag(raw['upload']),
+    document: str(raw['document']),
   };
 }
 

@@ -55,6 +55,11 @@ export const DocumentReviewFormSchema = z
     notes: z.string().trim().max(2000).optional(),
     /** A customer id, or empty to create one from the counterparty (issued invoices). */
     customer_id: z.string().optional(),
+    /** The rest of a new customer; the customer operation says which of them its type needs. */
+    customer_type: z.enum(['DOMESTIC_COMPANY', 'DOMESTIC_PERSON', 'FOREIGN']).optional(),
+    customer_country: z.string().trim().max(2).optional(),
+    customer_address: z.string().trim().max(200).optional(),
+    customer_city: z.string().trim().max(100).optional(),
   })
   .refine((v) => v.due_at >= v.issued_at, { ...msg('invoice_form.err_due'), path: ['due_at'] });
 export type DocumentReviewForm = z.infer<typeof DocumentReviewFormSchema>;

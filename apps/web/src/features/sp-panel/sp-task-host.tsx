@@ -1,8 +1,11 @@
 import type { TransactionDetail } from '@sp/contracts';
+import { useT } from '@sp/messages/react';
+import { toast } from '@sp/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { decideTransaction, fetchObligations, fetchOverviewRow, fetchTransaction, listFirmTransactions } from '@/api';
 import { previousMonth } from '@/shared/dates';
 import type { TaskKind } from '@/shared/firm-search';
+import { DocumentSheet } from '../documents/document-sheet';
 import { UploadDialog as DocumentUploadDialog } from '../documents/upload-dialog';
 import { ExpenseDialog } from '../expenses/expense-dialog';
 import { ExpenseSheet } from '../expenses/expense-sheet';
@@ -21,7 +24,7 @@ import { SpPanel } from './sp-panel';
 import { useFirmLayer } from './use-firm-layer';
 
 /** Tasks that are a sheet replace the panel in the same drawer; the rest are dialogs over it (tech spec 11.15, Layers). */
-const SHEET_TASKS: readonly TaskKind[] = ['invoice', 'expense', 'line', 'lines', 'send'];
+const SHEET_TASKS: readonly TaskKind[] = ['invoice', 'expense', 'document', 'line', 'lines', 'send'];
 
 /** The line a new invoice or expense is made from (`?line=`): its data prefills the dialog. */
 function useSeedLine(spId: string | undefined, lineId: string | undefined) {
@@ -35,6 +38,7 @@ const commaAmount = (v: string) => v.replace('.', ',');
  * feature components; it never navigates into an SP workspace and never writes the sidebar's current SP.
  */
 export function SpTaskHost() {
+  const t = useT();
   const L = useFirmLayer();
   const can = useCan();
   const qc = useQueryClient();
@@ -71,6 +75,13 @@ export function SpTaskHost() {
       allocations: [{ invoice_id: inv.id, amount: Number(line.amount) > Number(inv.amount) ? inv.amount : line.amount }],
     });
     void qc.invalidateQueries({ queryKey: ['firm'] });
+  };
+  /** An uploaded invoice is linked to its bank line by the server when it is confirmed; the user returns to the line and sees it settled. */
+  const afterDocument = async (fromLine: string) => {
+    L.openTask(spId, 'line', fromLine);
+    const line = await qc.fetchQuery({ queryKey: ['sp', spId, 'line', fromLine], queryFn: () => fetchTransaction(spId, fromLine), staleTime: 0 });
+    if (['AUTO', 'CONFIRMED', 'MANUAL'].includes(line.resolution)) toast.success(t('documents.review.line_linked'));
+    else toast.error(t('documents.review.line_not_linked'));
   };
   const seedLine = seed.data as TransactionDetail | undefined;
 
@@ -126,7 +137,23 @@ export function SpTaskHost() {
         />
       ) : null}
       {task?.kind === 'statement.upload' ? <StatementUploadDialog spId={spId} open onClose={L.back} /> : null}
-      {task?.kind === 'document.upload' ? <DocumentUploadDialog spId={spId} open onClose={() => (L.line ? L.openTask(spId, 'line', L.line) : L.back())} onOpenDocument={L.back} {...(L.line ? { initialKind: 'ISSUED_INVOICE' as const } : {})} /> : null}
+      {task?.kind === 'document.upload' ? (
+        <DocumentUploadDialog
+          spId={spId} open reviewAfterScan
+          onClose={() => (L.line ? L.openTask(spId, 'line', L.line) : L.back())}
+          onOpenDocument={(id) => openTask('document', id, L.line)}
+          {...(L.line ? { initialKind: 'ISSUED_INVOICE' as const, fixedKind: true, single: true } : {})}
+        />
+      ) : null}
+      {task?.kind === 'document' ? (
+        <DocumentSheet
+          spId={spId} id={task.id} lineId={L.line}
+          onClose={L.close}
+          onBack={() => (L.line ? L.openTask(spId, 'line', L.line) : L.back())}
+          onConfirmed={L.line ? () => void afterDocument(L.line!) : undefined}
+          onOpenInvoice={(id) => openTask('invoice', id)}
+        />
+      ) : null}
       {waiveTarget ? <ObligationWaiveDialog spId={spId} obligation={waiveTarget} onClose={L.back} /> : null}
       {payObligation ? <ObligationPayDialog spId={spId} obligation={payObligation} onClose={L.back} /> : null}
       {task?.kind === 'sp.edit' ? <SpWizard open id={spId} step={L.step ?? 1} onStep={(step) => L.setStep(step)} onClose={L.back} onSaved={() => void qc.invalidateQueries({ queryKey: ['firm'] })} /> : null}

@@ -4,7 +4,7 @@ export type FirmSearch = {
   sp?: string | undefined;
   /** Opens a task for `sp` on top of the panel: `<kind>` or `<kind>:<id>`. Ignored without `sp`. */
   task?: string | undefined;
-  /** Bank line that prefills `invoice.new` / `expense.new` and is linked on save. */
+  /** Bank line that prefills `invoice.new` / `expense.new`, or that an uploaded invoice (`document.upload`, `document`) belongs to; linked on save. */
   line?: string | undefined;
   /** The task (code of business 28.5.2) the panel opens on: its step is scrolled into view and the row highlighted. Ignored without `sp`. */
   focus?: string | undefined;
@@ -19,7 +19,7 @@ export function validateFirmSearch(raw: Record<string, unknown>): FirmSearch {
 
 export const TASK_KINDS = [
   'invoice.new', 'invoice', 'invoice.edit', 'expense.new', 'expense', 'expense.edit', 'statement.upload',
-  'document.upload', 'line', 'lines', 'send', 'sp.edit', 'obligation.pay', 'obligation.waive',
+  'document.upload', 'document', 'line', 'lines', 'send', 'sp.edit', 'obligation.pay', 'obligation.waive',
 ] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 export type ParsedTask = { kind: TaskKind; id: string | undefined };

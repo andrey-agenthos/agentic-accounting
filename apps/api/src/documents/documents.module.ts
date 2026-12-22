@@ -1,6 +1,7 @@
 import { PdvModule } from '../pdv/pdv.module';
 import { Module } from '@nestjs/common';
 import { InvoicesModule } from '../invoices/invoices.module';
+import { MatchingModule } from '../matching/matching.module';
 import { StatementsModule } from '../statements/statements.module';
 import { FakeOcrProvider } from './adapters/fake-ocr';
 import { UnconfiguredOcrProvider } from './adapters/unconfigured-ocr';
@@ -21,7 +22,7 @@ import { OCR_PROVIDER } from './ports';
  * replaced by binding another class to its token.
  */
 @Module({
-  imports: [StatementsModule, InvoicesModule, PdvModule],
+  imports: [StatementsModule, InvoicesModule, PdvModule, MatchingModule],
   providers: [
     DocumentsRepository, CreditsService, DocumentsService, DocumentProcessor, DocumentsOperations,
     { provide: OCR_PROVIDER, inject: [ENV, VORXOS_CLIENT], useFactory: (e: Env, c: VorxosClient | null) => {

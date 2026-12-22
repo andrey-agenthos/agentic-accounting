@@ -110,7 +110,8 @@ export interface UploadScanner {
 }
 
 /** `holdAuto`: an undone decision comes back as a question with the same suggestion, never applied again by itself (business 12.2.9, AC-12.2.7). */
-export type MatchTarget = { statementId: string } | { spPending: true } | { lineIds: string[]; holdAuto?: boolean };
+/** `invoiceId`: an invoice that has just appeared. Only recent open inflows it explains are touched; no AI call is made (business 12.1.7). */
+export type MatchTarget = { statementId: string } | { spPending: true } | { lineIds: string[]; holdAuto?: boolean } | { invoiceId: string };
 export type MatchSummary = { processed: number; auto: number; review: number; noSuggestion: number };
 /**
  * The whole engine behind one port (tech spec 05 §5.5): the in-house implementation is the default adapter and a

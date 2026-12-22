@@ -3,7 +3,7 @@ import {
   customersCreate,
   documentsConfirm, documentsDiscard, documentsGet, documentsList, documentsManual, documentsQuote, documentsRegister, documentsScan, documentsUploadUrls,
   notificationsList, notificationsMark, notificationsPreferences, notificationsSetPreferences, notificationsUnread,
-  type DocumentConfirm, type DocumentKind, type DocumentRow, type ListInput, type ListOutput, type NotificationRow,
+  type CustomerType, type DocumentConfirm, type DocumentKind, type DocumentRow, type ListInput, type ListOutput, type NotificationRow,
 } from '@sp/contracts';
 import { api } from './client';
 
@@ -27,8 +27,9 @@ export async function uploadDocuments(spId: string, kind: DocumentKind, files: F
 }
 
 /** "Kreiraj novog kupca" from the counterparty of an uploaded invoice; the user confirmed it in the review form. */
-export const createCustomerFrom = (spId: string, name: string, taxId: string | undefined) =>
-  api.call(customersCreate, { params: { spId }, body: { name, type: 'DOMESTIC_COMPANY', country: 'BA', ...(taxId ? { tax_id: taxId } : {}), allow_duplicate: true } as never });
+export type NewCustomer = { name: string; type: CustomerType; country: string; tax_id?: string; address?: string; city?: string };
+export const createCustomerFrom = (spId: string, customer: NewCustomer) =>
+  api.call(customersCreate, { params: { spId }, body: { ...customer, allow_duplicate: true } });
 
 
 export const listNotifications = (input: ListInput): Promise<ListOutput<NotificationRow>> => api.call(notificationsList, { body: input });

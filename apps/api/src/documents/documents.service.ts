@@ -9,6 +9,7 @@ import {
 import { newId, sql } from '@sp/db';
 import { addMoney, compareMoney, normalizeName, subMoney } from '@sp/domain';
 import { InvoicesService } from '../invoices/service/invoices.service';
+import { ReviewService } from '../matching/review.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { ScopedContext } from '../platform/operations';
 import { recordAudit } from '../platform/audit';
@@ -35,6 +36,7 @@ export class DocumentsService {
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(InvoicesService) private readonly invoices: InvoicesService,
     @Inject(PdvService) private readonly pdv: PdvService,
+    @Inject(ReviewService) private readonly review: ReviewService,
   ) {}
 
   private publish(ctx: Pick<ScopedContext, 'firmId'>, spId: string, id: string, status: string): void {
@@ -227,6 +229,7 @@ export class DocumentsService {
     });
     if (!ok) throw new AppError('VERSION_CONFLICT');
     await recordAudit(ctx.tx, ctx, { action: 'document.confirmed', entity: 'document', entityId: id, spId, after: { kind, number: input.number, result } });
+    if (result.entity === 'invoice' && result.id) await this.review.matchNewInvoice(ctx, spId, result.id, input.line_id);
     ctx.afterCommit(async () => this.publish(ctx, spId, id, 'CONFIRMED'));
     return this.get(ctx, spId, id);
   }

@@ -26,7 +26,7 @@ export function DocumentsPage({ spId, search, onSearch }: { spId: string; search
         actions={<Button variant="primary" onClick={() => onSearch({ new: true })}><Upload />{t('documents.upload_invoice')} / {t('documents.upload_bill')}</Button>}
       />
       <DocumentSheet spId={spId} id={search.item} onClose={() => onSearch({ item: undefined })} />
-      <UploadDialog spId={spId} open={!!search.new} onClose={() => onSearch({ new: undefined })} onOpenDocument={(id) => onSearch({ item: id })} {...(initialKind ? { initialKind } : {})} />
+      <UploadDialog spId={spId} open={!!search.new} onClose={() => onSearch({ new: undefined })} onOpenDocument={(id) => onSearch({ new: undefined, item: id })} {...(initialKind ? { initialKind } : {})} />
     </>
   );
 }

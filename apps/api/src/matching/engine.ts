@@ -46,6 +46,10 @@ export function lineValues(p: Proposal, now: Date): Partial<LineRow> {
   };
 }
 
+/** Whether a proposal decides for, or suggests, this invoice. */
+const pointsAt = (p: Proposal, invoiceId: string): boolean =>
+  [p, ...p.suggestions].some((x) => x.invoiceId === invoiceId || x.allocations.some((a) => a.invoiceId === invoiceId));
+
 const AiAnswerSchema = z.array(z.object({
   line_id: z.string(), class: z.enum(LINE_CLASSES as [string, ...string[]]), class_confidence: z.number().min(0).max(1),
   customer_id: z.string().nullable().default(null), invoice_ids: z.array(z.string()).default([]), category_id: z.string().nullable().optional(),
@@ -86,6 +90,7 @@ export class InHouseMatchingEngine implements MatchingEngine {
     // Obligations promised to decided lines of unbooked statements are taken too (business 12.3.2).
     let owed: ExpectedPayment[] = reserveExpected(expected, promised.filter((x) => !rescoped.has(x.lineId)).flatMap((x) => x.allocations));
     const now = new Date();
+    const newInvoice = 'invoiceId' in target ? target.invoiceId : undefined;
     const hold = 'lineIds' in target && target.holdAuto === true;
     const proposals = new Map<string, Proposal>();
 
@@ -106,9 +111,11 @@ export class InHouseMatchingEngine implements MatchingEngine {
     }
     this.group(scope.map((s) => s.line), proposals, owed, hold);
 
-    const unavailable = await this.assist(ctx, scope, proposals, pool, customers);
+    // A new invoice changes only the lines it explains; every other line keeps its suggestions, the AI's included.
+    const affected = newInvoice ? scope.filter((s) => pointsAt(proposals.get(s.line.id)!, newInvoice)) : scope;
+    const unavailable = newInvoice ? new Set<string>() : await this.assist(ctx, scope, proposals, pool, customers);
 
-    for (const entry of scope) {
+    for (const entry of affected) {
       const { line } = entry;
       let proposal = proposals.get(line.id)!;
       await this.repo.updateLine(tx, line.id, { ...lineValues(proposal, now), aiUnavailable: unavailable.has(line.id) });

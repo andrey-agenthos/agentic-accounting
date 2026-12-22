@@ -26,7 +26,7 @@ import { MatchingStatementHooks } from './statement-hooks';
  */
 @Module({
   imports: [forwardRef(() => StatementsModule), IncomeBookModule, TaxesModule, ObligationsModule, ExpensesModule],
-  exports: [MATCHING_ENGINE, STATEMENT_HOOKS],
+  exports: [MATCHING_ENGINE, STATEMENT_HOOKS, ReviewService],
   providers: [
     MatchingRepository, EffectsService, ReviewService, RulesService, MatchingOperations, InHouseMatchingEngine,
     { provide: MATCHING_ENGINE, useExisting: InHouseMatchingEngine },

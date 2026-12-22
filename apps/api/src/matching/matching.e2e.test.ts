@@ -308,6 +308,69 @@ describe('the SP user, rules and Q-T-01 / Q-T-02', () => {
   });
 });
 
+describe('an uploaded invoice meets the payment that waited for it (business 12.1.7, 12.5.5)', () => {
+  /** Upload and manual entry, then the confirmation: no OCR needed. */
+  async function uploadInvoice(c: typeof owner, number: string, total: string, extra: Record<string, unknown> = {}) {
+    const bytes = Buffer.from(`%PDF-1.4\n%${number}-${Math.random()}\n<< /Type /Page >>`);
+    const urls = await c.call('POST', `/sp/${spA1}/documents/upload-urls`, { kind: 'ISSUED_INVOICE', files: [{ file_name: `${number}.pdf`, size_bytes: bytes.byteLength }] });
+    const id = urls.body.uploads[0].document_id;
+    await h.fastify.inject({ method: 'PUT', url: urls.body.uploads[0].url, headers: { 'content-type': 'application/octet-stream' }, payload: bytes });
+    await c.call('POST', `/sp/${spA1}/documents`, { document_ids: [id] });
+    const m = await c.call('POST', `/sp/${spA1}/documents/manual`, { document_ids: [id] });
+    return c.call('POST', `/sp/${spA1}/documents/${id}/confirm`, {
+      expected_version: m.body.items[0].version, number, issued_at: day(-5), due_at: day(10), currency: 'BAM', total, counterparty_name: 'Omega d.o.o.', customer_id: cust['Omega'], ...extra,
+    });
+  }
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const recent = (lines: L[], number: string) => ({ ...statement(lines, number, '2026-01'), period_from: day(-3), period_to: day(-1) });
+  let s: any;
+
+  beforeAll(async () => {
+    cust['Omega'] = await customer('Omega d.o.o.');
+    s = await importStatement(recent([
+      { posted_at: day(-2), amount: '777.00', counterparty_name: 'Nepoznat platilac' },
+      { posted_at: day(-2), amount: '888.00', counterparty_name: 'Omega d.o.o.', description: 'Uplata po fakturi UP-888/26' },
+      { posted_at: day(-2), amount: '999.00', counterparty_name: 'Treci platilac' },
+    ], '90'), 'uploaded-invoice');
+  });
+
+  it('started from a line: confirming links the line to the invoice, whoever the payer is, and booking pays it', async () => {
+    const line = await lineOf('90', 'Nepoznat');
+    expect(line.resolution).toBe('REVIEW_NO_SUGGESTION');
+    const done = await uploadInvoice(accountant, 'UP-777/26', '777.00', { line_id: line.id });
+    expect(done.status).toBe(200);
+    expect(await lineOf('90', 'Nepoznat')).toMatchObject({ resolution: 'MANUAL', class: 'CUSTOMER_PAYMENT' });
+    s = (await accountant.call('GET', `/sp/${spA1}/statements/${s.id}`)).body;
+    expect((await book(s)).status).toBe(200);
+    expect((await owner.call('GET', `/sp/${spA1}/invoices/${done.body.result.id}`)).body).toMatchObject({ status: 'PAID', source: 'UPLOADED' });
+  });
+
+  it('uploaded by the SP user with no line: the engine finds the payment; other open lines are untouched', async () => {
+    const before = await lineOf('90', 'Treci');
+    const done = await uploadInvoice(spUser, 'UP-888/26', '888.00');
+    expect(done.status).toBe(200);
+    const line = (await accountant.call('GET', `/sp/${spA1}/transactions/${(await lineOf('90', 'Omega')).id}`)).body;
+    const named = [line.matched_invoice_id, ...line.suggestions.map((x: any) => x.invoice_id)];
+    expect(named).toContain(done.body.result.id);
+    expect((await lineOf('90', 'Treci')).version).toBe(before.version);
+  });
+
+  it('a line that cannot take the invoice leaves both: the invoice is saved, the line stays as it was', async () => {
+    const settled = await lineOf('90', 'Nepoznat');
+    const done = await uploadInvoice(accountant, 'UP-111/26', '111.00', { line_id: settled.id });
+    expect(done.status).toBe(200);
+    expect((await lineOf('90', 'Nepoznat')).version).toBe(settled.version);
+  });
+
+  it('an SP user cannot settle a line that was not forwarded to them; nothing is saved', async () => {
+    const line = await lineOf('90', 'Treci');
+    expect((await uploadInvoice(spUser, 'UP-999/26', '999.00', { line_id: line.id })).status).toBe(403);
+    expect((await lineOf('90', 'Treci')).version).toBe(line.version);
+    const found = await owner.call('POST', `/sp/${spA1}/invoices/query`, { first: 200 });
+    expect(found.body.items.some((x: any) => x.number === 'UP-999/26')).toBe(false);
+  });
+});
+
 describe('the AI layer (AC-12.4.4, AC-12.4.5)', () => {
   const stmtLines: L[] = [
     { posted_at: '2027-01-05', amount: '90.00', counterparty_name: 'AMAZON EU S.A R.L.', counterparty_account: 'LU280019400644750000', description: 'payout JMBG 0101990123456 ref 5620071234' },
