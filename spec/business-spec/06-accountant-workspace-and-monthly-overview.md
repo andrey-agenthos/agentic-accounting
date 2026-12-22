@@ -71,7 +71,7 @@ The overview and "Čeka vas" show the **same facts**. Every check that can stop 
 
 **Filing ("Prijavljeno"):** for every entrepreneur and month the member marks that the tax return (1007) and the contributions return (1002) were filed, two checkboxes in the row (columns "Porez prij." and "Dopr. prij."), two switches in the entrepreneur panel (6.7.2), and in bulk. An SP in PDV has a third, the PDV return ("PDV prij.", 26.5.6); the forms 1007 and 1002 themselves do not change. A filing is stored with who marked it and when, can be unmarked, and is audited. Marking filed does not touch payments.
 
-**Bulk:** selecting rows shows, in the toolbar, "Porez prijavljen", "Doprinosi prijavljeni" and "PDV prijavljen" (marks the selected entrepreneurs' month filed; already filed ones are left as they are), next to the existing bulk actions.
+**Bulk:** selecting rows shows, in the toolbar, "Porez prijavljen", "Doprinosi prijavljeni" and "PDV prijavljen" (marks the selected entrepreneurs' month filed; already filed ones are left as they are), next to the existing bulk actions. They are all in one dropdown, "Radnje", where several can be ticked and run together: recalculation first, then the ZIP of forms and slips (it holds only what is still open, so before paying), then filed, then paid. One message at the end says how each action ended, and one "Poništi" reverts the filing and payment marks.
 
 ## 6.3 Waiting for you ("Čeka vas", decided 2026-12-09, reworked the same day)
 **The one place for everything that needs a person to do something.** First row of the firm menu, with a badge. Scope: the SPs the member can see, and only what the member's role may resolve. SP users do not see it (they keep "Za potvrdu" with their own questions).

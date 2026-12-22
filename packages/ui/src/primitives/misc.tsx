@@ -41,7 +41,7 @@ export function Toaster() {
   return (
     <Sonner
       position="bottom-right"
-      toastOptions={{ classNames: { toast: '!rounded-md !border !border-transparent !bg-fg !text-bg !shadow-pop !text-[13px]', actionButton: '!rounded-sm !bg-accent !text-accent-fg !text-[12px] !font-medium' } }}
+      toastOptions={{ classNames: { toast: '!rounded-md !border !border-transparent !bg-fg !text-bg !shadow-pop !text-[13px]', description: '!text-inherit opacity-80', actionButton: '!rounded-sm !bg-accent !text-accent-fg !text-[12px] !font-medium' } }}
     />
   );
 }

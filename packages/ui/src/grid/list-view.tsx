@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../primitives/overlay';
 import { CountBadge, type StatusTone } from '../primitives/status';
 import { Tabs, TabsList, TabsTrigger, toast } from '../primitives/misc';
 import { Select } from '../primitives/form';
+import { BulkMenu, bulkOutcome, undoAction } from './bulk-menu';
 import { CardList } from './card-list';
 import { DataGrid } from './data-grid';
 import type { BulkActionDef, GridRow, ListDefinition, ListState } from './definition';
@@ -72,6 +73,8 @@ export type ListViewProps<Row extends GridRow> = {
   viewsStore?: SavedViewsStore;
   /** How long the "Poništi" toast of a bulk action stays (seconds are the app's setting); default 7 s. */
   undoToastMs?: number;
+  /** The user-facing text of a failed bulk action, for the result of a `bulkDisplay: 'menu'` run. */
+  describeError?: (e: unknown) => string;
 };
 
 export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
@@ -129,16 +132,11 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
   const runBulk = async (a: BulkActionDef, ids: readonly string[], count: number) => {
     setBulkRunning(true);
     try {
-      const undo = await a.run(ids);
+      const { note, undo } = bulkOutcome(await a.run(ids));
       // Rows the action does not apply to are left alone, and the toast says so (business 28.13.7, R-28.30).
       const skipped = ids.length - count;
       const done = skipped > 0 ? t('bulk.done_skipped', { count, skipped }) : t('bulk.done', { count });
-      if (typeof undo === 'function') {
-        toast(done, {
-          duration: props.undoToastMs ?? 7000,
-          action: { label: t('bulk.undo'), onClick: () => { void undo().then(() => toast(t('bulk.undone'))).catch(() => toast.error(t('bulk.undo_failed'))); } },
-        });
-      } else toast(done);
+      toast(done, { ...(note ? { description: note } : {}), ...(undo ? { duration: props.undoToastMs ?? 7000, action: undoAction(t, undo) } : {}) });
       setSelection({ sig: signature, ids: new Set() });
     } finally { setBulkRunning(false); setPendingBulk(undefined); }
   };
@@ -263,10 +261,18 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
       {/* toolbar 2: search, filters, views, table settings */}
       <div className={cn('flex-none border-t border-line px-4 py-2.5 transition-colors md:px-6 md:pb-3', !mobile && selected.size > 0 ? 'bg-[var(--grid-row-selected)]' : 'bg-surface')}>
         {!mobile && selected.size > 0 ? (
-          <div className="flex h-8 items-center gap-2">
-            <span className="mr-1 text-[13px] font-medium">{t('grid.selected_count', { count: selected.size })}</span>
+          <div className="flex min-h-8 flex-wrap items-center gap-2">
+            <span className="mr-1 whitespace-nowrap text-[13px] font-medium">{t('grid.selected_count', { count: selected.size })}</span>
             {/* Only the actions that apply to a selected row, each with the rows it will act on (business 28.13.7, R-28.30). */}
-            {(definition.bulkActions ?? []).map((a) => {
+            {definition.bulkDisplay === 'menu' ? (
+              <BulkMenu
+                actions={definition.bulkActions ?? []}
+                ids={[...selected]}
+                describeError={props.describeError}
+                undoToastMs={props.undoToastMs}
+                onDone={() => setSelection({ sig: signature, ids: new Set() })}
+              />
+            ) : (definition.bulkActions ?? []).map((a) => {
               const applies = a.appliesTo ? a.appliesTo([...selected]) : selected.size;
               if (applies === 0) return null;
               const Icon = a.icon;
@@ -284,7 +290,7 @@ export function ListView<Row extends GridRow>(props: ListViewProps<Row>) {
                 </Button>
               );
             })}
-            <button type="button" className="ml-1 text-[13px] text-fg-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => setSelection({ sig: signature, ids: new Set() })}>
+            <button type="button" className="ml-1 whitespace-nowrap text-[13px] text-fg-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => setSelection({ sig: signature, ids: new Set() })}>
               {t('grid.clear_selection')}
             </button>
           </div>

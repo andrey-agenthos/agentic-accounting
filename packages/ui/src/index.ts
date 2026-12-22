@@ -17,6 +17,7 @@ export * from './primitives/calculator';
 export * from './grid/definition';
 export * from './grid/settings';
 export * from './grid/saved-views';
+export * from './grid/bulk-menu';
 export * from './grid/list-view';
 export * from './grid/cells';
 export * from './filters/editors';

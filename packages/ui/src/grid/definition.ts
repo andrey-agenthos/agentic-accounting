@@ -75,6 +75,10 @@ export type CardLayout<Row extends GridRow = GridRow> = {
   action?: (row: Row) => ReactNode;
 };
 
+export type BulkUndo = () => Promise<void>;
+/** What a bulk action did: `note` is its own result in words (one line of the toast), `undo` reverts it. */
+export type BulkOutcome = { note?: string; undo?: BulkUndo };
+
 export type BulkActionDef = {
   key: string;
   label: MessageKey;
@@ -85,8 +89,14 @@ export type BulkActionDef = {
   confirm?: { title: MessageKey; body: MessageKey };
   /** How many of the selected rows the action applies to (default: all of them). At 0 the button is disabled. */
   appliesTo?: (ids: readonly string[]) => number;
-  /** May return a function that reverts what it did; the toast then offers "Poništi" for a while. */
-  run: (ids: readonly string[]) => Promise<(() => Promise<void>) | void> | (() => Promise<void>) | void;
+  /** Heading of the action's group in the menu (`bulkDisplay: 'menu'`); neighbours with the same one share it. */
+  section?: MessageKey;
+  /** Menu only: actions with the same value are variants of one thing, so ticking one unticks the others. */
+  exclusive?: string;
+  /** Menu only: when it fails, the ticked actions after it are not run (they would use wrong figures). */
+  requiredForNext?: boolean;
+  /** May return how to revert what it did (the toast then offers "Poništi" for a while), alone or with a note. Throws when it failed. */
+  run: (ids: readonly string[]) => Promise<BulkOutcome | BulkUndo | void> | BulkOutcome | BulkUndo | void;
 };
 
 export type ListDefinition<Row extends GridRow = GridRow> = {
@@ -118,6 +128,11 @@ export type ListDefinition<Row extends GridRow = GridRow> = {
   builtinViews?: readonly BuiltinView[];
   card: CardLayout<Row>;
   bulkActions?: readonly BulkActionDef[];
+  /**
+   * `menu` puts the bulk actions in one "Radnje" dropdown of checkboxes that run together, in the order listed here
+   * (tech 11.5). For lists with more than four of them; the default is one button per action.
+   */
+  bulkDisplay?: 'buttons' | 'menu';
   emptyTitle: MessageKey;
   emptyBody: MessageKey;
 };
