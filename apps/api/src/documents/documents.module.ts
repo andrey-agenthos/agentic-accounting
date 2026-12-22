@@ -6,7 +6,6 @@ import { FakeOcrProvider } from './adapters/fake-ocr';
 import { UnconfiguredOcrProvider } from './adapters/unconfigured-ocr';
 import { VorxosOcrProvider } from './adapters/vorxos-ocr';
 import { VORXOS_CLIENT, type VorxosClient } from '../statements/adapters/vorxos/client';
-import { STORAGE, type Storage } from '../statements/ports';
 import { ENV } from '../platform/tokens';
 import type { Env } from '../env';
 import { CreditsService } from './credits.service';
@@ -25,8 +24,8 @@ import { OCR_PROVIDER } from './ports';
   imports: [StatementsModule, InvoicesModule, PdvModule],
   providers: [
     DocumentsRepository, CreditsService, DocumentsService, DocumentProcessor, DocumentsOperations,
-    { provide: OCR_PROVIDER, inject: [ENV, VORXOS_CLIENT, STORAGE], useFactory: (e: Env, c: VorxosClient | null, s: Storage) => {
-        if (c) return new VorxosOcrProvider(c, s, e.API_BASE_URL);
+    { provide: OCR_PROVIDER, inject: [ENV, VORXOS_CLIENT], useFactory: (e: Env, c: VorxosClient | null) => {
+        if (c) return new VorxosOcrProvider(c);
         // The fake invents document fields whatever the file holds: never in production.
         return e.NODE_ENV === 'production' ? new UnconfiguredOcrProvider() : new FakeOcrProvider();
       },

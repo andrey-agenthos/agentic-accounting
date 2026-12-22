@@ -88,7 +88,7 @@ export const emailMessage = pgTable(
      */
     importState: text('import_state'),
     /** Details for the screen: statements made, unmatched account numbers, the failure reason. */
-    importNote: jsonb('import_note').$type<{ statements?: number; sp_ids?: string[]; sp_names?: string[]; unmatched_accounts?: string[]; other_documents?: number; reason?: string }>(),
+    importNote: jsonb('import_note').$type<{ statements?: number; sp_ids?: string[]; sp_names?: string[]; unmatched_accounts?: string[]; other_documents?: number; failed_documents?: number; reason?: string; reader?: number }>(),
   },
   (t) => [
     uniqueIndex('email_message_vorxos_uq').on(t.vorxosMessageId),

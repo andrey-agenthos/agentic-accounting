@@ -59,7 +59,8 @@ export type ParsedStatement = {
   closing_balance: string;
   total_in: string;
   total_out: string;
-  warnings: { code: string; row?: number | null; detail?: string | null }[];
+  /** `resolved`: the provider already settled it; it is kept as a record and does not hold up booking. */
+  warnings: { code: string; row?: number | null; detail?: string | null; resolved?: boolean }[];
   lines: ParsedLine[];
 };
 export type ParserJob =
@@ -86,7 +87,8 @@ export interface DocumentParser {
 export type EmailJob =
   | { status: 'RUNNING' }
   | { status: 'FAILED'; reason: FailureReason }
-  | { status: 'DONE'; statements: ParsedStatement[]; otherDocuments: number };
+  /** `failedDocuments`: files that could not be read or used, next to statements that could. */
+  | { status: 'DONE'; statements: ParsedStatement[]; otherDocuments: number; failedDocuments?: number };
 
 /** The provider refused the job for a reason that retrying cannot fix (no credits, file too large...): the upload fails with `reason` at once. */
 export class ProviderRejectedError extends Error {

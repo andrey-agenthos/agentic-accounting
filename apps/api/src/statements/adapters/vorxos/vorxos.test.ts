@@ -4,62 +4,88 @@ import type { AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { VorxosOcrProvider } from '../../../documents/adapters/vorxos-ocr';
-import { MemoryStorage } from '../storage';
 import { ProviderRejectedError } from '../../ports';
 import { VorxosClient } from './client';
-import { toMoney, toOcrOutcome, toParserJob, type RawJob } from './contract';
-import { VorxosParser } from './parser';
+import { toEmailJob, toMoney, toOcrOutcome, toParserJob, type RawDocument, type RawJob } from './contract';
+import { VorxosParser, mimeOf } from './parser';
 import { registerVorxosWebhook } from './webhook';
 
-/** Local fake VorxOS: an HTTP server on 127.0.0.1. Nothing here touches the network. */
+/**
+ * Local fake VorxOS: an HTTP server on 127.0.0.1 that answers in the shapes of the `vorxos-services` code (job without
+ * documents, results in their own paged call). Nothing here touches the network.
+ */
 type Hit = { method: string; url: string; headers: IncomingMessage['headers']; body: string };
-let server: Server, base: string;
-let hits: Hit[], jobs: Map<string, RawJob>, script: ((hit: Hit, res: ServerResponse) => boolean)[];
+type Item = { document: Record<string, unknown> & { id: string; status: string }; result: Record<string, unknown> | null };
+type FakeJob = { id: string; status: string; document_type: string | null; items: Item[] };
+let server: Server, base: string, pageSize: number;
+let hits: Hit[], jobs: Map<string, FakeJob>, script: ((hit: Hit, res: ServerResponse) => boolean)[];
 
+/** `data` of a real ProCredit statement as VorxOS returns it (parser `procredit-v1`), with made-up names and numbers. */
 const STATEMENT_DATA = {
-  header: { bank_name: 'Nova banka', account_number: '555-000-0012345-67', iban: null, statement_number: '3/2026', period_from: '2026-03-01', period_to: '2026-03-31', currency: 'BAM', opening_balance: '1000.00', closing_balance: 1200.5, total_in: '300.50', total_out: null },
-  warnings: [{ code: 'LOW_CONFIDENCE', row: 2, detail: 'amount' }],
-  rows: [
-    { date: '2026-03-02', amount: '300.50', description: 'Uplata po fakturi 001/2026', counterparty_name: 'Drina Trade d.o.o.', reference: '123456', bank_reference: 'B1', balance: '1300.50' },
-    { date: '2026-03-30', amount: -100, description: 'Naknada', counterparty_name: 'Banka', fee: '6', balance: 1200.5 },
+  currency: 'BAM', bank_name: 'ProCredit Bank d.d. Sarajevo', period_start: '2026-12-01', period_end: '2026-12-01', account_iban: 'BA391940000000000106', account_number: '1940000000000106',
+  account_holder: 'PRIMJER SP', opening_balance: 67.39, closing_balance: 305.97, total_debits: 61.42, total_credits: 300, statement_number: '196/2026', transaction_count: 3,
+  transactions: [
+    { fee: 0, date: '2026-12-01', amount: -52.39, currency: null, reference: null, value_date: null, description: 'Kupovina putem POS terminala', balance_after: null, counterparty_iban: null, counterparty_name: 'PRIMJER SP' },
+    { fee: 1.5, date: '2026-12-01', amount: -9.03, currency: null, reference: null, value_date: null, description: 'Kupovina', balance_after: null, counterparty_iban: null, counterparty_name: null },
+    { fee: null, date: '2026-12-01', amount: 300, currency: null, reference: '123', value_date: '2026-12-02', description: 'Uplata', balance_after: 305.97, counterparty_iban: 'BA391290000000000001', counterparty_name: 'Drina Trade d.o.o.' },
   ],
 };
+const INVOICE_DATA = {
+  invoice_type: 'INVOICE', invoice_number: '77/26', issue_date: '2026-11-03', due_date: '2026-12-03', currency: 'BAM', subtotal: 100, tax_total: 17, total: 117, amount_due: 117, payment_reference: '77-26',
+  seller_name: 'Primjer Net d.o.o.', seller_address: 'Ulica 1, Banja Luka', seller_tax_id: '4400000000001', seller_vat_id: '400000000001', buyer_name: 'SP Kupac', buyer_address: null, buyer_tax_id: null, buyer_vat_id: '400000000002',
+  tax_lines: [{ rate: 17, base: 100, amount: 17 }], payment_accounts: [{ bank_name: 'Banka', account_number: '1940000000000999', iban: null }],
+  line_items: [{ description: 'Usluge', quantity: 3, unit_price: 33.3333, net_amount: 100, gross_amount: 117 }, { description: 'Popust', quantity: 1, unit_price: -5, net_amount: -5, gross_amount: null }],
+};
+const item = (status: string, data: unknown, over: { type?: string | null; schema?: string; warnings?: unknown[]; confidence?: number | null; failure?: string; id?: string } = {}): Item => ({
+  document: { id: over.id ?? 'doc-1', object: 'document', status, document_type: over.type ?? null, failure: over.failure ? { code: over.failure, message: 'x', retryable: false, attempt_count: 1 } : null },
+  result: data === undefined ? null : { object: 'extraction_result', schema: { id: over.schema ?? 'sys_bank_statement_v1', version: 1 }, confidence: over.confidence ?? null, warnings: over.warnings ?? [], data },
+});
+const put = (id: string, status: string, items: Item[] = [], type: string | null = 'BANK_STATEMENT') => jobs.set(id, { id, status, document_type: type, items });
 
 beforeAll(async () => {
   server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => chunks.push(c));
     req.on('end', () => {
-      const hit = { method: req.method!, url: req.url!, headers: req.headers, body: Buffer.concat(chunks).toString() };
+      const hit = { method: req.method!, url: req.url!, headers: req.headers, body: Buffer.concat(chunks).toString('latin1') };
       hits.push(hit);
       const scripted = script.shift();
       if (scripted?.(hit, res)) return;
       res.setHeader('content-type', 'application/json');
       if (req.method === 'POST' && req.url === '/v1/jobs') {
         const id = `job-${hits.length}`;
-        const kind = (JSON.parse(hit.body) as { document_type: string }).document_type;
-        jobs.set(id, { id, status: 'QUEUED', document_type: kind, documents: [] });
-        return void res.writeHead(202).end(JSON.stringify({ id, status: 'QUEUED' }));
+        put(id, 'QUEUED', [], /name="document_type"\r\n\r\n(\w+)/.exec(hit.body)![1]!);
+        return void res.writeHead(202).end(JSON.stringify({ id, object: 'job', status: 'QUEUED' }));
       }
-      const m = /^\/v1\/jobs\/(.+)$/.exec(req.url!);
+      const url = new URL(req.url!, 'http://x');
+      const m = /^\/v1\/jobs\/([^/]+)(\/results|\/documents)?$/.exec(url.pathname);
       const job = m && jobs.get(m[1]!);
-      if (!job) return void res.writeHead(404).end('{}');
-      res.writeHead(200).end(JSON.stringify(job));
+      if (!job) return void res.writeHead(404).end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Job not found.' } }));
+      const skipped = job.items.filter((i) => i.document.status === 'SKIPPED');
+      if (!m[2]) return void res.writeHead(200).end(JSON.stringify({ id: job.id, object: 'job', status: job.status, document_type: job.document_type, document_count: job.items.length, skipped_count: skipped.length }));
+      if (m[2] === '/documents') return void res.writeHead(200).end(JSON.stringify({ data: skipped.map((i) => i.document), next_cursor: null, has_more: false }));
+      const all = job.items.filter((i) => i.document.status !== 'SKIPPED' && (i.document.status !== 'FAILED' || url.searchParams.get('include_failed') === 'true'));
+      const from = Number(url.searchParams.get('cursor') ?? 0);
+      const next = from + pageSize < all.length ? String(from + pageSize) : null;
+      res.writeHead(200).end(JSON.stringify({ data: all.slice(from, from + pageSize), next_cursor: next, has_more: next !== null }));
     });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => new Promise<void>((r) => server.close(() => r())));
-beforeEach(() => { hits = []; jobs = new Map(); script = []; });
+beforeEach(() => { hits = []; jobs = new Map(); script = []; pageSize = 200; });
 
 const SECRET = 'webhook-secret-0123456789';
 const sleeps: number[] = [];
 const client = (over: Partial<ConstructorParameters<typeof VorxosClient>[0]> = {}) =>
-  new VorxosClient({ baseUrl: base, apiKey: 'key-1', webhookSecret: SECRET, webhookUrl: 'https://api.example.test/api/webhooks/vorxos', sleep: async (ms) => void sleeps.push(ms), baseDelayMs: 10, ...over });
+  new VorxosClient({ baseUrl: base, apiKey: 'key-1', webhookSecret: SECRET, sleep: async (ms) => void sleeps.push(ms), baseDelayMs: 10, ...over });
 const sign = (body: string, t = Math.floor(Date.now() / 1000), secret = SECRET) => `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
 
-describe('contract mapping (the assumed VorxOS shape)', () => {
+const doc = (status: string, data?: unknown, over: Partial<RawDocument> = {}): RawDocument => ({ id: 'd', status, type: 'BANK_STATEMENT', failure: null, confidence: null, warnings: [], ...(data === undefined ? {} : { data }), ...over });
+const jobOf = (status: string, ...documents: RawDocument[]): RawJob => ({ id: 'j', status, documents });
+
+describe('contract mapping (the real VorxOS shape)', () => {
   it('normalizes money without floats and refuses lossy values', () => {
     expect(toMoney('6')).toBe('6.00');
     expect(toMoney(-100)).toBe('-100.00');
@@ -68,93 +94,94 @@ describe('contract mapping (the assumed VorxOS shape)', () => {
     expect(() => toMoney('abc')).toThrow();
   });
 
-  it('maps a statement job to ParsedStatement, skipping SPLIT containers', () => {
-    const job: RawJob = { id: 'j', status: 'COMPLETED', documents: [{ id: 'c', status: 'SPLIT' }, { id: 'd', status: 'COMPLETED', data: STATEMENT_DATA }] };
-    const r = toParserJob(job);
-    expect(r.status).toBe('COMPLETED');
-    if (r.status !== 'COMPLETED') return;
+  it('maps a statement to ParsedStatement', () => {
+    const r = toParserJob(jobOf('COMPLETED', doc('COMPLETED', STATEMENT_DATA, { warnings: [{ path: '/transactions/1/amount', code: 'LOW_CONFIDENCE' }, { path: '/closing_balance', code: 'MISREAD_FIXED' }] })));
+    if (r.status !== 'COMPLETED') throw new Error(r.status);
     const [s] = r.statements;
-    expect(r.statements).toHaveLength(1);
-    expect(s).toMatchObject({ account_number: '555-000-0012345-67', closing_balance: '1200.50', total_in: '300.50', total_out: '100.00', currency: 'BAM' });
-    expect(s!.lines.map((l) => [l.amount, l.fee, l.balance_after])).toEqual([['300.50', null, '1300.50'], ['-100.00', '6.00', '1200.50']]);
-    expect(s!.warnings).toEqual([{ code: 'LOW_CONFIDENCE', row: 2, detail: 'amount' }]);
+    expect(s).toMatchObject({ account_number: '1940000000000106', iban: 'BA391940000000000106', statement_number: '196/2026', period_from: '2026-12-01', period_to: '2026-12-01', opening_balance: '67.39', closing_balance: '305.97', total_in: '300.00', total_out: '61.42', currency: 'BAM' });
+    expect(s!.lines.map((l) => [l.amount, l.fee, l.balance_after, l.counterparty_account, l.value_date])).toEqual([['-52.39', null, null, null, null], ['-9.03', '1.50', null, null, null], ['300.00', null, '305.97', 'BA391290000000000001', '2026-12-02']]);
+    expect(s!.warnings).toEqual([{ code: 'LOW_CONFIDENCE', row: 2, detail: '2026-12-01 · -9.03' }, { code: 'MISREAD_FIXED', row: null, detail: null, resolved: true }]);
   });
 
-  it('maps queue, failures, partial failure and a payload outside the contract', () => {
-    expect(toParserJob({ id: 'j', status: 'QUEUED', queue_position: 3, eta_seconds: 40, documents: [] })).toEqual({ status: 'QUEUED', queuePosition: 3, etaSeconds: 40 });
-    expect(toParserJob({ id: 'j', status: 'TRIAGING', documents: [] })).toEqual({ status: 'PROCESSING' });
-    expect(toParserJob({ id: 'j', status: 'FAILED', failure_reason: 'PASSWORD_PROTECTED', documents: [] })).toEqual({ status: 'FAILED', reason: 'PASSWORD_PROTECTED' });
-    expect(toParserJob({ id: 'j', status: 'FAILED', documents: [{ status: 'FAILED', failure_reason: 'INSUFFICIENT_CREDITS' }] })).toEqual({ status: 'FAILED', reason: 'INSUFFICIENT_CREDITS' });
-    expect(toParserJob({ id: 'j', status: 'FAILED', failure_reason: 'WEIRD', documents: [] })).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
-    expect(toParserJob({ id: 'j', status: 'CANCELLED', documents: [] }).status).toBe('CANCELLED');
-    const partial = toParserJob({ id: 'j', status: 'PARTIALLY_FAILED', documents: [{ status: 'FAILED', failure_reason: 'NO_CONTENT' }, { status: 'NEEDS_REVIEW', data: STATEMENT_DATA }] });
-    expect(partial.status === 'COMPLETED' && partial.statements.length).toBe(1);
-    expect(toParserJob({ id: 'j', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: { nope: true } }] })).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
-    expect(toParserJob({ id: 'j', status: 'COMPLETED', documents: [] })).toEqual({ status: 'COMPLETED', statements: [] });
+  it('takes the account number out of a BiH IBAN and works out a balance that is not printed', () => {
+    const r = toParserJob(jobOf('COMPLETED', doc('COMPLETED', { ...STATEMENT_DATA, account_number: null, account_iban: 'BA39 1940 0000 0000 0106', opening_balance: null, total_debits: null, total_credits: null })));
+    expect(r).toMatchObject({ status: 'COMPLETED', statements: [{ account_number: '1940000000000106', opening_balance: '67.39', closing_balance: '305.97', total_in: '300.00', total_out: '61.42', warnings: [{ code: 'LOW_CONFIDENCE' }] }] });
   });
 
-  it('maps an invoice job to extracted fields with translated confidence keys', () => {
-    const o = toOcrOutcome({ id: 'j', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: {
-      document_kind: 'INVOICE_RECEIVED', number: '77/26', issue_date: '2026-11-03', due_date: '2026-12-03', currency: 'BAM', total: '117.00', vat_amount: 17,
-      counterparty: { name: 'Primjer Net d.o.o.', tax_id: '4400000000001' }, items: [{ description: 'Usluge', quantity: 1, unit_price: '100.00', amount: '100.00' }],
-      confidence: { total: 0.97, issue_date: 0.5, 'counterparty.name': 0.9, unknown_field: 1 },
-    } }] });
-    expect(o.status).toBe('COMPLETED');
-    if (o.status !== 'COMPLETED') return;
-    expect(o.detected).toBe('SUPPLIER_BILL');
-    expect(o.fields).toMatchObject({ number: '77/26', issued_at: '2026-11-03', total: '117.00', vat_amount: '17.00', counterparty_name: 'Primjer Net d.o.o.', counterparty_address: null });
-    expect(o.confidence).toEqual({ total: 0.97, issued_at: 0.5, counterparty_name: 0.9 });
-    expect(o.lines).toEqual([{ description: 'Usluge', quantity: '1', unit_price: '100.00', amount: '100.00' }]);
-    expect(toOcrOutcome({ id: 'j', status: 'FAILED', failure_reason: 'PASSWORD_PROTECTED', documents: [] })).toEqual({ status: 'FAILED', reason: 'FILE_CORRUPTED' });
-    expect(toOcrOutcome({ id: 'j', status: 'PROCESSING', documents: [] })).toEqual({ status: 'PENDING' });
+  it('maps running, failed, cancelled and partly failed jobs, and reports a payload it cannot use', () => {
+    const problems: string[] = [];
+    const seen = (_id: string, p: string) => void problems.push(p);
+    expect(toParserJob(jobOf('QUEUED'))).toEqual({ status: 'QUEUED' });
+    expect(toParserJob(jobOf('PROCESSING'))).toEqual({ status: 'PROCESSING' });
+    expect(toParserJob(jobOf('FAILED', doc('FAILED', undefined, { failure: 'PASSWORD_PROTECTED' })))).toEqual({ status: 'FAILED', reason: 'PASSWORD_PROTECTED' });
+    expect(toParserJob(jobOf('FAILED', doc('SKIPPED', undefined, { failure: 'INSUFFICIENT_CREDITS' })))).toEqual({ status: 'FAILED', reason: 'INSUFFICIENT_CREDITS' });
+    expect(toParserJob(jobOf('FAILED', doc('FAILED', undefined, { failure: 'LLM_ERROR' })))).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
+    expect(toParserJob(jobOf('CANCELLED')).status).toBe('CANCELLED');
+    expect(toParserJob(jobOf('PARTIALLY_FAILED', doc('FAILED', undefined, { failure: 'NO_CONTENT' }), doc('NEEDS_REVIEW', STATEMENT_DATA)))).toMatchObject({ status: 'COMPLETED', statements: [{}] });
+    expect(toParserJob(jobOf('COMPLETED'))).toEqual({ status: 'COMPLETED', statements: [] });
+    expect(problems).toEqual([]);
+    expect(toParserJob(jobOf('COMPLETED', doc('COMPLETED', { nope: true })), seen)).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
+    expect(problems[0]).toContain('period_start');
+  });
+
+  it('email jobs: other documents are counted, a bank statement we cannot use is a failure and never "no statement"', () => {
+    const invoice = doc('COMPLETED', INVOICE_DATA, { type: 'INCOMING_INVOICE' });
+    expect(toEmailJob(jobOf('PROCESSING'))).toEqual({ status: 'RUNNING' });
+    expect(toEmailJob(jobOf('COMPLETED', doc('COMPLETED', STATEMENT_DATA), invoice))).toMatchObject({ status: 'DONE', statements: [{ statement_number: '196/2026' }], otherDocuments: 1, failedDocuments: 0 });
+    expect(toEmailJob(jobOf('COMPLETED', invoice))).toMatchObject({ status: 'DONE', statements: [], otherDocuments: 1 });
+    expect(toEmailJob(jobOf('COMPLETED', doc('COMPLETED', { nope: true }), invoice))).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
+    expect(toEmailJob(jobOf('PARTIALLY_FAILED', doc('COMPLETED', STATEMENT_DATA), doc('FAILED', undefined, { failure: 'FILE_CORRUPTED' })))).toMatchObject({ status: 'DONE', failedDocuments: 1 });
+    expect(toEmailJob(jobOf('FAILED', doc('FAILED', undefined, { failure: 'PASSWORD_PROTECTED' })))).toEqual({ status: 'FAILED', reason: 'PASSWORD_PROTECTED' });
+    expect(toEmailJob(jobOf('COMPLETED'))).toEqual({ status: 'FAILED', reason: 'NO_CONTENT' });
+  });
+
+  it('maps an invoice to extracted fields: the seller of a bill, the buyer of an issued invoice', () => {
+    const job = jobOf('COMPLETED', doc('COMPLETED', INVOICE_DATA, { type: 'INCOMING_INVOICE', confidence: 0.7 }));
+    const o = toOcrOutcome(job, 'SUPPLIER_BILL');
+    if (o.status !== 'COMPLETED') throw new Error(o.status);
+    expect(o.fields).toMatchObject({ number: '77/26', issued_at: '2026-11-03', due_at: '2026-12-03', total: '117.00', vat_amount: '17.00', counterparty_name: 'Primjer Net d.o.o.', counterparty_tax_id: '4400000000001', counterparty_account: '1940000000000999' });
+    expect(o.confidence).toEqual({ total: 0.7 });
+    expect(o.lines).toEqual([{ description: 'Usluge', quantity: '3', unit_price: '33.33', amount: '117.00' }]);
+    expect(toOcrOutcome(job, 'ISSUED_INVOICE')).toMatchObject({ fields: { counterparty_name: 'SP Kupac', counterparty_tax_id: '400000000002', counterparty_account: null } });
+    expect(toOcrOutcome(jobOf('FAILED', doc('FAILED', undefined, { failure: 'PASSWORD_PROTECTED' })), 'SUPPLIER_BILL')).toEqual({ status: 'FAILED', reason: 'FILE_CORRUPTED' });
+    expect(toOcrOutcome(jobOf('COMPLETED', doc('NEEDS_REVIEW', INVOICE_DATA, { warnings: [{ path: '', code: 'WRONG_DOCUMENT_TYPE' }] })), 'SUPPLIER_BILL')).toEqual({ status: 'FAILED', reason: 'WRONG_DOCUMENT_TYPE' });
+    expect(toOcrOutcome(jobOf('PROCESSING'), 'SUPPLIER_BILL')).toEqual({ status: 'PENDING' });
   });
 });
 
 describe('VorxosParser over HTTP', () => {
-  const storage = new MemoryStorage('s'.repeat(32), 'https://files.example.test');
-  const bytes = new Uint8Array([1, 2, 3]);
+  const bytes = new Uint8Array(Buffer.from('%PDF-1.7 test'));
 
-  it('creates a job from a signed URL with auth, idempotency key and webhook URL; then polls to the result', async () => {
-    const parser = new VorxosParser(client(), storage, 'https://api.example.test');
-    const { jobId } = await parser.createJob({ fileName: 'mart.pdf', bytes, idempotencyKey: 'sp1:up1', storageKey: 'f/s/statements/2026-03/a.pdf' });
+  it('creates a job with the file, auth and idempotency key; then polls to the result', async () => {
+    const parser = new VorxosParser(client());
+    const { jobId } = await parser.createJob({ fileName: 'decembar.pdf', bytes, idempotencyKey: 'sp1:up1' });
     const create = hits[0]!;
     expect(create.headers.authorization).toBe('Bearer key-1');
     expect(create.headers['idempotency-key']).toBe('sp1:up1');
-    const body = JSON.parse(create.body) as Record<string, string>;
-    expect(body).toMatchObject({ document_type: 'BANK_STATEMENT', file_name: 'mart.pdf', webhook_url: 'https://api.example.test/api/webhooks/vorxos' });
-    expect(body['source_url']).toMatch(/^https:\/\/files\.example\.test\/api\/storage\?key=/);
-    expect(body['file_base64']).toBeUndefined();
+    expect(create.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/);
+    expect(create.body).toMatch(/name="document_type"\r\n\r\nBANK_STATEMENT/);
+    expect(create.body).toMatch(/filename="decembar.pdf"\r\nContent-Type: application\/pdf\r\n\r\n%PDF-1.7 test/);
 
     expect(await parser.getJob(jobId)).toEqual({ status: 'QUEUED' });
-    jobs.set(jobId, { id: jobId, status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: STATEMENT_DATA }] });
-    expect((await parser.getJob(jobId)).status).toBe('COMPLETED');
+    put(jobId, 'COMPLETED', [item('COMPLETED', STATEMENT_DATA)]);
+    expect(await parser.getJob(jobId)).toMatchObject({ status: 'COMPLETED', statements: [{ statement_number: '196/2026' }] });
   });
 
-  it('on a localhost API sends no webhook URL and inlines the file (VorxOS cannot reach a dev machine); results are polled', async () => {
-    const local = 'http://localhost:3000';
-    const parser = new VorxosParser(client({ webhookUrl: `${local}/api/webhooks/vorxos` }), new MemoryStorage('s'.repeat(32), ''), local);
-    await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k', storageKey: 'f/s/statements/2026-03/a.pdf' });
-    const body = JSON.parse(hits[0]!.body) as Record<string, string>;
-    expect(body['webhook_url']).toBeUndefined();
-    expect(body['source_url']).toBeUndefined();
-    expect(body['file_base64']).toBe(Buffer.from(bytes).toString('base64'));
+  it('reads an email job: classified documents over several pages, failed and skipped ones included', async () => {
+    pageSize = 1;
+    put('mail', 'PARTIALLY_FAILED', [
+      item('COMPLETED', STATEMENT_DATA, { type: 'BANK_STATEMENT' }), item('COMPLETED', INVOICE_DATA, { type: 'INCOMING_INVOICE', schema: 'sys_incoming_invoice_v1' }),
+      item('FAILED', undefined, { failure: 'FILE_CORRUPTED' }), item('SKIPPED', undefined, { failure: 'INSUFFICIENT_CREDITS' }),
+    ], null);
+    expect(await new VorxosParser(client()).getEmailJob('mail')).toMatchObject({ status: 'DONE', statements: [{ account_number: '1940000000000106' }], otherDocuments: 1, failedDocuments: 2 });
+    expect(hits.filter((h) => h.url.includes('/results'))).toHaveLength(3);
   });
 
-  it('on a localhost API still sends a public signed URL (R2) as a URL', async () => {
-    const local = 'http://localhost:3000';
-    const parser = new VorxosParser(client({ webhookUrl: `${local}/api/webhooks/vorxos` }), new MemoryStorage('s'.repeat(32), 'https://files.example.test'), local);
-    await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k', storageKey: 'f/s/statements/2026-03/a.pdf' });
-    const body = JSON.parse(hits[0]!.body) as Record<string, string>;
-    expect(body['source_url']).toMatch(/^https:\/\/files\.example\.test\//);
-    expect(body['file_base64']).toBeUndefined();
-  });
-
-  it('inlines bytes when there is no storage key, and resolves relative signed URLs against the public API URL', async () => {
-    const parser = new VorxosParser(client(), new MemoryStorage('s'.repeat(32), ''), 'https://api.example.test/');
-    await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' });
-    expect((JSON.parse(hits[0]!.body) as { file_base64: string }).file_base64).toBe('AQID');
-    await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k2', storageKey: 'x/y.pdf' });
-    expect((JSON.parse(hits[1]!.body) as { source_url: string }).source_url).toMatch(/^https:\/\/api\.example\.test\/api\/storage\?/);
+  it('knows a file by its bytes', () => {
+    expect(mimeOf(bytes)).toBe('application/pdf');
+    expect(mimeOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe('image/png');
+    expect(mimeOf(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(mimeOf(new Uint8Array([1, 2]))).toBe('application/octet-stream');
   });
 
   it('retries 5xx, 429 (honouring Retry-After) and dropped connections with backoff, then succeeds', async () => {
@@ -162,7 +189,7 @@ describe('VorxosParser over HTTP', () => {
     script.push((_h, res) => (res.writeHead(503).end(), true));
     script.push((_h, res) => (res.writeHead(429, { 'retry-after': '2' }).end(), true));
     script.push((_h, res) => (res.socket?.destroy(), true)); // dropped connection
-    const parser = new VorxosParser(client(), storage, 'https://api.example.test');
+    const parser = new VorxosParser(client());
     const { jobId } = await parser.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'same-key' });
     expect(jobId).toBeTruthy();
     expect(hits.map((h) => h.headers['idempotency-key'])).toEqual(['same-key', 'same-key', 'same-key', 'same-key']);
@@ -172,25 +199,27 @@ describe('VorxosParser over HTTP', () => {
 
   it('gives up after max attempts on persistent 5xx', async () => {
     for (let i = 0; i < 4; i++) script.push((_h, res) => (res.writeHead(500).end(), true));
-    await expect(new VorxosParser(client({ maxAttempts: 3 }), storage, 'https://x').createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' })).rejects.toThrow(/HTTP 500/);
+    await expect(new VorxosParser(client({ maxAttempts: 3 })).createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' })).rejects.toThrow(/HTTP 500/);
     expect(hits).toHaveLength(3);
   });
 
   it('maps 402 and 413 to provider rejections without retrying, and a 401 to a plain error', async () => {
     script.push((_h, res) => (res.writeHead(402).end('{}'), true));
-    const p = new VorxosParser(client(), storage, 'https://x');
+    const p = new VorxosParser(client());
     await expect(p.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' })).rejects.toMatchObject({ reason: 'INSUFFICIENT_CREDITS' });
     script.push((_h, res) => (res.writeHead(413).end('{}'), true));
     await expect(p.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' })).rejects.toBeInstanceOf(ProviderRejectedError);
     script.push((_h, res) => (res.writeHead(422).end(JSON.stringify({ error: { code: 'PAGE_LIMIT_EXCEEDED' } })), true));
     await expect(p.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' })).rejects.toMatchObject({ reason: 'PAGE_LIMIT_EXCEEDED' });
+    script.push((_h, res) => (res.writeHead(415).end(JSON.stringify({ error: { code: 'UNSUPPORTED_MEDIA_TYPE' } })), true));
+    await expect(p.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' })).rejects.toMatchObject({ reason: 'UNSUPPORTED_FORMAT' });
     script.push((_h, res) => (res.writeHead(401).end('nope'), true));
     await expect(p.createJob({ fileName: 'a.pdf', bytes, idempotencyKey: 'k' })).rejects.toThrow(/HTTP 401/);
-    expect(hits).toHaveLength(4);
+    expect(hits).toHaveLength(5);
   });
 
   it('fails an unknown job (404) instead of polling forever', async () => {
-    expect(await new VorxosParser(client(), storage, 'https://x').getJob('missing')).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
+    expect(await new VorxosParser(client()).getJob('missing')).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
   });
 });
 
@@ -220,7 +249,7 @@ describe('webhook', () => {
   it('accepts a signed event, re-reads the job, serves it once to the poller and is idempotent', async () => {
     const seen: string[] = [];
     const { f, c } = await app((id) => seen.push(id));
-    jobs.set('j1', { id: 'j1', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: STATEMENT_DATA }] });
+    put('j1', 'COMPLETED', [item('COMPLETED', STATEMENT_DATA)]);
     const body = event('JOB_COMPLETED', 'j1');
     expect((await post(f, body, sign(body))).statusCode).toBe(200);
     expect((await post(f, body, sign(body))).statusCode).toBe(200); // duplicate delivery
@@ -229,14 +258,14 @@ describe('webhook', () => {
     const before = hits.length;
     expect((await c.getJob('j1')).status).toBe('COMPLETED'); // from memory
     expect(hits).toHaveLength(before);
-    expect((await c.getJob('j1')).status).toBe('COMPLETED'); // cache spent: back to polling
-    expect(hits).toHaveLength(before + 1);
+    expect((await c.getJob('j1')).status).toBe('COMPLETED'); // cache spent: back to polling (the job, then its results)
+    expect(hits).toHaveLength(before + 2);
   });
 
   it('still accepts the legacy X-Vorxos-Signature header and a top-level job_id', async () => {
     const seen: string[] = [];
     const { f } = await app((id) => seen.push(id));
-    jobs.set('j2', { id: 'j2', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: STATEMENT_DATA }] });
+    put('j2', 'COMPLETED', [item('COMPLETED', STATEMENT_DATA)]);
     const body = JSON.stringify({ event: 'job.completed', job_id: 'j2' });
     expect((await post(f, body, sign(body), 'x-vorxos-signature')).statusCode).toBe(200);
     await new Promise((r) => setTimeout(r, 100));
@@ -246,7 +275,7 @@ describe('webhook', () => {
   it('reads the job of a document event (data.job_id)', async () => {
     const seen: string[] = [];
     const { f } = await app((id) => seen.push(id));
-    jobs.set('j3', { id: 'j3', status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: STATEMENT_DATA }] });
+    put('j3', 'COMPLETED', [item('COMPLETED', STATEMENT_DATA)]);
     const body = JSON.stringify({ id: 'evt_2', type: 'DOCUMENT_NEEDS_REVIEW', data: { document: { id: 'd1' }, job_id: 'j3' } });
     expect((await post(f, body, sign(body))).statusCode).toBe(200);
     await new Promise((r) => setTimeout(r, 100));
@@ -268,25 +297,23 @@ describe('webhook', () => {
 });
 
 describe('VorxosOcrProvider', () => {
-  const storage = new MemoryStorage('s'.repeat(32), 'https://files.example.test');
-  const invoice = { document_kind: 'INVOICE_RECEIVED', number: '1/26', issue_date: '2026-11-03', currency: 'BAM', total: '50.00', counterparty: { name: 'Primjer Net d.o.o.' }, items: [], confidence: { total: 0.9 } };
   const input = { kind: 'SUPPLIER_BILL' as const, fileName: 'r.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([1]), idempotencyKey: 'sp:doc', storageKey: 'k/r.pdf' };
 
-  it('creates an INVOICE_RECEIVED job and waits through QUEUED/PROCESSING to the fields', async () => {
-    const polls: string[] = ['QUEUED', 'PROCESSING'];
-    script.push(() => false); // create
-    const ocr = new VorxosOcrProvider(client(), storage, 'https://api.example.test', { pollMs: 1, sleep: async () => { const id = [...jobs.keys()][0]!; const s = polls.shift(); jobs.set(id, s ? { id, status: s, documents: [] } : { id, status: 'COMPLETED', documents: [{ status: 'COMPLETED', data: invoice }] }); } });
+  it('creates an INCOMING_INVOICE job and waits through QUEUED/PROCESSING to the fields', async () => {
+    const ocr = new VorxosOcrProvider(client(), { pollMs: 1, sleep: async () => {
+      const job = [...jobs.values()][0]!;
+      if (job.status === 'QUEUED') job.status = 'PROCESSING';
+      else put(job.id, 'COMPLETED', [item('COMPLETED', INVOICE_DATA, { schema: 'sys_incoming_invoice_v1', confidence: 0.9 })], 'INCOMING_INVOICE');
+    } });
     const job = await ocr.extract(input);
-    expect(JSON.parse(hits[0]!.body)).toMatchObject({ document_type: 'INVOICE_RECEIVED' });
-    expect(job.status).toBe('COMPLETED');
-    if (job.status === 'COMPLETED') expect(job.result).toMatchObject({ detected_kind: 'SUPPLIER_BILL', fields: { total: '50.00', number: '1/26' }, confidence: { total: 0.9 } });
+    expect(hits[0]!.body).toMatch(/INCOMING_INVOICE/);
+    expect(job).toMatchObject({ status: 'COMPLETED', result: { detected_kind: 'SUPPLIER_BILL', fields: { total: '117.00', number: '77/26' }, confidence: { total: 0.9 } } });
   });
 
   it('reports a provider failure and out-of-credits as failed scans, and throws on transport errors', async () => {
-    const ocr = new VorxosOcrProvider(client({ maxAttempts: 1 }), storage, 'https://x', { pollMs: 1, sleep: async () => {} });
+    const ocr = new VorxosOcrProvider(client({ maxAttempts: 1 }), { pollMs: 1, sleep: async () => { put([...jobs.keys()][0]!, 'FAILED', [item('FAILED', undefined, { failure: 'NO_CONTENT' })], 'INCOMING_INVOICE'); } });
     script.push((_h, res) => (res.writeHead(402).end('{}'), true));
     expect(await ocr.extract(input)).toEqual({ status: 'FAILED', reason: 'INTERNAL' });
-    script.push(() => false, (_h, res) => (res.writeHead(200).end(JSON.stringify({ id: 'job-2', status: 'FAILED', failure_reason: 'NO_CONTENT', documents: [] })), true));
     expect(await ocr.extract(input)).toEqual({ status: 'FAILED', reason: 'NO_CONTENT' });
     script.push((_h, res) => (res.writeHead(500).end(), true));
     await expect(ocr.extract(input)).rejects.toThrow(/HTTP 500/);

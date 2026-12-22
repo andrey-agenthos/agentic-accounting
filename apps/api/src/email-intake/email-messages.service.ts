@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { AppError, EMAIL_MESSAGE_REASONS, PUBLIC_EMAIL_DOMAINS, type EmailMessageRow, type ListInput, type ListOutput } from '@sp/contracts';
+import { AppError, PUBLIC_EMAIL_DOMAINS, type EmailMessageRow, type ListInput, type ListOutput } from '@sp/contracts';
 import { queryList, schema, sql, type Database, type FieldDef, type ListSpec } from '@sp/db';
 import type { Env } from '../env';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -7,7 +7,7 @@ import { assertSpAccess } from '../platform/access';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
 import { DATABASE, ENV } from '../platform/tokens';
-import type { VorxosEmailEvent } from './email-events';
+import { reasonOf, type VorxosEmailEvent } from './email-events';
 import { EmailIntakeRepository } from './email-intake.repository';
 import { EMAIL_INTAKE_PROVIDER, FILES_GONE, type EmailIntakeProvider } from './ports';
 
@@ -42,7 +42,7 @@ const toRow = (m: Row): EmailMessageRow => ({
   decided_at: m.decidedAt?.toISOString() ?? null, expires_at: m.expiresAt?.toISOString() ?? null,
   domain_is_public: PUBLIC_EMAIL_DOMAINS.includes(m.fromDomain), version: m.version,
   import_state: (m.importState as EmailMessageRow['import_state']) ?? null,
-  import_note: m.importNote ? { statements: m.importNote.statements, sp_names: m.importNote.sp_names, unmatched_accounts: m.importNote.unmatched_accounts, other_documents: m.importNote.other_documents, reason: m.importNote.reason } : null,
+  import_note: m.importNote ? { statements: m.importNote.statements, sp_names: m.importNote.sp_names, unmatched_accounts: m.importNote.unmatched_accounts, other_documents: m.importNote.other_documents, failed_documents: m.importNote.failed_documents, reason: m.importNote.reason } : null,
 });
 
 /**
@@ -80,7 +80,8 @@ export class EmailMessagesService {
     const at = new Date(m.received_at);
     const receivedAt = Number.isNaN(at.getTime()) ? new Date() : at;
     const status = event.type === 'EMAIL_HELD' ? 'HELD' : event.type === 'EMAIL_IMPORTED' ? 'IMPORTED' : event.type === 'EMAIL_REJECTED' ? 'REJECTED' : 'DECLINED';
-    const reason = m.reason ? ((EMAIL_MESSAGE_REASONS as readonly string[]).includes(m.reason) ? m.reason : 'OTHER') : null;
+    const reason = reasonOf(m.reason);
+    if (reason === 'OTHER') this.log.warn(`unknown VorxOS email reason: ${m.reason}`);
     const scope = { firmId, actor: { type: 'system' as const, id: null } };
     const outcome = await this.db.runInScope(scope, async (tx) => {
       const values = {

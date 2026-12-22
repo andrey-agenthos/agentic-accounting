@@ -349,6 +349,46 @@ describe('VorxOS events and emailed statements (tech 12.3)', () => {
     expect(await messageRow(none.data.email_message.id)).toMatchObject({ import_state: 'NO_STATEMENT', import_note: { other_documents: 2 } });
   });
 
+  it('reads again what an older reader gave up on, and an unassigned statement once its account belongs to an SP', async () => {
+    const importer = h.app.get(EmailStatementImporter);
+    const parser = h.app.get(FakeDocumentParser, { strict: false });
+    const inboxId = await inboxIdOf(firm);
+    const wrong = real('EMAIL_IMPORTED', { inboxId, from: 'staro@banka.ba', jobId: 'job-old' });
+    const waits = real('EMAIL_IMPORTED', { inboxId, from: 'ceka@banka.ba', jobId: 'job-waits' });
+    const locked = real('EMAIL_IMPORTED', { inboxId, from: 'lozinka@banka.ba', jobId: 'job-locked' });
+    for (const e of [wrong, waits, locked]) await post(e);
+    await sys((tx) => tx.execute(sql`UPDATE email_message SET import_state = 'NO_STATEMENT', import_note = '{"other_documents":0}'::jsonb WHERE vorxos_message_id = ${wrong.data.email_message.id}`));
+    parser.emailJobs.set('job-old', { status: 'DONE', statements: [statement('555-1000012345678', 'E-OLD')], otherDocuments: 0 });
+    parser.emailJobs.set('job-waits', { status: 'DONE', statements: [{ ...statement('5557777777777777', 'E-WAITS'), iban: 'BA395557777777777777' }], otherDocuments: 0, failedDocuments: 1 });
+    parser.emailJobs.set('job-locked', { status: 'FAILED', reason: 'PASSWORD_PROTECTED' });
+    await importer.tick();
+    const state = async (e: typeof wrong) => (await messageRow(e.data.email_message.id));
+    expect(await state(waits)).toMatchObject({ import_state: 'UNASSIGNED', import_note: { unmatched_accounts: ['BA395557777777777777'], failed_documents: 1 } });
+    expect(await state(locked)).toMatchObject({ import_state: 'FAILED', import_note: { reason: 'PASSWORD_PROTECTED' } });
+
+    await importer.requeue();
+    expect((await state(wrong)).import_state).toBe('PROCESSING');
+    expect((await state(waits)).import_state).toBe('UNASSIGNED'); // nobody has the account yet
+    expect((await state(locked)).import_state).toBe('FAILED'); // this reader already said so
+
+    await sys((tx) => tx.execute(sql`INSERT INTO bank_account (id, firm_id, sp_id, kind, account_number, currency) VALUES (${newId()}, ${firm}, ${sp2}, 'DOMESTIC', '5557777777777777', 'BAM')`));
+    await importer.requeue();
+    await importer.tick();
+    expect(await state(wrong)).toMatchObject({ import_state: 'IMPORTED', import_note: { sp_names: ['SP Jedan'] } });
+    expect(await state(waits)).toMatchObject({ import_state: 'IMPORTED', import_note: { sp_names: ['SP Dva'] } });
+    expect(await importer.requeue()).toBe(0); // nothing is read twice
+  });
+
+  it("understands VorxOS's own reasons", async () => {
+    const inboxId = await inboxIdOf(firm);
+    const cases = { SENDER_NOT_APPROVED: 'UNVERIFIED_SENDER', SENDER_NOT_PROVEN: 'NOT_PROVEN', NO_READABLE_FILES: 'NO_READABLE_FILES', SOMETHING_NEW: 'OTHER' };
+    for (const [reason, ours] of Object.entries(cases)) {
+      const e = real('EMAIL_REJECTED', { inboxId, from: 'razlog@firma.ba', reason });
+      await post(e);
+      expect((await messageRow(e.data.email_message.id)).reason).toBe(ours);
+    }
+  });
+
   it('remembers the job of mail a person approved, and declines held mail from a blocked domain itself', async () => {
     const inboxId = await inboxIdOf(firm);
     const held = real('EMAIL_HELD', { inboxId, from: 'odobri@firma.ba', reason: 'UNVERIFIED_SENDER' });

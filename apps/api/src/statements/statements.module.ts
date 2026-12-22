@@ -44,11 +44,11 @@ import { TransactionsService } from './transactions.service';
       provide: VORXOS_CLIENT,
       inject: [ENV],
       useFactory: (e: Env) => e.PARSER_DRIVER === 'vorxos'
-        ? new VorxosClient({ baseUrl: e.VORXOS_BASE_URL!, apiKey: e.VORXOS_API_KEY!, webhookSecret: e.VORXOS_WEBHOOK_SECRET!, webhookUrl: `${e.API_BASE_URL.replace(/\/$/, '')}/api/webhooks/vorxos` })
+        ? new VorxosClient({ baseUrl: e.VORXOS_BASE_URL!, apiKey: e.VORXOS_API_KEY!, webhookSecret: e.VORXOS_WEBHOOK_SECRET! })
         : null,
     },
-    { provide: DOCUMENT_PARSER, inject: [ENV, VORXOS_CLIENT, STORAGE], useFactory: (e: Env, c: VorxosClient | null, s: Storage) => {
-        if (c) return new VorxosParser(c, s, e.API_BASE_URL);
+    { provide: DOCUMENT_PARSER, inject: [ENV, VORXOS_CLIENT], useFactory: (e: Env, c: VorxosClient | null) => {
+        if (c) return new VorxosParser(c);
         // The fake invents statements whatever the file holds: never in production.
         return e.NODE_ENV === 'production' ? new UnconfiguredDocumentParser() : new FakeDocumentParser();
       },

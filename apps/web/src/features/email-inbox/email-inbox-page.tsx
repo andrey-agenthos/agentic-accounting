@@ -65,6 +65,17 @@ function AddSenderDialog({ message, filesGone, onClose, onDone }: { message: Ema
   );
 }
 
+/** Why nothing (or nothing more) came of an imported email: one sentence for the dialog and the list. */
+const importText = (t: ReturnType<typeof useT>, m: EmailMessageRow): string => {
+  const note = m.import_note ?? {};
+  if (m.import_state === 'IMPORTED') return t('email_messages.import.IMPORTED', { count: note.statements ?? 0, sps: (note.sp_names ?? []).join(', ') });
+  const reason = m.import_state === 'FAILED' ? t(`email_messages.import_failure.${note.reason ?? 'INTERNAL'}` as MessageKey) : '';
+  return t(`email_messages.import.${m.import_state!}` as MessageKey, { accounts: (note.unmatched_accounts ?? []).join(', '), reason });
+};
+/** The list's "Razlog": a statement that did not arrive matters more than why the message once waited. */
+const rowReason = (t: ReturnType<typeof useT>, m: EmailMessageRow): string =>
+  m.import_state && ['UNASSIGNED', 'NO_STATEMENT', 'FAILED'].includes(m.import_state) ? importText(t, m) : m.status === 'IMPORTED' ? '' : reasonText(t, m.reason);
+
 /** What became of the statements in an imported email (tech 12.3). */
 function ImportResult({ message }: { message: EmailMessageRow }) {
   const t = useT();
@@ -73,11 +84,10 @@ function ImportResult({ message }: { message: EmailMessageRow }) {
   const state = message.import_state!;
   return (
     <div className="flex flex-col gap-1">
-      <span>{state === 'IMPORTED'
-        ? t('email_messages.import.IMPORTED', { count: note.statements ?? 0, sps: (note.sp_names ?? []).join(', ') })
-        : t(`email_messages.import.${state}` as MessageKey, { accounts })}</span>
+      <span>{importText(t, message)}</span>
       {state === 'IMPORTED' && accounts ? <span className="text-fg-muted">{t('email_messages.import.unmatched', { accounts })}</span> : null}
       {note.other_documents ? <span className="text-fg-muted">{t('email_messages.import.others', { count: note.other_documents })}</span> : null}
+      {note.failed_documents ? <span className="text-fg-muted">{t('email_messages.import.failed_files', { count: note.failed_documents })}</span> : null}
     </div>
   );
 }
@@ -143,7 +153,7 @@ function MessageDialog({ message, canDecide, onClose }: { message: EmailMessageR
               <Detail label="email_messages.detail.received"><DateText value={message.received_at} /></Detail>
               <Detail label="email_messages.detail.reason">
                 <StatusBadge tone={STATUS_TONE[message.status]}>{t(`email_messages.status.${message.status}` as MessageKey)}</StatusBadge>
-                {message.reason ? <span className="ml-2">{reasonText(t, message.reason)}</span> : null}
+                {message.reason && message.status !== 'IMPORTED' ? <span className="ml-2">{reasonText(t, message.reason)}</span> : null}
               </Detail>
               {held && message.expires_at ? <Detail label="email_messages.detail.expires"><DateText value={message.expires_at} /></Detail> : null}
               {kept && message.expires_at ? <Detail label="email_messages.detail.files_deleted_on"><DateText value={message.expires_at} /></Detail> : null}
@@ -181,7 +191,7 @@ export function EmailInboxPage({ search, onSearch, embedded }: { search: ListSea
   const fetchPage = async (input: ListInput) => {
     const page = await listEmailMessages(embedded ? { ...input, filter: { and: [...(input.filter?.and ?? []), { status: { eq: 'HELD' } }] } } : input);
     setSeen((prev) => ({ ...prev, ...Object.fromEntries(page.items.map((m) => [m.id, m])) }));
-    return { ...page, items: page.items.map((m): InboxRow => ({ ...m, reason_text: reasonText(t, m.reason) })) };
+    return { ...page, items: page.items.map((m): InboxRow => ({ ...m, reason_text: rowReason(t, m) })) };
   };
   return (
     <>

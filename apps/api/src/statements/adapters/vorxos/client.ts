@@ -1,14 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FailureReason } from '@sp/contracts';
+import type { z } from 'zod';
 import { ProviderRejectedError } from '../../ports';
-import { CreateResponseSchema, RawJobSchema, VORXOS_TERMINAL, mapFailure, type RawJob, type VorxosCreateRequest } from './contract';
+import { CreateResponseSchema, DocumentsPageSchema, JobResourceSchema, ResultsPageSchema, VORXOS_TERMINAL, mapFailure, toRawDocument, type RawDocument, type RawJob, type VorxosCreateRequest } from './contract';
 
 export type VorxosClientConfig = {
   baseUrl: string;
   apiKey: string;
   webhookSecret: string;
-  /** Where VorxOS posts results: `{API_BASE_URL}/api/webhooks/vorxos`. */
-  webhookUrl: string;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   maxAttempts?: number;
@@ -19,17 +18,12 @@ export type VorxosClientConfig = {
 
 export const VORXOS_CLIENT = Symbol('VORXOS_CLIENT');
 
-/** True for localhost, loopback and `.local`/`.localhost` hosts: nothing outside this machine can reach them. */
-export function isLocalUrl(url: string): boolean {
-  try {
-    const h = new URL(url).hostname;
-    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost') || h.endsWith('.local');
-  } catch { return false; }
-}
 const WEBHOOK_TOLERANCE_S = 300;
 const RETRY_AFTER_CAP_MS = 30_000;
 const CACHE_TTL_MS = 60 * 60_000;
 const CACHE_MAX = 500;
+/** VorxOS's largest page is 200. */
+const PAGE = 200;
 
 /**
  * The signature header of a VorxOS webhook. VorxOS sends `X-Extract-Signature`; `X-Vorxos-Signature` was our assumed
@@ -75,11 +69,12 @@ export class VorxosClient {
     this.sleep = cfg.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
-  /** Undefined when our API is only reachable locally (VorxOS cannot call it): results are then polled, never pushed. */
-  get webhookUrl(): string | undefined { return isLocalUrl(this.cfg.webhookUrl) ? undefined : this.cfg.webhookUrl; }
-
+  /** The file goes along as `multipart/form-data`. Results come to the account's webhook endpoint, or are polled. */
   async createJob(req: VorxosCreateRequest, idempotencyKey: string): Promise<{ id: string }> {
-    const res = await this.call('POST', '/v1/jobs', req, { 'Idempotency-Key': idempotencyKey });
+    const form = new FormData();
+    form.set('document_type', req.document_type);
+    form.set('files', new Blob([new Uint8Array(req.bytes)], { type: req.mime }), req.file_name);
+    const res = await this.call('POST', '/v1/jobs', form, { 'Idempotency-Key': idempotencyKey });
     const parsed = CreateResponseSchema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new Error('VorxOS: unexpected create response');
     return { id: parsed.data.id };
@@ -92,10 +87,30 @@ export class VorxosClient {
     return this.fetchJob(id);
   }
 
+  /** The job, and once it is finished its documents with what was read from them (they are separate calls). */
   private async fetchJob(id: string): Promise<RawJob> {
-    const res = await this.call('GET', `/v1/jobs/${encodeURIComponent(id)}`);
-    const parsed = RawJobSchema.safeParse(await res.json().catch(() => null));
-    if (!parsed.success) throw new Error('VorxOS: unexpected job response');
+    const path = `/v1/jobs/${encodeURIComponent(id)}`;
+    const job = await this.read(path, JobResourceSchema);
+    if (!VORXOS_TERMINAL.includes(job.status)) return { id: job.id, status: job.status, documents: [] };
+    const documents: RawDocument[] = [];
+    let cursor: string | null | undefined;
+    do {
+      const page = await this.read(`${path}/results?include_failed=true&apply_corrections=true&limit=${PAGE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, ResultsPageSchema);
+      documents.push(...page.data.map((item) => toRawDocument(job.document_type, item)));
+      cursor = page.next_cursor;
+    } while (cursor);
+    // Files nobody started on (no credits left) are in the document list only.
+    if (job.skipped_count) {
+      const page = await this.read(`${path}/documents?status=SKIPPED&limit=${PAGE}`, DocumentsPageSchema);
+      documents.push(...page.data.map((document) => toRawDocument(job.document_type, { document })));
+    }
+    return { id: job.id, status: job.status, documents };
+  }
+
+  private async read<T>(path: string, shape: z.ZodType<T>): Promise<T> {
+    const res = await this.call('GET', path);
+    const parsed = shape.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new Error(`VorxOS: unexpected response of ${path.split('?')[0]}: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.code}`).join(', ')}`);
     return parsed.data;
   }
 
@@ -133,8 +148,8 @@ export class VorxosClient {
       try {
         const res = await this.f(`${this.cfg.baseUrl.replace(/\/$/, '')}${path}`, {
           method,
-          headers: { authorization: `Bearer ${this.cfg.apiKey}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...extra },
-          ...(body ? { body: JSON.stringify(body) } : {}),
+          headers: { authorization: `Bearer ${this.cfg.apiKey}`, accept: 'application/json', ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}), ...extra },
+          ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
           signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 30_000),
         });
         if (res.ok) return res;

@@ -190,7 +190,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
       bankName: p.bank_name, accountNumber: p.account_number, iban: p.iban, statementNumber: p.statement_number,
       periodFrom: p.period_from, periodTo: p.period_to, currency: p.currency,
       openingBalance: p.opening_balance, closingBalance: p.closing_balance, totalIn: p.total_in, totalOut: p.total_out, lineCount: p.lines.length,
-      warnings: p.warnings.map((w) => ({ code: w.code, row: w.row ?? null, detail: w.detail ?? null, resolved: false })),
+      warnings: p.warnings.map((w) => ({ code: w.code, row: w.row ?? null, detail: w.detail ?? null, resolved: w.resolved ?? false })),
     });
 
     const existing = await this.repo.existingForOverlap(tx, scope.spId, p.period_from, p.period_to);

@@ -34,14 +34,14 @@ Browser ──presigned PUT──▶ R2 (our copy of record, scan_status = PENDI
    ▼
 api creates statement + provider_upload_log rows ──▶ `upload` queue (sniff, scan hook, page count)
    ▼
-`vorxos` queue (rate-limited) ──▶ VorxOS: create job from a short-lived signed URL of our R2 object
+`vorxos` queue (rate-limited) ──▶ VorxOS: create job with the file (multipart)
    ▼
 webhook or poll ──▶ import lines, warnings ──▶ outbox `statement.imported`
 ```
 - Type sniffing by magic bytes (`file-type`), not extension. Max sizes from config (`stmt.max_file_mb`, `ocr.max_file_mb`). Presigned URLs expire ≤ 15 min; download URLs ≤ 1 h.
 - Duplicate detection by content SHA-256 before spending credits (business 09 AC-9.5).
 - Credits/quotas are reserved when the user confirms (ledger rows), refunded on provider failure (business 09).
-- VorxOS client lives in `apps/worker/src/vorxos` behind a `DocumentParser` port; the response is normalized to our statement/lines model, never stored raw as the model.
+- VorxOS client lives in `apps/api/src/statements/adapters/vorxos` behind a `DocumentParser` port; `contract.ts` there is the only place that knows its wire format (checked against the `vorxos-services` code on 2026-12-22: `GET /v1/jobs/{id}` has no documents, they come from `/v1/jobs/{id}/results`); the response is normalized to our statement/lines model, never stored raw as the model.
 
 ## 5.5 Matching engine and the AI port
 - `packages/domain/matching` is a **pure deterministic scorer** (business 12.1-12.3): inputs are the line, candidates and rules; output is a resolution proposal with a confidence band and evidence. No I/O.

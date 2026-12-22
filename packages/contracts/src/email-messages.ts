@@ -3,17 +3,20 @@ import { IdSchema } from './common';
 import { ListInputSchema, listOutputSchema, type ListFieldSpec } from './list';
 import { defineOperation } from './operation';
 import { SENDER_KINDS } from './email-intake';
+import { FAILURE_REASONS } from './statements';
 
 /** Mail that arrived on the firm address, and the held ones a person decides on (business 25.4, tech 12.4). */
 
 export const EMAIL_MESSAGE_STATUSES = ['HELD', 'IMPORTED', 'REJECTED', 'DECLINED', 'EXPIRED'] as const;
 export type EmailMessageStatus = (typeof EMAIL_MESSAGE_STATUSES)[number];
 /** Why mail was held, declined or rejected. The screen turns a code into text in the user's language (`email_messages.reason.<CODE>`). */
-export const EMAIL_MESSAGE_REASONS = ['UNVERIFIED_SENDER', 'NOT_PROVEN', 'NO_CREDITS', 'TOO_MANY_WAITING', 'BLOCKED', 'VIRUS', 'UNSUPPORTED', 'EXPIRED', 'OTHER'] as const;
+export const EMAIL_MESSAGE_REASONS = ['UNVERIFIED_SENDER', 'NOT_PROVEN', 'NO_CREDITS', 'TOO_MANY_WAITING', 'BLOCKED', 'VIRUS', 'SPAM', 'NO_READABLE_FILES', 'TOO_MANY_FILES', 'RATE_LIMITED', 'INBOX_PAUSED', 'PROVIDER_ERROR', 'UNSUPPORTED', 'EXPIRED', 'OTHER'] as const;
 export type EmailMessageReason = (typeof EMAIL_MESSAGE_REASONS)[number];
 
 export const EMAIL_IMPORT_STATES = ['PROCESSING', 'IMPORTED', 'UNASSIGNED', 'NO_STATEMENT', 'FAILED'] as const;
 export type EmailImportState = (typeof EMAIL_IMPORT_STATES)[number];
+/** Why the files of an imported email could not be read (`import_note.reason`); shown as `email_messages.import_failure.<CODE>`. */
+export const EMAIL_IMPORT_FAILURES = [...FAILURE_REASONS, 'TIMEOUT'] as const;
 
 export const EmailAttachmentSchema = z.object({ filename: z.string(), size: z.number().int().nonnegative(), outcome: z.string().nullable() });
 
@@ -40,6 +43,7 @@ export const EmailMessageRowSchema = z.object({
     sp_names: z.array(z.string()).optional(),
     unmatched_accounts: z.array(z.string()).optional(),
     other_documents: z.number().int().optional(),
+    failed_documents: z.number().int().optional(),
     reason: z.string().optional(),
   }).nullable(),
   version: z.number().int(),

@@ -1,3 +1,4 @@
+import { EMAIL_MESSAGE_REASONS, type EmailMessageReason } from '@sp/contracts';
 import { z } from 'zod';
 
 const Attachment = z.object({ filename: z.string().max(255), size: z.number().int().nonnegative(), outcome: z.string().max(60).nullish() });
@@ -73,3 +74,12 @@ export function parseVorxosEmailEvent(json: unknown): VorxosEmailEvent | null {
 
 /** True for the `EMAIL_*` event types, so the job webhook can hand them over when VorxOS posts every event to one URL. */
 export const isVorxosEmailEventType = (type: unknown): boolean => typeof type === 'string' && (TYPES as readonly string[]).includes(type);
+
+/** VorxOS's names (`libs/shared/src/email-intake.ts`) for reasons the app calls something else; the rest are the same. */
+const REASON_OF_VORXOS: Record<string, EmailMessageReason> = { SENDER_NOT_APPROVED: 'UNVERIFIED_SENDER', SENDER_NOT_PROVEN: 'NOT_PROVEN', IMPORT_FAILED: 'PROVIDER_ERROR' };
+
+/** Why VorxOS held or refused a message, as our code. `OTHER` is a reason this version does not know. */
+export function reasonOf(code: string | null): EmailMessageReason | null {
+  if (!code) return null;
+  return REASON_OF_VORXOS[code] ?? ((EMAIL_MESSAGE_REASONS as readonly string[]).includes(code) ? (code as EmailMessageReason) : 'OTHER');
+}
