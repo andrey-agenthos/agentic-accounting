@@ -43,6 +43,8 @@ webhook or poll ──▶ import lines, warnings ──▶ outbox `statement.imp
 - Credits/quotas are reserved when the user confirms (ledger rows), refunded on provider failure (business 09).
 - VorxOS client lives in `apps/api/src/statements/adapters/vorxos` behind a `DocumentParser` port; `contract.ts` there is the only place that knows its wire format (checked against the `vorxos-services` code on 2026-12-22: `GET /v1/jobs/{id}` has no documents, they come from `/v1/jobs/{id}/results`); the response is normalized to our statement/lines model, never stored raw as the model.
 
+- **Deleting a statement** (business 11.10): the request reverses the effects, deletes the lines and marks the statement `DELETED`; when it was the last of its file, `statement_upload.status = DELETED` frees the content hash. `StatementPurger` (job `statements.purge`, after each deletion and every minute) then calls `DocumentParser.deleteStatements` (VorxOS `DELETE /v1/jobs/{id}?purge=true`, or `DELETE /v1/documents/{id}` for one statement of an email's job), deletes the file and removes the rows. The `DELETED` rows are the durable queue; a 404 from VorxOS counts as deleted.
+
 ## 5.5 Matching engine and the AI port
 - `packages/domain/matching` is a **pure deterministic scorer** (business 12.1-12.3): inputs are the line, candidates and rules; output is a resolution proposal with a confidence band and evidence. No I/O.
 - The `matching` module orchestrates: candidate retrieval (SQL), deterministic scoring, rule application, then **AI only for the remainder** (business 12.4).
@@ -66,7 +68,7 @@ webhook or poll ──▶ import lines, warnings ──▶ outbox `statement.imp
 
 ## 5.8 Storage (R2)
 - Buckets: `{env}-documents` (private). Key `{firm}/{sp}/{kind}/{yyyy-mm}/{uuid}.{ext}`. No public access; all reads via signed URLs minted after an authorization check.
-- Lifecycle: no expiry before `retention.years`; versioning on; deletion only through the documented account-deletion flow.
+- Lifecycle: no expiry before `retention.years`; versioning on; deletion only through the documented account-deletion flow or when a user deletes the statement (5.4).
 - A `Storage` port (`put`, `signGet`, `signPut`, `head`, `delete`) with an R2 adapter and an in-memory adapter for tests.
 
 ## 5.9 Billing

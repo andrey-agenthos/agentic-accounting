@@ -420,7 +420,7 @@ export const ba = {
   "statement_files.delete": "Obriši",
   "statement_files.deleted": "Izvod je obrisan",
   "statement_files.delete_title": "Obrisati izvod?",
-  "statement_files.delete_body": "Izvod i njegove stavke biće uklonjeni.",
+  "statement_files.delete_body": "Izvod, njegove stavke i fajl biće trajno obrisani. Ovo se ne može poništiti. Isti fajl možete kasnije ponovo učitati.",
   "statement_files.warning.PASS_DISAGREEMENT": "Dva čitanja izvoda se razlikuju",
   "statement_files.warning.LOW_CONFIDENCE": "Nizak nivo pouzdanosti čitanja",
   "statement_files.warning.CITATION_CONFLICT": "Izvori u dokumentu se ne slažu",

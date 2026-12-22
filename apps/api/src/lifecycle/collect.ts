@@ -34,7 +34,7 @@ export async function collectSp(tx: Tx, spId: string): Promise<{ entries: ZipEnt
   add('sp', sp);
   for (const t of await spTables(tx)) add(t, await dump(tx, t, sql`sp_id = ${spId}`));
   add('audit_log', await dump(tx, 'audit_event', sql`sp_id = ${spId}`));
-  const uploads = await tx.execute(sql`SELECT storage_key, file_name FROM statement_upload WHERE sp_id = ${spId} AND status <> 'PENDING_UPLOAD'`);
+  const uploads = await tx.execute(sql`SELECT storage_key, file_name FROM statement_upload WHERE sp_id = ${spId} AND status NOT IN ('PENDING_UPLOAD','DELETED')`);
   const uploadKeys = (uploads.rows as { storage_key: string; file_name: string }[]).map((u) => ({ key: u.storage_key, name: u.file_name }));
   return { entries, counts, uploadKeys };
 }

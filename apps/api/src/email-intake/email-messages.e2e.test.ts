@@ -4,6 +4,7 @@ import { newId, sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
 import type { ParsedStatement } from '../statements/ports';
 import { FakeDocumentParser } from '../statements/adapters/fake-parser';
+import { StatementPurger } from '../statements/processing/statement-purger';
 import { EmailStatementImporter } from './email-statement-importer';
 import { EmailMessagesService } from './email-messages.service';
 import { FakeEmailIntakeProvider } from './ports';
@@ -330,6 +331,13 @@ describe('VorxOS events and emailed statements (tech 12.3)', () => {
     expect(await importer.tick()).toBe(0);
     const listed = (await listAll()).find((m) => m.id && m.from_address === 'izvodi@novabanka.ba') as unknown as { import_state: string };
     expect(listed.import_state).toBe('IMPORTED');
+    // Deleted here: only that statement is deleted at VorxOS (the email had an invoice too), and it is not imported again.
+    const id = (await sys((tx) => tx.execute(sql`SELECT id FROM statement WHERE statement_number = 'E-1'`))).rows[0]!['id'];
+    expect((await owner.call('DELETE', `/sp/${sp1}/statements/${id}`)).status).toBe(200);
+    expect(await h.app.get(StatementPurger).run()).toBe(1);
+    expect(parser.deleted).toMatchObject([{ jobId: 'job-ok', which: [{ statement_number: 'E-1' }] }]);
+    expect((await sys((tx) => tx.execute(sql`SELECT 1 FROM statement_upload WHERE provider_job_id = 'job-ok'`))).rows).toEqual([]);
+    expect(await importer.tick()).toBe(0);
   });
 
   it('routes by the SP a sender is bound to, and leaves an unknown account unassigned', async () => {

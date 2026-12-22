@@ -11,6 +11,7 @@ import { DATABASE } from '../platform/tokens';
 import type { Database } from '@sp/db';
 import type { ScopedContext } from '../platform/operations';
 import { StatementProcessor } from './processing/statement-processor';
+import { StatementPurger } from './processing/statement-purger';
 import { EVENT_HUB, STATEMENT_HOOKS, STORAGE, UPLOAD_SCANNER, type EventHub, type StatementHooks, type Storage, type UploadScanner } from './ports';
 import { StatementsRepository } from './statements.repository';
 
@@ -31,6 +32,7 @@ export class StatementsService {
     @Inject(UPLOAD_SCANNER) private readonly scanner: UploadScanner,
     @Inject(EVENT_HUB) private readonly hub: EventHub,
     @Inject(StatementProcessor) private readonly processor: StatementProcessor,
+    @Inject(StatementPurger) private readonly purger: StatementPurger,
     @Inject(DATABASE) private readonly db: Database,
     @Inject(STATEMENT_HOOKS) private readonly hooks: StatementHooks,
   ) {}
@@ -61,7 +63,7 @@ export class StatementsService {
     let queued = false;
     for (const id of [...new Set(uploadIds)]) {
       const upload = await this.repo.findUpload(ctx.tx, spId, id);
-      if (!upload) throw new AppError('NOT_FOUND');
+      if (!upload || upload.status === 'DELETED') throw new AppError('NOT_FOUND');
       if (upload.status !== 'PENDING_UPLOAD') { raws.push(upload); continue; }
       const head = await this.storage.head(upload.storageKey);
       if (!head) throw new AppError('UPLOAD_INVALID', { upload_id: id });
@@ -173,14 +175,19 @@ export class StatementsService {
     return this.get(ctx, spId, id);
   }
 
-  /** The file stays in storage (retention); the lines go, so their fingerprints are free again (business 11.3). */
+  /**
+   * Permanent (business 11.10). The lines go now, so their fingerprints are free again, and once no statement of the file is
+   * left the same file can be uploaded again. The file, VorxOS's copy and the rows are removed right after by the purger.
+   */
   async delete(ctx: ScopedContext, spId: string, id: string): Promise<void> {
     const row = await this.get(ctx, spId, id);
     // Every effect of its lines is reversed first (business 12.1.6).
     await this.hooks.onDeleting({ tx: ctx.tx, firmId: ctx.firmId, spId, actorId: ctx.actor.id }, id);
     await this.repo.deleteLines(ctx.tx, id);
     await this.repo.updateStatement(ctx.tx, spId, id, undefined, { status: 'DELETED', lineCount: 0, updatedBy: ctx.actor.id });
-    await recordAudit(ctx.tx, ctx, { action: 'statement.deleted', entity: 'statement', entityId: id, spId, before: { status: row.status, lines: row.line_count } });
+    await this.repo.deleteUploadIfEmpty(ctx.tx, id);
+    await recordAudit(ctx.tx, ctx, { action: 'statement.deleted', entity: 'statement', entityId: id, spId, before: { status: row.status, lines: row.line_count, file: row.file_name } });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'statement.deleted', entity: 'statement', id, status: 'DELETED' }));
+    ctx.afterCommit(async () => this.purger.kick());
   }
 }

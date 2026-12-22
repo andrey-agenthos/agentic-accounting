@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { FailureReason } from '@sp/contracts';
 import { addMoney } from '@sp/domain';
-import type { DocumentParser, EmailJob, ParsedLine, ParsedStatement, ParserJob } from '../ports';
+import type { DocumentParser, EmailJob, ParsedLine, ParsedStatement, ParserJob, StatementKey } from '../ports';
 
 /**
  * Fake VorxOS (no network). What it does with a file:
@@ -38,6 +38,16 @@ export class FakeDocumentParser implements DocumentParser {
 
   async getEmailJob(jobId: string): Promise<EmailJob> {
     return this.emailJobs.get(jobId) ?? { status: 'RUNNING' };
+  }
+
+  /** What was asked to be deleted, in order; `failDeletes` makes the provider unreachable for it. */
+  readonly deleted: { jobId: string; which: 'ALL' | StatementKey[] }[] = [];
+  failDeletes = false;
+
+  async deleteStatements(jobId: string, which: 'ALL' | StatementKey[]): Promise<void> {
+    if (this.failDeletes) throw new Error('fake provider unreachable');
+    this.deleted.push({ jobId, which });
+    if (which === 'ALL') this.jobs.delete(jobId);
   }
 
   private resolve(text: string, hash: string): ParserJob {

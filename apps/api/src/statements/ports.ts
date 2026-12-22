@@ -82,7 +82,16 @@ export interface DocumentParser {
    * documents. Only the bank statements are returned; the rest are counted. Undefined while it runs.
    */
   getEmailJob(jobId: string): Promise<EmailJob>;
+  /**
+   * Deletes what the provider holds of deleted statements: the files, what was read from them and their corrections. `ALL`
+   * removes the whole job; a list removes only those statements, because an email's job may also hold other SPs' statements
+   * and other documents. What is already gone counts as deleted; anything else that fails throws and is tried again.
+   */
+  deleteStatements(jobId: string, which: 'ALL' | StatementKey[]): Promise<void>;
 }
+
+/** What tells one statement of a job from another: the values it was imported with. */
+export type StatementKey = Pick<ParsedStatement, 'account_number' | 'statement_number' | 'period_from' | 'period_to' | 'currency'>;
 
 export type EmailJob =
   | { status: 'RUNNING' }

@@ -58,9 +58,15 @@ beforeAll(async () => {
         return void res.writeHead(202).end(JSON.stringify({ id, object: 'job', status: 'QUEUED' }));
       }
       const url = new URL(req.url!, 'http://x');
+      const doc = /^\/v1\/documents\/([^/]+)$/.exec(url.pathname);
+      if (doc && req.method === 'DELETE') {
+        const holder = [...jobs.values()].find((j) => j.items.some((i) => i.document.id === doc[1]));
+        if (holder) { holder.items = holder.items.filter((i) => i.document.id !== doc[1]); return void res.writeHead(204).end(); }
+      }
       const m = /^\/v1\/jobs\/([^/]+)(\/results|\/documents)?$/.exec(url.pathname);
       const job = m && jobs.get(m[1]!);
       if (!job) return void res.writeHead(404).end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Job not found.' } }));
+      if (req.method === 'DELETE') { jobs.delete(job.id); return void res.writeHead(204).end(); }
       const skipped = job.items.filter((i) => i.document.status === 'SKIPPED');
       if (!m[2]) return void res.writeHead(200).end(JSON.stringify({ id: job.id, object: 'job', status: job.status, document_type: job.document_type, document_count: job.items.length, skipped_count: skipped.length }));
       if (m[2] === '/documents') return void res.writeHead(200).end(JSON.stringify({ data: skipped.map((i) => i.document), next_cursor: null, has_more: false }));
@@ -175,6 +181,37 @@ describe('VorxosParser over HTTP', () => {
     ], null);
     expect(await new VorxosParser(client()).getEmailJob('mail')).toMatchObject({ status: 'DONE', statements: [{ account_number: '1940000000000106' }], otherDocuments: 1, failedDocuments: 2 });
     expect(hits.filter((h) => h.url.includes('/results'))).toHaveLength(3);
+  });
+
+  it('deletes a whole job, and takes one that is gone as deleted', async () => {
+    put('job-del', 'COMPLETED', [item('COMPLETED', STATEMENT_DATA)]);
+    const p = new VorxosParser(client());
+    await p.deleteStatements('job-del', 'ALL');
+    expect(hits.at(-1)).toMatchObject({ method: 'DELETE', url: '/v1/jobs/job-del?purge=true' });
+    expect(jobs.has('job-del')).toBe(false);
+    await p.deleteStatements('job-del', 'ALL');
+    await p.deleteStatements('job-del', []);
+  });
+
+  it('deletes only the given statements of an email job, and the job with the last thing in it', async () => {
+    const other = { ...STATEMENT_DATA, account_number: '1940000000000999', account_iban: null };
+    put('job-mail', 'COMPLETED', [
+      item('COMPLETED', STATEMENT_DATA, { id: 'd-1', type: 'BANK_STATEMENT' }), item('COMPLETED', other, { id: 'd-2', type: 'BANK_STATEMENT' }),
+    ], null);
+    const p = new VorxosParser(client());
+    const key = { account_number: '1940000000000106', statement_number: '196/2026', period_from: '2026-12-01', period_to: '2026-12-01', currency: 'BAM' as const };
+    await p.deleteStatements('job-mail', [key]);
+    expect(jobs.get('job-mail')!.items.map((i) => i.document.id)).toEqual(['d-2']);
+    await p.deleteStatements('job-mail', [key]); // again after a crash: nothing else is touched
+    expect(jobs.get('job-mail')!.items).toHaveLength(1);
+    await p.deleteStatements('job-mail', [{ ...key, account_number: '1940000000000999' }]);
+    expect(jobs.has('job-mail')).toBe(false);
+  });
+
+  it('a refused deletion is an error, so it is tried again', async () => {
+    put('job-403', 'COMPLETED', []);
+    script.push((_h, res) => { res.writeHead(403).end('{}'); return true; });
+    await expect(new VorxosParser(client()).deleteStatements('job-403', 'ALL')).rejects.toThrow('403');
   });
 
   it('knows a file by its bytes', () => {

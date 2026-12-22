@@ -21,4 +21,9 @@ export class UnconfiguredDocumentParser implements DocumentParser {
   async getEmailJob(): Promise<EmailJob> {
     return { status: 'FAILED', reason: 'INTERNAL' };
   }
+
+  /** Nothing can be deleted at a provider we cannot reach: the deletion waits until one is configured. */
+  async deleteStatements(): Promise<void> {
+    throw new Error('no statement parser configured');
+  }
 }

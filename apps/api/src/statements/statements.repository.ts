@@ -205,7 +205,7 @@ export class StatementsRepository {
   /** What the upload panel shows: unfinished work and the last day's results. */
   async recentUploads(tx: Tx, spId: string): Promise<(typeof up.$inferSelect)[]> {
     return tx.select().from(up)
-      .where(and(eq(up.spId, spId), ne(up.status, 'PENDING_UPLOAD'), sql`(${up.status} IN ('QUEUED','PROCESSING') OR ${up.updatedAt} > now() - interval '1 day')`))
+      .where(and(eq(up.spId, spId), sql`${up.status} NOT IN ('PENDING_UPLOAD','DELETED')`, sql`(${up.status} IN ('QUEUED','PROCESSING') OR ${up.updatedAt} > now() - interval '1 day')`))
       .orderBy(desc(up.createdAt)).limit(50);
   }
   toUploadRow(r: typeof up.$inferSelect, queuePosition: number | null): UploadRow {
@@ -235,6 +235,16 @@ export class StatementsRepository {
     const rows = await tx.update(st).set({ ...values, version: sql`${st.version} + 1`, updatedAt: new Date() })
       .where(and(eq(st.id, id), eq(st.spId, spId), expectedVersion === undefined ? undefined : eq(st.version, expectedVersion))).returning({ id: st.id });
     return rows.length === 1;
+  }
+  /**
+   * When the last statement of a file is deleted its upload is `DELETED`: the same file can be uploaded again, and the purger
+   * removes the file. The upload row is locked first, so two statements of one file deleted at once cannot miss each other.
+   */
+  async deleteUploadIfEmpty(tx: Tx, statementId: string): Promise<void> {
+    await tx.execute(sql`SELECT u.id FROM statement_upload u JOIN statement s ON s.upload_id = u.id WHERE s.id = ${statementId} FOR UPDATE OF u`);
+    await tx.execute(sql`UPDATE statement_upload u SET status = 'DELETED', updated_at = now()
+      WHERE u.id = (SELECT upload_id FROM statement WHERE id = ${statementId})
+        AND NOT EXISTS (SELECT 1 FROM statement s WHERE s.upload_id = u.id AND s.status <> 'DELETED')`);
   }
   async deleteLines(tx: Tx, statementId: string): Promise<void> {
     await tx.delete(ln).where(eq(ln.statementId, statementId));

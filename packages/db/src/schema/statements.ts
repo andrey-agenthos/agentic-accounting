@@ -58,6 +58,7 @@ export const statementUpload = pgTable(
     sizeBytes: integer('size_bytes').notNull(),
     /** Filled when the upload is confirmed (the worker side re-reads the stored bytes). */
     sha256: text('sha256'),
+    /** `DELETED`: every statement of the file was deleted; the row lives until its file and VorxOS's copy are gone (`StatementPurger`). */
     status: text('status').notNull().default('PENDING_UPLOAD'),
     /** Provider failure reason (business 11.2) or `INTERNAL`. */
     failureReason: text('failure_reason'),
@@ -81,7 +82,7 @@ export const statementUpload = pgTable(
     // Identical content for the same SP is never processed twice (business 11.2, AC-9.5); race-safe.
     uniqueIndex('statement_upload_sha_uq').on(t.spId, t.sha256).where(sql`status IN ('QUEUED','PROCESSING','COMPLETED') AND sha256 IS NOT NULL`),
     check('statement_upload_source_chk', sql`source IN ('UPLOAD','EMAIL')`),
-    check('statement_upload_status_chk', sql`status IN ('PENDING_UPLOAD','QUEUED','PROCESSING','COMPLETED','FAILED','DUPLICATE')`),
+    check('statement_upload_status_chk', sql`status IN ('PENDING_UPLOAD','QUEUED','PROCESSING','COMPLETED','FAILED','DUPLICATE','DELETED')`),
   ],
 );
 

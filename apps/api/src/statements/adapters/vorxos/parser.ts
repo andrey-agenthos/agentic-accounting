@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { ProviderRejectedError, type DocumentParser, type EmailJob, type ParserJob } from '../../ports';
+import { ProviderRejectedError, type DocumentParser, type EmailJob, type ParserJob, type StatementKey } from '../../ports';
 import { VorxosHttpError, type VorxosClient } from './client';
-import { toEmailJob, toParserJob } from './contract';
+import { documentsOf, toEmailJob, toParserJob, type RawJob } from './contract';
 
 /** The type by magic bytes, never by extension; VorxOS refuses anything it does not read as UNSUPPORTED_FORMAT. */
 export function mimeOf(bytes: Uint8Array): string {
@@ -48,6 +48,23 @@ export class VorxosParser implements DocumentParser {
       if (e instanceof VorxosHttpError && e.status === 404) return { status: 'FAILED', reason: 'INTERNAL' };
       throw e;
     }
+  }
+
+  async deleteStatements(jobId: string, which: 'ALL' | StatementKey[]): Promise<void> {
+    if (which === 'ALL') { await this.client.deleteJob(jobId); return; }
+    let job: RawJob;
+    try {
+      job = await this.client.getJob(jobId);
+    } catch (e) {
+      if (e instanceof VorxosHttpError && e.status === 404) return; // the whole job is gone already
+      throw e;
+    }
+    const { ids, othersLeft, missing } = documentsOf(job, which);
+    // Deleted by an earlier try, or corrected at VorxOS since the import: said aloud, because then a copy may stay there.
+    if (missing > 0) this.log.warn(`VorxOS job ${jobId}: ${missing} deleted statement(s) not found among its documents`);
+    // Nothing else in it: the job goes too, with a multi-statement PDF VorxOS split.
+    if (ids.length > 0 && !othersLeft) { await this.client.deleteJob(jobId); return; }
+    for (const id of ids) await this.client.deleteDocument(id);
   }
 
   /** VorxOS read the document and we could not use it: that is ours to fix, so it is an error in the log. */

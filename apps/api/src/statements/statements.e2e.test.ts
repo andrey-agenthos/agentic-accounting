@@ -4,6 +4,7 @@ import { startHarness, type Harness } from '../test/harness';
 import { FakeDocumentParser } from './adapters/fake-parser';
 import { MemoryStorage } from './adapters/storage';
 import { StatementProcessor } from './processing/statement-processor';
+import { StatementPurger } from './processing/statement-purger';
 import type { ParsedLine, ParsedStatement } from './ports';
 
 let h: Harness;
@@ -287,6 +288,76 @@ describe('matching and the review queue', () => {
     expect(a.status).toBe(200);
     expect(b.body.processed).toBe(a.body.processed);
     expect(await linesOf(sp())).toEqual(await linesOf(sp()));
+  });
+});
+
+describe('deleting a statement is permanent (business 11.10)', () => {
+  const rows = async (spId: string) => (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT
+    (SELECT count(*)::int FROM statement_upload WHERE sp_id = ${spId}) AS uploads, (SELECT count(*)::int FROM statement WHERE sp_id = ${spId}) AS statements,
+    (SELECT count(*)::int FROM statement_line WHERE sp_id = ${spId}) AS lines`))).rows[0];
+  const filesOf = (spId: string) => [...storage.files.keys()].filter((k) => k.includes(`/${spId}/`));
+  const jobOf = async (spId: string) => (await h.t.db.runCrossFirm('test', (tx) => tx.execute(sql`SELECT provider_job_id AS job FROM statement_upload WHERE sp_id = ${spId}`))).rows[0]!['job'];
+  const mar = (n: number) => statement([{ posted_at: '2026-03-02', amount: `${n}.00`, counterparty_name: `Payer ${n}` }], { statement_number: `3-${n}/2026`, period_from: '2026-03-01', period_to: '2026-03-31' });
+
+  it('the same file can be uploaded again at once, and the file, the VorxOS job and the rows are removed', async () => {
+    const purger = h.app.get(StatementPurger);
+    const sp = await h.fixtures.sp(firmA, 'SP Delete');
+    const file = { name: 'mart.pdf', bytes: pdf([mar(41)], 'del') };
+    await upload(owner, sp, [file]);
+    await drain();
+    expect((await upload(owner, sp, [file])).body.items[0].status).toBe('DUPLICATE');
+    const job = await jobOf(sp);
+    const [s] = await statementsOf(sp);
+    expect((await owner.call('DELETE', `/sp/${sp}/statements/${s.id}`)).status).toBe(200);
+
+    // Before the purge ran: nothing of it shows and the file is accepted.
+    const again = await upload(owner, sp, [file]);
+    expect(again.body.items[0].status).toBe('QUEUED');
+    await drain();
+    expect(await statementsOf(sp)).toHaveLength(1);
+    expect((await linesOf(sp)).map((l) => l.resolution)).not.toContain('SKIPPED_OVERLAP');
+    expect((await owner.call('GET', `/sp/${sp}/statement-uploads`)).body.items.map((u: any) => u.status).sort()).toEqual(['COMPLETED', 'DUPLICATE']);
+
+    expect(filesOf(sp)).toHaveLength(2);
+    expect(await purger.run()).toBeGreaterThanOrEqual(1);
+    expect(parser.deleted).toContainEqual({ jobId: job, which: 'ALL' });
+    expect(filesOf(sp)).toHaveLength(1);
+    // The new upload and the refused one; only the new statement.
+    expect(await rows(sp)).toEqual({ uploads: 2, statements: 1, lines: 1 });
+    expect(await purger.run()).toBe(0);
+  });
+
+  it('a file with two statements goes with the last of them', async () => {
+    const purger = h.app.get(StatementPurger);
+    const sp = await h.fixtures.sp(firmA, 'SP Delete two');
+    const file = { name: 'dva.pdf', bytes: pdf([mar(51), mar(52)], 'two') };
+    await upload(owner, sp, [file]);
+    await drain();
+    const [a, b] = await statementsOf(sp);
+    await owner.call('DELETE', `/sp/${sp}/statements/${a.id}`);
+    expect(await purger.run()).toBe(0);
+    expect(filesOf(sp)).toHaveLength(1);
+    expect((await upload(owner, sp, [file])).body.items[0].status).toBe('DUPLICATE');
+    await owner.call('DELETE', `/sp/${sp}/statements/${b.id}`);
+    expect(await purger.run()).toBe(1);
+    expect(filesOf(sp)).toHaveLength(0);
+    expect((await rows(sp))!['statements']).toBe(0);
+  });
+
+  it('VorxOS out of reach: nothing is forgotten, the next pass finishes it', async () => {
+    const purger = h.app.get(StatementPurger);
+    const sp = await h.fixtures.sp(firmA, 'SP Delete retry');
+    await upload(owner, sp, [{ name: 'r.pdf', bytes: pdf([mar(61)], 'retry') }]);
+    await drain();
+    const [s] = await statementsOf(sp);
+    await owner.call('DELETE', `/sp/${sp}/statements/${s.id}`);
+    parser.failDeletes = true;
+    try { expect(await purger.run()).toBe(0); } finally { parser.failDeletes = false; }
+    expect(filesOf(sp)).toHaveLength(1);
+    expect(await rows(sp)).toMatchObject({ uploads: 1, statements: 1 });
+    expect(await purger.run()).toBe(1);
+    expect(filesOf(sp)).toHaveLength(0);
+    expect(await rows(sp)).toEqual({ uploads: 0, statements: 0, lines: 0 });
   });
 });
 

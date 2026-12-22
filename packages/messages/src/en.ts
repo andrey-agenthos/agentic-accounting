@@ -422,7 +422,7 @@ export const en: Record<keyof typeof ba, string> = {
   "statement_files.delete": "Delete",
   "statement_files.deleted": "Statement deleted",
   "statement_files.delete_title": "Delete the statement?",
-  "statement_files.delete_body": "The statement and its lines will be removed.",
+  "statement_files.delete_body": "The statement, its lines and the file will be permanently deleted. This cannot be undone. You can upload the same file again later.",
   "statement_files.warning.PASS_DISAGREEMENT": "The two readings of the statement differ",
   "statement_files.warning.LOW_CONFIDENCE": "Low reading confidence",
   "statement_files.warning.CITATION_CONFLICT": "Sources in the document disagree",

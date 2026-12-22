@@ -2,7 +2,7 @@ import type { DocumentFailure, DocumentKind, ExtractedFields, ExtractedLine, Fai
 import { FAILURE_REASONS, DOCUMENT_FAILURES, ExtractedFieldsSchema, ExtractedLineSchema, WARNING_CODES } from '@sp/contracts';
 import { addMoney, money as roundMoney, subMoney } from '@sp/domain';
 import { z } from 'zod';
-import type { EmailJob, ParsedLine, ParsedStatement, ParserJob } from '../../ports';
+import type { EmailJob, ParsedLine, ParsedStatement, ParserJob, StatementKey } from '../../ports';
 
 /**
  * THE ONLY PLACE THAT KNOWS VORXOS' WIRE FORMAT. Checked against the `vorxos-services` code on 2026-12-22
@@ -17,6 +17,8 @@ import type { EmailJob, ParsedLine, ParsedStatement, ParserJob } from '../../por
  *  - Document: `document_type` is what an email's file was classified as (null in a job of one declared type), and
  *    `failure: { code, message, retryable }`. Result: `{ schema: { id }, confidence, warnings: [{ path, code, message }], data }`.
  *  - `data` is flat; amounts are JSON numbers, debits negative; almost every field may be null.
+ *  - `DELETE /v1/jobs/{id}?purge=true` (204) deletes a job with its files, documents and results, whatever its state;
+ *    `DELETE /v1/documents/{id}` (204) one finished document. Unknown ids, malformed ones too, are 404.
  *  - Errors: `{ error: { code, message, details? } }`; 402 = out of credits, 413 = too large, 415 = format, 429 = `Retry-After`.
  */
 
@@ -199,6 +201,28 @@ export function toEmailJob(job: RawJob, onMismatch: OnMismatch = () => {}): Emai
   // A job that ended without a single document (cancelled, or failed as a whole) read nothing.
   if (statements.length === 0 && otherDocuments === 0) return { status: 'FAILED', reason: job.status === 'COMPLETED' ? 'NO_CONTENT' : 'INTERNAL' };
   return { status: 'DONE', statements, otherDocuments, failedDocuments: failures.length };
+}
+
+const keyOf = (s: StatementKey) => [s.account_number, s.statement_number ?? '', s.period_from, s.period_to, s.currency].join('|');
+
+/**
+ * The documents of a job that hold the given statements, and whether anything else is left in it. A document we could not
+ * read was never imported, so it is never one of them. `missing`: statements no document holds (any more).
+ */
+export function documentsOf(job: RawJob, keys: StatementKey[]): { ids: string[]; othersLeft: boolean; missing: number } {
+  const wanted = new Set(keys.map(keyOf));
+  const found = new Set<string>();
+  const ids: string[] = [];
+  for (const d of job.documents) {
+    if (!isRead(d) || d.type !== 'BANK_STATEMENT') continue;
+    try {
+      const key = keyOf(statementOf(d));
+      if (wanted.has(key)) { ids.push(d.id); found.add(key); }
+    } catch (e) {
+      if (!(e instanceof ContractMismatch)) throw e;
+    }
+  }
+  return { ids, othersLeft: ids.length < job.documents.length, missing: wanted.size - found.size };
 }
 
 /** A finished (or running) statement job → the port's `ParserJob`. */

@@ -124,6 +124,27 @@ export class VorxosClient {
     return (await res.json().catch(() => null)) as T;
   }
 
+  /** Deletes a job with its files, documents and results. False when VorxOS does not have it (any more). */
+  deleteJob(id: string): Promise<boolean> {
+    this.finished.delete(id);
+    return this.remove(`/v1/jobs/${encodeURIComponent(id)}?purge=true`);
+  }
+
+  /** Deletes one finished document: its file, result and corrections. False when VorxOS does not have it (any more). */
+  deleteDocument(id: string): Promise<boolean> {
+    return this.remove(`/v1/documents/${encodeURIComponent(id)}`);
+  }
+
+  private async remove(path: string): Promise<boolean> {
+    try {
+      await this.json('DELETE', path);
+      return true;
+    } catch (e) {
+      if (e instanceof VorxosHttpError && e.status === 404) return false;
+      throw e;
+    }
+  }
+
   /** `t=<unix>,v1=<hex>` over `<t>.<raw body>`; five minutes of clock tolerance. */
   verifySignature(rawBody: string, header: string | undefined): boolean {
     return verifyVorxosSignature(this.cfg.webhookSecret, rawBody, header, this.cfg.now);

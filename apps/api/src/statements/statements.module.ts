@@ -15,6 +15,7 @@ import { LocalStorage, MemoryStorage } from './adapters/storage';
 import { NoopUploadScanner } from './adapters/stubs';
 import { DOCUMENT_PARSER, EVENT_HUB, STORAGE, UPLOAD_SCANNER, type Storage } from './ports';
 import { StatementProcessor } from './processing/statement-processor';
+import { StatementPurger } from './processing/statement-purger';
 import { StatementsHttp } from './statements.http';
 import { StatementsOperations } from './statements.operations';
 import { StatementsRepository } from './statements.repository';
@@ -29,7 +30,7 @@ import { TransactionsService } from './transactions.service';
 @Module({
   imports: [forwardRef(() => MatchingModule)],
   providers: [
-    StatementsRepository, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor, VorxosWebhookHttp,
+    StatementsRepository, StatementsService, TransactionsService, StatementsOperations, StatementsHttp, StatementProcessor, StatementPurger, VorxosWebhookHttp,
     {
       provide: STORAGE,
       inject: [ENV],
