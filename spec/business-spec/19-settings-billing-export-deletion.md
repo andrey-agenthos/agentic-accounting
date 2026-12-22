@@ -32,13 +32,19 @@
 |---|---|
 | Poslovni podaci | Name, JIB, activity code (+ secondary), activity type (dated changes with history), registration date, municipality, address, category and PDV status (dated changes, "Od kog datuma?", slice 26.1; PDV number when in PDV), small-SP status (derived, small SPs only), expected income band, lifecycle (pause/close). |
 | Vlasnik | Name, JMBG (masked; reveal is logged), contact email(s), phone, home address. |
-| Bankovni računi | Business accounts (add, edit, default, deactivate; delete only while no statement or invoice uses the account), each domestic or foreign with its own fields (11.7), the treasury bank choice for slips. |
+| Bankovni računi | Business accounts (add, edit, default, deactivate; delete only while nothing live uses the account, see below), each domestic or foreign with its own fields (11.7), the treasury bank choice for slips. |
 | Fakturisanje | Numbering patterns, default payment terms, default income column, template, colour, logo, language, notes, footer, place of issue, "valid without stamp" line, the non-VAT note text. |
 | Naknada biroa | Fee schedule (dated), assigned accountant. |
 | Automatizacija | Opt-in auto-apply of HIGH per class (12.1.5), SP-specific category extras. The income book is always automatic (no switch). |
-| Pravila i aliasi | 12.4.7. |
+| Zapamćeni odgovori | A card in Automatizacija that opens the screen of 12.4.7 (OWNER, ACCOUNTANT). |
 | Obavještenja SP-u | Opt-outs for SP emails. |
 | Preuzimanje podataka SP-a | 19.5 (single SP). |
+
+**Deleting a bank account** (2026-12-22):
+- What keeps an account: a statement that is not deleted, and every document that was ever issued with it as the payment account (invoice, proforma, credit note, uploaded invoice; also a paid, declined, cancelled, converted or expired one), because its PDF prints the account and it can be opened or reissued later.
+- What does not: a deleted statement, also before its file is purged, and a draft. A draft goes back to "Zadani račun"; a draft without an account gets the default one (17.2) when it is issued.
+- A refused delete says what uses the account and how many (`BANK_ACCOUNT_IN_USE`), opens exactly those statements and invoices, and offers to mark the account inactive right there. An inactive account stays on existing documents and is not offered on new invoices.
+- An account that came from a statement (11.7) is marked "Dodat automatski iz izvoda". A foreign one that has only its number can be marked inactive without IBAN and SWIFT; they are required while it is active.
 
 ## 19.4 Subscription (the firm pays; decided Q-BI-01: per active SP per month)
 - **Price model: per active SP per month.** `billing.price_per_active_sp` = **15.00 BAM** per active SP per month (seed, decided 2026-12-07; config, so it can change without code). An SP is billable in a month if it was ACTIVE on any day of that month (PAUSED, DRAFT, ENDED are not billed). Stripe metered/quantity billing: the quantity is synced daily, invoiced monthly in arrears. Optional yearly prepay with a discount `billing.yearly_discount_pct`.

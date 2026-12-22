@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BankAccountUse } from '@sp/contracts';
 import { and, asc, desc, eq, ne, or, schema, sql, type Tx } from '@sp/db';
 
 type Firm = typeof schema.firmSettings.$inferSelect;
@@ -134,12 +135,27 @@ export class SettingsRepository {
     return tx.select().from(schema.bankAccount).where(eq(schema.bankAccount.spId, spId)).orderBy(desc(schema.bankAccount.isDefault), asc(schema.bankAccount.createdAt));
   }
 
-  /** Whether a statement or an invoice points to the account, so deleting it would break them. */
-  async spAccountUsed(tx: Tx, spId: string, id: string): Promise<boolean> {
+  /** Locks the account until the end of the transaction, so an import cannot attach a statement to it while it is being deleted. */
+  async lockSpAccount(tx: Tx, spId: string, id: string): Promise<void> {
+    await tx.execute(sql`SELECT id FROM bank_account WHERE sp_id = ${spId} AND id = ${id} FOR UPDATE`);
+  }
+
+  /**
+   * What really uses the account (business 19.3): statements that are not deleted, and documents that were ever issued,
+   * since their PDF prints the account. A deleted statement waiting for the purger and a draft do not count.
+   */
+  async spAccountUse(tx: Tx, spId: string, id: string): Promise<BankAccountUse> {
     const r = await tx.execute(sql`
-      SELECT EXISTS (SELECT 1 FROM statement WHERE sp_id = ${spId} AND bank_account_id = ${id})
-          OR EXISTS (SELECT 1 FROM invoice WHERE sp_id = ${spId} AND payment_account_id = ${id}) AS used`);
-    return Boolean((r.rows[0] as { used: boolean }).used);
+      SELECT (SELECT count(*)::int FROM statement WHERE sp_id = ${spId} AND bank_account_id = ${id} AND status <> 'DELETED') AS statements,
+             (SELECT count(*)::int FROM invoice WHERE sp_id = ${spId} AND payment_account_id = ${id} AND status <> 'DRAFT') AS invoices,
+             ARRAY(SELECT DISTINCT account_number FROM statement WHERE sp_id = ${spId} AND bank_account_id = ${id} AND status <> 'DELETED' ORDER BY 1) AS statement_accounts`);
+    return r.rows[0] as BankAccountUse;
+  }
+
+  /** Lets go of what does not count as use: deleted statements (the purger does not need the account) and drafts, which fall back to the default account. */
+  async releaseSpAccount(tx: Tx, spId: string, id: string): Promise<void> {
+    await tx.execute(sql`UPDATE statement SET bank_account_id = NULL WHERE sp_id = ${spId} AND bank_account_id = ${id} AND status = 'DELETED'`);
+    await tx.execute(sql`UPDATE invoice SET payment_account_id = NULL, version = version + 1, updated_at = now() WHERE sp_id = ${spId} AND payment_account_id = ${id} AND status = 'DRAFT'`);
   }
 
   async deleteSpAccount(tx: Tx, spId: string, id: string): Promise<void> {

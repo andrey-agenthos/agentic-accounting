@@ -169,7 +169,7 @@ function SpSwitcher({ spId, placeholder }: { spId: string; placeholder: string }
     <Combobox
       options={options}
       value={spId}
-      onChange={(id) => void navigate({ to: '/sp/$spId/$section', params: { spId: id, section: segment && flatNav(SP_NAV).some((n) => n.segment === segment) ? segment : 'dashboard' } })}
+      onChange={(id) => void navigate({ to: '/sp/$spId/$section', params: { spId: id, section: segment && SP_NAV.some((n) => rowSegments(n).includes(segment)) ? segment : 'dashboard' } })}
       placeholder={placeholder}
       searchPlaceholder={t('shell.search_sp')}
       emptyText={t('shell.no_sp')}

@@ -57,6 +57,7 @@ export const invoiceList: ListDefinition<InvoiceRow> = {
     { key: 'issued_at', label: 'invoices.col.issued', editor: 'date_range' },
     { key: 'due_at', label: 'invoices.col.due', editor: 'date_range' },
     { key: 'amount', label: 'invoices.col.amount', editor: 'number_range' },
+    { key: 'payment_account_id', label: 'invoice_form.payment_account', editor: 'entity' },
     { key: 'source', label: 'invoices.col.source', editor: 'multi_select', options: [{ value: 'CREATED', label: 'source.created' }, { value: 'UPLOADED', label: 'source.uploaded' }] },
   ],
   statusTabs: {

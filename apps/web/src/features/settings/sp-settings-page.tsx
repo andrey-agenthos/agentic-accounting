@@ -6,6 +6,7 @@ import {
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Checkbox, Combobox, ConfirmDialog, DatePicker, DateText, Dialog, DialogContent, Field, Input, Money, RadioCard, RadioGroup, Select, Switch, Textarea, toast } from '@sp/ui';
+import { Link } from '@tanstack/react-router';
 import { Check, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -311,6 +312,16 @@ function EndSpCard({ spId }: { spId: string }) {
   );
 }
 
+/** The way to the remembered answers (business 12.4.7): rarely needed, so it is here and not in the menu. */
+function RulesCard({ spId }: { spId: string }) {
+  const t = useT();
+  return (
+    <Card title={t('rules.title')} hint={t('rules.about')}>
+      <div><Button variant="secondary" asChild><Link to="/sp/$spId/rules" params={{ spId }}>{t('rules.open')}</Link></Button></div>
+    </Card>
+  );
+}
+
 export function SpSettingsPage({ spId, tab, onTab }: { spId: string; tab: string | undefined; onTab: (tab: string) => void }) {
   const can = useCan();
   const { data } = useQuery({ queryKey: ['sp', spId, 'settings'], queryFn: () => fetchSpSettings(spId) });
@@ -320,7 +331,7 @@ export function SpSettingsPage({ spId, tab, onTab }: { spId: string; tab: string
     { key: 'invoicing', label: 'settings.tab_invoicing' as const, content: form('invoicing') },
     { key: 'bank', label: 'settings.tab_bank' as const, content: <BankAccounts scope={{ kind: 'sp', spId }} readOnly={!can('sp_restricted:write')} /> },
     { key: 'fee', label: 'settings.tab_fee' as const, content: data ? <FeeCard spId={spId} settings={data} /> : null },
-    { key: 'automation', label: 'settings.tab_automation' as const, content: form('automation') },
+    { key: 'automation', label: 'settings.tab_automation' as const, content: <>{form('automation')}{can('review:read') ? <RulesCard spId={spId} /> : null}</> },
     { key: 'notifications', label: 'settings.tab_notifications' as const, content: form('notifications') },
     { key: 'data', label: 'settings.tab_data' as const, content: <><DataCard scope={{ kind: 'sp', spId }} canExport={can('export:sp')} />{can('lifecycle:sp') ? <EndSpCard spId={spId} /> : null}</> },
   ];

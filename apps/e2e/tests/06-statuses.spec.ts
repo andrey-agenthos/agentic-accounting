@@ -11,7 +11,8 @@ async function openFirstPanel(page: Page) {
   await page.goto('/attention?tab=month');
   const row = page.getByRole('row').filter({ has: page.getByRole('gridcell') }).or(page.locator('main [role="button"][tabindex]')).first();
   await expect(row).toBeVisible();
-  await row.click();
+  // On phones tap the card's title: its middle can be the deadline badge, which keeps taps to itself.
+  await ((page.viewportSize()?.width ?? 1280) >= 768 ? row : row.getByText(/\S/).first()).click();
   await expect(page).toHaveURL(/[?&]sp=/);
   await expect(dialog(page).locator('[data-step]').first()).toBeVisible();
 }
@@ -21,7 +22,9 @@ test.describe('statuses, badges and action items', () => {
     await page.goto('/attention?tab=month');
     const row = page.getByRole('row').filter({ has: page.getByRole('gridcell') }).or(page.locator('main [role="button"][tabindex]')).first();
     await expect(row).toBeVisible();
-    const sentence = (await row.getByText(/\S/).nth(1).innerText()).trim();
+    // Selection, Rok, Iznos, then what has to be done (business 28.13.4).
+    const sentence = (await row.getByRole('gridcell').nth(3).innerText()).trim();
+    expect(sentence).toMatch(/\p{L}{3}/u);
     await row.click();
 
     await expect(page).toHaveURL(/[?&]sp=/);
@@ -44,8 +47,10 @@ test.describe('statuses, badges and action items', () => {
       for (const word of FORBIDDEN) expect(text, `${word} on ${url}`).not.toContain(word);
     }
     await page.goto('/attention?tab=month');
-    const tab = page.getByRole('tab', { name: new RegExp(t('attention.tab.month')) });
-    const badge = Number((await tab.innerText()).match(/\d+/)?.[0]);
+    // The tab is named by its month, "Novembar 2026" (business 28.13.6); the count follows the name.
+    const tab = page.getByRole('tab', { name: /\p{L}+ 20\d\d/u });
+    const badge = Number((await tab.innerText()).match(/(\d+)\s*$/)?.[1]);
+    expect(badge).toBeGreaterThan(0);
     await expect(page.getByText(new RegExp(`\\b${badge}\\b`)).last()).toBeVisible();
   });
   test('the tracker is a numbered sequence with the month in a heading and a state line in words under every segment (AC-28.8)', async ({ page, t }) => {

@@ -14,6 +14,7 @@ import { fetchCustomerOptions, fetchInvoice, fetchInvoiceVatOptions, fetchNextIn
 import { addDaysIso, todayIso } from '@/shared/dates';
 import { CustomerDialog } from '../customers/customer-dialog';
 import { detailToForm, emptyInvoiceForm, formToInput } from './form';
+import { accountLabel } from '@/shared/bank-account';
 import { errorText } from '@/shared/error-text';
 
 /** Radix Select has no empty item value; this stands for "follow the settings / default" and maps to `''` in the form. */
@@ -171,7 +172,7 @@ function InvoiceFormBody({ spId, id, version, initial, onClose, onSaved }: { spI
             <Field label={t('invoice_form.payment_account')}>
               <Controller control={control} name="payment_account_id" render={({ field }) => (
                 <Select value={field.value || AUTO} onValueChange={(v) => field.onChange(v === AUTO ? '' : v)}
-                  options={[{ value: AUTO, label: t('invoice_form.payment_account_default') }, ...accounts.map((b) => ({ value: b.id, label: [b.bank_name, b.kind === 'FOREIGN' ? (b.iban ?? b.account_number) : b.account_number, b.currency].filter(Boolean).join(' · ') }))]} />
+                  options={[{ value: AUTO, label: t('invoice_form.payment_account_default') }, ...accounts.map((b) => ({ value: b.id, label: accountLabel(b) }))]} />
               )} />
             </Field>
             <Field label={t('invoice_form.language')}>

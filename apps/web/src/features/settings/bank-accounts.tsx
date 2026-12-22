@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BANK_ACCOUNT_KINDS, BANK_CURRENCIES, SpBankAccountInputSchema, type BankAccountKind, type FirmBankAccount, type SpBankAccount } from '@sp/contracts';
+import { ApiError } from '@sp/api-client';
+import { BANK_ACCOUNT_KINDS, BANK_CURRENCIES, BankAccountUseSchema, SpBankAccountInputSchema, type BankAccountUse, type BankAccountKind, type FirmBankAccount, type SpBankAccount } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
 import { Button, Checkbox, ConfirmDialog, Dialog, DialogContent, Field, Figure, Input, RadioGroup, RadioItem, Select, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +11,8 @@ import type { z } from 'zod';
 import {
   createFirmBankAccount, createSpBankAccount, deleteFirmBankAccount, deleteSpBankAccount, fetchFirmBankAccounts, fetchSpBankAccounts, updateFirmBankAccount, updateSpBankAccount,
 } from '@/api';
+import { accountNumberOf } from '@/shared/bank-account';
+import { AccountInUseDialog } from './account-in-use-dialog';
 import { Card, fieldError, useErrorToast } from './common';
 
 type Row = FirmBankAccount | SpBankAccount;
@@ -25,16 +28,29 @@ export function BankAccounts({ scope, readOnly }: { scope: { kind: 'firm' } | { 
   const key = scope.kind === 'firm' ? ['firm', 'bank-accounts'] : ['sp', scope.spId, 'bank-accounts'];
   const { data } = useQuery({
     queryKey: key,
-    queryFn: async (): Promise<Row[]> => (scope.kind === 'firm' ? (await fetchFirmBankAccounts()).rows : (await fetchSpBankAccounts(scope.spId)).rows),
+    // The whole answer, not just its rows: the invoice screens read the SP's accounts from the same cache entry.
+    queryFn: (): Promise<{ rows: Row[] }> => (scope.kind === 'firm' ? fetchFirmBankAccounts() : fetchSpBankAccounts(scope.spId)),
   });
   const [editing, setEditing] = useState<Row | 'new' | null>(null);
   const [removing, setRemoving] = useState<Row | null>(null);
+  const [inUse, setInUse] = useState<{ row: Row; use: BankAccountUse } | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => (scope.kind === 'firm' ? deleteFirmBankAccount(id) : deleteSpBankAccount(scope.spId, id)),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: key }); toast.success(t('settings.bank_deleted')); setRemoving(null); },
+    onError: (e) => {
+      const use = e instanceof ApiError && e.code === 'BANK_ACCOUNT_IN_USE' ? BankAccountUseSchema.safeParse(e.params) : null;
+      if (!use?.success || !removing) return onError(e);
+      setInUse({ row: removing, use: use.data });
+      setRemoving(null);
+    },
+  });
+  // The rest of the account stays as it is; it only stops being offered (and being the default).
+  const deactivate = useMutation({
+    mutationFn: async (row: Row) => { if (scope.kind === 'sp') await updateSpBankAccount(scope.spId, row.id, row.version, { ...toForm(row), is_default: false, is_active: false }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: key }); toast.success(t('settings.bank_deactivated')); setInUse(null); },
     onError,
   });
-  const rows = data ?? [];
+  const rows = data?.rows ?? [];
   return (
     <Card
       title={t('settings.bank_title')}
@@ -47,12 +63,13 @@ export function BankAccounts({ scope, readOnly }: { scope: { kind: 'firm' } | { 
           <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
-                <Figure>{r.kind === 'FOREIGN' ? (r.iban ?? r.account_number) : r.account_number}</Figure>
+                <Figure>{accountNumberOf(r)}</Figure>
                 <span className="text-fg-faint">{r.currency}</span>
                 <StatusBadge tone={r.kind === 'FOREIGN' ? 'sent' : 'neutral'}>{t(`settings.bank_chip_${r.kind}`)}</StatusBadge>
                 {r.is_default ? <StatusBadge tone="info">{t('settings.bank_default')}</StatusBadge> : null}
                 {!r.is_active ? <StatusBadge tone="muted">{t('settings.bank_inactive')}</StatusBadge> : null}
                 {r.kind === 'FOREIGN' && !r.swift ? <StatusBadge tone="warning">{t('settings.bank_incomplete')}</StatusBadge> : null}
+                {'origin' in r && r.origin === 'STATEMENT' ? <StatusBadge tone="muted">{t('settings.bank_from_statement')}</StatusBadge> : null}
               </div>
               <div className="truncate text-[12.5px] text-fg-muted">
                 {[
@@ -77,6 +94,12 @@ export function BankAccounts({ scope, readOnly }: { scope: { kind: 'firm' } | { 
         title={t('settings.bank_delete_title')} description={t(scope.kind === 'firm' ? 'settings.bank_delete_body' : 'settings.bank_delete_body_sp')} confirmLabel={t('common.delete')} cancelLabel={t('common.cancel')}
         onConfirm={() => removing && remove.mutate(removing.id)}
       />
+      {inUse && scope.kind === 'sp' ? (
+        <AccountInUseDialog
+          spId={scope.spId} account={inUse.row} use={inUse.use} pending={deactivate.isPending}
+          onDeactivate={() => deactivate.mutate(inUse.row)} onClose={() => setInUse(null)}
+        />
+      ) : null}
     </Card>
   );
 }

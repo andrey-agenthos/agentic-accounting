@@ -137,6 +137,11 @@ export class InvoicesService {
     if (input.status === 'ISSUED' && before.number === null) {
       values = { ...values, ...(await this.withNumber(ctx, spId, { type: before.type, issueDate: before.issued_at }, undefined)) };
     }
+    // A draft without an account means "the default one" (its account may have been deleted since): settled when the document is issued.
+    if (input.status === 'ISSUED' && before.status === 'DRAFT' && before.payment_account_id === null) {
+      const customer = await this.repo.customer(ctx.tx, spId, before.customer_id);
+      if (customer) values = { ...values, paymentAccountId: await this.repo.defaultAccount(ctx.tx, spId, customer.type, before.currency) };
+    }
     if (input.status === 'SENT') values = { ...values, sentAt: new Date() };
     if (input.status === 'ISSUED' && before.status !== 'DRAFT') values = { ...values, sentAt: null };
     if (input.status === 'DECLINED' || input.status === 'CANCELLED') values = { ...values, statusReason: blank(input.reason) };

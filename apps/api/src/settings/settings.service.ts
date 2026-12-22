@@ -39,8 +39,10 @@ function accountColumns(input: FirmAccountInput | SpAccountInput) {
   if (!foreign && number === null) throw fieldError('account_number', 'common.required');
   const iban = foreign ? blank(input.iban) : null;
   const swift = foreign ? blank(input.swift) : null;
-  if (foreign && !iban) throw fieldError('iban', 'common.required');
-  if (foreign && !swift) throw fieldError('swift', 'common.required');
+  // The contract lets only an inactive SP account stay incomplete (one a statement brought in with just its number).
+  const complete = foreign && !(input.is_active === false && (iban || number));
+  if (complete && !iban) throw fieldError('iban', 'common.required');
+  if (complete && !swift) throw fieldError('swift', 'common.required');
   const intermediary = foreign && (input.has_intermediary ?? !!(blank(input.intermediary_bank_name) || blank(input.intermediary_swift)));
   return {
     kind: input.kind, bankName: blank(input.bank_name), bankAddress: foreign ? blank(input.bank_address) : null, accountNumber: number, iban, swift,
@@ -231,11 +233,14 @@ export class SettingsService {
     return after;
   }
 
-  /** An account nothing uses yet can go; one a statement or an invoice points to stays (deactivate it instead). */
+  /** Only live use keeps an account: a statement that is not deleted or a document that was issued. The error says how many of each. */
   async deleteSpAccount(ctx: ScopedContext, spId: string, id: string): Promise<void> {
     const row = await this.repo.spAccount(ctx.tx, spId, id);
     if (!row) throw new AppError('NOT_FOUND');
-    if (await this.repo.spAccountUsed(ctx.tx, spId, id)) throw new AppError('INVALID_STATE');
+    await this.repo.lockSpAccount(ctx.tx, spId, id);
+    const use = await this.repo.spAccountUse(ctx.tx, spId, id);
+    if (use.statements > 0 || use.invoices > 0) throw new AppError('BANK_ACCOUNT_IN_USE', use);
+    await this.repo.releaseSpAccount(ctx.tx, spId, id);
     await this.repo.deleteSpAccount(ctx.tx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'bank_account.deleted', entity: 'bank_account', entityId: id, spId, before: toSpAccount(row) });
   }

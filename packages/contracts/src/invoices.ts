@@ -208,6 +208,7 @@ export const INVOICE_LIST_FIELDS = {
   paid_amount: { type: 'money', sortable: true, filterable: true },
   open_amount: { type: 'money', sortable: true, filterable: true },
   source: { type: 'enum', filterable: true },
+  payment_account_id: { type: 'enum', filterable: true },
 } as const satisfies Record<string, ListFieldSpec>;
 
 const InvoiceParamsSchema = SpParamsSchema.extend({ id: IdSchema });
