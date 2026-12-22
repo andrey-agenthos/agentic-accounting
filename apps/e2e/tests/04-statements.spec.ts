@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
-import { dialog, listRow, openRow, pick, search, spId, toastShown } from '../support/app';
+import pg from 'pg';
+import { dialog, isPhone, listRow, openRow, pick, search, spId, toastShown } from '../support/app';
+import { E2E_DB, PG_SUPER_URL } from '../support/env';
 import { as, expect, test, uniq } from '../support/fixtures';
 import { dot, issueInvoice, shown, uniqCents } from '../support/invoices';
 
@@ -112,6 +114,48 @@ test.describe('bank statements and matching @phone', () => {
     await openRow(page, number);
     await expect(dialog(page).getByText(t('statement_files.blocked.BALANCE_MISMATCH'))).toBeVisible();
     await expect(dialog(page).getByRole('button', { name: t('statement_files.book'), exact: true })).toBeDisabled();
+  });
+
+  test('a statement that repeats another one says which, and "count both" books it', async ({ page, t }) => {
+    const [first, second] = [`E2E-${uniq()}`, `E2E-${uniq()}`];
+    // One file with both: uploads are started at a limited rate per minute.
+    const parsed = [[first, 'Prvi'], [second, 'Drugi']].map(([number, payer], i) => ({
+      ...JSON.parse(statementPdf(number!, [{ day: today(), cents: 10_000, payer: payer!, description: 'Uplata' }]).toString().split('%FAKE-STATEMENTS ')[1]!)[0],
+      account_number: `555-${i}00-${String(Date.now() % 1e7).padStart(7, '0')}-11`,
+    }));
+    const row = await upload(page, spId(3), Buffer.from(`%PDF-1.4\n%FAKE-STATEMENTS ${JSON.stringify(parsed)}`));
+    await expect(row.getByText(t('statements.upload_statements', { count: 2 }))).toBeVisible({ timeout: 30_000 });
+    // The stand-in for VorxOS never finds a pair, so the second one is held here as the check would have held it.
+    const db = new pg.Client({ connectionString: `${PG_SUPER_URL}/${E2E_DB}` });
+    await db.connect();
+    let account: string;
+    try {
+      await expect.poll(async () => (await db.query(`SELECT 1 FROM statement WHERE statement_number = ANY($1) AND status = 'BOOKED'`, [[first, second]])).rowCount).toBe(2);
+      await db.query(`UPDATE statement SET status = 'PARSED', booked_at = NULL, duplicate_check = 'OPEN', duplicate_checked_at = now(),
+        duplicate_of = (SELECT jsonb_build_array(jsonb_build_object('statement_id', id, 'kind', 'SAME_STATEMENT')) FROM statement WHERE statement_number = $1) WHERE statement_number = $2`, [first, second]);
+      account = (await db.query(`SELECT account_number FROM statement WHERE statement_number = $1`, [second])).rows[0].account_number;
+    } finally {
+      await db.end();
+    }
+    // The account filter another screen links to carries its own label.
+    await page.goto(`/sp/${spId(3)}/statement-files?filter=${Buffer.from(JSON.stringify([{ field: 'account_number', op: 'in', value: [account] }])).toString('base64url')}`);
+    await expect(listRow(page, second).first()).toBeVisible();
+    if (isPhone(page)) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.screen.width)).toBe(true);
+      await page.getByRole('button', { name: t('filter.add') }).click();
+      await expect(dialog(page).getByText(account)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    } else await expect(page.getByText(account).first()).toBeVisible();
+    await openRow(page, second);
+    const sheet = dialog(page);
+    await expect(sheet.getByText(t('statement_files.blocked.DUPLICATE_STATEMENT'))).toBeVisible();
+    await expect(sheet.getByText(t('statement_files.sheet_title', { number: first }))).toBeVisible();
+    await expect(sheet.getByRole('button', { name: t('statement_files.book'), exact: true })).toBeDisabled();
+    await sheet.getByRole('button', { name: t('statement_files.count_both') }).click();
+    await page.getByRole('alertdialog').or(page.getByRole('dialog')).last().getByRole('button', { name: t('statement_files.count_both') }).click();
+    await expect(sheet.getByText(t('statement_files.blocked.DUPLICATE_STATEMENT'))).toBeHidden({ timeout: 15_000 });
+    await expect(sheet.getByText(t('statement_status.BOOKED')).first()).toBeVisible({ timeout: 15_000 });
   });
 
   test('a file the parser cannot read is reported', async ({ page, t }) => {
