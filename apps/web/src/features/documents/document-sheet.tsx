@@ -8,7 +8,7 @@ import { Button, ConfirmDialog, DateText, DatePicker, Field, Input, Select, Shee
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Check, FileCheck, FileSearch, History, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { confirmDocument, createCustomerFrom, discardDocument, fetchDocument, markManual, quoteScan, scanDocuments, useCustomerOptions } from '@/api';
 import { DetailRow, DetailSection } from '../shared/detail';
@@ -58,8 +58,7 @@ function ReviewForm({ spId, doc, lineId, onDone }: { spId: string; doc: Document
   const qc = useQueryClient();
   const customers = useCustomerOptions(spId);
   const invoice = doc.kind === 'ISSUED_INVOICE';
-  const { control, register, handleSubmit, reset, setError, setValue, formState: { errors, isSubmitted } } = useForm<DocumentReviewForm>({ resolver: zodResolver(DocumentReviewFormSchema), defaultValues: toForm(doc) });
-  useEffect(() => { reset(toForm(doc)); }, [doc.id, doc.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { control, register, handleSubmit, setError, setValue, formState: { errors, isSubmitted } } = useForm<DocumentReviewForm>({ resolver: zodResolver(DocumentReviewFormSchema), defaultValues: toForm(doc) });
   const customerId = useWatch({ control, name: 'customer_id' });
   const newCustomer = invoice && (!customerId || customerId === NEW_CUSTOMER);
   const country = useWatch({ control, name: 'customer_country' }) ?? '';
@@ -230,7 +229,9 @@ export function DocumentSheet({ spId, id, onClose, onBack, lineId, onConfirmed, 
               {doc.status === 'SCANNING' ? <p role="status" className="mb-3 text-[13px] text-fg-muted">{t('documents.review.scanning')}</p> : null}
               {doc.status !== 'DUPLICATE' ? <Viewer doc={doc} /> : null}
             </DetailSection>
-            {reviewing ? <ReviewForm spId={spId} doc={doc} lineId={lineId} onDone={(saved) => { refresh(); onConfirmed?.(saved); }} /> : null}
+            {/* The key starts the form anew for another document or version. Not `reset()`: it forgets the registered inputs, and
+                the React Compiler keeps their old `register()`, so what is typed afterwards never reaches the form. */}
+            {reviewing ? <ReviewForm key={`${doc.id}:${doc.version}`} spId={spId} doc={doc} lineId={lineId} onDone={(saved) => { refresh(); onConfirmed?.(saved); }} /> : null}
             {doc.result ? (
               <DetailSection icon={FileCheck} title={t('documents.review.result_' + (moved ? 'statement' : doc.result.entity === 'invoice' ? 'invoice' : 'bill') as MessageKey)}>
                 {moved ? (

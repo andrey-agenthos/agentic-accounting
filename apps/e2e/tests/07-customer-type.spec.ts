@@ -69,4 +69,39 @@ test.describe('customer type and country @phone @en', () => {
     await page.goto(`/sp/${SP}/customers?q=${id}`);
     await expect(page.getByText(`Novi kupac ${id}`).first()).toBeVisible();
   });
+
+  test('numbers the scan did not read are typed in, and the invoice is saved with them', async ({ page, t }) => {
+    const id = uniq();
+    const jib = uniqJib();
+    const fields = { issued_at: '2026-11-03', due_at: '2026-11-18', counterparty_name: `Rucni broj ${id}`, counterparty_address: 'Vidovdanska 5, 78000 Banja Luka', currency: 'BAM', total: '120.00' };
+    await page.goto(`/sp/${SP}/documents?new=true`);
+    await dialog(page).getByRole('radio', { name: t('documents.kind.ISSUED_INVOICE') }).check();
+    await dialog(page).locator('input[type="file"]').setInputFiles({ name: `n-${id}.png`, mimeType: 'image/png', buffer: Buffer.concat([PNG, Buffer.from(`%FAKE-OCR${JSON.stringify({ fields })}`)]) });
+    await dialog(page).getByRole('button', { name: t('documents.scan.submit', { cost: 1 }) }).click();
+    await toastShown(page, t('documents.scan.started', { credits: 1 }));
+    await openRow(page, `n-${id}.png`);
+    const s = dialog(page);
+    const number = s.getByLabel(t('documents.review.number'), { exact: true });
+    const taxId = s.getByLabel(t('documents.review.tax_id'), { exact: true });
+    const confirm = s.getByRole('button', { name: t('documents.review.confirm') });
+
+    // Each field is refused while empty, and typing into it clears the mark.
+    await confirm.click();
+    await expect(number).toHaveAttribute('aria-invalid', 'true');
+    await number.pressSequentially(`R-${id}`);
+    await expect(number).not.toHaveAttribute('aria-invalid', 'true');
+    await confirm.click();
+    await expect(taxId).toHaveAttribute('aria-invalid', 'true');
+    await taxId.pressSequentially(jib);
+    await expect(taxId).not.toHaveAttribute('aria-invalid', 'true');
+
+    const [created, confirmed] = await Promise.all([
+      page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/customers')),
+      page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/confirm')),
+      confirm.click(),
+    ]);
+    expect(created.postDataJSON()).toMatchObject({ tax_id: jib, city: 'Banja Luka' });
+    expect(confirmed.postDataJSON()).toMatchObject({ number: `R-${id}`, counterparty_tax_id: jib });
+    await toastShown(page, t('documents.review.confirmed'));
+  });
 });

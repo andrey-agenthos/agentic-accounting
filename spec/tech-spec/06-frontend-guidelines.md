@@ -54,7 +54,7 @@ packages/ui/      shadcn primitives, DataGrid, FilterBuilder, Figure family, tok
 - Each customer document has its own language and number/date format (business Q-DS-02), so the formatter always takes an explicit format profile (`ba`, `en`), never reads a global.
 
 ## 6.7 Forms
-- FE-60 RHF + `zodResolver` with the operation's Zod input (extend/pick, never redefine). FE-61 no mirroring form values into state; use `useWatch`. FE-62 field components use `useController`.
+- FE-60 RHF + `zodResolver` with the operation's Zod input (extend/pick, never redefine). A form that stays on screen is never emptied with a plain `reset(values)`: it forgets the registered inputs while the React Compiler keeps the old `register()`, so later typing is lost. Give the form a `key` for another record, or pass `{ keepFieldsRef: true }`. FE-61 no mirroring form values into state; use `useWatch`. FE-62 field components use `useController`.
 - FE-63 Submit sends `expected_version` and `Idempotency-Key`, maps `field_errors` via `setError`, invalidates by tags. FE-64 one shared unsaved-changes guard (router blocker + `isDirty`).
 - Review-queue and grid inline edits follow the same optimistic-with-rollback hook, not bespoke code.
 

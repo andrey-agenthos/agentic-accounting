@@ -39,7 +39,8 @@ export function KpoOpeningDialog({ spId, open, part, onClose }: { spId: string; 
   };
   const create = useMutation({
     mutationFn: (v: KpoOpeningInput) => createKpoOpening(spId, v),
-    onSuccess: () => { changed(); reset({ ...EMPTY, part }); toast.success(t('kpo.opening_saved')); },
+    // The form stays open: without `keepFieldsRef` the inputs are forgotten and the next item typed is not seen (FE-60).
+    onSuccess: () => { changed(); reset({ ...EMPTY, part }, { keepFieldsRef: true }); toast.success(t('kpo.opening_saved')); },
     onError,
   });
   const settle = useMutation({
