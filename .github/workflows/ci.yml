@@ -41,10 +41,18 @@ jobs:
       - name: Format check (advisory)
         run: pnpm format:check
         continue-on-error: true
+      # The switch for the fast phase: the repository variable CI_TESTS=off skips this step, so a push to main deploys
+      # after the secret scan, the image builds and the migration check alone. `[tests]` in the commit message runs it
+      # for that push anyway. Unset or any other value: always on. See deploy/railway/README.md.
       - name: Typecheck, test, build
+        if: vars.CI_TESTS != 'off' || contains(github.event.head_commit.message, '[tests]')
         run: pnpm exec turbo run typecheck test build
         env:
           TESTCONTAINERS_RYUK_DISABLED: 'false'
+
+      - name: Tests were skipped
+        if: vars.CI_TESTS == 'off' && !contains(github.event.head_commit.message, '[tests]')
+        run: echo "::warning::CI_TESTS=off, so typecheck, tests and build did not run for this commit."
 
       - name: Migrations apply to an empty database
         run: |

@@ -17,7 +17,10 @@ Environments: today only `production`. **A push to `main` deploys `api`, then `w
 `railway up --ci` on the tested checkout, so production runs exactly that commit. It needs the repository secret
 `RAILWAY_TOKEN`: a Railway **project token** (project Tabula → Settings → Tokens, environment `production`). Railway's own
 GitHub trigger is not used (the Railway GitHub app is not installed on the repo owner); do not install it, or every push
-would deploy twice and before CI. A `staging` environment and PR environments (tech spec 10 §10.2) are not set up yet;
+would deploy twice and before CI. The repository variable `CI_TESTS=off` (GitHub → Settings → Secrets and variables →
+Actions → Variables, or `gh variable set CI_TESTS --body off`) skips typecheck, tests and build in `check`, so a push
+deploys after the secret scan, the image builds and the migration check alone; `[tests]` in a commit message runs them
+for that push. It is for the phase without customers: set it back to `on` before the first one. A `staging` environment and PR environments (tech spec 10 §10.2) are not set up yet;
 once they are, `main` should deploy to staging and production should become a manual promotion. `site` is still
 uploaded by hand. The API's pre-deploy migration runs before the new
 version starts, and every migration must work with the previous release (expand, then contract).
