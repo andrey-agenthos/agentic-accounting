@@ -173,3 +173,33 @@ Railway services (api, worker, web) are configured in [`deploy/railway`](deploy/
 environment variables are in [`deploy/railway/README.md`](deploy/railway/README.md). Operating notes (health checks,
 logs, backups, restore drill) are in [`docs/runbook.md`](docs/runbook.md). CI is in
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+A push to `main` deploys to production from GitHub Actions: first `api`, then `web`, once the jobs `check`, `security`
+and `images` have passed. Nothing shows on Railway until then; the progress is under Actions on GitHub.
+
+### Turning the tests in CI on and off
+
+The repository variable `CI_TESTS` decides whether `check` runs typecheck, tests and build. It is meant for the phase
+without customers, when a fast deploy matters more than a full run.
+
+| `CI_TESTS`              | What runs before a deploy                                                             | Push to live |
+| ----------------------- | ------------------------------------------------------------------------------------- | ------------ |
+| `off`                   | Secret scan, Docker image builds, migrations on an empty database                     | a few minutes |
+| unset, `on`, any other  | The above plus typecheck, all tests and build of the whole workspace                  | about 9 minutes |
+
+Change it on GitHub under Settings → Secrets and variables → Actions → Variables, or from a terminal. The repository
+belongs to the `andrey-agenthos` account, so the command needs that account's token:
+
+```bash
+GH_TOKEN=$(gh auth token --user andrey-agenthos) gh variable set CI_TESTS --body off --repo andrey-agenthos/agentic-accounting
+```
+
+```bash
+GH_TOKEN=$(gh auth token --user andrey-agenthos) gh variable set CI_TESTS --body on --repo andrey-agenthos/agentic-accounting
+```
+
+To run the full step for one push while the switch is `off`, put `[tests]` in the message of the last commit of that
+push. A run that skipped the tests carries a warning that says so.
+
+While it is `off`, a mistake a test would have caught goes straight to production. Set it back to `on` before the
+first customer.
