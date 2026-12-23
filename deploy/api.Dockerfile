@@ -28,4 +28,7 @@ COPY packages packages
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["pnpm", "--filter", "@sp/api", "start"]
+# Node itself, not pnpm: pnpm answers the platform's SIGTERM with a failure status, and every deploy then reports the
+# replaced container as crashed. From apps/api, where tsx resolves; pnpm --filter still finds the workspace above.
+WORKDIR /app/apps/api
+CMD ["node", "--import", "tsx", "src/main.ts"]

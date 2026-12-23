@@ -22,6 +22,23 @@ export async function createApp(env: Env, overrides: { email?: EmailTransport; s
   installSecurityHooks(adapter.getInstance(), env, security);
   adapter.getInstance().addHook('onClose', async () => void (await security.redis?.quit().catch(() => undefined)));
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, { email: overrides.email, security, stripeClient: overrides.stripeClient }), adapter, { logger: env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'] });
-  app.enableShutdownHooks();
   return app;
+}
+
+/**
+ * Closes the app and exits 0 when the platform stops the process (SIGTERM on a deploy, SIGINT from a terminal). Nest's
+ * own shutdown hooks end by re-raising the signal, so the process dies with a failure status and the platform reports
+ * every replaced deployment as crashed. For the long-running entry points only: tests and CLIs close the app themselves.
+ */
+export function exitOnSignal(app: NestFastifyApplication): void {
+  let closing = false;
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      if (closing) return;
+      closing = true;
+      // A hung connection must not keep the old container alive until it is killed.
+      setTimeout(() => process.exit(0), 10_000).unref();
+      void app.close().catch(() => undefined).finally(() => process.exit(0));
+    });
+  }
 }

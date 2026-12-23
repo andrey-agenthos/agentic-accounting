@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { createApp } from './app';
+import { createApp, exitOnSignal } from './app';
 import { loadEnv } from './env';
 
 /**
@@ -9,5 +9,6 @@ import { loadEnv } from './env';
  */
 const env = loadEnv({ ...process.env, PROCESS_ROLE: 'worker' });
 const app = await createApp(env);
+exitOnSignal(app);
 await app.init();
 new Logger('Worker').log(`worker started (queue prefix ${env.QUEUE_PREFIX})`);
