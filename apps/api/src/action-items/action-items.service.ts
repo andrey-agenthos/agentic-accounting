@@ -70,7 +70,8 @@ export class ActionItemsService {
     const active = (await actx.monthRows(period)).filter((r) => r.sp_status === 'ACTIVE');
     const buckets = Object.fromEntries(MONTH_BUCKETS.map((b) => [b, 0])) as Record<MonthBucket, number>;
     for (const r of active) buckets[r.bucket] += 1;
-    return { period, total: active.length, buckets, ready_only: readyOnly };
+    const payments = active.filter((r) => r.bucket === 'waiting_sp' && r.steps.pay.state === 'waiting').length;
+    return { period, total: active.length, buckets, ready_only: readyOnly, waiting_payments: payments };
   }
 
   async summary(ctx: ScopedContext): Promise<ActionItemsSummary> {

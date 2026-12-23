@@ -27,8 +27,15 @@ export type NavChild = NavBase & { segment: string; icon?: undefined };
 export type NavItem = NavBase & { icon: LucideIcon; segment?: string; also?: readonly string[]; children?: readonly NavChild[] };
 
 export const FIRM_NAV: NavItem[] = [
-  // Everything that needs a person, grouped in tabs; the only row with a count, and the staff home page.
-  { key: 'attention', label: 'nav.attention', short: 'nav.attention', icon: Inbox, to: 'firm', segment: 'attention' },
+  // All open work by whose move it is (business 30.3): a pure group, always open. "Čeka vas" is the staff home page and the only
+  // child with a toned badge; the others show a plain number (R-30.2).
+  {
+    key: 'open-work', label: 'nav.open_work', icon: Inbox, to: 'firm',
+    children: [
+      { key: 'attention', label: 'nav.attention', short: 'nav.attention', to: 'firm', segment: 'attention' },
+      { key: 'waiting-statement', label: 'nav.waiting_statement', to: 'firm', segment: 'waiting-statement' },
+    ],
+  },
   { key: 'overview', label: 'nav.overview', short: 'nav.overview_short', icon: CalendarCheck, to: 'firm', segment: 'overview', also: ['monthly-obligations'] },
   { key: 'entrepreneurs', label: 'nav.entrepreneurs', icon: Briefcase, to: 'firm', segment: 'entrepreneurs' },
   // The firm's own fee income (business 29). An accountant sees it only when the firm turns it on (Q-FC-01); the shell checks that.
@@ -78,3 +85,14 @@ export const rowSegments = (i: NavItem): string[] => [...(i.segment ? [i.segment
 
 /** Bottom tab bar on phones: the four daily screens; the rest lives behind "More". A staff member's first tab is "Čeka vas", an SP user's their dashboard. */
 export const TAB_KEYS = ['attention', 'invoices', 'statements', 'customers'] as const;
+
+/** The row or child a bottom tab opens; a child has no icon of its own and takes its group's (business R-30.4). */
+export type NavTab = { key: string; label: MessageKey; to: 'firm' | 'sp'; icon: LucideIcon; segment: string; segments: readonly string[] };
+export function navTab(key: string, items: readonly NavItem[]): NavTab | undefined {
+  for (const i of items) {
+    if (i.key === key && i.segment) return { key, label: i.short ?? i.label, to: i.to, icon: i.icon, segment: i.segment, segments: rowSegments(i) };
+    const child = i.children?.find((c) => c.key === key);
+    if (child) return { key, label: child.short ?? child.label, to: child.to, icon: i.icon, segment: child.segment, segments: [child.segment] };
+  }
+  return undefined;
+}

@@ -80,8 +80,10 @@ export const ActionItemsSummarySchema = z.object({
   month: z.object({
     period: z.string(),
     total: z.number().int(),
-    buckets: z.object({ done: z.number().int(), ready: z.number().int(), waiting_sp: z.number().int(), yours: z.number().int() }),
+    buckets: z.object({ done: z.number().int(), ready: z.number().int(), waiting_statement: z.number().int(), waiting_sp: z.number().int(), yours: z.number().int() }),
     ready_only: z.number().int(),
+    /** Of `waiting_sp`, the notified entrepreneurs whose payment is not due yet: the rows of "Čeka preduzetnika" → "Uplate" (business R-30.14, R-30.16). */
+    waiting_payments: z.number().int(),
   }).nullable().default(null),
 });
 export type ActionItemsSummary = z.infer<typeof ActionItemsSummarySchema>;

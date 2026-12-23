@@ -28,6 +28,7 @@ import { Route as RequestAccessRouteImport } from './routes/request-access'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as WaitingStatementRouteImport } from './routes/waiting-statement'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsAdvancedRouteImport } from './routes/settings.advanced'
@@ -153,6 +154,11 @@ const SignupRoute = SignupRouteImport.update({
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WaitingStatementRoute = WaitingStatementRouteImport.update({
+  id: '/waiting-statement',
+  path: '/waiting-statement',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
@@ -331,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/waiting-statement': typeof WaitingStatementRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/request-access': typeof RequestAccessRoute
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/waiting-statement': typeof WaitingStatementRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
@@ -435,6 +443,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/waiting-statement': typeof WaitingStatementRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/bank': typeof SettingsBankRoute
@@ -489,6 +498,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/verify'
+    | '/waiting-statement'
     | '/oauth/authorize'
     | '/settings/advanced'
     | '/settings/bank'
@@ -540,6 +550,7 @@ export interface FileRouteTypes {
     | '/request-access'
     | '/signup'
     | '/verify'
+    | '/waiting-statement'
     | '/oauth/authorize'
     | '/settings/advanced'
     | '/settings/bank'
@@ -592,6 +603,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/verify'
+    | '/waiting-statement'
     | '/oauth/authorize'
     | '/settings/advanced'
     | '/settings/bank'
@@ -645,6 +657,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   SignupRoute: typeof SignupRoute
   VerifyRoute: typeof VerifyRoute
+  WaitingStatementRoute: typeof WaitingStatementRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
   SpSpIdAssetsBookRoute: typeof SpSpIdAssetsBookRoute
@@ -803,6 +816,13 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/verify'
       preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/waiting-statement': {
+      id: '/waiting-statement'
+      path: '/waiting-statement'
+      fullPath: '/waiting-statement'
+      preLoaderRoute: typeof WaitingStatementRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/authorize': {
@@ -1071,6 +1091,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   SignupRoute: SignupRoute,
   VerifyRoute: VerifyRoute,
+  WaitingStatementRoute: WaitingStatementRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,
   SpSpIdAssetsBookRoute: SpSpIdAssetsBookRoute,

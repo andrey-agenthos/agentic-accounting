@@ -1,5 +1,5 @@
 import { sql, type Tx } from '@sp/db';
-import { DEFAULT_DUE_SOON_DAYS, DEFAULT_SEND_DAY } from '@sp/contracts';
+import { DEFAULT_DUE_SOON_DAYS, DEFAULT_SEND_DAY, DEFAULT_STMT_MISSING_DAY } from '@sp/contracts';
 
 /**
  * Obligations that depend on tax calculations (business 15) are read through this narrow port. The taxes slice binds
@@ -44,13 +44,15 @@ export type ObligationSettings = {
   emailRunReminderDay: number;
   /** First value of `notify.due_days_before` (business 18, 28.5): an unpaid obligation within this many days of its due date is a task. */
   dueDaysBefore: number;
+  /** `notify.stmt_missing_day` (business 18, 30.4): the last day of the month after the period on which a statement expected by email may still arrive. */
+  stmtMissingDay: number;
 };
 export interface ObligationSettingsProvider {
   forFirm(tx: Tx, firmId: string): Promise<ObligationSettings>;
 }
 export const DEFAULT_OBLIGATION_SETTINGS: ObligationSettings = {
   feeDueDay: 20, taxDueDay: 10, contributionsDueDay: 20, vatDueDay: 10, allowOpenMonth: false, includeArrears: true, includeSummary: true, attachXml: true,
-  emailRunReminderDay: DEFAULT_SEND_DAY, dueDaysBefore: DEFAULT_DUE_SOON_DAYS,
+  emailRunReminderDay: DEFAULT_SEND_DAY, dueDaysBefore: DEFAULT_DUE_SOON_DAYS, stmtMissingDay: DEFAULT_STMT_MISSING_DAY,
 };
 
 /**

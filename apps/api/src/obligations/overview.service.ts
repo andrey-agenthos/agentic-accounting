@@ -3,6 +3,7 @@ import { AppError, sendDayOf, type ListOutput, type OverviewListInput, type Over
 import { newId, sql } from '@sp/db';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
+import { legalDues } from './legal-dues';
 import { todayIso } from './months';
 import { OverviewRepository, type OverviewParams, type OverviewRaw } from './overview.repository';
 import { OBLIGATION_SETTINGS, type ObligationSettingsProvider } from './ports';
@@ -19,6 +20,7 @@ export class OverviewService {
     const cfg = await this.settings.forFirm(ctx.tx, ctx.firmId);
     return {
       month, allowOpenMonth: cfg.allowOpenMonth, today: todayIso(), sendDay: sendDayOf(month, cfg.emailRunReminderDay), soonDays: cfg.dueDaysBefore,
+      stmtMissingDay: sendDayOf(month, cfg.stmtMissingDay), dues: legalDues(month),
       assignedTo: ctx.role === 'ACCOUNTANT' ? ctx.user.id : undefined, spIds,
     };
   }

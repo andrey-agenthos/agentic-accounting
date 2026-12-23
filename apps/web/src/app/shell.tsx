@@ -12,10 +12,10 @@ import { fetchFirmSettings, fetchFirmTransactionsSummary, listSwitcherSps, type 
 import { useQuery } from '@tanstack/react-query';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useAttentionBadge } from '@/features/attention/attention-page';
-import { useActionSummary } from '@/features/attention/use-action-items';
+import { useActionSummary, useWaitingCounts } from '@/features/attention/use-action-items';
 import { useCan } from '@/features/statements/use-role';
 import { SpTaskHost } from '@/features/sp-panel/sp-task-host';
-import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, rowSegments, type NavItem } from './nav';
+import { FIRM_NAV, SP_NAV, TAB_KEYS, flatNav, navTab, rowSegments, type NavItem, type NavTab } from './nav';
 import { TabulaLogo } from './logo';
 import { useTheme } from './theme';
 
@@ -109,6 +109,13 @@ function AttentionBadge() {
   return <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 text-white ${urgent ? 'bg-st-danger' : 'bg-st-warning'}`} aria-label={String(count)}>{count > 99 ? '99+' : count}</span>;
 }
 
+/** The rows of a page where the move is not the member's (business R-30.2, R-30.5): a plain muted number, nothing at zero. */
+function WaitingCount({ navKey }: { navKey: string }) {
+  const count = useWaitingCounts()[navKey] ?? 0;
+  if (count === 0) return null;
+  return <span className="ml-auto min-w-5 px-1.5 text-center text-[11.5px] font-medium leading-5 text-fg-faint" aria-label={String(count)}>{count}</span>;
+}
+
 /** A dot on "Postavke biroa" for owners while firm-account items (email import, ...) are open; they are listed on the settings page. */
 function AccountDot() {
   const t = useT();
@@ -143,13 +150,14 @@ function NavRow({ item, spId, visible, onNavigate, tone = 'accent' }: { item: Na
       <SegmentLink to={item.to} segment={target} spId={spId} onNavigate={onNavigate} className={cn(rowCls, self && activeStyle, inside && !self && 'text-fg')}>
         <Icon className="size-[17px] shrink-0" />
         <span className="truncate">{t(item.label)}</span>
-        {item.key === 'attention' ? <AttentionBadge /> : item.key === 'firm-settings' ? <AccountDot /> : null}
+        {item.key === 'firm-settings' ? <AccountDot /> : null}
       </SegmentLink>
       {open && children.length > 0 ? (
         <div className="ml-[18px] flex flex-col gap-0.5 border-l border-line pl-2">
           {children.map((c) => (
             <SegmentLink key={c.key} to={c.to} segment={c.segment} spId={spId} onNavigate={onNavigate} className={cn(rowCls, 'h-8 text-[13px]', segment === c.segment && activeStyle)}>
               <span className="truncate">{t(c.label)}</span>
+              {c.key === 'attention' ? <AttentionBadge /> : <WaitingCount navKey={c.key} />}
             </SegmentLink>
           ))}
         </div>
@@ -347,7 +355,7 @@ export function Shell() {
   const pages = flatNav(allItems);
   // The firm overview is not for an entrepreneur's own sign-in: their first tab is their dashboard.
   const tabKeys = me?.active?.role === 'SP_USER' ? (['dashboard', ...TAB_KEYS.slice(1)] as const) : TAB_KEYS;
-  const tabs = tabKeys.map((k) => allItems.find((i) => i.key === k)!);
+  const tabs = tabKeys.map((k) => navTab(k, allItems)).filter((i): i is NavTab => !!i);
   const current = pages.find((i) => i.segment === segment) ?? allItems.find((i) => !!segment && (i.also ?? []).includes(segment));
   return (
     <div className="flex h-dvh flex-col bg-bg text-fg">
@@ -367,13 +375,13 @@ export function Shell() {
       <nav className="flex flex-none border-t border-line bg-surface pb-[var(--safe-bottom)]" aria-label={t('nav.menu')}>
         {tabs.map((i) => {
           const Icon = i.icon;
-          const active = !!segment && rowSegments(i).includes(segment);
+          const active = !!segment && i.segments.includes(segment);
           const cls = cn('flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-fg-faint', active && 'text-accent');
-          const inner = (<><Icon className="size-5" /><span>{t(i.short ?? i.label)}</span></>);
+          const inner = (<><Icon className="size-5" /><span>{t(i.label)}</span></>);
           return i.to === 'firm' ? (
             <Link key={i.key} to={`/${i.segment}` as '/overview'} className={cn(cls, 'relative')}>{inner}{i.key === 'attention' ? <TabBadge /> : null}</Link>
           ) : (
-            <Link key={i.key} to="/sp/$spId/$section" params={{ spId: sp?.id ?? '', section: i.segment ?? '' }} className={cls}>{inner}</Link>
+            <Link key={i.key} to="/sp/$spId/$section" params={{ spId: sp?.id ?? '', section: i.segment }} className={cls}>{inner}</Link>
           );
         })}
         <button type="button" className="flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-fg-faint" onClick={() => setDrawer(true)}>

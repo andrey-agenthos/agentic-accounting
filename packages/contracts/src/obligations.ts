@@ -154,6 +154,8 @@ export const OverviewRowSchema = z.object({
   total_due: MoneyStringSchema,
   statements_through: DateSchema.nullable(),
   statements_ok: z.boolean(),
+  /** The day until which the month's statement is expected by email (business 30.4, R-30.8); null outside the arrival window: no statement is expected, or it is a task. */
+  statement_expected_until: z.string().nullable(),
   review_count: z.number().int(),
   /** The forwarded subset of `review_count`: waiting on the entrepreneur. */
   waiting_sp_count: z.number().int(),
@@ -193,6 +195,13 @@ export const OVERVIEW_LIST_FIELDS = {
   pdv_status: { type: 'enum', sortable: true, filterable: true },
   state: { type: 'enum', sortable: true, filterable: true },
   bucket: { type: 'enum', sortable: true, filterable: true },
+  sp_status: { type: 'enum', sortable: true, filterable: true },
+  prepare_state: { type: 'enum', sortable: true, filterable: true },
+  pay_state: { type: 'enum', sortable: true, filterable: true },
+  statement_expected_until: { type: 'date', sortable: true, filterable: true },
+  statements_through: { type: 'date', sortable: true, filterable: true },
+  pay_due: { type: 'date', sortable: true, filterable: true },
+  email_sent_at: { type: 'date', sortable: true, filterable: true },
   readiness: { type: 'enum', sortable: true, filterable: true },
   email_status: { type: 'enum', sortable: true, filterable: true },
   income: { type: 'money', sortable: true, filterable: true },

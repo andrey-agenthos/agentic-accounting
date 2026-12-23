@@ -6,13 +6,14 @@ import {
   StatusBadge, Switch, Tooltip, toast, type StatusTone,
 } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatShortDate } from '@sp/domain';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Ban, Banknote, ChevronDown, FilePlus2, FileUp, Mail, Pencil, Receipt, RefreshCw, Upload } from 'lucide-react';
 import { fetchObligations, fetchOverviewRow, markObligationPaid, unmarkObligationPaid } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { DetailSection } from '../shared/detail';
 import { LimitBar } from '../overview/limit-bar';
-import { FilingSwitch, OverviewMonth } from '../overview/issues';
+import { FilingSwitch, OverviewMonth, waitsForStatement } from '../overview/issues';
 import { TASK_PERMISSION, TASK_RESOLUTION, TaskButton, useTaskRunners } from '../attention/task-actions';
 import { NO_DUE, TaskDue } from '../attention/task-due';
 import { useTaskText } from '../attention/task-text';
@@ -117,13 +118,14 @@ type PanelTask = { code: string; step: TaskStep; due: string | null; severity: A
  * "Čeka vas" list, late first. The tracker above is the truth about the month; here is what to do. The focused task (the row the
  * member clicked) is scrolled into view and highlighted.
  */
-function MonthTasks({ tasks, month, spId, focus, onOpenTask, groupRefs }: {
-  tasks: readonly PanelTask[]; month: string; spId: string; focus: string | undefined; onOpenTask: (kind: TaskKind) => void;
+function MonthTasks({ tasks, expectedUntil = null, month, spId, focus, onOpenTask, groupRefs }: {
+  tasks: readonly PanelTask[]; /** The statement is on its way by email until this day (business R-30.9): one plain line under Priprema, not a task. */ expectedUntil?: string | null; month: string; spId: string; focus: string | undefined; onOpenTask: (kind: TaskKind) => void;
   groupRefs: React.MutableRefObject<Partial<Record<TaskStep, HTMLElement | null>>>;
 }) {
   const t = useT();
   const can = useCan();
   const text = useTaskText();
+  const monthLabel = useMonthLabel();
   const runners = useTaskRunners();
   const focusRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { focusRef.current?.scrollIntoView({ block: 'nearest' }); }, [focus, tasks.length]);
@@ -137,13 +139,19 @@ function MonthTasks({ tasks, month, spId, focus, onOpenTask, groupRefs }: {
     if (how.how === 'run') return <TaskButton label={label} run={() => runners.run(task.code as MonthTaskCode, spId, month)} />;
     return <TaskButton label={label} onClick={() => onOpenTask(how.task)} />;
   };
-  const steps = TASK_STEPS.filter((s) => tasks.some((x) => x.step === s));
+  const steps = TASK_STEPS.filter((s) => tasks.some((x) => x.step === s) || (s === 'prepare' && expectedUntil !== null));
   if (steps.length === 0) return <DetailSection className={TIGHT}><p className="text-[13px] text-fg-muted">{t('sp_panel.nothing_open')}</p></DetailSection>;
   return (
     <DetailSection className={TIGHT}>
       {steps.map((step) => (
         <div key={step} ref={(el) => { groupRefs.current[step] = el; }} className="mb-1.5 last:mb-0">
           <h3 className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-faint">{t(`step.${step}` as MessageKey)}</h3>
+          {step === 'prepare' && expectedUntil !== null ? (
+            <div data-testid="statement-expected" className="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
+              <div className="min-w-0 flex-1 text-[13.5px] text-fg-muted">{t('sp_panel.statement_expected', { month: cap(monthLabel(month)), date: formatShortDate(expectedUntil) })}</div>
+              {can('statements:write') ? <TaskButton label={text.action('missing_statement')} onClick={() => onOpenTask('statement.upload')} /> : null}
+            </div>
+          ) : null}
           {tasks.filter((x) => x.step === step).sort((a, b) => (a.due ?? NO_DUE).localeCompare(b.due ?? NO_DUE)).map((task) => (
             <div
               key={task.code}
@@ -162,6 +170,8 @@ function MonthTasks({ tasks, month, spId, focus, onOpenTask, groupRefs }: {
     </DetailSection>
   );
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The "Opcije" menu of the footer: what a member starts for this entrepreneur. Sending is last, after a separator. */
 const OPTIONS: { kind: TaskKind; label: MessageKey; icon: typeof Mail; permission: Parameters<ReturnType<typeof useCan>>[0] }[] = [
@@ -206,7 +216,7 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
   const notice = tasks.filter((x) => x.step === 'limit');
   const monthTasks = tasks.filter((x) => x.step !== 'limit');
   const steps = r ? MONTH_STEPS.map((key, i) => ({
-    key, label: t(`step.${key}` as MessageKey), state: r.steps[key].state, stateLabel: t(`month_step_state.${r.steps[key].state}` as MessageKey), count: r.steps[key].count,
+    key, label: t(`step.${key}` as MessageKey), state: r.steps[key].state, stateLabel: t(key === 'prepare' && waitsForStatement(r) ? 'month_step_state.waiting_statement' : (`month_step_state.${r.steps[key].state}` as MessageKey)), count: r.steps[key].count,
     index: i + 1, hint: stepHint(key, r.steps[key], r),
     description: t((key === 'file' && r.pdv_status === 'IN_PDV' ? 'step.file.description_vat' : `step.${key}.description`) as MessageKey),
   })) : [];
@@ -260,7 +270,7 @@ export function SpPanel({ spId, month, focus, onOpenTask, onClose }: {
           </DetailSection>
           <OverviewMonth.Provider value={month}>
             {notice.length > 0 ? <MonthTasks tasks={notice} month={month} spId={r.id} focus={focus} onOpenTask={(k) => onOpenTask(k)} groupRefs={groupRefs} /> : null}
-            <MonthTasks tasks={monthTasks} month={month} spId={r.id} focus={focus} onOpenTask={(k) => onOpenTask(k)} groupRefs={groupRefs} />
+            <MonthTasks tasks={monthTasks} expectedUntil={r.statement_expected_until} month={month} spId={r.id} focus={focus} onOpenTask={(k) => onOpenTask(k)} groupRefs={groupRefs} />
           </OverviewMonth.Provider>
           <DetailSection className={TIGHT}>
             <ColumnHead title={t('overview.filing')} column={t('overview.filed')} />

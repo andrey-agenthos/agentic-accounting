@@ -23,10 +23,14 @@ export function stateTone(row: Pick<OverviewRow, 'state' | 'steps'>): StatusTone
   return step ? STEP_TONE[row.steps[step].state] : 'muted';
 }
 
+/** Priprema waits only because the statement is still on its way by email (business R-30.9, R-30.11): the pill and the tracker say "Čeka izvod". */
+export const waitsForStatement = (row: Pick<OverviewRow, 'steps' | 'statement_expected_until'>): boolean =>
+  row.steps.prepare.state === 'waiting' && row.statement_expected_until !== null;
+
 /** The state pill of Pregled, of the cards and nowhere else in the panel (there the tracker is shown). */
-export function StateBadge({ row }: { row: Pick<OverviewRow, 'state' | 'steps'> }) {
+export function StateBadge({ row }: { row: Pick<OverviewRow, 'state' | 'steps' | 'statement_expected_until'> }) {
   const t = useT();
-  return <StatusBadge tone={stateTone(row)}>{t(`overview_state.${row.state}` as MessageKey)}</StatusBadge>;
+  return <StatusBadge tone={stateTone(row)}>{t(waitsForStatement(row) ? 'month_step_state.waiting_statement' : (`overview_state.${row.state}` as MessageKey))}</StatusBadge>;
 }
 
 /** The worst deadline tone among tasks, for a count badge: red when any is late, otherwise amber; muted when none (business 28.6). */

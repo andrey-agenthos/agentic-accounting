@@ -14,3 +14,9 @@ export function useActionSummary(): { data: ActionItemsSummary | undefined; isPe
   });
   return { data, isPending: can && isPending };
 }
+
+/** The muted numbers of the menu by nav key (business 30.3): the rows of the pages where the move is not the member's. */
+export function useWaitingCounts(): Readonly<Record<string, number>> {
+  const { data } = useActionSummary();
+  return { 'waiting-statement': data?.month?.buckets.waiting_statement ?? 0 };
+}

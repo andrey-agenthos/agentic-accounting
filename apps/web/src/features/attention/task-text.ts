@@ -1,5 +1,5 @@
 import { MONTH_TASKS, OTHER_TASKS, taskActionKey, taskTitleKey, type TaskCode, type TaskParams } from '@sp/contracts';
-import { formatMoney } from '@sp/domain';
+import { formatMoney, formatShortDate } from '@sp/domain';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { useMonthLabel } from '@/shared/month-select';
@@ -23,6 +23,8 @@ export function useTaskText() {
       for (const [k, v] of Object.entries(p)) if (typeof v === 'string' || typeof v === 'number') out[k] = v;
       if (month) out['period'] = cap(monthLabel(month));
       if (typeof p['amount'] === 'string') out['amount'] = formatMoney(p['amount']);
+      // A statement that was expected by email says until when (business R-30.10); `none` for everyone else.
+      out['expected'] = typeof p['expected'] === 'string' ? formatShortDate(p['expected']) : 'none';
       const missing = p['missing'];
       if (missing !== undefined) {
         const list = Array.isArray(missing) ? missing : String(missing).split(',').filter(Boolean);

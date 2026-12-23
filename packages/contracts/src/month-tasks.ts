@@ -81,6 +81,8 @@ export type MissingField = (typeof MISSING_FIELDS)[number];
 /** `notify.email_run_reminder_day` and `notify.due_days_before` (business 18, seeds 5 and [5, 2, 0]): their first values until the settings slice has them. The send day is a target, not a deadline (R-28.20). */
 export const DEFAULT_SEND_DAY = 5;
 export const DEFAULT_DUE_SOON_DAYS = 5;
+/** `notify.stmt_missing_day` (business 18, seed 5): the last day a statement expected by email may still be on its way (business 30.4, R-30.8). */
+export const DEFAULT_STMT_MISSING_DAY = 5;
 
 export const TASK_SEVERITIES = ['danger', 'warning', 'info'] as const;
 export type TaskSeverity = (typeof TASK_SEVERITIES)[number];
@@ -132,9 +134,10 @@ export function severityAtRisk(atRisk: AtRisk | null, sendDay: string, today: st
 
 /**
  * Where an active entrepreneur stands in the working month (business 28.13.6, R-28.28): exclusive, so the buckets add up
- * to the number of active entrepreneurs. Only `yours` needs the member's thought.
+ * to the number of active entrepreneurs. Only `yours` needs the member's thought; `waiting_statement` is a statement on its
+ * way by email (business 30.4).
  */
-export const MONTH_BUCKETS = ['done', 'ready', 'waiting_sp', 'yours'] as const;
+export const MONTH_BUCKETS = ['done', 'ready', 'waiting_statement', 'waiting_sp', 'yours'] as const;
 export type MonthBucket = (typeof MONTH_BUCKETS)[number];
 
 /** The first step of the month that is not done and not "not yet": the one the single pill and its tone are about (business 28.4 R-28.6). */

@@ -58,7 +58,7 @@ test.describe('statuses, badges and action items', () => {
     const keys = ['prepare', 'send', 'pay', 'file'] as const;
     const words = [
       t('month_step_hint.done'), t('month_step_hint.late_today'), t('month_step_hint.yours'), t('month_step_hint.due_today'), t('month_step_hint.nothing_owed'),
-      t('month_step_hint.waiting.prepare'), t('month_step_hint.waiting.pay'), t('month_step_hint.not_yet.prepare'),
+      t('month_step_hint.waiting_statement'), t('month_step_hint.waiting.prepare'), t('month_step_hint.waiting.pay'), t('month_step_hint.not_yet.prepare'),
       t('month_step_hint.not_yet.send'), t('month_step_hint.not_yet.pay'), t('month_step_hint.not_yet.file'),
       t('month_step_hint.late', { days: 3 }).replace(/\d+.*/, ''), t('month_step_hint.due', { days: 3 }).replace(/\d+.*/, ''),
     ];

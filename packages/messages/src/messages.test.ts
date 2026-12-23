@@ -61,7 +61,8 @@ describe('ICU formatting', () => {
 describe('vocabulary (business 28.7)', () => {
   const FORBIDDEN = ['Treba akcija', 'Traže pažnju', 'Treba riješiti', 'Treba uraditi', 'Hitno', 'Obaviješten', 'Čeka se uplata'];
   // "Otvoreno" still names an open record (invoice, statement file, tax state, customer balance), never work waiting for the member.
-  const OPEN_RECORD = ['statement_files.warning_open', 'customers.col.open', 'invoices.detail_open', 'taxes.state.OPEN'];
+  // "Otvoreno" as work is one thing only: the menu group of all open work, whoever has the move (business R-30.6).
+  const OPEN_RECORD = ['nav.open_work', 'statement_files.warning_open', 'customers.col.open', 'invoices.detail_open', 'taxes.state.OPEN'];
 
   it('has no word of the right-hand column in the Bosnian catalog', () => {
     for (const [k, v] of Object.entries(ba)) {

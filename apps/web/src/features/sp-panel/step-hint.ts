@@ -2,6 +2,7 @@ import { daysBetween, type MonthStep, type MonthStepInfo, type OverviewRow } fro
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { todayIso } from '@/shared/dates';
+import { waitsForStatement } from '../overview/issues';
 
 /**
  * The state line under a step of the tracker (business R-28.15): chosen by the step's state and deadline, counted from today the
@@ -10,7 +11,7 @@ import { todayIso } from '@/shared/dates';
  */
 export function useStepHint() {
   const t = useT();
-  return (step: MonthStep, info: MonthStepInfo, row: Pick<OverviewRow, 'readiness'>): string => {
+  return (step: MonthStep, info: MonthStepInfo, row: Pick<OverviewRow, 'readiness' | 'steps' | 'statement_expected_until'>): string => {
     const key = (k: string) => `month_step_hint.${k}` as MessageKey;
     const left = info.due ? daysBetween(todayIso(), info.due) : null;
     switch (info.state) {
@@ -19,7 +20,9 @@ export function useStepHint() {
       case 'yours':
         if (left === null) return t(key('yours'));
         return left > 0 ? t(key('due'), { days: left }) : t(key('due_today'));
-      case 'waiting': return t(key(`waiting.${step}`));
+      case 'waiting':
+        if (step === 'prepare' && waitsForStatement(row)) return t(key('waiting_statement'));
+        return t(key(`waiting.${step}`));
       case 'not_yet':
         if ((step === 'send' || step === 'pay') && row.readiness === 'NOTHING_TO_PAY') return t(key('nothing_owed'));
         return t(key(`not_yet.${step}`));
