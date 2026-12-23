@@ -67,7 +67,9 @@ export function FirmTransactionsPage({ search, onSearch, mounted }: { search: Fi
         ]
       : [],
   };
-  const state = toListState(search);
+  const own = toListState(search);
+  // A mounted list has no queue filter: one kept in an old view or link would narrow the rows without showing (business R-30.15).
+  const state = mounted ? { ...own, chips: own.chips.filter((c) => c.field !== 'queue' && c.field !== 'blocks_send') } : own;
 
   return (
     <>

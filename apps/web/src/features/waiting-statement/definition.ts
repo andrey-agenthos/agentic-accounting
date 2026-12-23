@@ -22,7 +22,7 @@ export const waitingStatementList: ListDefinition<WaitingStatementRow> = {
   emptyBody: 'waiting_statement.empty_body',
   defaultSort: [{ field: 'statement_expected_until', direction: 'asc' }, { field: 'name', direction: 'asc' }],
   columns: [
-    { key: 'statement_expected_until', header: 'waiting_statement.col.until', type: 'date', width: { default: 150, min: 120 }, sortable: true, pinned: 'left' },
+    { key: 'statement_expected_until', header: 'waiting_statement.col.until', type: 'date', width: { default: 180, min: 120 }, sortable: true, pinned: 'left' },
     { key: 'name', header: 'waiting_statement.col.sp', type: 'text', width: { default: 280, min: 160 }, sortable: true },
     { key: 'month_label', header: 'waiting_statement.col.month', type: 'text', width: { default: 170, min: 120 } },
     { key: 'statements_through', header: 'waiting_statement.col.last', type: 'date', width: { default: 160, min: 120 }, sortable: true },
