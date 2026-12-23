@@ -4,6 +4,7 @@ import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, Code, ConfirmDialog, DateText, ListView, Money, Sheet, SheetContent, StatusBadge, toast } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, Navigate } from '@tanstack/react-router';
 import { Ban, Check, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { confirmRule, deleteRule, listRules, updateRule } from '@/api';
@@ -51,6 +52,7 @@ function RuleSheet({ spId, rule, onClose }: { spId: string; rule: RuleRow | unde
             }
           >
             <DetailSection>
+              <p className="mb-1 text-[12.5px] text-fg-muted">{t(`rules.sentence.${rule.direction}`)}</p>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[15px] font-semibold">{t(`line_class.${rule.outcome_class}` as MessageKey)}</span>
                 <StatusBadge tone={TONE[rule.status]}>{t(`rules.status.${rule.status}` as MessageKey)}</StatusBadge>
@@ -89,13 +91,16 @@ function RuleSheet({ spId, rule, onClose }: { spId: string; rule: RuleRow | unde
   );
 }
 
-/** "Pravila": what the system learned for this entrepreneur (business 12.4.7). Accountants only. */
+/** "Zapamćeni odgovori": what the app does by itself because someone answered it once (business 12.4.7). Opened from the settings; accountants only. */
 export function RulesPage({ spId, search, onSearch }: { spId: string; search: ListSearch; onSearch: (patch: Partial<ListSearch>) => void }) {
+  const t = useT();
+  const allowed = useCan()('review:read');
   const opened = useQuery({
     queryKey: ['sp', spId, 'rule', search.item],
     queryFn: async () => (await listRules(spId, { first: 200 })).items.find((r) => r.id === search.item),
-    enabled: !!search.item,
+    enabled: allowed && !!search.item,
   });
+  if (!allowed) return <Navigate to="/sp/$spId/settings" params={{ spId }} replace />;
   return (
     <>
       <ListView
@@ -104,6 +109,8 @@ export function RulesPage({ spId, search, onSearch }: { spId: string; search: Li
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={(input) => listRules(spId, input)}
         queryScope={['sp', spId]}
+        breadcrumb={<Link to="/sp/$spId/settings" params={{ spId }} search={{ tab: 'automation' }}>{t('nav.sp_settings')}</Link>}
+        notice={<p className="text-[13px] text-fg-muted">{t('rules.about')}</p>}
         onOpenRow={(r) => onSearch({ item: r.id })}
       />
       <RuleSheet spId={spId} rule={search.item ? opened.data : undefined} onClose={() => onSearch({ item: undefined })} />

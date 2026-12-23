@@ -27,12 +27,17 @@
 - Provider warnings per value: PASS_DISAGREEMENT (and `_EMPTY`), LOW_CONFIDENCE, CITATION_CONFLICT, MISREAD_FIXED, INVALID_IBAN, POSSIBLE_DUPLICATE_ROW, BALANCE_MISMATCH, RUNNING_BALANCE_BREAK, TOTALS_MISMATCH, ROW_COUNT_MISMATCH, AMBIGUOUS_DATE_FORMAT, TRUNCATED_TABLE, DUPLICATE_ROW_MERGED, FIELD_COERCED, WRONG_DOCUMENT_TYPE. Keep the current Bosnian help texts. Each warning names what is wrong and offers: pick an alternative, type another value, "Da, tačno je", "Provjereno, u redu je", or undo.
 - Corrections are saved to the provider. Then the statement is "marked as checked" (COMPLETED) and becomes eligible for booking.
 - A statement with unresolved warnings cannot be booked.
+- **Built (2026-12-22): a statement books itself.** After its lines are matched it is booked by the system, whichever way it came in (upload, email, moved from Dokumenti), if the balance rule holds, no warning is open and VorxOS says that no other statement carries the same transactions (11.5). Otherwise it stays `PARSED` and its sheet says why; resolving the last warning books it. The "Proknjiži" button remains for a statement that is bookable but still unbooked.
 - **Balance rule (new, enforced in our DB):** `opening + Σ credits − Σ debits = closing`, with tolerance 0.01. If it fails, booking is blocked with "Saldo se ne slaže" even if the provider status is COMPLETED.
 - **Change (decided Q-ST-02):** a booked statement can be corrected. Saving a correction re-imports the statement as a new version. The engine diffs the lines by fingerprint and reverses or rebooks only the changed lines. The current "delete and re-upload" rule (409 `already_booked`) is dropped (Q-ST-02).
 
 ## 11.5 Duplicate statements (keep the logic)
 Three layers:
 1. Statement level (provider pairs `SAME_FILE`, `SAME_STATEMENT`, `CONTAINED`, `OVERLAP`). The user chooses "Računaj jednom" (keep one), "Računaj oba", "Odbaci upozorenje" or "Vrati". The importer waits on open pairs and never books blind.
+   - **Built (2026-12-22): VorxOS detects, we ask.** VorxOS already compares every statement with the others of the same account (amount, dates up to 3 days apart, counterparty account), which catches the views a bank prints of one month. **We have no second detector**, and the line check below stays only as the last guard. A statement in an open pair stays `PARSED`; its sheet says why and lists the other statement. If VorxOS cannot answer, nothing is booked and the question is asked again every minute.
+   - The user deletes one of the two (the other then books itself), or chooses "Računaj oba" when they are different, which also dismisses the pair at VorxOS. "Računaj jednom" for an overlap, where both have lines of their own, is not built: VorxOS's API does not say which rows are shared.
+   - The pairs cover the whole VorxOS account, so a pair counts only when both documents are statements of the same SP. Nothing of the others is shown or logged (11.1).
+   - When a statement is deleted, the lines another statement skipped because of it are open again there.
 2. Line level (our DB): a line whose fingerprint `(bank_account, posted_at, amount, normalized text)#occurrence` already exists in another live statement of the same account is skipped as `OVERLAP`. **Improvement:** if the text differs but the account, date, amount and the provider's bank reference are equal, it is also an overlap.
 3. Expense or income level: handled by the matching engine (slice 12).
 
@@ -52,6 +57,7 @@ Matching state lives on the line (slice 12): `resolution`, `confidence`, `decide
 - Fields: `kind, bank_name, bank_address, account_number, iban, swift, intermediary_bank_name, intermediary_bank_address, intermediary_swift, currency, is_default, is_active, origin (MANUAL, STATEMENT)`. Fields that do not belong to the kind are cleared on save (a domestic account has no IBAN, SWIFT or intermediary bank).
 - Validation: IBAN is 2 letters, 2 digits and 10–30 letters/digits; SWIFT/BIC is 8 or 11 characters (6 letters, then letters/digits). Both are stored upper-case without spaces. Duplicates: the same account number, or the same IBAN, in the same currency is refused (`BANK_ACCOUNT_DUPLICATE`).
 - A statement is attributed to an account by normalized account number or IBAN plus currency. The bank name is never used for this. An unknown account in an SP's statement is auto-added with `origin = STATEMENT` and shown for confirmation; its kind follows the statement currency (BAM → domestic, else foreign), and a foreign one may lack the SWIFT/BIC until the accountant completes it.
+- An account added from a statement can be deleted like any other once no live statement and no issued document uses it (19, "Deleting a bank account"). Drafts that used it go back to the default account. A foreign account that has only a number can be marked inactive without IBAN and SWIFT; both are required while it is active.
 - The list shows per account: the number (domestic) or the IBAN (foreign), currency, a kind chip, default/inactive chips, and the bank name; foreign rows also show SWIFT and the intermediary bank if any.
 - The same accounts are offered as payment instructions on invoices (slice 17). The current app's separate `payment_instructions` and `bank_accounts` tables are merged into one.
 
@@ -64,7 +70,7 @@ Matching state lives on the line (slice 12): `resolution`, `confidence`, `decide
 
 ## 11.9 Acceptance
 - AC-11.1 Uploading 25 PDFs for 5 SPs at once never shows a rate-limit error. All jobs finish, and the queue position is visible.
-- AC-11.2 A statement whose balance check fails cannot be booked, and the message names the difference ("razlika 12,40 KM").
+- AC-11.2 A statement whose balance check fails cannot be booked, and the message names the difference ("razlika 12,40 KM"). A statement that adds up and has no open warning is `BOOKED` right after import, with no click.
 - AC-11.3 Reloading the browser during processing loses nothing. The "waiting for confirmation" list is rebuilt from the server.
 - AC-11.4 Correcting one amount on a booked statement changes only the bookings of that line. The activity log shows "Ispravka izvoda: stavka 14, 120,00 → 102,00".
 - AC-11.5 Gap detection: an SP with statements 1-5 and 7 shows "Nedostaje izvod br. 6".

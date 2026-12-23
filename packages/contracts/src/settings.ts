@@ -160,7 +160,14 @@ const BankAccountFieldsSchema = z.object({
 type BankAccountFields = z.infer<typeof BankAccountFieldsSchema>;
 
 /** The fields each kind requires (business 11.7). */
-function refineBankAccount(v: BankAccountFields, ctx: z.RefinementCtx): void {
+const refineBankAccount = (v: BankAccountFields, ctx: z.RefinementCtx): void => refineAccount(v, ctx, true);
+/**
+ * An account added from a statement often has only its number. It can be marked inactive as it is: IBAN and SWIFT are needed
+ * only while the account is offered on invoices.
+ */
+const refineSpBankAccount = (v: BankAccountFields, ctx: z.RefinementCtx): void => refineAccount(v, ctx, v.is_active !== false || !(v.account_number || v.iban));
+
+function refineAccount(v: BankAccountFields, ctx: z.RefinementCtx, complete: boolean): void {
   const need = (field: keyof BankAccountFields) => {
     if (!v[field]) ctx.addIssue({ code: 'custom', path: [field], ...msg('common.required') });
   };
@@ -169,8 +176,10 @@ function refineBankAccount(v: BankAccountFields, ctx: z.RefinementCtx): void {
     if (v.currency !== 'BAM') ctx.addIssue({ code: 'custom', path: ['currency'], ...msg('settings.err_domestic_currency') });
     return;
   }
-  need('iban');
-  need('swift');
+  if (complete) {
+    need('iban');
+    need('swift');
+  }
   if (v.currency === 'BAM') ctx.addIssue({ code: 'custom', path: ['currency'], ...msg('settings.err_foreign_currency') });
   if (v.has_intermediary) {
     need('intermediary_bank_name');
@@ -221,8 +230,8 @@ export const firmBankAccountsDelete = defineOperation({
   params: FirmBankParams, output: OkSchema, read: false, errors: ['NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['firm_bank_account.deleted'],
 });
 
-export const SpBankAccountInputSchema = BankAccountFieldsSchema.superRefine(refineBankAccount);
-const SpBankAccountUpdateSchema = BankAccountFieldsSchema.extend(Versioned).superRefine(refineBankAccount);
+export const SpBankAccountInputSchema = BankAccountFieldsSchema.superRefine(refineSpBankAccount);
+const SpBankAccountUpdateSchema = BankAccountFieldsSchema.extend(Versioned).superRefine(refineSpBankAccount);
 export const SpBankAccountSchema = z.object({ ...BankAccountOutputFields, origin: z.enum(['MANUAL', 'STATEMENT']) });
 export type SpBankAccount = z.infer<typeof SpBankAccountSchema>;
 const SpBankParams = SpParamsSchema.extend({ id: IdSchema });
@@ -242,10 +251,14 @@ export const spBankAccountsUpdate = defineOperation({
   params: SpBankParams, body: SpBankAccountUpdateSchema, output: SpBankAccountSchema, read: false,
   errors: ['VALIDATION_FAILED', 'VERSION_CONFLICT', 'BANK_ACCOUNT_DUPLICATE', 'READ_ONLY', 'NOT_FOUND', 'FORBIDDEN'], events: ['bank_account.updated'],
 });
-/** Deletes an SP account nothing points to yet; one used by a statement or an invoice is refused (business 19). */
+/** `params` of `BANK_ACCOUNT_IN_USE`: what still uses the account, and the numbers as its statements print them (to open just those). */
+export const BankAccountUseSchema = z.object({ statements: z.number().int(), invoices: z.number().int(), statement_accounts: z.array(z.string()) });
+export type BankAccountUse = z.infer<typeof BankAccountUseSchema>;
+
+/** Deletes an SP account; one that a statement or an issued document uses is refused with `BankAccountUse` (business 19.3). */
 export const spBankAccountsDelete = defineOperation({
   name: 'sp_bank_accounts.delete', method: 'DELETE', path: '/sp/:spId/bank-accounts/:id', scope: 'sp', permission: 'sp_restricted:write',
-  params: SpBankParams, output: OkSchema, read: false, errors: ['INVALID_STATE', 'NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['bank_account.deleted'],
+  params: SpBankParams, output: OkSchema, read: false, errors: ['BANK_ACCOUNT_IN_USE', 'NOT_FOUND', 'READ_ONLY', 'FORBIDDEN'], events: ['bank_account.deleted'],
 });
 
 // ── SP settings (business 19.3) ─────────────────────────────────────────────────────────────────

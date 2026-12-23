@@ -112,11 +112,25 @@ export const statement = pgTable(
     warnings: jsonb('warnings').notNull().default(sql`'[]'::jsonb`),
     bookedAt: timestamp('booked_at', { withTimezone: true }),
     bookedBy: uuid('booked_by'),
+    /** The provider's document this statement was read from: how its duplicate pairs are recognised (business 11.5). Null for older rows. */
+    providerDocumentId: text('provider_document_id'),
+    /**
+     * What the provider says about duplicates: `PENDING` not asked yet, `CLEAR`, or `OPEN` (it carries another statement's
+     * transactions). Only `CLEAR` books. Null: imported before statements booked themselves; nothing asks until a person does.
+     */
+    duplicateCheck: text('duplicate_check'),
+    duplicateCheckedAt: timestamp('duplicate_checked_at', { withTimezone: true }),
+    /** The open pairs: `[{statement_id, kind}]`, statements of the same SP only. */
+    duplicateOf: jsonb('duplicate_of').notNull().default(sql`'[]'::jsonb`),
+    /** Statements a person said to count next to this one ("Računaj oba"). */
+    countedWith: uuid('counted_with').array().notNull().default(sql`'{}'::uuid[]`),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
     index('statement_sp_period_idx').on(t.spId, t.periodTo, t.id),
     index('statement_upload_idx').on(t.uploadId),
+    index('statement_duplicate_due_idx').on(t.duplicateCheckedAt).where(sql`status = 'PARSED' AND duplicate_check IN ('PENDING','OPEN')`),
+    check('statement_duplicate_check_chk', sql`duplicate_check IN ('PENDING','CLEAR','OPEN')`),
     check('statement_status_chk', sql`status IN ('PARSED','BOOKED','SUPERSEDED','DELETED')`),
   ],
 );

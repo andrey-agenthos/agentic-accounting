@@ -214,6 +214,14 @@ export class TaxesRepository {
     return { income: row.income, recognized: row.recognized };
   }
 
+  /** Years the SP has bank lines or income in. */
+  async activeYears(tx: Tx, spId: string): Promise<number[]> {
+    const r = await tx.execute(sql`
+      SELECT DISTINCT extract(year FROM l.posted_at)::int AS y FROM statement_line l WHERE l.sp_id = ${spId}
+      UNION SELECT DISTINCT year FROM income_entry WHERE sp_id = ${spId} AND status = 'ACTIVE' ORDER BY 1`);
+    return (r.rows as { y: number }[]).map((x) => Number(x.y));
+  }
+
   async existing(tx: Tx, spId: string, year: number): Promise<ExistingObligation[]> {
     const rows = await tx.select().from(o).where(and(eq(o.spId, spId), eq(o.periodYear, year)));
     return rows.map((x) => ({

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, queryList, schema, sql, type FieldDef, type ListSpec, type Tx } from '@sp/db';
 import type { ListInput, ListOutput, RuleRow } from '@sp/contracts';
-import { amountBand, subMoney, type ExpectedPayment, type MatchInvoice, type MatchRuleInput, type ObligationAllocation } from '@sp/domain';
+import { amountBand, PUBLIC_REVENUE_CONFIG, subMoney, type ExpectedPayment, type ManualExpense, type TwinLine, type MatchInvoice, type MatchRuleInput, type ObligationAllocation } from '@sp/domain';
 import type { MatchTarget } from '../statements/ports';
 import type { LineRow } from '../statements/statements.repository';
 
@@ -21,6 +21,9 @@ export type LineWithStatement = { line: LineRow; statementStatus: string };
 /** An obligation allocation as stored on a line (`statement_line.allocations` of an obligation payment). */
 export type StoredObligation = { obligation_id: string; kind: 'CONTRIBUTIONS' | 'INCOME_TAX'; period: string; amount: string; claim?: boolean };
 export const fromStored = (a: StoredObligation): ObligationAllocation => ({ obligationId: a.obligation_id, kind: a.kind, period: a.period, amount: a.amount, claim: a.claim === true });
+
+/** An outflow as the duplicate check sees it. */
+export const twinLine = (l: LineRow): TwinLine => ({ postedAt: l.postedAt, amount: l.amount.replace('-', ''), currency: l.currency.trim(), text: `${l.counterpartyName} ${l.description}` });
 
 const f = (def: FieldDef): FieldDef => ({ sortable: false, filterable: true, ...def });
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v));
@@ -66,6 +69,9 @@ export class MatchingRepository {
     const base = and(eq(ln.spId, spId), inArray(ln.resolution, ['PENDING', 'REVIEW', 'REVIEW_NO_SUGGESTION']), sql`${schema.statement.status} <> 'DELETED'`);
     const where = 'statementId' in target ? and(base, eq(ln.statementId, target.statementId))
       : 'lineIds' in target ? and(base, inArray(ln.id, target.lineIds))
+        // An undone or already well-founded proposal (HIGH) waits for the human: only the uncertain ones are looked at again.
+        : 'obligations' in target ? and(base, eq(ln.direction, 'OUT'), sql`trim(${ln.currency}) = 'BAM'`, sql`${ln.confidenceBand} IS DISTINCT FROM 'HIGH'`,
+          target.exceptStatementId ? sql`${ln.statementId} <> ${target.exceptStatementId}` : undefined)
         : 'invoiceId' in target ? and(base, eq(ln.direction, 'IN'), sql`${ln.postedAt} >= current_date - ${REMATCH_WINDOW_DAYS}::int`) : base;
     const rows = await tx.select({ line: ln, statementStatus: schema.statement.status }).from(ln)
       .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId)).where(where).orderBy(asc(ln.postedAt), asc(ln.rowIndex));
@@ -92,10 +98,44 @@ export class MatchingRepository {
           AND jsonb_array_length(l.allocations) > 0 AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id))
         -- Income without an invoice has no allocations: its effect is one income-book entry (business 13.3.1).
         OR (l.class = 'INCOME_NO_INVOICE' AND l.direction = 'IN'
-          AND NOT EXISTS (SELECT 1 FROM income_entry x WHERE x.statement_line_id = l.id AND x.status = 'ACTIVE')))
+          AND NOT EXISTS (SELECT 1 FROM income_entry x WHERE x.statement_line_id = l.id AND x.status = 'ACTIVE'))
+        -- An outflow that is an expense: its effect is that expense (business 14.1).
+        OR (l.class IN ('EXPENSE','BANK_FEE') AND l.direction = 'OUT' AND NOT EXISTS (SELECT 1 FROM match_effect e WHERE e.line_id = l.id)))
       ORDER BY l.posted_at, l.row_index`);
     const ids = (r.rows as { id: string }[]).map((x) => x.id);
     return ids.length === 0 ? [] : tx.select().from(ln).where(inArray(ln.id, ids)).orderBy(asc(ln.postedAt), asc(ln.rowIndex));
+  }
+  /**
+   * Years whose obligations the lines may pay (business 12.1.7): the year of each line, and for a public revenue payment
+   * also its tax periods and the months searched when the text names none (January pays December). Never a future year.
+   */
+  async taxYearsTouched(tx: Tx, spId: string, statementId?: string): Promise<number[]> {
+    const r = await tx.execute(sql`
+      WITH l AS (
+        SELECT l.posted_at, l.tax_period_from, l.tax_period_to,
+          l.direction = 'OUT' AND (l.revenue_code ~ '^71[23]' OR (length(regexp_replace(coalesce(s.treasury_account, ''), '\\D', '', 'g')) > 5
+            AND regexp_replace(coalesce(l.counterparty_account, ''), '\\D', '', 'g') = regexp_replace(s.treasury_account, '\\D', '', 'g'))) AS public
+        FROM statement_line l JOIN statement st ON st.id = l.statement_id LEFT JOIN sp_settings s ON s.sp_id = l.sp_id
+        WHERE l.sp_id = ${spId} AND st.status <> 'DELETED' AND l.resolution <> 'SKIPPED_OVERLAP'
+          AND ${statementId ? sql`l.statement_id = ${statementId}` : sql`l.resolution IN ('PENDING','REVIEW','REVIEW_NO_SUGGESTION')`})
+      SELECT DISTINCT y FROM (
+        SELECT extract(year FROM posted_at)::int AS y FROM l
+        UNION SELECT extract(year FROM posted_at - make_interval(months => ${PUBLIC_REVENUE_CONFIG.lookbackMonths}::int))::int FROM l WHERE public AND tax_period_from IS NULL
+        UNION SELECT generate_series(extract(year FROM tax_period_from)::int, extract(year FROM coalesce(tax_period_to, tax_period_from))::int) FROM l WHERE public AND tax_period_from IS NOT NULL
+      ) t WHERE y BETWEEN 2000 AND extract(year FROM now())::int ORDER BY y`);
+    return (r.rows as { y: number }[]).map((x) => Number(x.y));
+  }
+  /** Years in which the lines of a statement changed collected income: their live income entries, refunds included. */
+  async incomeYears(tx: Tx, statementId: string): Promise<number[]> {
+    const r = await tx.execute(sql`SELECT DISTINCT x.year AS y FROM income_entry x JOIN statement_line l ON l.id = x.statement_line_id
+      WHERE l.statement_id = ${statementId} AND x.status = 'ACTIVE' ORDER BY 1`);
+    return (r.rows as { y: number }[]).map((x) => Number(x.y));
+  }
+  /** Expenses typed by hand that no bank line stands behind yet: a bank outflow may be one of them (business 12.3.4). */
+  async manualExpenses(tx: Tx, spId: string): Promise<ManualExpense[]> {
+    const r = await tx.execute(sql`SELECT id, date::text AS date, title, supplier, amount::text AS amount, trim(currency) AS currency FROM expense
+      WHERE sp_id = ${spId} AND source = 'MANUAL' AND class = 'EXPENSE' AND status = 'ACTIVE' AND statement_line_id IS NULL ORDER BY date, id`);
+    return (r.rows as Record<string, unknown>[]).map((x) => ({ id: String(x['id']), date: String(x['date']), title: String(x['title']), supplier: str(x['supplier']), amount: String(x['amount']), currency: String(x['currency']) }));
   }
   async lineIdsOfStatement(tx: Tx, statementId: string): Promise<string[]> {
     return (await tx.select({ id: ln.id }).from(ln).where(eq(ln.statementId, statementId))).map((x) => x.id);

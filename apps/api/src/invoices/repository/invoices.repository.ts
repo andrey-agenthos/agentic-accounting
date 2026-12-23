@@ -38,6 +38,7 @@ export const INVOICE_LIST: ListSpec = {
     paid_amount: f({ type: 'money', pgType: 'numeric', expr: sql`invoice.paid_amount`, currency: sql`invoice.currency`, sortable: true }),
     open_amount: f({ type: 'money', pgType: 'numeric', expr: OPEN_AMOUNT, currency: sql`invoice.currency`, sortable: true }),
     source: f({ type: 'enum', pgType: 'text', expr: sql`invoice.source` }),
+    payment_account_id: f({ type: 'enum', pgType: 'text', expr: sql`invoice.payment_account_id::text` }),
   },
 };
 

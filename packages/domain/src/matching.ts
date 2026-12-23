@@ -26,6 +26,8 @@ export const LINE_CLASSES: readonly LineClass[] = [
 /** Config seeds (business 12.1.5); they become `matching.*` settings when the settings slice exists. */
 export const MATCHING_CONFIG = {
   ambiguityFloor: 60, bandHigh: 85, bandMedium: 60, nameKeyTokens: 4,
+  /** A manual expense this close to a bank outflow of the same amount may be the same one (12.3.4). */
+  duplicateWindowDays: 42,
   /** Invoices issued later than this many days after the payment are not candidates (12.2.1). */
   issueToleranceDays: 7,
   /** Fixed EUR/BAM peg (12.2.2). */
@@ -100,7 +102,7 @@ export type EvidenceCode =
   | 'OWN_BANK_FEE' | 'PAYER_SHARED' | 'AI_SUGGESTION' | 'AI_AGREES'
   | 'REVENUE_CODE' | 'PERIOD_IN_TEXT' | 'AMOUNT_EQUALS_OBLIGATION' | 'AMOUNT_LESS_THAN_OBLIGATION' | 'AMOUNT_MORE_THAN_OBLIGATION'
   | 'NO_OBLIGATION_FOR_PERIOD' | 'CLAIMS_MANUAL_PAYMENT' | 'MULTI_MONTH_PERIOD' | 'OTHER_PERIOD' | 'NO_PERIOD_LOOKBACK' | 'TREASURY_ACCOUNT'
-  | 'CONTRIBUTION_GROUP';
+  | 'CONTRIBUTION_GROUP' | 'MANUAL_EXPENSE';
 export type Evidence = { code: EvidenceCode; params?: Record<string, string> };
 
 /** Part of a payment: the invoice and the amount of the line that goes to it (line currency). */
@@ -122,9 +124,11 @@ export type Suggestion = {
   source: 'RULE' | 'DETERMINISTIC' | 'AI';
   /** For an obligation payment: the obligation(s) and the amount each receives. */
   obligations: ObligationAllocation[];
+  /** For a duplicate: the manual expense the outflow seems to be (12.3.4). */
+  expenseId: string | null;
 };
 
-export type ReviewType = 'IN_MATCH' | 'IN_UNKNOWN' | 'IN_DIFF' | 'OUT_CATEGORY' | 'OUT_OBLIGATION' | 'OUT_OBLIGATION_DIFF';
+export type ReviewType = 'IN_MATCH' | 'IN_UNKNOWN' | 'IN_DIFF' | 'OUT_CATEGORY' | 'OUT_DUPLICATE' | 'OUT_OBLIGATION' | 'OUT_OBLIGATION_DIFF';
 
 export type Proposal = {
   resolution: 'AUTO' | 'REVIEW' | 'REVIEW_NO_SUGGESTION';
@@ -232,10 +236,10 @@ function review(direction: MatchDirection, suggestions: Suggestion[]): Proposal 
   };
 }
 
-type SuggestionInput = Partial<Pick<Suggestion, 'customerId' | 'customerName' | 'invoiceId' | 'invoiceNumber' | 'allocations' | 'writeOff' | 'source' | 'obligations'>> &
+type SuggestionInput = Partial<Pick<Suggestion, 'customerId' | 'customerName' | 'invoiceId' | 'invoiceNumber' | 'allocations' | 'writeOff' | 'source' | 'obligations' | 'expenseId'>> &
   Pick<Suggestion, 'class' | 'score' | 'evidence'>;
 const suggestion = (s: SuggestionInput): Suggestion => ({
-  customerId: null, customerName: null, invoiceId: null, invoiceNumber: null, allocations: [], writeOff: false, source: 'DETERMINISTIC', obligations: [], ...s, band: bandOf(s.score),
+  customerId: null, customerName: null, invoiceId: null, invoiceNumber: null, allocations: [], writeOff: false, source: 'DETERMINISTIC', obligations: [], expenseId: null, ...s, band: bandOf(s.score),
 });
 
 /** Rules that carry evidence: not disabled, not a shared payer alias (12.4.3). */
@@ -555,6 +559,39 @@ export function demoteAuto(p: Proposal, direction: MatchDirection): Proposal {
     class: p.class, customerId: p.customerId, invoiceId: p.invoiceId, allocations: p.allocations, obligations: p.obligations, score: 95, evidence: p.evidence,
     source: p.appliedRuleId ? 'RULE' : 'DETERMINISTIC',
   })]);
+}
+
+/** A manual expense with no bank line (business 12.3.4). */
+export type ManualExpense = { id: string; date: string; title: string; supplier: string | null; amount: string; currency: string };
+/** An outflow as the duplicate check sees it: the amount is positive. */
+export type TwinLine = { postedAt: string; amount: string; currency: string; text: string };
+
+const significant = (text: string): Set<string> => new Set(nameKey(text, 100).split(' ').filter(Boolean));
+const daysApart = (a: string, b: string): number => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+
+/**
+ * The manual expense a bank outflow seems to be (business 12.3.4): exactly the same amount and currency, at most 42 days
+ * apart, and a significant word in common. The nearest in time wins.
+ */
+export function findManualTwin(line: TwinLine, expenses: readonly ManualExpense[]): ManualExpense | undefined {
+  const words = significant(line.text);
+  return expenses
+    .filter((e) => e.currency === line.currency && eq(e.amount, line.amount) && daysApart(e.date, line.postedAt) <= MATCHING_CONFIG.duplicateWindowDays
+      && [...significant(`${e.title} ${e.supplier ?? ''}`)].some((w) => words.has(w)))
+    .sort((a, b) => daysApart(a.date, line.postedAt) - daysApart(b.date, line.postedAt))[0];
+}
+
+/** The proposal turned into the question "is this the expense you typed?"; what the engine thought before stays as the next suggestion. */
+export function duplicateOf(p: Proposal, twin: ManualExpense): Proposal {
+  const [y, m, d] = twin.date.split('-');
+  const cls: LineClass = p.class === 'BANK_FEE' ? 'BANK_FEE' : 'EXPENSE';
+  return {
+    ...review('OUT', [
+      suggestion({ class: cls, score: 90, evidence: [{ code: 'MANUAL_EXPENSE', params: { title: twin.title, date: `${d}.${m}.${y}` } }], expenseId: twin.id }),
+      ...p.suggestions,
+    ]),
+    reviewType: 'OUT_DUPLICATE',
+  };
 }
 
 /** One line of the AI answer (business 12.4.6), already validated and mapped to ids that exist. */

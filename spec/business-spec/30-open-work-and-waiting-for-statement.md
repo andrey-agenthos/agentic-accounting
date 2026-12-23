@@ -1,6 +1,6 @@
 # 30 · "Otvoreno": whose move it is, and a statement that is on its way
 
-> **Status: built 2026-12-23 on `claude/open-work-spec-30`, both slices (tech 13.10), not merged. The direction is approved by the product owner (menu group "Otvoreno" with three children; a statement that arrives by itself is not the member's task). The defaults of Q-OW-01 to Q-OW-05 (30.9) are proposals: built as written, still to be confirmed.** Depends on: 28 (steps, tasks, buckets), 06 (6.3 hub), 25 (email import), 18 (`notify.stmt_missing_day`). Build notes go to tech 13 (new section 13.10) and 11.
+> **Status: built 2026-12-23 on `claude/open-work-spec-30`, both slices (tech 13.10), merged to `main` the same day. The direction is approved by the product owner (menu group "Otvoreno" with three children; a statement that arrives by itself is not the member's task). The defaults of Q-OW-01 to Q-OW-05 (30.9) are proposals: built as written, still to be confirmed.** Depends on: 28 (steps, tasks, buckets), 06 (6.3 hub), 25 (email import), 18 (`notify.stmt_missing_day`). Build notes go to tech 13 (new section 13.10) and 11.
 > Where this file and 28 disagree, this file wins. It amends 28.5.2 (`missing_statement`), 28.7 (vocabulary), 28.13.6 (buckets) and tech 13.5 (menu row).
 
 ## 30.1 What is wrong today

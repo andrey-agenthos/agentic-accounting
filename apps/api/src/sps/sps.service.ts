@@ -8,6 +8,7 @@ import { InvitationsService } from '../invitations/invitations.service';
 import { LocationsRepository } from '../locations/locations.repository';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
+import { TaxesService } from '../taxes/service/taxes.service';
 import { SP_ACTIVATION, type SpActivation } from './ports';
 import { SpsRepository, type SpWrite } from './sps.repository';
 
@@ -56,6 +57,7 @@ export class SpsService {
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(LocationsRepository) private readonly locations: LocationsRepository,
     @Inject(SP_ACTIVATION) private readonly activation: SpActivation,
+    @Inject(TaxesService) private readonly taxes: TaxesService,
   ) {}
 
   /**
@@ -107,6 +109,10 @@ export class SpsService {
     await this.write(ctx, id, input.expected_version, values);
     if (before.status === 'DRAFT') await this.syncDraftPeriods(ctx, await this.get(ctx, id), input.pdv_from);
     const after = await this.get(ctx, id);
+    // What contributions and income tax were waiting for, or are calculated from (business 05 step 1, 15.2).
+    // A draft is still being typed: it waits for the activation.
+    const ready = (sp: SpRow) => !!sp.registration_date && !!sp.activity_type;
+    if (after.status !== 'DRAFT' && ready(after) && !ready(before)) await this.taxes.recalculateAll(ctx, id);
     await recordAudit(ctx.tx, ctx, { action: 'sp.updated', entity: 'sp', entityId: id, spId: id, before, after });
     return after;
   }
@@ -118,6 +124,8 @@ export class SpsService {
     if (before.missing.length > 0) throw new AppError('SP_INCOMPLETE', { missing: before.missing });
     await this.write(ctx, id, expectedVersion, { status: 'ACTIVE' });
     await this.activation.afterActivated(ctx.tx, { firmId: ctx.firmId, actorId: ctx.user.id, spId: id, registrationDate: before.registration_date });
+    // Statements that came in while the SP was a draft: their months get obligations now.
+    await this.taxes.recalculateAll(ctx, id);
     const after = await this.get(ctx, id);
     await recordAudit(ctx.tx, ctx, { action: 'sp.activated', entity: 'sp', entityId: id, spId: id, before, after });
     return after;

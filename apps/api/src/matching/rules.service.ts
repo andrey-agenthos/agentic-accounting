@@ -5,6 +5,7 @@ import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
 import { EVENT_HUB, MATCHING_ENGINE, type EventHub, type MatchingEngine } from '../statements/ports';
 import { MatchingRepository } from './matching.repository';
+import { TaxFollowUp } from './tax-follow-up';
 
 /** The "Pravila" screen (business 12.4.7). Rules are SP-scoped; editing one never changes a past decision. */
 @Injectable()
@@ -13,6 +14,7 @@ export class RulesService {
     @Inject(MatchingRepository) private readonly repo: MatchingRepository,
     @Inject(MATCHING_ENGINE) private readonly engine: MatchingEngine,
     @Inject(EVENT_HUB) private readonly hub: EventHub,
+    @Inject(TaxFollowUp) private readonly followUp: TaxFollowUp,
   ) {}
 
   list(ctx: ScopedContext, spId: string, input: ListInput): Promise<ListOutput<RuleRow>> {
@@ -37,7 +39,7 @@ export class RulesService {
     if (input.outcome_class || input.customer_id !== undefined || input.status === 'TRUSTED') Object.assign(values, { confirmedBy: ctx.actor.id, confirmedAt: new Date() });
     if (!(await this.repo.updateRule(ctx.tx, id, input.expected_version, ctx.actor.id, values))) throw new AppError('VERSION_CONFLICT');
     // Pending lines the rule now covers are matched again.
-    await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { spPending: true });
+    await this.rematch(ctx, spId);
     const after = await this.get(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'rule.updated', entity: 'match_rule', entityId: id, spId, before, after });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'rule.updated', entity: 'match_rule', id }));
@@ -49,11 +51,17 @@ export class RulesService {
     const before = await this.get(ctx, spId, id);
     if (before.status === 'DISABLED') throw new AppError('INVALID_STATE');
     if (!(await this.repo.updateRule(ctx.tx, id, before.version, ctx.actor.id, { status: 'TRUSTED', confirmedBy: ctx.actor.id, confirmedAt: new Date() }))) throw new AppError('VERSION_CONFLICT');
-    await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { spPending: true });
+    await this.rematch(ctx, spId);
     const after = await this.get(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'rule.confirmed', entity: 'match_rule', entityId: id, spId, before, after });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'rule.updated', entity: 'match_rule', id }));
     return after;
+  }
+
+  private async rematch(ctx: ScopedContext, spId: string): Promise<void> {
+    const scope = { tx: ctx.tx, firmId: ctx.firmId, spId };
+    const s = await this.engine.match(scope, { spPending: true });
+    await this.followUp.incomeChanged(scope, s.incomeYears);
   }
 
   async delete(ctx: ScopedContext, spId: string, id: string): Promise<void> {

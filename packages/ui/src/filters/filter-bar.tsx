@@ -163,7 +163,8 @@ export function FilterBar({ fields, chips, match, entities, hiddenFields = [], o
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-md:no-scrollbar max-md:flex-nowrap max-md:overflow-x-auto">
-        {chipViews}
+        {/* On phones the chips live in the sheet (tech 11.11): in this narrow row they pushed the page wider than the screen. */}
+        {mobile ? null : chipViews}
         {mobile ? (
           <Button variant="secondary" size="sm" onClick={() => { setSheetField(undefined); setAddOpen(true); }} className={cn(visibleChips.length > 0 && 'border-accent-line text-accent')}>
             <ListFilter />{t('filter.add')}

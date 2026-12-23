@@ -8,6 +8,7 @@ import { TeamModule } from './team/team.module';
 import { CustomersModule } from './customers/customers.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { StatementsModule } from './statements/statements.module';
+import { StatementBackfillModule } from './statements/statement-backfill.module';
 import { MatchingModule } from './matching/matching.module';
 import { IncomeBookModule } from './income-book/income-book.module';
 import { PdvModule } from './pdv/pdv.module';
@@ -38,7 +39,7 @@ import { ActionItemsModule } from './action-items/action-items.module';
 export class AppModule {
   static forRoot(env: Env, overrides: { email?: EmailTransport; security: SecurityServices; stripeClient?: StripeClientLike }): DynamicModule {
     return { module: AppModule, imports: [
-        PlatformModule.forRoot(env, overrides), SecurityModule.forRoot(overrides.security), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule, PdvModule, BooksModule,
+        PlatformModule.forRoot(env, overrides), SecurityModule.forRoot(overrides.security), ConfigModule, CustomersModule, InvoicesModule, StatementsModule, StatementBackfillModule, MatchingModule, IncomeBookModule, ExpensesModule, TaxesModule, PdvModule, BooksModule,
         DocumentsModule, NotificationsModule, ObligationsModule, InvitationsModule, SpsModule, LocationsModule, TeamModule, OAuthModule, McpModule,
         SettingsModule, BillingModule, LifecycleModule, CalculatorsModule, EmailWebhookModule, EmailIntakeModule, AccessRequestsModule, RegistrationModule, ActionItemsModule,
         SettingsModule, BillingModule.forRoot({ stripeClient: overrides.stripeClient }), LifecycleModule, CalculatorsModule,

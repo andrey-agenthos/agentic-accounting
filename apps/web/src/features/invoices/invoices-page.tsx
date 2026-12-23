@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { FileClock, Plus, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { fetchCustomerOptions, listDocuments, setInvoiceStatus } from '@/api';
+import { fetchCustomerOptions, fetchSpBankAccounts, listDocuments, setInvoiceStatus } from '@/api';
 import { encodeChips, type FilterChip } from '@sp/contracts';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { listInvoices } from '@/api';
@@ -19,6 +19,7 @@ import { InvoiceDetailSheet } from './detail-sheet';
 import { InvoiceDialog } from './invoice-dialog';
 import { PayDialog } from './pay-dialog';
 import { ReasonDialog } from './reason-dialog';
+import { accountLabel } from '@/shared/bank-account';
 import { errorText } from '@/shared/error-text';
 
 const WAITING: FilterChip[] = [
@@ -37,7 +38,11 @@ export function InvoicesPage({ spId, search, onSearch }: { spId: string; search:
   const waitingCount = waiting.data?.items.length ?? 0;
   const [pending, setPending] = useState<Pending | null>(null);
   const { data: customers = [] } = useQuery({ queryKey: ['sp', spId, 'customer-options'], queryFn: () => fetchCustomerOptions(spId) });
-  const entities = useMemo(() => ({ customer_id: customers.map((c) => ({ value: c.id, label: c.name, hint: c.city ?? '' })) }), [customers]);
+  const { data: banks } = useQuery({ queryKey: ['sp', spId, 'bank-accounts'], queryFn: () => fetchSpBankAccounts(spId) });
+  const entities = useMemo(() => ({
+    customer_id: customers.map((c) => ({ value: c.id, label: c.name, hint: c.city ?? '' })),
+    payment_account_id: (banks?.rows ?? []).map((b) => ({ value: b.id, label: accountLabel(b) })),
+  }), [customers, banks]);
   const status = useMutation({
     mutationFn: (v: { row: InvoiceRow; status: ManualStatus }) => setInvoiceStatus(spId, v.row, v.status),
     onSuccess: () => {

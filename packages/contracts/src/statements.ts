@@ -104,6 +104,13 @@ export const StatementDetailSchema = StatementRowSchema.extend({
   /** Counts by resolution for the booking summary ("38 automatski · 4 za potvrdu", business 12.1.8). */
   summary: z.record(z.enum(RESOLUTIONS), z.number().int()),
   bookable: z.boolean(),
+  /** Why a PARSED statement did not book itself (business 12.1.8); null when nothing blocks it or it is booked. */
+  blocked_by: z.enum(['BALANCE_MISMATCH', 'OPEN_WARNINGS', 'DUPLICATE_STATEMENT', 'DUPLICATE_CHECK']).nullable(),
+  /** For `DUPLICATE_STATEMENT`: the SP's statements that carry the same transactions (business 11.5). */
+  duplicates: z.array(z.object({
+    statement_id: IdSchema, file_name: z.string(), statement_number: z.string().nullable(), period_from: DateSchema, period_to: DateSchema,
+    status: z.enum(STATEMENT_STATUSES), kind: z.enum(['SAME_FILE', 'SAME_STATEMENT', 'CONTAINED', 'OVERLAP']),
+  })),
 });
 export type StatementDetail = z.infer<typeof StatementDetailSchema>;
 
@@ -156,6 +163,8 @@ export const SuggestionSchema = z.object({
   source: z.enum(['RULE', 'DETERMINISTIC', 'AI']).default('DETERMINISTIC'),
   /** For an obligation payment: the month(s) it pays and how much each receives. */
   obligations: z.array(ObligationAllocationSchema).default([]),
+  /** For `OUT_DUPLICATE`: the manual expense this outflow seems to be (business 12.3.4). Accepting links the two. */
+  expense_id: IdSchema.nullable().default(null),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 
@@ -304,6 +313,12 @@ export const statementsResolveWarning = defineOperation({
   name: 'statements.resolve_warning', method: 'POST', path: '/sp/:spId/statements/:id/warnings/:index/resolve', scope: 'sp', permission: 'statements:manage',
   params: StatementParamsSchema.extend({ index: z.coerce.number().int().min(0) }), output: StatementDetailSchema, read: false,
   errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['statement.warning_resolved'],
+});
+/** "Računaj oba": the statement is not a duplicate of the ones that hold it back (business 11.5). */
+export const statementsCountBoth = defineOperation({
+  name: 'statements.count_both', method: 'POST', path: '/sp/:spId/statements/:id/count-both', scope: 'sp', permission: 'statements:manage',
+  params: StatementParamsSchema, output: StatementDetailSchema, read: false,
+  errors: ['INVALID_STATE', 'NOT_FOUND', 'FORBIDDEN'], events: ['statement.counted_with_duplicate'],
 });
 export const statementsDelete = defineOperation({
   name: 'statements.delete', method: 'DELETE', path: '/sp/:spId/statements/:id', scope: 'sp', permission: 'statements:manage',

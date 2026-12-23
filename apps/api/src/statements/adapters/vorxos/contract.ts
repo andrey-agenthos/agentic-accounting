@@ -2,6 +2,7 @@ import type { DocumentFailure, DocumentKind, ExtractedFields, ExtractedLine, Fai
 import { FAILURE_REASONS, DOCUMENT_FAILURES, ExtractedFieldsSchema, ExtractedLineSchema, WARNING_CODES } from '@sp/contracts';
 import { addMoney, money as roundMoney, subMoney } from '@sp/domain';
 import { z } from 'zod';
+import { DUPLICATE_KINDS, type DuplicatePair } from '../../ports';
 import type { EmailJob, ParsedLine, ParsedStatement, ParserJob, StatementKey } from '../../ports';
 
 /**
@@ -19,6 +20,9 @@ import type { EmailJob, ParsedLine, ParsedStatement, ParserJob, StatementKey } f
  *  - `data` is flat; amounts are JSON numbers, debits negative; almost every field may be null.
  *  - `DELETE /v1/jobs/{id}?purge=true` (204) deletes a job with its files, documents and results, whatever its state;
  *    `DELETE /v1/documents/{id}` (204) one finished document. Unknown ids, malformed ones too, are 404.
+ *  - `GET /v1/statement-duplicates?status=open` (not paged): pairs over the whole account. VorxOS compares a statement in the
+ *    transaction that finishes its document, so the pairs of a job exist once the job is terminal. Deleting a document
+ *    deletes its pairs; `POST /v1/statement-duplicates/{id}/dismiss` settles one as not a duplicate.
  *  - Errors: `{ error: { code, message, details? } }`; 402 = out of credits, 413 = too large, 415 = format, 429 = `Retry-After`.
  */
 
@@ -95,6 +99,17 @@ export function toRawDocument(jobType: string | null | undefined, item: { docume
   };
 }
 
+const PairSideSchema = z.object({ document_id: z.string(), job_id: z.string(), period_start: NStr, period_end: NStr, statement_number: NStr, currency: NStr });
+const DuplicatesSchema = z.object({ data: z.array(z.object({ id: z.string(), kind: z.enum(DUPLICATE_KINDS), statements: z.tuple([PairSideSchema, PairSideSchema]) })) });
+
+/** An answer that does not fit is no answer: the caller must not take it for "no duplicates". */
+export function toDuplicatePairs(body: unknown): DuplicatePair[] {
+  const parsed = DuplicatesSchema.safeParse(body);
+  if (!parsed.success) throw new ContractMismatch(`statement duplicates: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.code}`).join(', ')}`);
+  const side = (s: z.infer<typeof PairSideSchema>) => ({ documentId: s.document_id, jobId: s.job_id, periodFrom: s.period_start ?? null, periodTo: s.period_end ?? null, statementNumber: s.statement_number ?? null, currency: s.currency ?? null });
+  return parsed.data.data.map((p) => ({ id: p.id, kind: p.kind, statements: [side(p.statements[0]), side(p.statements[1])] }));
+}
+
 export const CreateResponseSchema = z.object({ id: z.string(), status: Nullish(z.string()) });
 
 /** VorxOS failure code → our reason. The ones nobody here can act on (`LLM_ERROR`, `TIMEOUT`...) are an internal failure. */
@@ -168,6 +183,7 @@ function statementOf(doc: RawDocument): ParsedStatement {
 
   const iban = s.account_iban ? s.account_iban.replace(/\s+/g, '').toUpperCase() : null;
   return {
+    document_id: doc.id,
     bank_name: s.bank_name ?? null, account_number: accountOf(s.account_number, iban), iban, statement_number: s.statement_number ?? null,
     period_from: s.period_start, period_to: s.period_end, currency: s.currency,
     opening_balance: opening, closing_balance: closing, total_in: totalIn, total_out: totalOut, warnings, lines,

@@ -25,17 +25,26 @@ const scoped = (input: ListInput, year: number, kind: TaxKind): ListInput => {
   return { ...input, filter };
 };
 
+/** Which data of the entrepreneur the calculation waits for (business 05 step 1). */
+function MissingNote({ fields }: { fields: string[] }) {
+  const { t } = useI18n();
+  return fields.length > 0 ? <StatNote tone="warning">{t('taxes.missing_data', { fields: fields.map((f) => t(`sp_form.${f}` as MessageKey)).join(', ') })}</StatNote> : null;
+}
+
 /** Income tax of a bigger SP (business 26.4): the akontacija in force and the year's estimate. */
-function StandardSummary({ s, onAdvances }: { s: NonNullable<TaxSummary['standard']>; onAdvances: () => void }) {
+function StandardSummary({ s, missing, onAdvances }: { s: NonNullable<TaxSummary['standard']>; missing: string[]; onAdvances: () => void }) {
   const { t, locale } = useI18n();
   return (
     <StatStrip
       footer={(
-        <StatNote>
-          {t('tax_advance.estimate_text', {
-            rate: pct(s.rate), income: s.income.replace('.', ','), expenses: s.recognized_expenses.replace('.', ','), paid: s.advances_total.replace('.', ','),
-          })}
-        </StatNote>
+        <>
+          <StatNote>
+            {t('tax_advance.estimate_text', {
+              rate: pct(s.rate), income: s.income.replace('.', ','), expenses: s.recognized_expenses.replace('.', ','), paid: s.advances_total.replace('.', ','),
+            })}
+          </StatNote>
+          <MissingNote fields={missing} />
+        </>
       )}
     >
       <StatTile
@@ -58,6 +67,9 @@ function Summary({ summary, kind }: { summary: TaxSummary; kind: TaxKind }) {
   const b = kind === 'INCOME_TAX' ? summary.bracket : null;
   const owed = Number(summary.owed_now) > 0;
   const next = summary.next_deadline;
+  // Nothing could be calculated: a zero here would read as "nothing to pay".
+  const unknown = summary.missing.length > 0 && summary.count === 0;
+  const money = (v: string) => (unknown ? '—' : <Money amount={v} />);
   return (
     <StatStrip
       footer={(
@@ -69,18 +81,18 @@ function Summary({ summary, kind }: { summary: TaxSummary; kind: TaxKind }) {
             </StatNote>
           ) : null}
           {summary.over_limit ? <StatNote tone="danger">{t('taxes.over_limit')}</StatNote> : null}
-          {summary.missing.length > 0 ? <StatNote tone="warning">{t('taxes.missing_data', { fields: summary.missing.map((f) => t(`sp_form.${f}` as MessageKey)).join(', ') })}</StatNote> : null}
+          <MissingNote fields={summary.missing} />
         </>
       )}
     >
-      <StatTile tone={owed ? 'danger' : 'neutral'} label={t('taxes.card_owed')} value={<Money amount={summary.owed_now} />} />
+      <StatTile tone={owed ? 'danger' : 'neutral'} label={t('taxes.card_owed')} value={money(summary.owed_now)} />
       {next ? (
         <StatTile tone="info" label={t('taxes.card_next')} value={<Money amount={next.amount} />} hint={formatDate(next.due_date)} />
       ) : (
-        <StatTile tone="muted" label={t('taxes.card_next')} value="—" hint={t('taxes.card_next_none')} />
+        <StatTile tone="muted" label={t('taxes.card_next')} value="—" {...(unknown ? {} : { hint: t('taxes.card_next_none') })} />
       )}
-      <StatTile tone="success" label={t('taxes.card_paid')} value={<Money amount={summary.paid_this_year} />} />
-      <StatTile dot={false} label={t('taxes.card_total')} value={<Money amount={summary.total_this_year} />} />
+      <StatTile tone="success" label={t('taxes.card_paid')} value={money(summary.paid_this_year)} />
+      <StatTile dot={false} label={t('taxes.card_total')} value={money(summary.total_this_year)} />
     </StatStrip>
   );
 }
@@ -109,7 +121,7 @@ export function TaxesPage({ spId, kind, search, onSearch }: { spId: string; kind
       <ListView
         summary={summary ? (
           kind === 'INCOME_TAX' && summary.standard
-            ? <StandardSummary s={summary.standard} onAdvances={() => onSearch({ advances: true })} />
+            ? <StandardSummary s={summary.standard} missing={summary.missing} onAdvances={() => onSearch({ advances: true })} />
             : <Summary summary={summary} kind={kind} />
         ) : null}
         definition={definition}

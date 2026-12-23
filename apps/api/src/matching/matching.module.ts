@@ -17,6 +17,7 @@ import { AI_ASSIST } from './ports';
 import { ReviewService } from './review.service';
 import { RulesService } from './rules.service';
 import { MatchingStatementHooks } from './statement-hooks';
+import { TaxFollowUp } from './tax-follow-up';
 
 /**
  * Matching (business 12): the engine behind the `MATCHING_ENGINE` port, its effects on invoices, the review queue's
@@ -28,7 +29,7 @@ import { MatchingStatementHooks } from './statement-hooks';
   imports: [forwardRef(() => StatementsModule), IncomeBookModule, TaxesModule, ObligationsModule, ExpensesModule],
   exports: [MATCHING_ENGINE, STATEMENT_HOOKS, ReviewService],
   providers: [
-    MatchingRepository, EffectsService, ReviewService, RulesService, MatchingOperations, InHouseMatchingEngine,
+    MatchingRepository, EffectsService, ReviewService, RulesService, TaxFollowUp, MatchingOperations, InHouseMatchingEngine,
     { provide: MATCHING_ENGINE, useExisting: InHouseMatchingEngine },
     MatchingStatementHooks,
     { provide: STATEMENT_HOOKS, useExisting: MatchingStatementHooks },

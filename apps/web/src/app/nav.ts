@@ -69,12 +69,12 @@ export const SP_NAV: NavItem[] = [
   { key: 'expense-book', label: 'nav.expense_book', icon: NotebookText, to: 'sp', segment: 'expense-book', group: 'books', needs: 'KR' },
   { key: 'receivables-book', label: 'nav.receivables_book', icon: Scale, to: 'sp', segment: 'receivables-book', group: 'books', needs: 'KPO' },
   { key: 'assets-book', label: 'nav.assets_book', icon: Warehouse, to: 'sp', segment: 'assets-book', group: 'books', needs: 'KSS' },
-  { key: 'rules', label: 'nav.rules', icon: Scale, to: 'sp', segment: 'rules', roles: ['OWNER', 'ACCOUNTANT'], group: 'books' },
   { key: 'pdv', label: 'nav.pdv', icon: Percent, to: 'sp', segment: 'pdv', group: 'taxes', needs: 'pdv' },
   { key: 'contributions', label: 'nav.contributions', icon: HandCoins, to: 'sp', segment: 'contributions', group: 'taxes' },
   { key: 'income-tax', label: 'nav.income_tax', icon: Receipt, to: 'sp', segment: 'income-tax', group: 'taxes' },
   { key: 'calculators', label: 'nav.calculators', icon: Calculator, to: 'sp', segment: 'calculators', group: 'taxes' },
-  { key: 'settings', label: 'nav.sp_settings', icon: Settings, to: 'sp', segment: 'settings' },
+  // The remembered answers are opened from the settings (business 12.4.7); they have no row of their own.
+  { key: 'settings', label: 'nav.sp_settings', icon: Settings, to: 'sp', segment: 'settings', also: ['rules'] },
 ];
 
 /** Every row that is a page, children included, in menu order. */

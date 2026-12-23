@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  statementUploadsList, statementsBook, statementsCreate, statementsDelete, statementsGet,
+  statementUploadsList, statementsBook, statementsCountBoth, statementsCreate, statementsDelete, statementsGet,
   statementsList, statementsResolveWarning, statementsUploadUrls, transactionsGet, transactionsList, firmTransactionsList, firmTransactionsSummary,
 } from '@sp/contracts';
 import { OperationRegistry } from '../platform/operations';
@@ -26,6 +26,7 @@ export class StatementsOperations implements OnModuleInit {
     r.scoped(statementsList, (ctx, { params, body }) => s.list(ctx, params.spId, body));
     r.scoped(statementsGet, (ctx, { params }) => s.get(ctx, params.spId, params.id));
     r.scoped(statementsBook, (ctx, { params, body }) => s.book(ctx, params.spId, params.id, body.expected_version));
+    r.scoped(statementsCountBoth, (ctx, { params }) => s.countBoth(ctx, params.spId, params.id));
     r.scoped(statementsResolveWarning, (ctx, { params }) => s.resolveWarning(ctx, params.spId, params.id, params.index));
     r.scoped(statementsDelete, async (ctx, { params }) => {
       await s.delete(ctx, params.spId, params.id);

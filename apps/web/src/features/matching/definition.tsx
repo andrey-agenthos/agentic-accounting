@@ -1,5 +1,6 @@
-import { REVIEW_TYPES, type RuleRow, type TransactionRow } from '@sp/contracts';
-import type { ListDefinition, StatusMap } from '@sp/ui';
+import { LINE_CLASS_VALUES, REVIEW_TYPES, type RuleRow, type TransactionRow } from '@sp/contracts';
+import { useT } from '@sp/messages/react';
+import { Code, type ListDefinition, type StatusMap } from '@sp/ui';
 import { ListChecks, Scale } from 'lucide-react';
 
 const typeKeys = (REVIEW_TYPES as readonly string[]).map((v) => ({ value: v, label: `review.type.${v}` as `review.type.IN_MATCH` }));
@@ -54,7 +55,15 @@ export const reviewQueue: ListDefinition<TransactionRow> = {
 
 const ruleStatus = (s: string) => ({ value: s, label: `rules.status.${s}` as `rules.status.TRUSTED` });
 
-/** "Pravila": what the system has learned for this entrepreneur (business 12.4.7). */
+const outcomes: StatusMap = Object.fromEntries(LINE_CLASS_VALUES.map((c) => [c, { label: `line_class.${c}`, tone: 'neutral' }] as const));
+
+// Plain words, not badges: only what the app does with the answer is a status. `statuses` still gives the copied text.
+function When({ rule }: { rule: RuleRow }) { const t = useT(); return <span className="truncate">{t(`rules.when.${rule.direction}`)}</span>; }
+function Outcome({ rule }: { rule: RuleRow }) { const t = useT(); return <span className="truncate font-medium text-fg">{t(`line_class.${rule.outcome_class}`)}</span>; }
+function Teacher({ rule }: { rule: RuleRow }) { const t = useT(); return <span className="truncate">{t(`rules.actor.${rule.created_by_actor_type}`)}</span>; }
+function CardTitle({ rule }: { rule: RuleRow }) { return <><span className="font-normal text-fg-muted"><When rule={rule} /></span> <Code>{rule.key}</Code></>; }
+
+/** "Zapamćeni odgovori" (business 12.4.7). The columns read as a sentence: when a payment comes from X, book it as Y. */
 export const ruleList: ListDefinition<RuleRow> = {
   tableKey: 'match-rules',
   title: 'rules.title',
@@ -65,9 +74,12 @@ export const ruleList: ListDefinition<RuleRow> = {
   emptyBody: 'rules.empty_body',
   defaultSort: [{ field: 'created_at', direction: 'desc' }],
   columns: [
+    {
+      key: 'direction', header: 'rules.col.direction', type: 'status', width: { default: 160, min: 130 }, sortable: true, pinned: 'left',
+      statuses: { IN: { label: 'rules.when.IN', tone: 'success' }, OUT: { label: 'rules.when.OUT', tone: 'info' } }, render: (r) => <When rule={r} />,
+    },
     { key: 'key', header: 'rules.col.key', type: 'code', width: { default: 240, min: 140 }, sortable: true, pinned: 'left' },
-    { key: 'direction', header: 'rules.col.direction', type: 'text', width: { default: 110, min: 90 }, sortable: true },
-    { key: 'outcome', header: 'rules.col.outcome', type: 'text', width: { default: 220, min: 140 }, sortable: true },
+    { key: 'outcome_class', header: 'rules.col.outcome', type: 'status', width: { default: 220, min: 140 }, sortable: true, statuses: outcomes, render: (r) => <Outcome rule={r} /> },
     { key: 'customer_name', header: 'rules.col.customer', type: 'text', width: { default: 200, min: 120 } },
     {
       key: 'status', header: 'rules.col.status', type: 'status', width: { default: 160, min: 120 }, sortable: true,
@@ -75,14 +87,18 @@ export const ruleList: ListDefinition<RuleRow> = {
     },
     { key: 'hits', header: 'rules.col.hits', type: 'number', width: { default: 100, min: 80 }, sortable: true, align: 'end' },
     { key: 'last_hit_at', header: 'rules.col.last_hit', type: 'date', width: { default: 130, min: 100 }, sortable: true, hidden: true },
-    { key: 'created_by', header: 'rules.col.created_by', type: 'text', width: { default: 170, min: 110 } },
+    {
+      key: 'created_by_actor_type', header: 'rules.col.created_by', type: 'status', width: { default: 170, min: 110 },
+      statuses: { member: { label: 'rules.actor.member', tone: 'neutral' }, sp_user: { label: 'rules.actor.sp_user', tone: 'neutral' } }, render: (r) => <Teacher rule={r} />,
+    },
     { key: 'created_at', header: 'rules.col.created_at', type: 'date', width: { default: 130, min: 100 }, sortable: true, hidden: true },
   ],
   filterFields: [
     { key: 'status', label: 'rules.col.status', editor: 'multi_select', options: ['TRUSTED', 'SUGGEST', 'DISABLED'].map(ruleStatus) },
-    { key: 'direction', label: 'rules.col.direction', editor: 'multi_select', options: [{ value: 'IN', label: 'direction.IN' }, { value: 'OUT', label: 'direction.OUT' }] },
+    { key: 'direction', label: 'rules.col.direction', editor: 'multi_select', options: [{ value: 'IN', label: 'rules.when.IN' }, { value: 'OUT', label: 'rules.when.OUT' }] },
+    { key: 'outcome_class', label: 'rules.col.outcome', editor: 'multi_select', options: LINE_CLASS_VALUES.map((c) => ({ value: c, label: `line_class.${c}` as const })) },
     { key: 'key', label: 'rules.col.key', editor: 'text' },
   ],
   statusTabs: { field: 'status', options: ['TRUSTED', 'SUGGEST', 'DISABLED'].map(ruleStatus) },
-  card: { title: 'key', subtitle: 'outcome', badge: 'status', meta: ['customer_name', 'created_by'] },
+  card: { title: 'key', renderTitle: (r) => <CardTitle rule={r} />, badge: 'status', meta: ['outcome_class', 'hits'] },
 };

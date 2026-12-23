@@ -222,6 +222,6 @@ describe('SP bank account in use (business 19)', () => {
     await issue(spA1, custA1, { payment_account_id: acc.id });
     const del = await owner.call('DELETE', `/sp/${spA1}/bank-accounts/${acc.id}`);
     expect(del.status).toBe(409);
-    expect(del.body.error.code).toBe('INVALID_STATE');
+    expect(del.body.error).toMatchObject({ code: 'BANK_ACCOUNT_IN_USE', params: { statements: 0, invoices: 1 } });
   });
 });

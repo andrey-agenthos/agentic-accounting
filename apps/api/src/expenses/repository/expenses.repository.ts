@@ -184,6 +184,16 @@ export class ExpensesRepository {
     return rows.length === 1;
   }
 
+  /** Links the expense to a bank line, or frees it again (business 12.3.4). */
+  async setLine(tx: Tx, scope: Scope, id: string, v: { statementLineId: string | null; source: ExpenseSource; date: string }): Promise<void> {
+    await tx.update(x).set({ ...v, version: sql`${x.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId }).where(and(eq(x.id, id), eq(x.spId, scope.spId)));
+  }
+
+  async linesWithExpense(tx: Tx, spId: string, statementId: string): Promise<string[]> {
+    const r = await tx.execute(sql`SELECT l.id FROM expense e JOIN statement_line l ON l.id = e.statement_line_id WHERE l.statement_id = ${statementId} AND e.sp_id = ${spId}`);
+    return (r.rows as { id: string }[]).map((row) => row.id);
+  }
+
   async remove(tx: Tx, spId: string, id: string): Promise<void> {
     await tx.delete(x).where(and(eq(x.id, id), eq(x.spId, spId)));
   }

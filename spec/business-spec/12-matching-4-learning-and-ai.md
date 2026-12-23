@@ -62,9 +62,12 @@ Take `counterparty_name` (else the description). Normalize (lower case, fold dia
 - AI results are cached per line and re-run only when candidates change.
 - AI never creates customers, invoices or categories. It only points to existing ones, or says "novi kupac" (the UI then offers to create one, prefilled).
 
-## 12.4.7 Rule management screen ("Pravila", per SP)
-- Table: key (with a type icon), direction, outcome, scope, status, hits, last hit, created by, created at. Filters by status and outcome.
-- Actions: edit the outcome (preview "utiče na N stavki na čekanju"), change the key (pick a more specific pattern), disable, delete. Deleting never changes past decisions.
+## 12.4.7 Remembered answers ("Zapamćeni odgovori", per SP)
+The screen shows the rules of 12.4.3 in plain words; "pravilo", "ključ", "ishod" and "pogodak" do not appear in the UI. Decided 2026-12-22 after a user could not make sense of "Pravila": it is **not in the menu**. It is opened from the entrepreneur's settings (Postavke preduzetnika → Automatizacija → "Zapamćeni odgovori"), for the OWNER and the ACCOUNTANT only (`review:read`). An SP user sees no link, and the address leads them to the settings.
+- **Why this is not left to VorxOS**, which has learned match rules and posting rules of its own: those serve its own matching and journal export, and no VorxOS endpoint was found (checked 2026-12-22) that takes invoices issued in this app. Our matching engine is in-house by decision (Q-T-06), so what it learns has to be seen and corrected here.
+- One sentence above the list says what it is: when you resolve a payment from a statement and tick "Zapamti za slične", the app remembers the answer and does the same next time.
+- The columns read as a sentence: **Kada** (Stigne uplata od / Platite), **Naziv ili račun**, **Knjiži se kao** (the outcome); then Kupac, **Šta aplikacija radi** (TRUSTED "Knjiži sama", SUGGEST "Samo predlaže", DISABLED "Isključeno"), how many times, last time, who answered, when remembered. Filters by what the app does, direction, outcome and name.
+- Actions: confirm an answer an SP user gave, turn it off or on, delete it. Deleting never changes past decisions; the app asks again next time. Editing the outcome (with the preview "utiče na N stavki na čekanju") and picking a more specific key are not on the screen yet.
 - Customer aliases are listed per customer in the customer drawer (slice 16) and on this screen.
 - Firm rules: a read-only list at firm level with delete for the OWNER.
 

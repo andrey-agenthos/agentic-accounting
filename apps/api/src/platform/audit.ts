@@ -54,13 +54,18 @@ export function auditHash(row: ChainedRow): string {
   return createHash('sha256').update(payload).digest('hex');
 }
 
+/** Serialises the writers of one firm until the transaction ends. */
+export async function lockAuditChain(tx: Tx, firmId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`audit:${firmId}`}, 0))`);
+}
+
 /**
  * Appends one audit event in the caller's transaction, so the change and its trail commit or roll back together
  * (tech spec 02 §2.8). The event joins its firm's hash chain (tech spec 90.3): a transaction-scoped advisory lock
  * serialises writers of one firm, the next `seq` and `prev_hash` come from the firm's chain head, and `hash` seals the row.
  */
 export async function recordAudit(tx: Tx, ctx: Pick<ScopedContext, 'firmId' | 'actor' | 'requestId'>, entry: AuditEntry): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`audit:${ctx.firmId}`}, 0))`);
+  await lockAuditChain(tx, ctx.firmId);
   // The head comes from its own table: an SP user's session cannot see the firm's other events (RLS), but must chain after them.
   const [last] = await tx.select({ seq: schema.auditChainHead.seq, hash: schema.auditChainHead.hash }).from(schema.auditChainHead).where(eq(schema.auditChainHead.firmId, ctx.firmId));
   const row: ChainedRow = {

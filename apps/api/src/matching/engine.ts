@@ -2,16 +2,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { Tx } from '@sp/db';
 import {
-  convertAtPeg, demoteAuto, groupContributions, groupedContribution, mergeAi, normalizeAccount, nameKey, periodMonths, publicKindOf, readPaymentFacts,
+  convertAtPeg, demoteAuto, duplicateOf, findManualTwin, OBLIGATION_CLASSES, groupContributions, groupedContribution, mergeAi, normalizeAccount, nameKey, periodMonths, publicKindOf, readPaymentFacts,
   reserveExpected, scoreLine, LINE_CLASSES,
   type AiVerdict, type ExpectedPayment, type MatchInvoice, type ObligationAllocation, type PaymentFacts, type Proposal, type Suggestion,
 } from '@sp/domain';
 import type { Suggestion as SuggestionDto } from '@sp/contracts';
+import { canonicalJson } from '../platform/audit';
 import { MATCHING_ENGINE, type MatchSummary, type MatchTarget, type MatchingEngine } from '../statements/ports';
 import type { LineRow } from '../statements/statements.repository';
 import { buildAiPayload } from './ai-payload';
 import { EffectsService } from './effects.service';
-import { MatchingRepository, type LineWithStatement } from './matching.repository';
+import { MatchingRepository, twinLine, type LineWithStatement } from './matching.repository';
 import { AI_ASSIST, type AiAssist } from './ports';
 
 export { MATCHING_ENGINE };
@@ -23,7 +24,7 @@ const toDto = (s: Suggestion): SuggestionDto => ({
   class: s.class, customer_id: s.customerId, customer_name: s.customerName, invoice_id: s.invoiceId, invoice_number: s.invoiceNumber,
   score: s.score, band: s.band, evidence: s.evidence.map((e) => ({ code: e.code, ...(e.params ? { params: e.params } : {}) })),
   allocations: s.allocations.map((a) => ({ invoice_id: a.invoiceId, amount: a.amount, ...(s.writeOff ? { write_off: true } : {}) })), write_off: s.writeOff, source: s.source,
-  obligations: s.obligations.map(obligationDto),
+  obligations: s.obligations.map(obligationDto), expense_id: s.expenseId,
 });
 /** The stored (snake case) shape of an obligation allocation: on the line, in a suggestion, in the contract. */
 export const obligationDto = (a: ObligationAllocation) => ({ obligation_id: a.obligationId, kind: a.kind, period: a.period, amount: a.amount, claim: a.claim });
@@ -50,6 +51,16 @@ export function lineValues(p: Proposal, now: Date): Partial<LineRow> {
 const pointsAt = (p: Proposal, invoiceId: string): boolean =>
   [p, ...p.suggestions].some((x) => x.invoiceId === invoiceId || x.allocations.some((a) => a.invoiceId === invoiceId));
 
+const INCOME_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE'];
+const paysObligation = (line: LineRow, p: Proposal): boolean =>
+  [line.class, p.class].some((c) => OBLIGATION_CLASSES.includes(c as never)) || p.evidence.some((e) => e.code === 'NO_OBLIGATION_FOR_PERIOD');
+/** Whether writing the proposal would change what the line says. jsonb does not keep key order, hence the canonical form. */
+const differs = (line: LineRow, p: Proposal): boolean => {
+  const v = lineValues(p, new Date());
+  const of = (x: Partial<LineRow>) => canonicalJson([x.resolution, x.class, x.score, x.evidence, x.suggestions]);
+  return of(v) !== of(line);
+};
+
 const AiAnswerSchema = z.array(z.object({
   line_id: z.string(), class: z.enum(LINE_CLASSES as [string, ...string[]]), class_confidence: z.number().min(0).max(1),
   customer_id: z.string().nullable().default(null), invoice_ids: z.array(z.string()).default([]), category_id: z.string().nullable().optional(),
@@ -73,7 +84,7 @@ export class InHouseMatchingEngine implements MatchingEngine {
   async match(ctx: { tx: Tx; firmId: string; spId: string }, target: MatchTarget): Promise<MatchSummary> {
     const { tx, spId } = ctx;
     const scope = await this.repo.lineScope(tx, spId, target);
-    const summary: MatchSummary = { processed: 0, auto: 0, review: 0, noSuggestion: 0 };
+    const summary: MatchSummary = { processed: 0, auto: 0, review: 0, noSuggestion: 0, incomeYears: [] };
     if (scope.length === 0) return summary;
 
     const [customers, rules, accounts, openInvoices, banks, reserved, expected, treasury, promised] = await Promise.all([
@@ -112,8 +123,12 @@ export class InHouseMatchingEngine implements MatchingEngine {
     this.group(scope.map((s) => s.line), proposals, owed, hold);
 
     // A new invoice changes only the lines it explains; every other line keeps its suggestions, the AI's included.
-    const affected = newInvoice ? scope.filter((s) => pointsAt(proposals.get(s.line.id)!, newInvoice)) : scope;
-    const unavailable = newInvoice ? new Set<string>() : await this.assist(ctx, scope, proposals, pool, customers);
+    // Recalculated obligations change only the lines that are, or were, read as paying one, and only when the reading differs.
+    const forObligations = 'obligations' in target;
+    const affected = newInvoice ? scope.filter((s) => pointsAt(proposals.get(s.line.id)!, newInvoice))
+      : forObligations ? scope.filter((s) => paysObligation(s.line, proposals.get(s.line.id)!) && differs(s.line, proposals.get(s.line.id)!)) : scope;
+    const unavailable = newInvoice || forObligations ? new Set<string>() : await this.assist(ctx, scope, proposals, pool, customers);
+    if (!newInvoice && !forObligations) await this.duplicates(ctx, scope.map((s) => s.line), proposals);
 
     for (const entry of affected) {
       const { line } = entry;
@@ -125,6 +140,9 @@ export class InHouseMatchingEngine implements MatchingEngine {
         if (entry.statementStatus === 'BOOKED' && !(await this.effects.apply(tx, { firmId: ctx.firmId, spId, actorId: null }, line.id))) {
           proposal = this.stale(line);
           await this.repo.updateLine(tx, line.id, lineValues(proposal, now));
+        } else if (entry.statementStatus === 'BOOKED' && INCOME_CLASSES.includes(proposal.class ?? '')) {
+          const year = Number(line.postedAt.slice(0, 4));
+          if (!summary.incomeYears.includes(year)) summary.incomeYears.push(year);
         }
       }
       if (proposal.resolution === 'AUTO') summary.auto++;
@@ -150,6 +168,22 @@ export class InHouseMatchingEngine implements MatchingEngine {
       const count = candidates.filter((c) => c.period === allocation.period && c.groupKey === candidates.find((x) => x.id === id)!.groupKey).length;
       const p = groupedContribution(allocation, count);
       proposals.set(id, hold ? demoteAuto(p, 'OUT') : p);
+    }
+  }
+
+  /**
+   * An outflow the user already typed as an expense (business 12.3.4) is a question, never a second expense: even a
+   * trusted rule or a sure bank fee gives way. Each manual expense stands for one line.
+   */
+  private async duplicates(ctx: { tx: Tx; spId: string }, lines: readonly LineRow[], proposals: Map<string, Proposal>): Promise<void> {
+    const candidates = lines.filter((l) => l.direction === 'OUT' && [null, 'EXPENSE', 'BANK_FEE'].includes(proposals.get(l.id)!.class));
+    if (candidates.length === 0) return;
+    let manual = await this.repo.manualExpenses(ctx.tx, ctx.spId);
+    for (const l of candidates) {
+      const twin = findManualTwin(twinLine(l), manual);
+      if (!twin) continue;
+      manual = manual.filter((m) => m.id !== twin.id);
+      proposals.set(l.id, duplicateOf(proposals.get(l.id)!, twin));
     }
   }
 
