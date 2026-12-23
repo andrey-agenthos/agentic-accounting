@@ -45,6 +45,7 @@ Open work is sorted by **whose move it is**. Three answers, three places, one na
   - sending stays blocked exactly as today (no statement, no figures); only the wording and the place change;
   - the panel shows, under Priprema, one plain line: **"Izvod za {mjesec} se očekuje e-poštom do {datum}"** with the secondary button "Otpremi izvod" (the existing upload task), so a member who has the file can still upload it. It is not a task row: no deadline pill, no red or amber.
 - **R-30.10 After the window** nothing is special: the `missing_statement` task appears with the deadline, tone and button of 28.13. Its sentence gains one clause for these entrepreneurs: **"Izvod za {mjesec} nije stigao · očekivan do {datum}"** (an ICU select inside the same key, R-28.29).
+- **R-30.17 The contributions return waits with the statement** (decided 2026-12-23). Inside the window "prijava 1002" (`contributions_unfiled`) is no task; Prijava is `not_yet` ("Nakon pripreme"). It becomes a task when the statement arrives or the window passes, whichever is first. It can still be marked filed in the panel. The other returns are not affected.
 - **R-30.11 The pill** (R-28.6, where there is room for one): first open step Priprema in state `waiting` because of the statement → **"Čeka izvod"**, in the `waiting` tone. No new tone or icon: `waiting` already means "not your move".
 - **R-30.12 The progress line** (R-28.28) gains the bucket between "spremno za slanje" and "čeka preduzetnika": **"{N} čeka izvod"**. Buckets stay exclusive and add up to the active entrepreneurs. "čeka izvod" and "čeka preduzetnika" link to their pages; the others filter as today.
 
@@ -90,7 +91,7 @@ The task catalog (28.5.2) apart from R-30.9/R-30.10; deadlines, amounts and tone
 - **Tests.** Contract and repository: AC-30.1 to AC-30.6 and AC-30.9 with a fixed clock (the existing month-state and action-items e2e fixtures); the bucket-sum test of 28.13 extended. Web: the nav definition and the two list definitions. AC-30.7 and AC-30.8 checked in a browser.
 
 ### Found while building (2026-12-23)
-- **Contributions keep most entrepreneurs in "Čeka vas" during the window.** The month's obligations are created on day 1 (`obligations.monthly`), and a month with contributions then has the task "prijava 1002" (`contributions_unfiled`), which does not depend on the statement. Such an entrepreneur has no `missing_statement` task in the window, but is in the bucket "čeka vas" (R-30.9), not "čeka izvod". "Čeka izvod" therefore holds those without contributions, or with the return already filed. Built as the rules say. Open for the product owner: when a return becomes a task.
+- **The contributions return would have kept most entrepreneurs in "Čeka vas" during the window**: obligations are created on day 1, so "prijava 1002" was a task from day 1. Decided by the product owner 2026-12-23: it waits with the statement, R-30.17.
 - **The tab "Čeka vas" of the monthly overview** filters by the state `blocked`, which this file does not change (30.8: `f_blocked` stays). An entrepreneur with the pill "Čeka izvod" is therefore still under that tab.
 
 ## 30.9 Decisions (defaults in bold)

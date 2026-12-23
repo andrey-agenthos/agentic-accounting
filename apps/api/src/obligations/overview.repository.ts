@@ -106,6 +106,7 @@ export function overviewFrom(p: OverviewParams): SQL {
            ELSE 'not_yet' END AS pay_state,
       CASE WHEN d.file_count > 0 THEN
              CASE WHEN (d.f_tax_unfiled AND d.tax_overdue) OR (d.f_contributions_unfiled AND d.contributions_overdue) OR (d.f_vat_unfiled AND d.vat_overdue) THEN 'late' ELSE 'yours' END
+           WHEN d.statement_expected_until IS NOT NULL AND d.contributions > 0 AND NOT d.contributions_filed THEN 'not_yet'
            WHEN NOT d.month_over AND ((d.income_tax > 0 AND NOT d.tax_filed) OR (d.contributions > 0 AND NOT d.contributions_filed) OR (d.vat > 0 AND NOT d.vat_filed)) THEN 'not_yet'
            ELSE 'done' END AS file_state,
       least(CASE WHEN d.income_tax > 0 AND NOT d.tax_filed THEN d.tax_due END, CASE WHEN d.contributions > 0 AND NOT d.contributions_filed THEN d.contributions_due END,
@@ -127,7 +128,8 @@ export function overviewFrom(p: OverviewParams): SQL {
       ((b.month_due + b.arrears) > 0 AND (b.contact_email IS NULL OR b.contact_email = '')) AS f_no_contact,
       (b.email_status = 'FAILED') AS f_send_failed,
       (b.month_over AND b.income_tax > 0 AND NOT b.tax_filed) AS f_tax_unfiled,
-      (b.month_over AND b.contributions > 0 AND NOT b.contributions_filed) AS f_contributions_unfiled,
+      -- The contributions return waits with the statement: no task inside its arrival window (business R-30.17).
+      (b.month_over AND b.contributions > 0 AND NOT b.contributions_filed AND b.statement_expected_until IS NULL) AS f_contributions_unfiled,
       (b.month_over AND b.vat > 0 AND NOT b.vat_filed) AS f_vat_unfiled,
       (NOT b.statements_ok OR ((b.income_tax + b.contributions + b.vat) > 0 AND NOT b.data_ok)
         OR ((b.month_due + b.arrears) > 0 AND (b.contact_email IS NULL OR b.contact_email = '')) OR (b.review_count > 0 AND NOT ${p.allowOpenMonth})) AS f_blocked,

@@ -81,8 +81,8 @@ describe('inside the arrival window (business R-30.9)', () => {
     // Sending stays blocked exactly as before: no statement, no figures.
     expect(r).toMatchObject({ state: 'blocked' });
     expect(await tasks(mail)).toEqual([]);
-    expect((await page()).map((x) => [x.id, x.statement_expected_until])).toEqual([[mail, '2026-12-05']]);
-    expect((await summary()).month.buckets['waiting_statement']).toBe(1);
+    expect((await page()).map((x) => [x.id, x.statement_expected_until])).toEqual([[contributions, '2026-12-05'], [mail, '2026-12-05']]);
+    expect((await summary()).month.buckets['waiting_statement']).toBe(2);
   });
 
   it('changes nothing for an entrepreneur with no earlier statement by email (AC-30.3)', async () => {
@@ -103,11 +103,12 @@ describe('inside the arrival window (business R-30.9)', () => {
     expect((await tasks(noJmbg)).map((i) => i.code)).toEqual(['missing_data']);
   });
 
-  it('is "čeka vas" while the contributions return of the month is not filed: that task does not depend on the statement', async () => {
+  it('holds the contributions return back until the statement arrives or the window passes (R-30.17)', async () => {
     const r = await rowOf(contributions);
-    expect(r).toMatchObject({ statement_expected_until: '2026-12-05', bucket: 'yours' });
+    expect(r).toMatchObject({ statement_expected_until: '2026-12-05', bucket: 'waiting_statement', open_count: 0, issues: [] });
     expect(r.steps.prepare.state).toBe('waiting');
-    expect((await tasks(contributions)).map((i) => i.code)).toEqual(['contributions_unfiled']);
+    expect(r.steps.file).toMatchObject({ state: 'not_yet', count: 0 });
+    expect(await tasks(contributions)).toEqual([]);
   });
 
   it('splits the active entrepreneurs into buckets that add up; the page, the bucket and the menu are one number (AC-30.6)', async () => {
@@ -136,6 +137,9 @@ describe('after the window (business R-30.10)', () => {
     expect(r.steps.prepare).toMatchObject({ state: 'yours', due: legalDues(M).income_tax });
     const [task] = await tasks(mail);
     expect(task).toMatchObject({ code: 'missing_statement', severity: 'warning', due: legalDues(M).income_tax, title_params: { period: M, expected: '2026-12-05' } });
+    // The contributions return comes back with it (R-30.17).
+    expect((await rowOf(contributions)).steps.file).toMatchObject({ state: 'yours', count: 1 });
+    expect((await tasks(contributions)).map((i) => i.code).sort()).toEqual(['contributions_unfiled', 'missing_statement']);
     expect(await page()).toEqual([]);
     expect((await tasks(plain))[0]!.title_params['expected']).toBeUndefined();
   });
@@ -175,9 +179,9 @@ describe('when the statement arrives (AC-30.4)', () => {
   it('leaves the page and was never a task', async () => {
     at('2026-12-03');
     await signIn();
-    expect((await page()).map((r) => r.id)).toEqual([mail]);
+    expect((await page()).map((r) => r.id)).toEqual([contributions, mail]);
     await statement(mail, M, 'EMAIL');
-    expect(await page()).toEqual([]);
+    expect((await page()).map((r) => r.id)).toEqual([contributions]);
     expect(await rowOf(mail)).toMatchObject({ statements_ok: true, statement_expected_until: null, bucket: 'done', open_count: 0 });
     expect(await tasks(mail)).toEqual([]);
   });
@@ -193,6 +197,8 @@ describe('"Čeka preduzetnika" → Uplate (business R-30.14, R-30.16)', () => {
     expect((await summary()).month.waiting_payments).toBe(0);
     // The statement is in, the return is filed and the email is out; the contributions are due on the 21st.
     await statement(contributions, M, 'EMAIL');
+    // With the statement in, the return is a task at once (R-30.17).
+    expect((await tasks(contributions)).map((i) => i.code)).toContain('contributions_unfiled');
     expect((await owner.call('POST', '/firm/overview/filing', { month: M, sp_ids: [contributions], kind: 'CONTRIBUTIONS', filed: true })).status).toBe(200);
     // The rows were written with the database's real clock, so the email must be later than that, not than the faked day.
     await sys((tx) => tx.insert(schema.obligationEmail).values({ id: newId(), firmId: firm, spId: contributions, period: M, status: 'SENT', recipients: ['x@x.test'], total: '509.74', monthAmount: '509.74', sentAt: sql`now() + interval '1 minute'` }));

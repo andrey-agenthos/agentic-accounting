@@ -185,7 +185,7 @@ Consequences on today's screens: the Pregled tab "Treba akcija" and the column "
   | `yours`, deadline known | "Rok za N dana"; "Rok danas" |
   | `yours`, no deadline | "Čeka vas" |
   | `waiting` | Priprema: "Čeka preduzetnika", or "Čeka izvod" while the statement is expected by email (30.4); Uplata: "Čeka uplatu" |
-  | `not_yet` | Slanje: "Nakon pripreme"; Uplata: "Nakon slanja"; Prijava: "Nakon isteka mjeseca"; any step with nothing owed: "Nema obaveze" |
+  | `not_yet` | Slanje: "Nakon pripreme"; Uplata: "Nakon slanja"; Prijava: "Nakon isteka mjeseca", or "Nakon pripreme" while the statement is expected by email (R-30.17); any step with nothing owed: "Nema obaveze" |
 
   The days are counted from today to the step's deadline, the same way as for a task. The second line never wraps; the label does not shrink to make room.
 - **R-28.16 Every segment explains its step in one sentence**, as a tooltip on hover and keyboard focus. On phones (no hover) the sentence shows under the tracker for the segment that was tapped, and the tap still scrolls to the step's tasks.

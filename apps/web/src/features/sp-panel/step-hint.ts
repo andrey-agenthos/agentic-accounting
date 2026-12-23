@@ -25,6 +25,8 @@ export function useStepHint() {
         return t(key(`waiting.${step}`));
       case 'not_yet':
         if ((step === 'send' || step === 'pay') && row.readiness === 'NOTHING_TO_PAY') return t(key('nothing_owed'));
+        // The month is over but the return waits with the statement (business R-30.17): "Nakon pripreme".
+        if (step === 'file' && row.statement_expected_until !== null) return t(key('not_yet.send'));
         return t(key(`not_yet.${step}`));
     }
   };
