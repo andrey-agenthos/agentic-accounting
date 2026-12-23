@@ -100,7 +100,7 @@ The only list of month tasks. Adding one means adding a row here.
 
 | Task (`code`) | Sentence | Step | Deadline | Button |
 |---|---|---|---|---|
-| `missing_statement` | Nedostaje izvod za {mjesec} | Priprema | Send day | Otpremi izvod |
+| `missing_statement` (no task while the statement is expected by email, [30.4](30-open-work-and-waiting-for-statement.md)) | Nedostaje izvod za {mjesec} | Priprema | Send day | Otpremi izvod |
 | `open_lines` | {N} stavki čeka vašu odluku | Priprema | Send day | Riješi stavke |
 | `missing_data` | Nedostaje: {JMBG, opština, kontakt, PDV broj} | Priprema | Send day | Dopuni podatke |
 | `ready_to_send` (new) | Obaveze za {mjesec} nisu poslane | Slanje | Send day | Pošalji obaveze |
@@ -125,8 +125,10 @@ One word per meaning. The left column is the only form allowed in the catalogs.
 
 | Meaning | Use | Do not use |
 |---|---|---|
+| All open work, whoever has the move (the menu group only, R-30.6) | **Otvoreno** | as a task, tab, column or filter |
 | Work waiting for the member | **Čeka vas** | Otvoreno, Treba akcija, Traže pažnju, Treba riješiti, Treba uraditi |
 | Work waiting for the entrepreneur | **Čeka preduzetnika** | (as today) |
+| A statement expected by email, not yet arrived ([30](30-open-work-and-waiting-for-statement.md)) | **Čeka izvod** | Na čekanju |
 | Past its deadline | **Kasni** | Hitno |
 | Entrepreneur notified, not paid | **Čeka uplatu** | Obaviješten, Čeka se uplata |
 | A statement line needing a decision | **Za odluku** (line queue only) | Za pregled as a severity |
@@ -182,7 +184,7 @@ Consequences on today's screens: the Pregled tab "Treba akcija" and the column "
   | `late` | "Kasni N dana"; "Kasni" when the deadline is today or the step failed (same wording as the task's "Rok" pill, 28.5.1) |
   | `yours`, deadline known | "Rok za N dana"; "Rok danas" |
   | `yours`, no deadline | "Čeka vas" |
-  | `waiting` | Priprema: "Čeka preduzetnika"; Uplata: "Čeka uplatu" |
+  | `waiting` | Priprema: "Čeka preduzetnika", or "Čeka izvod" while the statement is expected by email (30.4); Uplata: "Čeka uplatu" |
   | `not_yet` | Slanje: "Nakon pripreme"; Uplata: "Nakon slanja"; Prijava: "Nakon isteka mjeseca"; any step with nothing owed: "Nema obaveze" |
 
   The days are counted from today to the step's deadline, the same way as for a task. The second line never wraps; the label does not shrink to make room.
@@ -262,21 +264,22 @@ Seen on 18.12.2026, tab "Mjesec", 63 rows:
 - **R-28.27 The tab is named by its month**: "Novembar 2026" (the latest closed month), not "Mjesec". Tasks from earlier months stay in it, with their month named (R-28.10).
 - **R-28.28 One progress line** above the notice line, per active entrepreneur of the firm, exclusive buckets that add up to the total:
 
-  **"Novembar 2026 · 120 preduzetnika · 57 završeno · 54 spremno za slanje · 3 čeka preduzetnika · 6 čeka vas"**
+  **"Novembar 2026 · 120 preduzetnika · 57 završeno · 54 spremno za slanje · 0 čeka izvod · 3 čeka preduzetnika · 6 čeka vas"**
 
   | Bucket | An entrepreneur is in it when |
   |---|---|
   | Završeno | All four steps are `done` or `not_yet` with nothing owed |
   | Spremno za slanje | The only open task is `ready_to_send` |
   | Čeka vas | Any other task |
-  | Čeka preduzetnika | No task; at least one step is `waiting` |
+  | Čeka izvod ([30.4](30-open-work-and-waiting-for-statement.md)) | No task; the statement is expected by email |
+  | Čeka preduzetnika | No task, no statement expected; at least one step is `waiting` |
 
-  The buckets are exclusive and add up to the number of active entrepreneurs. Each bucket is a link that filters the list. Only "Čeka vas" needs the member's thought; the other three are done, one click, or someone else's move. This line is the 95% promise made visible: on a good month "Čeka vas" is a single-digit number.
+  The buckets are exclusive and add up to the number of active entrepreneurs. Each bucket is a link that filters the list; "čeka izvod" and "čeka preduzetnika" open their pages (R-30.12). Only "Čeka vas" needs the member's thought; the others are done, one click, or someone else's move. This line is the 95% promise made visible: on a good month "Čeka vas" is a single-digit number.
 - **R-28.29 The sentence says why the app stopped**, in one clause after the problem, from the catalog of 28.5.2:
 
   | Task | Sentence |
   |---|---|
-  | `missing_statement` | "Izvod za novembar nije stigao" (+ "· tražen 3.12." when a request or reminder was sent) |
+  | `missing_statement` | "Izvod za novembar nije stigao" (+ "· očekivan do 5.12." when it was expected by email, R-30.10; "· tražen 3.12." when a request or reminder was sent) |
   | `missing_data` | "Nedostaje JMBG i opština · bez njih nema uplatnica" (JMBG, opština → uplatnice i obrasci; kontakt → slanje; PDV broj → PDV prijava) |
   | `open_lines` | "3 stavke čekaju vašu odluku · bez njih porez nije konačan" |
   | `send_failed` | "Slanje nije uspjelo · {razlog: adresa odbijena, …}" |

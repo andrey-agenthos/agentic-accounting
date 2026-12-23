@@ -47,6 +47,7 @@
 | 27 | [Access requests (gated registration)](27-access-requests-gated-registration.md) | 05, 23 |
 | 28 | [Statuses, badges and action items: one language](28-statuses-badges-and-action-items.md) (approved 2026-12-17, not built) | 06, 21, 08, 15 |
 | 29 | [Fee collection ("Naplata"): who paid the firm, who owes, expected inflow](29-fee-collection.md) (built 2026-12-18) | 08, 12.3.5, 11, 28 |
+| 30 | ["Otvoreno": whose move it is, and a statement on its way](30-open-work-and-waiting-for-statement.md) (built 2026-12-23, not merged) | 28, 06, 25, 18 |
 | 90 | [Open questions](90-open-questions.md) | |
 | 91 | [Warnings, gaps, and current-app traps](91-warnings-gaps-and-forgotten-items.md) | |
 

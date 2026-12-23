@@ -1,6 +1,6 @@
 # 30 · "Otvoreno": whose move it is, and a statement that is on its way
 
-> **Status: proposed 2026-12-23. The direction is approved by the product owner (menu group "Otvoreno" with three children; a statement that arrives by itself is not the member's task). The defaults of Q-OW-01 to Q-OW-05 (30.9) are proposals. Not built.** Depends on: 28 (steps, tasks, buckets), 06 (6.3 hub), 25 (email import), 18 (`notify.stmt_missing_day`). Build notes go to tech 13 (new section 13.10) and 11.
+> **Status: built 2026-12-23 on `claude/open-work-spec-30`, both slices (tech 13.10), not merged. The direction is approved by the product owner (menu group "Otvoreno" with three children; a statement that arrives by itself is not the member's task). The defaults of Q-OW-01 to Q-OW-05 (30.9) are proposals: built as written, still to be confirmed.** Depends on: 28 (steps, tasks, buckets), 06 (6.3 hub), 25 (email import), 18 (`notify.stmt_missing_day`). Build notes go to tech 13 (new section 13.10) and 11.
 > Where this file and 28 disagree, this file wins. It amends 28.5.2 (`missing_statement`), 28.7 (vocabulary), 28.13.6 (buckets) and tech 13.5 (menu row).
 
 ## 30.1 What is wrong today
@@ -49,7 +49,7 @@ Open work is sorted by **whose move it is**. Three answers, three places, one na
 - **R-30.12 The progress line** (R-28.28) gains the bucket between "spremno za slanje" and "čeka preduzetnika": **"{N} čeka izvod"**. Buckets stay exclusive and add up to the active entrepreneurs. "čeka izvod" and "čeka preduzetnika" link to their pages; the others filter as today.
 
 ### The page `/waiting-statement`
-- **R-30.13** A standard list page (`ListDefinition`, table on desktop, cards below 768 px), one row per entrepreneur of the working month in the window:
+- **R-30.13** A standard list page (`ListDefinition`, table on desktop, cards below 768 px), one row per active entrepreneur of the working month in the bucket `waiting_statement` (in the window, with no other task, so that the page, the bucket and the menu number are one figure, AC-30.6; one with another task is in "Čeka vas" and the panel says until when the statement is expected):
 
   | Column | Content |
   |---|---|
@@ -88,6 +88,10 @@ The task catalog (28.5.2) apart from R-30.9/R-30.10; deadlines, amounts and tone
 - **Messages**: new keys in `ba` and `en`; the vocabulary test in `packages/messages/src/messages.test.ts` allows "Otvoreno" for the one nav key.
 - **Order of work.** Slice A: 30.4 and 30.3 (the state, the bucket, the menu group, `/waiting-statement`). Slice B: 30.5 (`/waiting-entrepreneur`, moving the forwarded lines). A is useful alone; B must not start before A's tests pass.
 - **Tests.** Contract and repository: AC-30.1 to AC-30.6 and AC-30.9 with a fixed clock (the existing month-state and action-items e2e fixtures); the bucket-sum test of 28.13 extended. Web: the nav definition and the two list definitions. AC-30.7 and AC-30.8 checked in a browser.
+
+### Found while building (2026-12-23)
+- **Contributions keep most entrepreneurs in "Čeka vas" during the window.** The month's obligations are created on day 1 (`obligations.monthly`), and a month with contributions then has the task "prijava 1002" (`contributions_unfiled`), which does not depend on the statement. Such an entrepreneur has no `missing_statement` task in the window, but is in the bucket "čeka vas" (R-30.9), not "čeka izvod". "Čeka izvod" therefore holds those without contributions, or with the return already filed. Built as the rules say. Open for the product owner: when a return becomes a task.
+- **The tab "Čeka vas" of the monthly overview** filters by the state `blocked`, which this file does not change (30.8: `f_blocked` stays). An entrepreneur with the pill "Čeka izvod" is therefore still under that tab.
 
 ## 30.9 Decisions (defaults in bold)
 | ID | Question | Default |

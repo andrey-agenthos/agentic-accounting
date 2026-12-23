@@ -93,6 +93,15 @@
 | Q-CV-04 | Does the badge count units of work (lines, emails) or rolled-up rows? | ~~Units~~ **Reversed 2026-12-17 (Q-ST-03): tasks**, so a badge always equals the rows behind it (28.6). In Stavke and Dokumenti a row is one unit, so only Mjesec changes. |
 | Q-CV-05 | Should SP users get their own "Čeka vas" (documents to send, questions to answer)? | No. They keep "Za potvrdu". A later slice may reuse the same registry with an SP-user scope. |
 
+## Open ("Otvoreno" and a statement on its way, slice 30): built with the default
+| ID | Question | Default |
+|---|---|---|
+| Q-OW-01 | When does the arrival window end? | `notify.stmt_missing_day` (5) of the next month, or `notify.due_days_before` before the legal date at risk, whichever is first |
+| Q-OW-02 | Who "expects a statement automatically"? | Any entrepreneur with at least one earlier statement imported by email; no per-entrepreneur switch |
+| Q-OW-03 | Tone of "Čeka izvod"? | The existing `waiting` tone |
+| Q-OW-04 | Do forwarded lines move out of "Čeka vas" → "Stavke"? | Yes, to "Čeka preduzetnika" → "Stavke" |
+| Q-OW-05 | Do the two new children show a number in the menu? | Yes, muted; only "Čeka vas" is toned |
+
 ## Decided 2026-12-17 (statuses, badges and action items, slice 28)
 | ID | Question | Decision |
 |---|---|---|
