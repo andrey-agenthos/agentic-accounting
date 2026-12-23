@@ -1,4 +1,4 @@
-import { ACTION_GROUPS, LINE_QUEUES, TASK_STEPS, type ActionGroup, type ActionItemRow, type ActionItemsSummary, type ActionSeverity, type FilterAst, type FirmTransactionRow } from '@sp/contracts';
+import { ACTION_GROUPS, TASK_STEPS, type ActionGroup, type ActionItemRow, type ActionItemsSummary, type ActionSeverity, type FilterAst, type FirmTransactionRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import type { ListDefinition, StatusMap, StatusTone } from '@sp/ui';
 import { ListChecks } from 'lucide-react';
@@ -26,8 +26,7 @@ export const MONTH_GROUPS: readonly ActionGroup[] = ['send', 'deadlines', 'limit
 
 /**
  * The tabs: all three while anything is open (an empty one is muted at 0), none when nothing is. Each shows its units
- * summed and its worst severity. Lines forwarded to the SP count as "something open" in "Stavke" but are not counted
- * (they are not the member's work).
+ * summed and its worst severity. Lines forwarded to the entrepreneur are not here: they are on "Čeka preduzetnika" (business R-30.15).
  */
 export function moduleTabs(summary: ActionItemsSummary): { module: Module; count: number; severity: ActionSeverity }[] {
   const out = new Map<Module, { module: Module; count: number; severity: ActionSeverity }>();
@@ -37,7 +36,7 @@ export function moduleTabs(summary: ActionItemsSummary): { module: Module; count
     const prev = out.get(m);
     out.set(m, { module: m, count: (prev?.count ?? 0) + g.count, severity: prev && SEVERITY_RANK[prev.severity] > SEVERITY_RANK[g.severity] ? prev.severity : g.severity });
   }
-  if (out.size === 0 && summary.waiting_others === 0) return [];
+  if (out.size === 0) return [];
   return MODULES.map((m) => out.get(m) ?? { module: m, count: 0, severity: 'info' as const });
 }
 
@@ -56,30 +55,27 @@ export const GROUP_LABEL: Record<ActionGroup, MessageKey> = {
 export const SEVERITY_TONE: Record<ActionSeverity, StatusTone> = { danger: 'danger', warning: 'warning', info: 'warning' };
 const STEP_STATUS: StatusMap = Object.fromEntries(TASK_STEPS.map((s) => [s, { label: `step.${s}` as MessageKey, tone: 'neutral' as const }]));
 
-/** The Izvodi module's filter: every open line, the member's own and those forwarded to the SP. */
-export const OPEN_LINES_FILTER: FilterAst = { and: [{ blocks_send: { eq: true } }] };
+/** The filter of "Stavke": the open lines the member decides; the forwarded ones wait on "Čeka preduzetnika" (business R-30.15). */
+export const OWN_LINES_FILTER: FilterAst = { and: [{ queue: { in: ['NEEDS_REVIEW'] } }] };
 
 const { statusTabs: _own, ...lineBase } = firmTransactionList;
 /**
- * The line list as "Čeka vas" shows it: open lines only, without their own tabs (the page's tabs are the modules).
- * The member's lines come first; the "Status" and "Šta treba" columns say what each one needs.
+ * The line list as a tab of another page shows it ("Čeka vas", "Čeka preduzetnika"): the lines of one queue, without the list's own
+ * tabs and queue filter (the page decides both). "Šta treba" says what each line needs.
  */
-export const attentionLineList: ListDefinition<FirmTransactionRow> = {
+export const queueLineList: Omit<ListDefinition<FirmTransactionRow>, 'tableKey' | 'title'> = {
   ...lineBase,
+  defaultSort: [{ field: 'posted_at', direction: 'desc' }],
+  filterFields: lineBase.filterFields.filter((f) => f.key !== 'blocks_send'),
+  builtinViews: [],
+};
+export const attentionLineList: ListDefinition<FirmTransactionRow> = {
+  ...queueLineList,
   tableKey: 'attention-lines',
   title: 'attention.title',
   icon: ListChecks,
   emptyTitle: 'attention.empty_title',
   emptyBody: 'attention.empty_body',
-  defaultSort: [{ field: 'queue', direction: 'asc' }, { field: 'posted_at', direction: 'desc' }],
-  filterFields: [
-    { key: 'queue', label: 'firm_tx.col.queue', editor: 'multi_select', options: LINE_QUEUES.filter((q) => q === 'NEEDS_REVIEW' || q === 'WAITING_SP').map((q) => ({ value: q, label: `line_queue.${q}` as const })) },
-    ...lineBase.filterFields.filter((f) => f.key !== 'blocks_send'),
-  ],
-  builtinViews: [
-    { id: 'mine', label: 'line_queue.NEEDS_REVIEW', chips: [{ field: 'queue', op: 'in', value: ['NEEDS_REVIEW'] }] },
-    { id: 'waiting-sp', label: 'line_queue.WAITING_SP', chips: [{ field: 'queue', op: 'in', value: ['WAITING_SP'] }] },
-  ],
 };
 
 /** A row of the "Mjesec" list: `due` is never null (rows without a deadline carry `NO_DUE`, so they sort last). */

@@ -6,7 +6,7 @@ describe('the firm menu (business 30.3)', () => {
     const group = FIRM_NAV[0]!;
     expect(group).toMatchObject({ key: 'open-work', label: 'nav.open_work' });
     expect(group.segment).toBeUndefined();
-    expect(group.children!.map((c) => c.segment)).toEqual(['attention', 'waiting-statement']);
+    expect(group.children!.map((c) => c.segment)).toEqual(['attention', 'waiting-entrepreneur', 'waiting-statement']);
   });
 
   it('gives every phone tab a page and an icon, "Čeka vas" the icon of its group (R-30.4)', () => {

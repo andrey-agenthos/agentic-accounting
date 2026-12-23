@@ -20,7 +20,7 @@ describe('firm search params (tech 11.15)', () => {
 /** UI-09: nothing on a firm page navigates into an SP workspace, except `OpenSpLink`. */
 describe('UI-09 enforcement', () => {
   const root = join(__dirname, '..', 'features');
-  const FIRM = ['attention', 'overview', 'firm-transactions', 'monthly-obligations', 'email-inbox', 'sps', 'sp-panel', 'notifications', 'waiting-statement'];
+  const FIRM = ['attention', 'overview', 'firm-transactions', 'monthly-obligations', 'email-inbox', 'sps', 'sp-panel', 'notifications', 'waiting-statement', 'waiting-entrepreneur'];
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) && !/\.test\./.test(f) ? [p] : []; });
   it('has no link into /sp/ outside OpenSpLink', () => {

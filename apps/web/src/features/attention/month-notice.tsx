@@ -15,7 +15,7 @@ const LINK = 'rounded-sm font-medium text-fg underline-offset-2 hover:underline 
 /**
  * The month's progress line (business 28.13.6, R-28.28): "Novembar 2026 · 120 preduzetnika · 57 završeno · 54 spremno za slanje
  * · 9 čeka izvod · 3 čeka preduzetnika · 6 čeka vas". Each bucket is a link: "Čeka vas" and "Spremno za slanje" filter this list,
- * "Čeka izvod" opens its page (business R-30.12), the rest the monthly overview on the entrepreneurs they count.
+ * "Čeka izvod" and "Čeka preduzetnika" open their pages (business R-30.12), "Završeno" the monthly overview on the entrepreneurs they count.
  */
 export function MonthProgress({ month, onYours, onReady }: { month: NonNullable<ActionItemsSummary['month']>; onYours: () => void; onReady: () => void }) {
   const t = useT();
@@ -25,6 +25,7 @@ export function MonthProgress({ month, onYours, onReady }: { month: NonNullable<
     if (month.buckets[b] === 0) return <span className="text-fg-muted">{label}</span>;
     if (b === 'yours') return <button type="button" className={LINK} onClick={onYours}>{label}</button>;
     if (b === 'ready') return <button type="button" className={LINK} onClick={onReady}>{label}</button>;
+    if (b === 'waiting_sp') return <Link to="/waiting-entrepreneur" className={LINK}>{label}</Link>;
     if (b === 'waiting_statement') return <Link to="/waiting-statement" className={LINK}>{label}</Link>;
     const filter = encodeChips([{ field: 'bucket', op: 'in', value: [b] }]);
     return <Link to="/overview" search={{ month: month.period, filter }} className={LINK}>{label}</Link>;

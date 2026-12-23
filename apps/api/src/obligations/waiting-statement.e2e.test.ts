@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { eq, newId, schema } from '@sp/db';
+import { eq, newId, schema, sql } from '@sp/db';
 import { MONTH_BUCKETS, type OverviewRow } from '@sp/contracts';
 import { startHarness, type Harness } from '../test/harness';
 import { legalDues } from './legal-dues';
@@ -180,5 +180,30 @@ describe('when the statement arrives (AC-30.4)', () => {
     expect(await page()).toEqual([]);
     expect(await rowOf(mail)).toMatchObject({ statements_ok: true, statement_expected_until: null, bucket: 'done', open_count: 0 });
     expect(await tasks(mail)).toEqual([]);
+  });
+});
+
+describe('"Čeka preduzetnika" → Uplate (business R-30.14, R-30.16)', () => {
+  it('counts the notified entrepreneurs with nothing due soon, the same rows the page lists', async () => {
+    const page = async () => (await owner.call('POST', '/firm/overview/query', {
+      first: 50, month: M, filter: { and: [{ bucket: { in: ['waiting_sp'] } }, { pay_state: { in: ['waiting'] } }, { sp_status: { in: ['ACTIVE'] } }] },
+      sort: [{ field: 'pay_due', direction: 'asc' }, { field: 'total_due', direction: 'desc' }, { field: 'name', direction: 'asc' }],
+    })).body.items as OverviewRow[];
+    expect(await page()).toEqual([]);
+    expect((await summary()).month.waiting_payments).toBe(0);
+    // The statement is in, the return is filed and the email is out; the contributions are due on the 21st.
+    await statement(contributions, M, 'EMAIL');
+    expect((await owner.call('POST', '/firm/overview/filing', { month: M, sp_ids: [contributions], kind: 'CONTRIBUTIONS', filed: true })).status).toBe(200);
+    // The rows were written with the database's real clock, so the email must be later than that, not than the faked day.
+    await sys((tx) => tx.insert(schema.obligationEmail).values({ id: newId(), firmId: firm, spId: contributions, period: M, status: 'SENT', recipients: ['x@x.test'], total: '509.74', monthAmount: '509.74', sentAt: sql`now() + interval '1 minute'` }));
+    const [row, ...rest] = await page();
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ id: contributions, bucket: 'waiting_sp', total_due: '509.74', steps: { pay: { state: 'waiting', due: '2026-12-21' } } });
+    expect((await summary()).month.waiting_payments).toBe(1);
+    // Within the soon window it is the member's task again, and leaves the page.
+    at('2026-12-16');
+    await signIn();
+    expect(await page()).toEqual([]);
+    expect((await summary()).month.waiting_payments).toBe(0);
   });
 });

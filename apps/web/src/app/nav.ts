@@ -33,6 +33,7 @@ export const FIRM_NAV: NavItem[] = [
     key: 'open-work', label: 'nav.open_work', icon: Inbox, to: 'firm',
     children: [
       { key: 'attention', label: 'nav.attention', short: 'nav.attention', to: 'firm', segment: 'attention' },
+      { key: 'waiting-entrepreneur', label: 'nav.waiting_entrepreneur', to: 'firm', segment: 'waiting-entrepreneur' },
       { key: 'waiting-statement', label: 'nav.waiting_statement', to: 'firm', segment: 'waiting-statement' },
     ],
   },

@@ -15,7 +15,7 @@ import { toListState, toSearchPatch } from '@/shared/list-search';
 import { useCan } from '../statements/use-role';
 import { EmailInboxPage } from '../email-inbox/email-inbox-page';
 import { FirmTransactionsPage, type FirmTransactionsSearch } from '../firm-transactions/firm-transactions-page';
-import { actionItemList, badgeCount, readyOnlyIds, MODULE_LABEL, MODULE_OF, MONTH_GROUPS, moduleTabs, SEVERITY_TONE, toModule, type ActionRow, type Module } from './definition';
+import { actionItemList, attentionLineList, badgeCount, readyOnlyIds, MODULE_LABEL, MODULE_OF, MONTH_GROUPS, moduleTabs, OWN_LINES_FILTER, SEVERITY_TONE, toModule, type ActionRow, type Module } from './definition';
 import { isFilingTask, TASK_PERMISSION, TASK_RESOLUTION, TaskButton, useTaskRunners, type FilingTask } from './task-actions';
 import { MonthProgress, ReadyNotice } from './month-notice';
 import { NO_DUE } from './task-due';
@@ -157,7 +157,7 @@ export function AttentionPage({ search, onSearch }: { search: FirmTransactionsSe
   // An old link (`?tab=confirm`) lands on its module; keep the list's own state from treating it as a status tab.
   const listSearch = { ...search, tab: undefined };
 
-  if (tab === 'statements') return <FirmTransactionsPage key={tab} search={listSearch} onSearch={onSearch} attention={{ tabs }} />;
+  if (tab === 'statements') return <FirmTransactionsPage key={tab} search={listSearch} onSearch={onSearch} mounted={{ tabs, definition: attentionLineList, filter: OWN_LINES_FILTER }} />;
   if (tab === 'email') return <EmailInboxPage key={tab} search={listSearch} onSearch={onSearch} embedded={{ tabs }} />;
   return <ItemList key={tab ?? 'none'} search={listSearch} onSearch={onSearch} tabs={tabs} summary={summary.data} />;
 }

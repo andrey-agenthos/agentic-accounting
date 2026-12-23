@@ -28,6 +28,7 @@ import { Route as RequestAccessRouteImport } from './routes/request-access'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as WaitingEntrepreneurRouteImport } from './routes/waiting-entrepreneur'
 import { Route as WaitingStatementRouteImport } from './routes/waiting-statement'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
@@ -154,6 +155,11 @@ const SignupRoute = SignupRouteImport.update({
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WaitingEntrepreneurRoute = WaitingEntrepreneurRouteImport.update({
+  id: '/waiting-entrepreneur',
+  path: '/waiting-entrepreneur',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WaitingStatementRoute = WaitingStatementRouteImport.update({
@@ -337,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/waiting-entrepreneur': typeof WaitingEntrepreneurRoute
   '/waiting-statement': typeof WaitingStatementRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
@@ -389,6 +396,7 @@ export interface FileRoutesByTo {
   '/request-access': typeof RequestAccessRoute
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/waiting-entrepreneur': typeof WaitingEntrepreneurRoute
   '/waiting-statement': typeof WaitingStatementRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
@@ -443,6 +451,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/signup': typeof SignupRoute
   '/verify': typeof VerifyRoute
+  '/waiting-entrepreneur': typeof WaitingEntrepreneurRoute
   '/waiting-statement': typeof WaitingStatementRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
@@ -498,6 +507,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/verify'
+    | '/waiting-entrepreneur'
     | '/waiting-statement'
     | '/oauth/authorize'
     | '/settings/advanced'
@@ -550,6 +560,7 @@ export interface FileRouteTypes {
     | '/request-access'
     | '/signup'
     | '/verify'
+    | '/waiting-entrepreneur'
     | '/waiting-statement'
     | '/oauth/authorize'
     | '/settings/advanced'
@@ -603,6 +614,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/verify'
+    | '/waiting-entrepreneur'
     | '/waiting-statement'
     | '/oauth/authorize'
     | '/settings/advanced'
@@ -657,6 +669,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   SignupRoute: typeof SignupRoute
   VerifyRoute: typeof VerifyRoute
+  WaitingEntrepreneurRoute: typeof WaitingEntrepreneurRoute
   WaitingStatementRoute: typeof WaitingStatementRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   SpSpIdSectionRoute: typeof SpSpIdSectionRoute
@@ -816,6 +829,13 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/verify'
       preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/waiting-entrepreneur': {
+      id: '/waiting-entrepreneur'
+      path: '/waiting-entrepreneur'
+      fullPath: '/waiting-entrepreneur'
+      preLoaderRoute: typeof WaitingEntrepreneurRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/waiting-statement': {
@@ -1091,6 +1111,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   SignupRoute: SignupRoute,
   VerifyRoute: VerifyRoute,
+  WaitingEntrepreneurRoute: WaitingEntrepreneurRoute,
   WaitingStatementRoute: WaitingStatementRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   SpSpIdSectionRoute: SpSpIdSectionRoute,

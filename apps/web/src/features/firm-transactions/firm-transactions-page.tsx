@@ -1,5 +1,6 @@
 import { useT } from '@sp/messages/react';
-import { Button, ListView, toast } from '@sp/ui';
+import type { FilterAst, FirmTransactionRow } from '@sp/contracts';
+import { Button, ListView, toast, type ListDefinition } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, FilePlus2, HelpCircle, Plus, Undo2 } from 'lucide-react';
@@ -11,21 +12,20 @@ import { DetailSection } from '../shared/detail';
 import { useFirmLayer } from '../sp-panel/use-firm-layer';
 import type { FirmSearch } from '@/shared/firm-search';
 import { useCan } from '../statements/use-role';
-import { attentionLineList, OPEN_LINES_FILTER } from '../attention/definition';
 import { firmTransactionList } from './definition';
 
 /** The list's own state plus the in-place layers (`?sp=&task=line:<id>` is an open line, tech 11.15). */
 export type FirmTransactionsSearch = ListSearch & FirmSearch;
 
-/** What "Čeka vas" mounts as its Izvodi tab: every open line, under the hub's own tabs. */
-export type AttentionLines = { tabs: ReactNode };
+/** The list mounted as a tab of another page ("Čeka vas" → Stavke, "Čeka preduzetnika" → Stavke): one queue of lines under that page's tabs. */
+export type MountedLines = { tabs: ReactNode; definition: ListDefinition<FirmTransactionRow>; filter: FilterAst; /** Already with the entrepreneur: "Pitaj preduzetnika" has nothing to do. */ asked?: boolean };
 
 /**
  * "Izvodi" of the firm (business 12.5.5): every SP's bank lines in one list, so the firm sees at a glance what keeps
  * months from being sent (lines nobody matched, outflows without a category, payments without an invoice) and fixes
  * them in place with the same review sheet as the SP's own queue.
  */
-export function FirmTransactionsPage({ search, onSearch, attention }: { search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; attention?: AttentionLines }) {
+export function FirmTransactionsPage({ search, onSearch, mounted }: { search: FirmTransactionsSearch; onSearch: (patch: Partial<FirmTransactionsSearch>) => void; mounted?: MountedLines }) {
   const t = useT();
   const qc = useQueryClient();
   const layer = useFirmLayer();
@@ -58,11 +58,11 @@ export function FirmTransactionsPage({ search, onSearch, attention }: { search: 
   };
 
   const definition = {
-    ...(attention ? attentionLineList : firmTransactionList),
+    ...(mounted ? mounted.definition : firmTransactionList),
     bulkActions: decider
       ? [
           { key: 'confirm', label: 'bulk.confirm' as const, run: (ids: readonly string[]) => decideMany(ids, 'ACCEPT') },
-          { key: 'ask', label: 'review.ask_sp' as const, run: askMany },
+          ...(mounted?.asked ? [] : [{ key: 'ask', label: 'review.ask_sp' as const, run: askMany }]),
           { key: 'ignore', label: 'bulk.ignore' as const, run: (ids: readonly string[]) => decideMany(ids, 'IGNORE') },
         ]
       : [],
@@ -76,15 +76,15 @@ export function FirmTransactionsPage({ search, onSearch, attention }: { search: 
         state={state}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={async (input) => {
-          const page = await listFirmTransactions(attention ? { ...input, filter: { and: [...(input.filter?.and ?? []), ...OPEN_LINES_FILTER.and] } } : input);
+          const page = await listFirmTransactions(mounted ? { ...input, filter: { and: [...(input.filter?.and ?? []), ...mounted.filter.and] } } : input);
           for (const r of page.items) spOf.current.set(r.id, r.sp_id);
           return page;
         }}
-        queryScope={['firm', 'transactions', attention ? 'attention' : 'all']}
+        queryScope={['firm', 'transactions', mounted ? mounted.definition.tableKey : 'all']}
         entities={entities}
         onOpenRow={(r) => layer.openTask(r.sp_id, 'line', r.id)}
-        tabs={attention?.tabs}
-        tabCounts={attention || !summary.data ? undefined : { NEEDS_REVIEW: summary.data.needs_review, WAITING_SP: summary.data.waiting_sp }}
+        tabs={mounted?.tabs}
+        tabCounts={mounted || !summary.data ? undefined : { NEEDS_REVIEW: summary.data.needs_review, WAITING_SP: summary.data.waiting_sp }}
       />
     </>
   );
