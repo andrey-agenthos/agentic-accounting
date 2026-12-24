@@ -117,7 +117,7 @@ export class MatchingRepository {
     const r = await tx.execute(sql`
       WITH l AS (
         SELECT l.posted_at, l.tax_period_from, l.tax_period_to,
-          l.direction = 'OUT' AND (l.revenue_code ~ '^71[23]' OR (length(regexp_replace(coalesce(s.treasury_account, ''), '\\D', '', 'g')) > 5
+          l.direction = 'OUT' AND (l.revenue_code ~ '^71[23]' OR f_unaccent(lower(coalesce(l.counterparty_name, ''))) LIKE '%javnih prihoda%' OR (length(regexp_replace(coalesce(s.treasury_account, ''), '\\D', '', 'g')) > 5
             AND regexp_replace(coalesce(l.counterparty_account, ''), '\\D', '', 'g') = regexp_replace(s.treasury_account, '\\D', '', 'g'))) AS public
         FROM statement_line l JOIN statement st ON st.id = l.statement_id LEFT JOIN sp_settings s ON s.sp_id = l.sp_id
         WHERE l.sp_id = ${spId} AND st.status <> 'DELETED' AND l.resolution <> 'SKIPPED_OVERLAP'

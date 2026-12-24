@@ -71,6 +71,8 @@ const showDate = (d: string): string => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.
 /** 712xxx, 713xxx, 714-716xxx; also printed with four leading zeros ("0000712199"), never inside a longer number. */
 const CODE = /(?:^|\D)(?:0000)?(71[2-6]\d{3})(?!\d)/;
 const RANGE = /(?:^|\D)(\d{1,2})\.(\d{1,2})\.(\d{4})\.?\s*(?:do|-|–)\s*(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/;
+/** The slip fields some banks print: "01/10/26 31/10/26". Two dates with nothing between them are a period only as whole months. */
+const SLIP_RANGE = /(?:^|\D)(\d{1,2})\/(\d{1,2})\/(20\d{2}|\d{2})(?:\s*(?:do|-|–)\s*|\s+)(\d{1,2})\/(\d{1,2})\/(20\d{2}|\d{2})(?!\d)/;
 const MONTH_NUMBER = /(?:^|[^\d.])(0?[1-9]|1[0-2])\s*[/.]\s*(20\d{2})(?![\d.])/;
 const MONTH_NAMES: [RegExp, number][] = [
   [/januar/, 1], [/februar/, 2], [/mart/, 3], [/april/, 4], [/\bmaj/, 5], [/\bjuni?\b/, 6], [/\bjuli?\b/, 7], [/a[uv]gust/, 8],
@@ -92,6 +94,14 @@ export function readPaymentFacts(...texts: (string | null | undefined)[]): Payme
       return { revenueCode: code, periodFrom: iso(y1, m1, d1), periodTo: iso(y2, m2, d2) };
     }
   }
+  const slip = SLIP_RANGE.exec(raw)?.slice(1).map(Number) as [number, number, number, number, number, number] | undefined;
+  if (slip) {
+    const [d1, m1, sy1, d2, m2, sy2] = slip;
+    const [y1, y2] = [sy1 < 100 ? 2000 + sy1 : sy1, sy2 < 100 ? 2000 + sy2 : sy2];
+    if (validDate(y1, m1, d1) && validDate(y2, m2, d2) && d1 === 1 && d2 === lastDay(y2, m2) && iso(y1, m1, d1) <= iso(y2, m2, d2)) {
+      return { revenueCode: code, periodFrom: iso(y1, m1, d1), periodTo: iso(y2, m2, d2) };
+    }
+  }
   const words = ` ${normalizeName(raw)} `;
   for (const [re, m] of MONTH_NAMES) {
     const hit = new RegExp(`${re.source}\\w*\\s+(20\\d{2})\\b`).exec(words);
@@ -106,6 +116,43 @@ export function readPaymentFacts(...texts: (string | null | undefined)[]): Payme
     return { revenueCode: code, periodFrom: iso(y, m, 1), periodTo: iso(y, m, lastDay(y, m)) };
   }
   return { revenueCode: code, periodFrom: null, periodTo: null };
+}
+
+/**
+ * The facts of one bank line: what is stored on it (a parser's, or read at import) wins field by field, the rest is read
+ * from the text. A month named without a year ("Uplata doprinosa za novembar") is the latest such month up to the payment,
+ * and only within the lookback; anything older is not guessed.
+ */
+export function readLineFacts(
+  line: { description: string; reference: string | null; postedAt: string }, stored?: PaymentFacts | null,
+): PaymentFacts {
+  const read = readPaymentFacts(line.description, line.reference);
+  const revenueCode = stored?.revenueCode ?? read.revenueCode;
+  if (stored?.periodFrom) return { revenueCode, periodFrom: stored.periodFrom, periodTo: stored.periodTo };
+  if (read.periodFrom) return { ...read, revenueCode };
+  const words = ` ${normalizeName([line.description, line.reference].filter(Boolean).join(' '))} `;
+  const named = MONTH_NAMES.filter(([re]) => new RegExp(`\\bza (?:mjesec )?${re.source.replace(/^\\b/, '')}`).test(words));
+  // "za oktobar i novembar" names two: not one month, so not a period either.
+  if (named.length !== 1 || MONTH_NAMES.filter(([re]) => re.test(words)).length !== 1) return { ...read, revenueCode };
+  const month = named[0]![1];
+  const paid = line.postedAt.slice(0, 7);
+  for (let back = 0; back <= PUBLIC_REVENUE_CONFIG.lookbackMonths; back++) {
+    const [y, m] = monthsBack(paid, back).split('-').map(Number) as [number, number];
+    if (m === month) return { revenueCode, periodFrom: iso(y, m, 1), periodTo: iso(y, m, lastDay(y, m)) };
+  }
+  return { ...read, revenueCode };
+}
+
+/** The payee is the public revenue account by its name on the statement ("RACUN JAVNIH PRIHODA RS"), whatever its number. */
+const isPublicPayee = (name: string | null | undefined): boolean => /\bjavnih prihoda\b/.test(normalizeName(name ?? ''));
+
+/** Kind from the words of a payment to the public revenue account. Other taxes and mixed texts say nothing. */
+function kindFromWords(text: string | null | undefined): ExpectedKind | null {
+  const words = normalizeName(text ?? '');
+  const contributions = /\bdoprinos/.test(words);
+  const tax = /\bporez/.test(words);
+  if (contributions === tax || /\bpdv\b|dodat\w* vrijednost|imovin|nepokretnost/.test(words)) return null;
+  return contributions ? 'CONTRIBUTIONS' : 'INCOME_TAX';
 }
 
 /** Kind from the revenue code (`rs.revenue_code_kinds`): 712 contributions, 713 income tax, 714-716 other public revenue. */
@@ -144,6 +191,9 @@ export type PublicLine = {
   /** Paid amount, positive, BAM. */
   amount: string;
   counterpartyAccount: string | null;
+  counterpartyName?: string | null;
+  /** Description and reference: they name the kind when there is no revenue code. */
+  text?: string | null;
   /** Bank date `YYYY-MM-DD`. */
   postedAt: string;
   facts: PaymentFacts;
@@ -173,15 +223,19 @@ function exact(e: ExpectedPayment, amount: string): ObligationAllocation | undef
  * Other public revenue (714-716, fees) is not an obligation here and falls through to the normal outflow scoring.
  */
 export function readPublicRevenue(line: PublicLine, ctx: PublicContext): PublicReading | undefined {
-  const kind = publicKindOf(line.facts.revenueCode);
+  const codeKind = publicKindOf(line.facts.revenueCode);
   const account = (line.counterpartyAccount ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
   const treasury = account !== '' && ctx.treasuryAccounts.has(account);
-  if (kind === 'OTHER_PUBLIC_REVENUE') return undefined;
-  if (!kind && !treasury) return undefined;
+  if (codeKind === 'OTHER_PUBLIC_REVENUE') return undefined;
+  const publicPayee = treasury || isPublicPayee(line.counterpartyName);
+  if (!codeKind && !publicPayee) return undefined;
+  // Many slips reach the statement without the code: then the payee and the words "doprinosi" or "porez" say the kind.
+  const kind = codeKind ?? kindFromWords(line.text);
 
   const amount = line.amount.replace('-', '');
   const pool = ctx.expected.filter((e) => !kind || e.kind === kind);
-  const codeEvidence: Evidence[] = kind ? [{ code: 'REVENUE_CODE', params: { code: line.facts.revenueCode! } }] : [];
+  const codeEvidence: Evidence[] = codeKind ? [{ code: 'REVENUE_CODE', params: { code: line.facts.revenueCode! } }]
+    : kind ? [{ code: kind === 'CONTRIBUTIONS' ? 'CONTRIBUTIONS_IN_TEXT' : 'INCOME_TAX_IN_TEXT' }] : [];
   const months = periodMonths(line.facts.periodFrom, line.facts.periodTo);
   const candidates: PublicCandidate[] = [];
   const add = (c: PublicCandidate): void => {
@@ -206,7 +260,7 @@ export function readPublicRevenue(line: PublicLine, ctx: PublicContext): PublicR
       const e = inPeriod[0];
       const fit = e ? exact(e, amount) : undefined;
       if (e && fit) {
-        // OUT-C1, or item 6 (claims a manual payment).
+        // OUT-C1 (or OUT-C1a: the payee and the words instead of the code), or item 6 (claims a manual payment).
         add({ allocations: [fit], score: 100, certain: true, evidence: [...codeEvidence, periodEvidence, { code: fit.claim ? 'CLAIMS_MANUAL_PAYMENT' : 'AMOUNT_EQUALS_OBLIGATION' }] });
         return { kind, candidates };
       }
@@ -239,13 +293,13 @@ export function readPublicRevenue(line: PublicLine, ctx: PublicContext): PublicR
     return a ? [a] : [];
   });
   const lookbackEvidence: Evidence = { code: 'NO_PERIOD_LOOKBACK', params: { months: String(ctx.lookbackMonths ?? PUBLIC_REVENUE_CONFIG.lookbackMonths) } };
-  const treasuryEvidence: Evidence[] = treasury ? [{ code: 'TREASURY_ACCOUNT' }] : [];
+  const treasuryEvidence: Evidence[] = publicPayee ? [{ code: 'TREASURY_ACCOUNT' }] : [];
   if (fits.length === 1) {
     const a = fits[0]!;
     // OUT-C4: revenue code + treasury account + one exact candidate. Without the code it is HIGH at most.
-    const certain = !!kind && treasury;
+    const certain = !!codeKind && treasury;
     add({
-      allocations: [a], score: certain ? 100 : kind ? 88 : 85, certain,
+      allocations: [a], score: certain ? 100 : codeKind ? 88 : 85, certain,
       evidence: [...codeEvidence, ...treasuryEvidence, lookbackEvidence, { code: a.claim ? 'CLAIMS_MANUAL_PAYMENT' : 'AMOUNT_EQUALS_OBLIGATION' }, { code: 'OTHER_PERIOD', params: { period: showPeriod(a.period) } }],
     });
     return { kind, candidates };

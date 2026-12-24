@@ -1140,6 +1140,8 @@ export const ba = {
   "matching.expense_title_fee": "Bankarska naknada",
   "matching.expense_title_contributions": "Doprinosi {periods}",
   "matching.expense_title_income_tax": "Porez na dohodak {periods}",
+  "matching.evidence.CONTRIBUTIONS_IN_TEXT": "Doprinosi u tekstu uplate na račun javnih prihoda",
+  "matching.evidence.INCOME_TAX_IN_TEXT": "Porez u tekstu uplate na račun javnih prihoda",
   "matching.evidence.REVENUE_CODE": "Vrsta prihoda {code} u tekstu uplate",
   "matching.evidence.PERIOD_IN_TEXT": "Period u tekstu: {from} – {to}",
   "matching.evidence.AMOUNT_EQUALS_OBLIGATION": "Iznos je jednak obavezi",

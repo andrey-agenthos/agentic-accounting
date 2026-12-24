@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { Tx } from '@sp/db';
 import {
-  convertAtPeg, demoteAuto, duplicateOf, findManualTwin, OBLIGATION_CLASSES, groupContributions, groupedContribution, mergeAi, normalizeAccount, nameKey, periodMonths, publicKindOf, readPaymentFacts,
+  convertAtPeg, demoteAuto, duplicateOf, findManualTwin, OBLIGATION_CLASSES, groupContributions, groupedContribution, mergeAi, normalizeAccount, nameKey, periodMonths, publicKindOf, readLineFacts,
   reserveExpected, scoreLine, LINE_CLASSES,
   type AiVerdict, type ExpectedPayment, type MatchInvoice, type ObligationAllocation, type PaymentFacts, type Proposal, type Suggestion,
 } from '@sp/domain';
@@ -30,7 +30,7 @@ const toDto = (s: Suggestion): SuggestionDto => ({
 /** The stored (snake case) shape of an obligation allocation: on the line, in a suggestion, in the contract. */
 export const obligationDto = (a: ObligationAllocation) => ({ obligation_id: a.obligationId, kind: a.kind, period: a.period, amount: a.amount, claim: a.claim });
 
-/** The payment facts stored on the line at import, or none (older lines): then the scorer reads the text. */
+/** The payment facts stored on the line at import, or none (older lines): what is missing the scorer reads from the text. */
 const factsOf = (line: LineRow): PaymentFacts | undefined =>
   line.revenueCode || line.taxPeriodFrom ? { revenueCode: line.revenueCode, periodFrom: line.taxPeriodFrom, periodTo: line.taxPeriodTo } : undefined;
 
@@ -162,7 +162,7 @@ export class InHouseMatchingEngine implements MatchingEngine {
   private group(lines: readonly LineRow[], proposals: Map<string, Proposal>, owed: readonly ExpectedPayment[], hold: boolean): void {
     const candidates = lines.flatMap((l) => {
       if (l.direction !== 'OUT' || l.currency.trim() !== 'BAM' || proposals.get(l.id)!.resolution === 'AUTO') return [];
-      const facts = factsOf(l) ?? readPaymentFacts(l.description, l.reference);
+      const facts = readLineFacts(l, factsOf(l));
       const months = periodMonths(facts.periodFrom, facts.periodTo);
       return publicKindOf(facts.revenueCode) === 'CONTRIBUTIONS' && months.length === 1 ? [{ id: l.id, amount: l.amount, period: months[0]!, groupKey: l.statementId }] : [];
     });
