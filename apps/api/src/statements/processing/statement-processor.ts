@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, Optional, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { FailureReason } from '@sp/contracts';
 import { sql, type Database, type Tx } from '@sp/db';
-import { normalizeName, readPaymentFacts } from '@sp/domain';
+import { normalizeName, readLineFacts } from '@sp/domain';
 import { DATABASE, ENV } from '../../platform/tokens';
 import { runsBackground, type Env } from '../../env';
 import { JOBS, type Jobs } from '../../obligations/ports';
@@ -213,7 +213,7 @@ export class StatementProcessor implements OnModuleInit, OnModuleDestroy {
       const key = l.bank_reference ? `${p.account_number}|${l.posted_at}|${l.amount}|${l.bank_reference}` : null;
       const overlap = knownFingerprints.has(fingerprint) || (key !== null && knownKeys.has(key));
       // The parser's payment facts win field by field; what it did not deliver is read from the text (business 12.3.2).
-      const read = readPaymentFacts(l.description, l.reference);
+      const read = readLineFacts({ description: l.description, reference: l.reference ?? null, postedAt: l.posted_at });
       return {
         firmId: scope.firmId, spId: scope.spId, statementId: id, rowIndex: i + 1,
         postedAt: l.posted_at, valueDate: l.value_date ?? null, direction: l.amount.startsWith('-') ? 'OUT' : 'IN', amount: l.amount, currency: p.currency,

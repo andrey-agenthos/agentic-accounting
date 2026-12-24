@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { normalizeName } from './text';
-import { readPaymentFacts, readPublicRevenue, showPeriod, type ExpectedKind, type ExpectedPayment, type ObligationAllocation, type PaymentFacts } from './public-revenue';
+import { readLineFacts, readPublicRevenue, showPeriod, type ExpectedKind, type ExpectedPayment, type ObligationAllocation, type PaymentFacts } from './public-revenue';
 
 /**
  * Pure deterministic scorer of the matching engine (tech spec 05 §5.5, business 12.1 to 12.4): the line, its
@@ -100,7 +100,7 @@ export type EvidenceCode =
   | 'AMOUNT_PEG' | 'AMOUNT_LESS_THAN_OPEN' | 'AMOUNT_MORE_THAN_OPEN' | 'DIFFERENCE_PCT' | 'ONLY_OPEN_INVOICE'
   | 'SPLIT_NUMBERS_IN_TEXT' | 'SPLIT_BY_CUSTOMER' | 'SPLIT_AMBIGUOUS' | 'AMOUNT_UNUSUAL' | 'RULE_TARGET_MISSING'
   | 'OWN_BANK_FEE' | 'PAYER_SHARED' | 'AI_SUGGESTION' | 'AI_AGREES'
-  | 'REVENUE_CODE' | 'PERIOD_IN_TEXT' | 'AMOUNT_EQUALS_OBLIGATION' | 'AMOUNT_LESS_THAN_OBLIGATION' | 'AMOUNT_MORE_THAN_OBLIGATION'
+  | 'REVENUE_CODE' | 'CONTRIBUTIONS_IN_TEXT' | 'INCOME_TAX_IN_TEXT' | 'PERIOD_IN_TEXT' | 'AMOUNT_EQUALS_OBLIGATION' | 'AMOUNT_LESS_THAN_OBLIGATION' | 'AMOUNT_MORE_THAN_OBLIGATION'
   | 'NO_OBLIGATION_FOR_PERIOD' | 'CLAIMS_MANUAL_PAYMENT' | 'MULTI_MONTH_PERIOD' | 'OTHER_PERIOD' | 'NO_PERIOD_LOOKBACK' | 'TREASURY_ACCOUNT'
   | 'CONTRIBUTION_GROUP' | 'MANUAL_EXPENSE';
 export type Evidence = { code: EvidenceCode; params?: Record<string, string> };
@@ -506,9 +506,10 @@ function dedupe(list: Suggestion[]): Suggestion[] {
  */
 function scorePublicRevenue(line: MatchLine, ctx: MatchContext): Proposal | undefined {
   if (!ctx.expected || !line.postedAt) return undefined;
-  const facts = line.facts ?? readPaymentFacts(line.description, line.reference);
+  const facts = readLineFacts({ description: line.description, reference: line.reference, postedAt: line.postedAt }, line.facts);
   const reading = readPublicRevenue(
-    { amount: line.amount, counterpartyAccount: line.counterpartyAccount, postedAt: line.postedAt, facts },
+    { amount: line.amount, counterpartyAccount: line.counterpartyAccount, counterpartyName: line.counterpartyName,
+      text: [line.description, line.reference].filter(Boolean).join(' '), postedAt: line.postedAt, facts },
     { expected: ctx.expected, treasuryAccounts: ctx.treasuryAccounts ?? new Set() },
   );
   if (!reading) return undefined;
@@ -517,8 +518,8 @@ function scorePublicRevenue(line: MatchLine, ctx: MatchContext): Proposal | unde
   const list = reading.candidates
     .map((c) => suggestion({ class: obligationClassOf(c.allocations[0]!.kind), score: c.score, evidence: c.evidence, obligations: c.allocations }))
     .sort((a, b) => b.score - a.score);
-  // A revenue code with nothing that fits is still a question about an obligation, never a silent expense.
-  if (list.length === 0) return { ...none(), evidence: [{ code: 'REVENUE_CODE', params: { code: facts.revenueCode ?? '' } }, { code: 'NO_CANDIDATE' }], reviewType: 'OUT_OBLIGATION' };
+  // Public revenue with nothing that fits is still a question about an obligation, never a silent expense.
+  if (list.length === 0) return { ...none(), evidence: [facts.revenueCode ? { code: 'REVENUE_CODE', params: { code: facts.revenueCode } } : { code: 'TREASURY_ACCOUNT' }, { code: 'NO_CANDIDATE' }], reviewType: 'OUT_OBLIGATION' };
   return review('OUT', list);
 }
 

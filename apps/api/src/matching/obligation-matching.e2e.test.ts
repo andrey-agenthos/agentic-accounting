@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from '@sp/db';
 import { startHarness, type Harness } from '../test/harness';
+import { MATCHING_ENGINE, type MatchingEngine } from '../statements/ports';
 import { StatementProcessor } from '../statements/processing/statement-processor';
 import type { ParsedLine, ParsedStatement } from '../statements/ports';
 
@@ -181,6 +182,25 @@ describe('obligation payments from the bank statement', () => {
     const [line] = await lines('T-06');
     expect(line).toMatchObject({ resolution: 'REVIEW_NO_SUGGESTION', review_type: 'OUT_OBLIGATION' });
     expect(await expensesOf(line.id)).toEqual([]);
+  });
+
+  it('OUT-C1a: a payment to "Racun javnih prihoda" with the month in words and no code pays it, also on a line imported earlier as a question', async () => {
+    const novTax = await obligation('INCOME_TAX', '2026-11', '138.80');
+    await importAndBook(statement([
+      { posted_at: '2026-12-01', amount: '-138.80', counterparty_name: 'RACUN JAVNIH PRIHODA RS ,B.LUKA', counterparty_account: '562-099-00000556-87', description: 'Porez za novembar', reference: '5622633548047615' },
+    ], 'T-08', '2026-12'), 't08');
+    const [line] = await lines('T-08');
+    expect(line).toMatchObject({ resolution: 'AUTO', class: 'INCOME_TAX_PAYMENT', matched: '11/2026' });
+    expect(await overview('INCOME_TAX', '2026-11')).toMatchObject({ status: 'PAID', paid: '138.80', paid_on: '2026-12-01' });
+
+    // The state the earlier reader left behind: an open question with no facts on the line.
+    await accountant.call('POST', `/sp/${spA1}/transactions/${line.id}/decide`, { expected_version: line.version, action: 'UNDO' });
+    expect(await taxRow(novTax)).toMatchObject({ paid: '0.00' });
+    await q(sql`UPDATE statement_line SET resolution = 'REVIEW_NO_SUGGESTION', class = NULL, confidence_band = 'NONE', score = 0, evidence = '[]'::jsonb, suggestions = '[]'::jsonb,
+      review_type = 'OUT_CATEGORY', tax_period_from = NULL, tax_period_to = NULL WHERE id = ${line.id}`);
+    const engine = h.app.get<MatchingEngine>(MATCHING_ENGINE, { strict: false });
+    await h.t.db.runInScope({ firmId: firmA, actor: { type: 'system', id: null } }, (tx) => engine.match({ tx, firmId: firmA, spId: spA1 }, { obligations: true }));
+    expect(await taxRow(novTax)).toMatchObject({ paid: '138.80' });
   });
 
   it('a parser that delivers the facts is used before the text', async () => {

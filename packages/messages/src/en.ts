@@ -1134,6 +1134,8 @@ export const en: Record<keyof typeof ba, string> = {
   "matching.expense_title_fee": "Bank fee",
   "matching.expense_title_contributions": "Contributions {periods}",
   "matching.expense_title_income_tax": "Income tax {periods}",
+  "matching.evidence.CONTRIBUTIONS_IN_TEXT": "Contributions named in a payment to the public revenue account",
+  "matching.evidence.INCOME_TAX_IN_TEXT": "Income tax named in a payment to the public revenue account",
   "matching.evidence.REVENUE_CODE": "Revenue code {code} in the payment text",
   "matching.evidence.PERIOD_IN_TEXT": "Period in the text: {from} – {to}",
   "matching.evidence.AMOUNT_EQUALS_OBLIGATION": "Amount equals the obligation",
