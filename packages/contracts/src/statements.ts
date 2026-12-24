@@ -165,6 +165,8 @@ export const SuggestionSchema = z.object({
   obligations: z.array(ObligationAllocationSchema).default([]),
   /** For `OUT_DUPLICATE`: the manual expense this outflow seems to be (business 12.3.4). Accepting links the two. */
   expense_id: IdSchema.nullable().default(null),
+  /** For an `EXPENSE` a rule suggests: the category the rule remembers (uuid or system code, business 12.4.1). */
+  category_id: z.string().nullable().default(null),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
 
@@ -190,6 +192,11 @@ export const TransactionRowSchema = z.object({
   matched: z.string(),
   matched_customer_id: IdSchema.nullable(),
   matched_invoice_id: IdSchema.nullable(),
+  /**
+   * The expense category of a decided outflow, from the same list as the Expenses screen (uuid or system code): that of
+   * the expense it made, before booking the one that was decided. Null: uncategorised, not decided yet, or not an expense.
+   */
+  category_id: z.string().nullable(),
   decided_at: z.string().nullable(),
   /** What the question is while the line waits for a human (business 12.5.2). */
   review_type: z.enum(REVIEW_TYPES).nullable(),
@@ -275,6 +282,11 @@ export const DecisionSchema = z.discriminatedUnion('action', [
     write_off: z.boolean().default(false),
   }),
   z.object({ action: z.literal('IGNORE'), expected_version: z.number().int().min(1), remember: z.boolean().default(true) }),
+  /**
+   * The category picker of an outflow (business 12.5.2 `OUT_CATEGORY`). On an open or ignored line it decides "expense in
+   * this category" in one step; on a line that is an expense already it changes the category. Null (uncategorised) only there.
+   */
+  z.object({ action: z.literal('CATEGORIZE'), expected_version: z.number().int().min(1), category_id: z.string().max(64).nullable(), remember: z.boolean().default(true) }),
   z.object({ action: z.literal('UNDO'), expected_version: z.number().int().min(1) }),
 ]);
 export type Decision = z.input<typeof DecisionSchema>;

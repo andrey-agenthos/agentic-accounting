@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { rsConfigStore } from '../../taxes/config/rs-config';
-import { and, eq, sql, queryList, schema, type FieldDef, type ListSpec, type Tx } from '@sp/db';
+import { and, eq, inArray, or, sql, queryList, schema, type FieldDef, type ListSpec, type Tx } from '@sp/db';
+import { ruleKeysOf } from '@sp/domain';
 import {
   LINK_WINDOW_DAYS, SEED_CATEGORIES, SYSTEM_CATEGORIES, effectiveBookColumn,
   type CategoryColor, type ExpenseStatus, type KrColumn, type Currency, type ExpenseCategory, type ExpenseClass, type ExpenseDetail, type ExpenseRow, type ExpenseSource, type ExpenseSummary,
@@ -240,6 +241,25 @@ export class ExpensesRepository {
     return (r.rows as { id: string }[]).map((row) => row.id);
   }
 
+  /**
+   * A category changed on expenses that bank lines made: the EXPENSE rules of those lines remember it (business 12.4.3).
+   * The rule is the one that decided the line, or the one its payee has. No rule is created here.
+   */
+  async teachRules(tx: Tx, scope: Scope, expenseIds: string[], target: { categoryId: string | null; systemCategory: SystemCategory | null }): Promise<void> {
+    if (expenseIds.length === 0) return;
+    const line = schema.statementLine;
+    const rule = schema.matchRule;
+    const lines = await tx.select({
+      ruleId: line.appliedRuleId, counterpartyAccount: line.counterpartyAccount, counterpartyName: line.counterpartyName, description: line.description,
+    }).from(line).innerJoin(x, eq(x.statementLineId, line.id)).where(and(eq(line.spId, scope.spId), eq(x.class, 'EXPENSE'), inArray(x.id, expenseIds)));
+    const ids = [...new Set(lines.flatMap((l) => (l.ruleId ? [l.ruleId] : [])))];
+    const keys = new Map(lines.flatMap((l) => ruleKeysOf(l).slice(0, 1)).map((k) => [`${k.keyType}|${k.key}`, k]));
+    const which = [...(ids.length > 0 ? [inArray(rule.id, ids)] : []), ...[...keys.values()].map((k) => and(eq(rule.keyType, k.keyType), eq(rule.key, k.key)))];
+    if (which.length === 0) return;
+    await tx.update(rule).set({ ...target, version: sql`${rule.version} + 1`, updatedAt: new Date(), updatedBy: scope.actorId })
+      .where(and(eq(rule.spId, scope.spId), eq(rule.direction, 'OUT'), eq(rule.outcomeClass, 'EXPENSE'), or(...which)));
+  }
+
   /** Other EXPENSE-class expenses of the same supplier that are not yet in the target category. */
   async similarCount(tx: Tx, spId: string, id: string, target: { categoryId: string | null; systemCategory: SystemCategory | null }): Promise<number> {
     const same = sql`expense.category_id IS NOT DISTINCT FROM ${target.categoryId}::uuid`;
@@ -366,6 +386,11 @@ export class ExpensesRepository {
       .set({ categoryId: to, version: sql`${x.version} + 1`, updatedAt: new Date(), updatedBy: actorId })
       .where(eq(x.categoryId, from))
       .returning({ id: x.id });
+    // What bank lines and rules remember moves too, the suggestions already waiting on open lines included (business 14.2).
+    await tx.update(schema.matchRule).set({ categoryId: to, version: sql`${schema.matchRule.version} + 1`, updatedAt: new Date(), updatedBy: actorId }).where(eq(schema.matchRule.categoryId, from));
+    await tx.update(schema.statementLine).set({ categoryId: to }).where(eq(schema.statementLine.categoryId, from));
+    await tx.update(schema.statementLine).set({ suggestions: sql`replace(${schema.statementLine.suggestions}::text, ${from}, ${to})::jsonb` })
+      .where(sql`${schema.statementLine.suggestions}::text LIKE ${`%${from}%`}`);
     return rows.length;
   }
 

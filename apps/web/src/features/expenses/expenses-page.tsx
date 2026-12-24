@@ -1,13 +1,14 @@
 import { ApiError } from '@sp/api-client';
-import type { ExpenseRow, ExpenseSummary, FilterAst, ListInput } from '@sp/contracts';
+import { encodeChips, type ExpenseRow, type ExpenseSummary, type FilterAst, type FilterChip, type ListInput } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { BCP47 } from '@sp/messages';
 import { useI18n } from '@sp/messages/react';
 import { Button, ConfirmDialog, ListView, Money, StatBreakdown, StatNote, StatStrip, StatTile, toast, type StatSegment } from '@sp/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Plus, Tags } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { categorizeExpenses, fetchExpenseSummary, fetchSimilarCount, listExpenses, useCategories } from '@/api';
+import { categorizeExpenses, fetchExpenseSummary, fetchSimilarCount, listExpenses, listTransactions, useCategories } from '@/api';
 import { todayIso } from '@/shared/dates';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useCan } from '../statements/use-role';
@@ -63,6 +64,19 @@ function Summary({ summary, viewOf, onReview }: { summary: ExpenseSummary; viewO
   );
 }
 
+/** Outflows on the bank statements still waiting for an answer: they are not expenses yet, so this list cannot show them. */
+const OPEN_OUTFLOWS: FilterChip[] = [{ field: 'direction', op: 'in', value: ['OUT'] }, { field: 'resolution', op: 'in', value: ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'] }];
+
+function OpenOutflowsNotice({ spId, count }: { spId: string; count: number }) {
+  const { t } = useI18n();
+  return (
+    <p className="text-[13px] text-fg-muted">
+      {t('expenses.open_outflows', { count })}{' '}
+      <Link to="/sp/$spId/statements" params={{ spId }} search={{ filter: encodeChips(OPEN_OUTFLOWS) }} className="font-medium text-accent underline underline-offset-2">{t('expenses.open_outflows_link')}</Link>
+    </p>
+  );
+}
+
 type Pending = { row: ExpenseRow; categoryId: string | null; similar: number };
 
 export function ExpensesPage({ spId, search, onSearch }: { spId: string; search: ExpensesSearch; onSearch: (patch: Partial<ExpensesSearch>) => void }) {
@@ -74,6 +88,11 @@ export function ExpensesPage({ spId, search, onSearch }: { spId: string; search:
   const { data: categories } = useCategories(spId);
   const viewOf = useCategoryView(categories);
   const { data: summary } = useQuery({ queryKey: ['sp', spId, 'expense-summary', month], queryFn: () => fetchExpenseSummary(spId, from, to) });
+  const { data: openOutflows } = useQuery({
+    queryKey: ['sp', spId, 'open-outflows'],
+    queryFn: async () => (await listTransactions(spId, { first: 1, include_total: true, filter: { and: [{ direction: { in: ['OUT'] } }, { resolution: { in: ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'] } }] } })).total ?? 0,
+    enabled: can('statements:read'),
+  });
   const [pending, setPending] = useState<Pending | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['sp', spId] });
   const apply = useMutation({
@@ -114,6 +133,7 @@ export function ExpensesPage({ spId, search, onSearch }: { spId: string; search:
           />
         ) : null}
         definition={definition}
+        notice={openOutflows ? <OpenOutflowsNotice spId={spId} count={openOutflows} /> : undefined}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={(input) => listExpenses(spId, inPeriod(input, from, to))}

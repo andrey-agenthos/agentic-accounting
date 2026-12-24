@@ -2,19 +2,22 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AppError, can, OBLIGATION_LINE_CLASSES, type Decision, type ObligationAllocation, type ListInput, type ListOutput, type ReviewSummary, type Suggestion, type TransactionDetail, type TransactionRow,
 } from '@sp/contracts';
-import { compareMoney, convertAtPeg, ruleKeysOf, subMoney, type LineClass } from '@sp/domain';
+import { compareMoney, convertAtPeg, findManualTwin, ruleKeysOf, subMoney, type LineClass } from '@sp/domain';
+import { ExpensesService, type CategoryColumns } from '../expenses/service/expenses.service';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
 import { EVENT_HUB, MATCHING_ENGINE, type EventHub, type MatchingEngine } from '../statements/ports';
 import { StatementsRepository, toTransactionDetail, type LineRow } from '../statements/statements.repository';
 import { EffectsService } from './effects.service';
-import { MatchingRepository } from './matching.repository';
+import { MatchingRepository, twinLine } from './matching.repository';
 import { TaxFollowUp } from './tax-follow-up';
 
 const IN_CLASSES: readonly LineClass[] = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'OWN_TRANSFER_IN', 'IGNORE'];
 const OUT_CLASSES: readonly LineClass[] = ['EXPENSE', 'BANK_FEE', 'OWN_TRANSFER_OUT', 'REFUND_OUT', 'IGNORE'];
 const DECIDED = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
 const OPEN = ['REVIEW', 'REVIEW_NO_SUGGESTION', 'PENDING'];
+/** Outflows a picked category may decide: the open ones, and an ignored one that turns out to be an expense. */
+const CATEGORISABLE = [...OPEN, 'IGNORED'];
 const TOLERANCE = '0.01';
 /** Decisions that change collected income, so contributions and income tax follow (business 15.2). */
 const INCOME_CLASSES = ['CUSTOMER_PAYMENT', 'INCOME_NO_INVOICE', 'REFUND_OUT'];
@@ -26,6 +29,8 @@ type Decided = {
   obligations: ObligationAllocation[];
   /** An accepted duplicate: the manual expense this outflow is (business 12.3.4). */
   expenseId?: string | null;
+  /** For `EXPENSE`: the category; undefined when the answer named none ("Bez kategorije"). */
+  category?: CategoryColumns | undefined;
 };
 
 /**
@@ -42,6 +47,7 @@ export class ReviewService {
     @Inject(MATCHING_ENGINE) private readonly engine: MatchingEngine,
     @Inject(EVENT_HUB) private readonly hub: EventHub,
     @Inject(TaxFollowUp) private readonly followUp: TaxFollowUp,
+    @Inject(ExpensesService) private readonly expenses: ExpensesService,
   ) {}
 
   /* ---------------- reading ---------------- */
@@ -98,6 +104,20 @@ export class ReviewService {
     const scope = { firmId: ctx.firmId, spId, actorId: ctx.actor.id };
     const now = new Date();
 
+    if (d.action === 'CATEGORIZE') {
+      if (line.direction !== 'OUT') throw new AppError('INVALID_STATE');
+      if (!CATEGORISABLE.includes(line.resolution)) {
+        await this.recategorize(ctx, spId, line, d, actorType);
+        return undefined;
+      }
+      if (line.resolution === 'IGNORED') {
+        // Ignored, but the user typed this expense by hand: ask whether it is the same one, never book it twice (business 12.3.4).
+        if (findManualTwin(twinLine(line), await this.repo.manualExpenses(ctx.tx, spId))) return this.apply(ctx, spId, line, statementStatus, { action: 'UNDO', expected_version: d.expected_version });
+        // The answer that ignored the line was wrong: what taught or applied it loses its trust, as on undo.
+        if (line.appliedRuleId) await this.repo.reverseRule(ctx.tx, line.appliedRuleId);
+        await this.repo.reverseRulesFromLine(ctx.tx, line.id);
+      }
+    }
     if (d.action === 'UNDO') {
       if (!DECIDED.includes(line.resolution)) throw new AppError('INVALID_STATE');
       await this.effects.reverse(ctx.tx, scope, line.id);
@@ -105,34 +125,52 @@ export class ReviewService {
       await this.repo.reverseRulesFromLine(ctx.tx, line.id);
       await this.repo.updateLine(ctx.tx, line.id, {
         resolution: 'PENDING', class: null, confidenceBand: null, score: null, evidence: [], suggestions: [], allocations: [], reviewType: null,
-        matchedCustomerId: null, matchedInvoiceId: null, appliedRuleId: null, decidedBy: null, decidedAt: null,
+        matchedCustomerId: null, matchedInvoiceId: null, categoryId: null, systemCategory: null, appliedRuleId: null, decidedBy: null, decidedAt: null,
       });
       await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { lineIds: [line.id], holdAuto: true });
       return incomeYear(line.class);
     }
-    if (!OPEN.includes(line.resolution)) throw new AppError('INVALID_STATE');
+    if (d.action !== 'CATEGORIZE' && !OPEN.includes(line.resolution)) throw new AppError('INVALID_STATE');
 
     const decided = await this.resolve(ctx, spId, line, d);
     await this.repo.updateLine(ctx.tx, line.id, {
       resolution: decided.resolution, class: decided.class, matchedCustomerId: decided.customerId, matchedInvoiceId: decided.allocations[0]?.invoice_id ?? null,
-      allocations: decided.obligations.length > 0 ? decided.obligations : decided.expenseId ? [{ expense_id: decided.expenseId }] : decided.allocations, decidedBy, decidedAt: now, appliedRuleId: null, reviewType: null, askSp: false,
+      allocations: decided.obligations.length > 0 ? decided.obligations : decided.expenseId ? [{ expense_id: decided.expenseId }] : decided.allocations,
+      categoryId: decided.category?.categoryId ?? null, systemCategory: decided.category?.systemCategory ?? null, decidedBy, decidedAt: now, appliedRuleId: null, reviewType: null, askSp: false,
       confidenceBand: decided.resolution === 'CONFIRMED' ? (line.confidenceBand ?? 'CERTAIN') : 'CERTAIN', score: 100,
     });
     // A decision in a booked statement acts at once; otherwise when the statement is booked (business 12.1.8).
     if (statementStatus === 'BOOKED' && !(await this.effects.apply(ctx.tx, scope, line.id))) throw new AppError('INVALID_STATE');
+    // An expense the user had already linked to the line by hand is not made anew: it gets the category here.
+    if (statementStatus === 'BOOKED' && decided.category) await this.expenses.categorizeLine(ctx, spId, line.id, decided.category);
     // A rule cannot say which month a tax payment is for, so an obligation payment teaches nothing (business 12.3.2).
     if (decided.remember) await this.learn(ctx, spId, line, decided, actorType);
     return incomeYear(decided.class);
   }
 
+  /** Another category for a line that already is an expense (business 12.4.3): the line, its expense and the rule follow. */
+  private async recategorize(ctx: ScopedContext, spId: string, line: LineRow, d: Extract<Decision, { action: 'CATEGORIZE' }>, actorType: 'member' | 'sp_user'): Promise<void> {
+    if (line.class !== 'EXPENSE' || !DECIDED.includes(line.resolution)) throw new AppError('INVALID_STATE');
+    const category = await this.expenses.resolveCategory(ctx, spId, d.category_id);
+    await this.repo.updateLine(ctx.tx, line.id, category);
+    await this.expenses.categorizeLine(ctx, spId, line.id, category);
+    if (d.remember ?? true) await this.learn(ctx, spId, line, { resolution: 'MANUAL', class: 'EXPENSE', customerId: null, allocations: [], obligations: [], remember: true, category }, actorType);
+  }
+
   /** The decision as data: class, customer and allocations, validated against what is really open. */
   private async resolve(ctx: ScopedContext, spId: string, line: LineRow, d: Exclude<Decision, { action: 'UNDO' }>): Promise<Decided> {
     if (d.action === 'IGNORE') return { resolution: 'IGNORED', class: 'IGNORE', customerId: null, allocations: [], obligations: [], remember: d.remember ?? true };
+    if (d.action === 'CATEGORIZE') {
+      if (!d.category_id) throw new AppError('VALIDATION_FAILED', undefined, { category_id: 'common.required' });
+      const category = await this.expenses.resolveCategory(ctx, spId, d.category_id);
+      return { resolution: 'MANUAL', class: 'EXPENSE', customerId: null, allocations: [], obligations: [], remember: d.remember ?? true, category };
+    }
 
     let cls: LineClass;
     let customerId: string | null;
     let allocations: Alloc[] = [];
     let resolution: 'CONFIRMED' | 'MANUAL';
+    let category: CategoryColumns | undefined;
     if (d.action === 'ACCEPT') {
       const top = (line.suggestions as Suggestion[])[d.suggestion_index ?? 0];
       if (!top) throw new AppError('INVALID_STATE');
@@ -144,6 +182,8 @@ export class ReviewService {
       // "Isti trošak": the manual expense gets this line. What it was filed under says nothing about the payee, so nothing is learned.
       if (top.expense_id) return { resolution: 'CONFIRMED', class: top.class, customerId: null, allocations: [], obligations: [], expenseId: top.expense_id, remember: false };
       cls = top.class;
+      // The category the rule remembers, unless it was archived meanwhile: then the user picks another one.
+      if (cls === 'EXPENSE' && top.category_id) category = await this.expenses.resolveCategory(ctx, spId, top.category_id);
       customerId = top.customer_id;
       allocations = (top.allocations ?? []).map((a) => ({ invoice_id: a.invoice_id, amount: a.amount, ...(top.write_off ? { write_off: true } : {}) }));
       resolution = 'CONFIRMED';
@@ -179,7 +219,7 @@ export class ReviewService {
       customerId = first?.customerId ?? customerId;
     }
     if (customerId && !(await this.repo.customerExists(ctx.tx, spId, customerId))) throw new AppError('VALIDATION_FAILED', undefined, { customer_id: 'errors.NOT_FOUND' });
-    return { resolution, class: cls, customerId, allocations, obligations: [], remember: d.remember ?? true };
+    return { resolution, class: cls, customerId, allocations, obligations: [], remember: d.remember ?? true, category };
   }
 
   /** Each part must go to an open invoice, not exceed its balance, and all parts together not exceed the line (business 12.2.6). */
@@ -214,14 +254,14 @@ export class ReviewService {
     const chosen = linksCustomer ? keys : keys.slice(0, 1);
     for (const key of chosen) {
       await this.repo.upsertRule(ctx.tx, { firmId: ctx.firmId, spId, actorType, actorId: ctx.actor.id, lineId: line.id }, {
-        direction: line.direction as 'IN' | 'OUT', keyType: key.keyType, key: key.key, outcomeClass: d.class, customerId: d.customerId,
+        direction: line.direction as 'IN' | 'OUT', keyType: key.keyType, key: key.key, outcomeClass: d.class, customerId: d.customerId, category: d.category,
         status: actorType === 'member' ? 'TRUSTED' : 'SUGGEST', amount: line.amount.replace('-', ''),
       });
     }
   }
 
   private audit(t: TransactionDetail) {
-    return { resolution: t.resolution, class: t.class, customer: t.matched_customer_id, invoice: t.matched_invoice_id };
+    return { resolution: t.resolution, class: t.class, customer: t.matched_customer_id, invoice: t.matched_invoice_id, category: t.category_id };
   }
 
   /* ---------------- a new invoice ---------------- */
@@ -265,6 +305,8 @@ export class ReviewService {
     for (const { line, statementStatus } of rows) {
       const top = (line.suggestions as Suggestion[])[0];
       if (line.resolution !== 'REVIEW' || line.confidenceBand !== 'HIGH' || !top) continue;
+      // A suggested category that was archived meanwhile needs a person; it must not stop the others.
+      if (top.category_id && !(await this.expenses.categoryUsable(ctx, spId, top.category_id))) continue;
       const year = await this.apply(ctx, spId, line, statementStatus, { action: 'ACCEPT', expected_version: line.version, remember: true, suggestion_index: 0 });
       if (year) years.add(year);
       await recordAudit(ctx.tx, ctx, { action: 'transaction.accept', entity: 'statement_line', entityId: line.id, spId, after: { bulk: true } });

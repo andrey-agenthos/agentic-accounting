@@ -30,6 +30,11 @@ export type StatementExpenseInput = {
   obligationIds?: string[];
 };
 
+/** A category as the tables keep it: a business one by id, a system one by its code, both null = uncategorised. */
+export type CategoryColumns = { categoryId: string | null; systemCategory: SystemCategory | null };
+export const categoryColumns = (id: string | null | undefined): CategoryColumns =>
+  id && isSystemCategory(id) ? { categoryId: null, systemCategory: id } : { categoryId: id || null, systemCategory: null };
+
 /** A user's expense that a bank line took over, as it was before (for undo). */
 export type LinkedExpense = { expenseId: string; date: string };
 
@@ -116,6 +121,7 @@ export class ExpensesService {
       ...(hand ? { date: input.date ?? before.date, amount, currency, amountBam: toBam(amount, currency) } : {}),
     });
     if (!ok) throw new AppError('VERSION_CONFLICT', { current: await this.repo.find(ctx.tx, spId, id) });
+    if ((input.category_id ?? null) !== before.category_id) await this.repo.teachRules(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, [id], target);
     const after = await this.get(ctx, spId, id);
     await recordAudit(ctx.tx, ctx, { action: 'expense.updated', entity: 'expense', entityId: id, spId, before, after });
     return after;
@@ -123,7 +129,7 @@ export class ExpensesService {
 
   /**
    * Sets one category on many expenses, and with `apply_to_similar` on every other expense of the same supplier.
-   * Teaching the matching rule is the matching slice's concern: it listens for `expense.categorized`.
+   * The rules behind the bank lines of those expenses remember the new category (business 12.4.3, AC-14.4).
    */
   async categorize(ctx: ScopedContext, spId: string, input: z.output<typeof ExpenseCategorizeSchema>): Promise<{ updated: number }> {
     const target = await this.resolveCategory(ctx, spId, input.category_id);
@@ -131,6 +137,7 @@ export class ExpensesService {
     const found = await Promise.all(ids.map((id) => this.repo.find(ctx.tx, spId, id)));
     if (found.some((r) => !r)) throw new AppError('NOT_FOUND');
     const changed = await this.repo.categorize(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, ids, target, input.apply_to_similar);
+    await this.repo.teachRules(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, changed, target);
     await recordAudit(ctx.tx, ctx, { action: 'expense.categorized', entity: 'expense', entityId: ids[0]!, spId, after: { category_id: input.category_id, ids: changed } });
     return { updated: changed.length };
   }
@@ -171,9 +178,7 @@ export class ExpensesService {
     const klass = input.class ?? 'EXPENSE';
     const system = SYSTEM_OF[klass] ?? null;
     const given = input.categoryId ?? null;
-    const target = system
-      ? { categoryId: null, systemCategory: system }
-      : given && isSystemCategory(given) ? { categoryId: null, systemCategory: given } : { categoryId: given, systemCategory: null };
+    const target = categoryColumns(system ?? given);
     const amountBam = toBam(input.amount, input.currency);
     const supplierInvoice = klass === 'EXPENSE' && amountBam ? await this.supplierInvoiceFor(ctx, spId, input.statementLineId, amountBam, input.supplier ?? null) : null;
     const id = await this.repo.insert(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, {
@@ -204,6 +209,14 @@ export class ExpensesService {
     const byName = party ? open.filter((x) => nameKey(x.supplierName) === party) : [];
     const pick = byNumber.length === 1 ? byNumber[0] : byNumber.length === 0 && byName.length === 1 ? byName[0] : undefined;
     return pick ? { id: pick.id, supplierName: pick.supplierName } : null;
+  }
+
+  /** The category of a bank line was changed where the line is (business 12.5.2): its expense follows. Nothing when it has none yet. */
+  async categorizeLine(ctx: LedgerContext, spId: string, lineId: string, target: CategoryColumns): Promise<void> {
+    const before = await this.repo.findByLine(ctx.tx, spId, lineId);
+    if (!before) return;
+    const changed = await this.repo.categorize(ctx.tx, { firmId: ctx.firmId, spId, actorId: ctx.actor.id }, [before.id], target, false);
+    if (changed.length > 0) await recordAudit(ctx.tx, ctx, { action: 'expense.categorized', entity: 'expense', entityId: before.id, spId, after: { category_id: target.categoryId ?? target.systemCategory, ids: changed } });
   }
 
   /** Undoing a line decision removes the expense it made (business 12, 14.1). Returns whether one existed. */
@@ -249,16 +262,18 @@ export class ExpensesService {
     for (const lineId of await this.repo.linesWithExpense(ctx.tx, spId, statementId)) await this.releaseFromLine(ctx, spId, lineId);
   }
 
-  // ── internals ───────────────────────────────────────────────────────────────────────────
+  /** Whether `resolveCategory` would accept the id. */
+  async categoryUsable(ctx: LedgerContext, spId: string, id: string): Promise<boolean> {
+    try { await this.resolveCategory(ctx, spId, id); return true; } catch (e) { if (e instanceof AppError) return false; throw e; }
+  }
 
   /** A category the SP may use: a system one, or a live business category of the firm (shared or this SP's own). */
-  private async resolveCategory(ctx: ScopedContext, spId: string, id: string | null | undefined): Promise<{ categoryId: string | null; systemCategory: SystemCategory | null }> {
-    if (!id) return { categoryId: null, systemCategory: null };
-    if (isSystemCategory(id)) return { categoryId: null, systemCategory: id };
+  async resolveCategory(ctx: LedgerContext, spId: string, id: string | null | undefined): Promise<CategoryColumns> {
+    if (!id || isSystemCategory(id)) return categoryColumns(id);
     const invalid = new AppError('VALIDATION_FAILED', undefined, { category_id: 'expense_form.err_category' });
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw invalid;
     const row = await this.repo.category(ctx.tx, id);
     if (!row || row.archived || (row.spId !== null && row.spId !== spId)) throw invalid;
-    return { categoryId: id, systemCategory: null };
+    return categoryColumns(id);
   }
 }

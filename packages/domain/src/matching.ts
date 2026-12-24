@@ -72,12 +72,14 @@ export type MatchRuleInput = {
   key: string;
   outcomeClass: LineClass;
   customerId: string | null;
+  /** For the outcome `EXPENSE`: the category (uuid or system code) it is filed under (12.4.1). */
+  categoryId?: string | null | undefined;
   status: 'TRUSTED' | 'SUGGEST' | 'DISABLED';
   /** A payer mapped to several customers: not evidence (12.4.3). */
   shared?: boolean | undefined;
   /** Widened amount band (12.4.1); absent until the rule was used enough times. */
   band?: { min: string; max: string } | null | undefined;
-  /** The rule's target (customer) was deleted or archived (12.4.5). */
+  /** The rule's target (customer or category) was deleted or archived (12.4.5). */
   targetMissing?: boolean | undefined;
 };
 export type MatchContext = {
@@ -126,6 +128,8 @@ export type Suggestion = {
   obligations: ObligationAllocation[];
   /** For a duplicate: the manual expense the outflow seems to be (12.3.4). */
   expenseId: string | null;
+  /** For an expense suggested by a rule: its category. */
+  categoryId: string | null;
 };
 
 export type ReviewType = 'IN_MATCH' | 'IN_UNKNOWN' | 'IN_DIFF' | 'OUT_CATEGORY' | 'OUT_DUPLICATE' | 'OUT_OBLIGATION' | 'OUT_OBLIGATION_DIFF';
@@ -143,6 +147,8 @@ export type Proposal = {
   allocations: Allocation[];
   /** For an obligation payment (`CONTRIBUTION_PAYMENT`, `INCOME_TAX_PAYMENT`). */
   obligations: ObligationAllocation[];
+  /** For an `EXPENSE` decided by a rule: its category. */
+  categoryId: string | null;
   appliedRuleId: string | null;
   reviewType: ReviewType | null;
 };
@@ -161,6 +167,21 @@ export function nameKey(text: string, tokens: number = MATCHING_CONFIG.nameKeyTo
     .filter((t) => t.length >= 3 && !STOPWORDS.has(t))
     .slice(0, tokens)
     .join(' ');
+}
+
+const CARD_MARK = /\bAPP?ROVAL:|\bTERM:|\*{4,}\s*\d{4}\b/i;
+/** A card purchase as the bank prints it: an approval code, a terminal id or a masked card number in the text. */
+export const isCardPurchase = (description: string): boolean => CARD_MARK.test(description);
+
+/**
+ * Who the money went to (business 12.4.2). On a card purchase the bank names the card holder as the counterparty and the
+ * shop only in the text ("...; TERM:JB393037; DON SERGIO,BULEVAR 8,BANJA LUKA,BA; ..."): the shop is the payee. Empty when a
+ * card purchase does not say where it was made: the holder's name must never stand for every shop.
+ */
+export function payeeOf(line: Pick<MatchLine, 'counterpartyName' | 'description'>): string {
+  if (!isCardPurchase(line.description)) return line.counterpartyName.trim() || line.description.trim();
+  const shop = /\bTERM:[^;]*;\s*([^;,]+)/i.exec(line.description)?.[1] ?? '';
+  return shop.replace(/\s+\d{6,}\s*$/, '').trim();
 }
 
 /** Account numbers and IBANs compare as upper-case alphanumerics. */
@@ -206,13 +227,13 @@ const BANK_FEE_TEXT = /\b(naknada za (vodjenje|vodenje|odrzavanje|obradu|provizi
 function none(): Proposal {
   return {
     resolution: 'REVIEW_NO_SUGGESTION', class: null, band: 'NONE', score: 0, evidence: [{ code: 'NO_CANDIDATE' }], suggestions: [], customerId: null,
-    invoiceId: null, allocations: [], obligations: [], appliedRuleId: null, reviewType: null,
+    invoiceId: null, allocations: [], obligations: [], categoryId: null, appliedRuleId: null, reviewType: null,
   };
 }
 
 const certain = (cls: LineClass, evidence: Evidence[], extra: Partial<Proposal> = {}): Proposal => ({
   resolution: 'AUTO', class: cls, band: 'CERTAIN', score: 100, evidence, suggestions: [], customerId: null, invoiceId: null, allocations: [],
-  obligations: [], appliedRuleId: null, reviewType: null, ...extra,
+  obligations: [], categoryId: null, appliedRuleId: null, reviewType: null, ...extra,
 });
 
 /** The review item type of a line that waits for a human (business 12.5.2). */
@@ -232,26 +253,26 @@ function review(direction: MatchDirection, suggestions: Suggestion[]): Proposal 
   return {
     resolution: 'REVIEW', class: top.class, band: top.band, score: top.score, evidence: top.evidence,
     suggestions: suggestions.slice(0, 3), customerId: top.customerId, invoiceId: top.invoiceId, allocations: top.allocations,
-    obligations: top.obligations, appliedRuleId: null, reviewType: reviewTypeOf(direction, top),
+    obligations: top.obligations, categoryId: top.categoryId, appliedRuleId: null, reviewType: reviewTypeOf(direction, top),
   };
 }
 
-type SuggestionInput = Partial<Pick<Suggestion, 'customerId' | 'customerName' | 'invoiceId' | 'invoiceNumber' | 'allocations' | 'writeOff' | 'source' | 'obligations' | 'expenseId'>> &
+type SuggestionInput = Partial<Pick<Suggestion, 'customerId' | 'customerName' | 'invoiceId' | 'invoiceNumber' | 'allocations' | 'writeOff' | 'source' | 'obligations' | 'expenseId' | 'categoryId'>> &
   Pick<Suggestion, 'class' | 'score' | 'evidence'>;
 const suggestion = (s: SuggestionInput): Suggestion => ({
-  customerId: null, customerName: null, invoiceId: null, invoiceNumber: null, allocations: [], writeOff: false, source: 'DETERMINISTIC', obligations: [], expenseId: null, ...s, band: bandOf(s.score),
+  customerId: null, customerName: null, invoiceId: null, invoiceNumber: null, allocations: [], writeOff: false, source: 'DETERMINISTIC', obligations: [], expenseId: null, categoryId: null, ...s, band: bandOf(s.score),
 });
 
 /** Rules that carry evidence: not disabled, not a shared payer alias (12.4.3). */
 function findRule(line: MatchLine, rules: readonly MatchRuleInput[]): MatchRuleInput | undefined {
   // An obligation payment is never a rule's outcome: a rule cannot say which month it pays (business 12.3.2).
   const pool = rules.filter((r) => r.direction === line.direction && r.status !== 'DISABLED' && !r.shared && !OBLIGATION_CLASSES.includes(r.outcomeClass));
-  const account = normalizeAccount(line.counterpartyAccount);
+  const account = isCardPurchase(line.description) ? '' : normalizeAccount(line.counterpartyAccount);
   if (account) {
     const byAccount = pool.find((r) => r.keyType === 'ACCOUNT' && r.key === account);
     if (byAccount) return byAccount;
   }
-  const key = nameKey(line.counterpartyName || line.description);
+  const key = nameKey(payeeOf(line));
   return pool
     .filter((r) => r.keyType === 'NAME_KEY' && keysMatch(r.key, key))
     .sort((a, b) => b.key.length - a.key.length)[0];
@@ -259,18 +280,15 @@ function findRule(line: MatchLine, rules: readonly MatchRuleInput[]): MatchRuleI
 
 /** The key a human decision teaches (business 12.4.3): the best available, account over name key. */
 export function ruleKeyOf(line: Pick<MatchLine, 'counterpartyAccount' | 'counterpartyName' | 'description'>): { keyType: 'ACCOUNT' | 'NAME_KEY'; key: string } | undefined {
-  const account = normalizeAccount(line.counterpartyAccount);
-  if (account) return { keyType: 'ACCOUNT', key: account };
-  const key = nameKey(line.counterpartyName || line.description);
-  return key ? { keyType: 'NAME_KEY', key } : undefined;
+  return ruleKeysOf(line)[0];
 }
 
 /** Every key a decision about a payer teaches (account and name key both, for an inflow linked to a customer). */
 export function ruleKeysOf(line: Pick<MatchLine, 'counterpartyAccount' | 'counterpartyName' | 'description'>): { keyType: 'ACCOUNT' | 'NAME_KEY'; key: string }[] {
   const keys: { keyType: 'ACCOUNT' | 'NAME_KEY'; key: string }[] = [];
-  const account = normalizeAccount(line.counterpartyAccount);
+  const account = isCardPurchase(line.description) ? '' : normalizeAccount(line.counterpartyAccount);
   if (account) keys.push({ keyType: 'ACCOUNT', key: account });
-  const key = nameKey(line.counterpartyName || line.description);
+  const key = nameKey(payeeOf(line));
   if (key) keys.push({ keyType: 'NAME_KEY', key });
   return keys;
 }
@@ -522,6 +540,8 @@ function scorePublicRevenue(line: MatchLine, ctx: MatchContext): Proposal | unde
   return review('OUT', list);
 }
 
+const categoryOf = (rule: MatchRuleInput): string | null => (rule.outcomeClass === 'EXPENSE' ? rule.categoryId ?? null : null);
+
 function scoreOutflow(line: MatchLine, ctx: MatchContext): Proposal {
   const publicRevenue = scorePublicRevenue(line, ctx);
   if (publicRevenue) return publicRevenue;
@@ -530,9 +550,9 @@ function scoreOutflow(line: MatchLine, ctx: MatchContext): Proposal {
   if (rule) {
     const evidence: Evidence[] = [{ code: rule.keyType === 'ACCOUNT' ? 'RULE_ACCOUNT' : 'RULE_NAME' }];
     const bad = rule.status === 'TRUSTED' ? contradiction(rule, line) : undefined;
-    if (rule.status === 'TRUSTED' && !bad) return certain(rule.outcomeClass, evidence, { appliedRuleId: rule.id });
+    if (rule.status === 'TRUSTED' && !bad) return certain(rule.outcomeClass, evidence, { appliedRuleId: rule.id, categoryId: categoryOf(rule) });
     return review('OUT', [suggestion({
-      class: rule.outcomeClass, score: bad ? 85 : 70, source: 'RULE', evidence: [...evidence, bad ?? { code: 'RULE_SUGGEST' }],
+      class: rule.outcomeClass, categoryId: categoryOf(rule), score: bad ? 85 : 70, source: 'RULE', evidence: [...evidence, bad ?? { code: 'RULE_SUGGEST' }],
     })]);
   }
   const hasFee = line.fee !== null && dec(line.fee).gt(0);
@@ -556,7 +576,7 @@ export function groupedContribution(allocation: ObligationAllocation, count: num
 export function demoteAuto(p: Proposal, direction: MatchDirection): Proposal {
   if (p.resolution !== 'AUTO' || !p.class) return p;
   return review(direction, [suggestion({
-    class: p.class, customerId: p.customerId, invoiceId: p.invoiceId, allocations: p.allocations, obligations: p.obligations, score: 95, evidence: p.evidence,
+    class: p.class, customerId: p.customerId, invoiceId: p.invoiceId, allocations: p.allocations, obligations: p.obligations, categoryId: p.categoryId, score: 95, evidence: p.evidence,
     source: p.appliedRuleId ? 'RULE' : 'DETERMINISTIC',
   })]);
 }

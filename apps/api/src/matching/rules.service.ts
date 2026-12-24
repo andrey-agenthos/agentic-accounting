@@ -34,6 +34,7 @@ export class RulesService {
     const values: Parameters<MatchingRepository['updateRule']>[4] = {};
     if (input.status) values.status = input.status;
     if (input.outcome_class) values.outcomeClass = input.outcome_class;
+    if (input.outcome_class && input.outcome_class !== 'EXPENSE') Object.assign(values, { categoryId: null, systemCategory: null });
     if (input.customer_id !== undefined) values.customerId = input.customer_id;
     // Changing what a rule decides is an accountant's decision: it stops being "taught by the entrepreneur".
     if (input.outcome_class || input.customer_id !== undefined || input.status === 'TRUSTED') Object.assign(values, { confirmedBy: ctx.actor.id, confirmedAt: new Date() });

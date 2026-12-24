@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, queryList, schema, sql, type FieldDef, type ListSpec, type Tx } from '@sp/db';
 import type { ListInput, ListOutput, RuleRow } from '@sp/contracts';
 import { amountBand, PUBLIC_REVENUE_CONFIG, subMoney, type ExpectedPayment, type ManualExpense, type TwinLine, type MatchInvoice, type MatchRuleInput, type ObligationAllocation } from '@sp/domain';
+import type { CategoryColumns } from '../expenses/service/expenses.service';
 import type { MatchTarget } from '../statements/ports';
 import type { LineRow } from '../statements/statements.repository';
 
@@ -13,6 +14,8 @@ const r = schema.matchRule;
 
 export type RuleWrite = {
   direction: 'IN' | 'OUT'; keyType: 'ACCOUNT' | 'NAME_KEY'; key: string; outcomeClass: string; customerId: string | null; status: 'TRUSTED' | 'SUGGEST';
+  /** For `EXPENSE`: the category; undefined when the decision named none (what the rule already remembers stays). */
+  category?: CategoryColumns | undefined;
   /** |amount| of the line that taught the rule. */
   amount: string;
 };
@@ -45,6 +48,7 @@ export const RULE_LIST: ListSpec = {
 };
 const RULE_SELECT = sql.raw(`
   match_rule.id, match_rule.direction, match_rule.key_type, match_rule.key, match_rule.outcome_class, match_rule.customer_id, customer.name AS customer_name,
+  coalesce(match_rule.category_id::text, match_rule.system_category) AS category_id,
   match_rule.status, match_rule.shared, match_rule.hits, match_rule.confirmations, match_rule.reversals, match_rule.last_hit_at,
   match_rule.created_by_actor_type, match_rule.confirmed_at, match_rule.amount_min, match_rule.amount_max, match_rule.created_at, match_rule.version`);
 const RULE_FROM = sql`FROM match_rule LEFT JOIN customer ON customer.id = match_rule.customer_id`;
@@ -53,7 +57,7 @@ export function toRuleRow(x: Record<string, unknown>): RuleRow {
   const actor = x['created_by_actor_type'] as 'member' | 'sp_user';
   return {
     id: String(x['id']), direction: x['direction'] as 'IN' | 'OUT', key_type: x['key_type'] as RuleRow['key_type'], key: String(x['key']),
-    outcome_class: x['outcome_class'] as RuleRow['outcome_class'], customer_id: str(x['customer_id']), customer_name: str(x['customer_name']),
+    outcome_class: x['outcome_class'] as RuleRow['outcome_class'], customer_id: str(x['customer_id']), customer_name: str(x['customer_name']), category_id: str(x['category_id']),
     status: x['status'] as RuleRow['status'], shared: Boolean(x['shared']), hits: Number(x['hits']), confirmations: Number(x['confirmations']),
     reversals: Number(x['reversals']), last_hit_at: iso(x['last_hit_at']), created_by_actor_type: actor,
     taught_by_sp_user: actor === 'sp_user' && x['confirmed_at'] === null, amount_min: str(x['amount_min']), amount_max: str(x['amount_max']),
@@ -229,14 +233,17 @@ export class MatchingRepository {
 
   /* rules */
   async rules(tx: Tx, spId: string): Promise<MatchRuleInput[]> {
-    const rows = await tx.select({ rule: r, customerLive: sql<boolean>`(${schema.customer.id} IS NOT NULL AND ${schema.customer.archivedAt} IS NULL)` }).from(r)
-      .leftJoin(schema.customer, eq(schema.customer.id, r.customerId)).where(eq(r.spId, spId));
-    return rows.map(({ rule: x, customerLive }) => {
+    const rows = await tx.select({ rule: r, customerLive: sql<boolean>`(${schema.customer.id} IS NOT NULL AND ${schema.customer.archivedAt} IS NULL)`,
+      categoryLive: sql<boolean>`(${schema.expenseCategory.id} IS NOT NULL AND NOT ${schema.expenseCategory.archived})` }).from(r)
+      .leftJoin(schema.customer, eq(schema.customer.id, r.customerId)).leftJoin(schema.expenseCategory, eq(schema.expenseCategory.id, r.categoryId)).where(eq(r.spId, spId));
+    return rows.map(({ rule: x, customerLive, categoryLive }) => {
+      const categoryGone = x.outcomeClass === 'EXPENSE' && x.categoryId !== null && !categoryLive;
       const band = amountBand(x.amountMin, x.amountMax, x.hits + x.confirmations);
       return {
         id: x.id, direction: x.direction as 'IN' | 'OUT', keyType: x.keyType as 'ACCOUNT' | 'NAME_KEY', key: x.key,
         outcomeClass: x.outcomeClass as MatchRuleInput['outcomeClass'], customerId: x.customerId, status: x.status as MatchRuleInput['status'],
-        shared: x.shared, band: band ?? null, targetMissing: x.customerId !== null && !customerLive,
+        shared: x.shared, band: band ?? null, categoryId: categoryGone ? null : x.categoryId ?? x.systemCategory,
+        targetMissing: (x.customerId !== null && !customerLive) || categoryGone,
       };
     });
   }
@@ -271,8 +278,9 @@ export class MatchingRepository {
       const sharedNow = hit.shared || (w.outcomeClass === 'CUSTOMER_PAYMENT' && hit.outcomeClass === 'CUSTOMER_PAYMENT' && hit.customerId !== null && w.customerId !== null && hit.customerId !== w.customerId);
       // A member's decision outranks a rule an SP user taught; an SP user never downgrades a trusted rule of a member.
       const status = scope.actorType === 'sp_user' && hit.status === 'TRUSTED' && hit.createdByActorType === 'member' ? hit.status : w.status;
+      const category = w.category ?? (w.outcomeClass === 'EXPENSE' && hit.outcomeClass === 'EXPENSE' ? undefined : { categoryId: null, systemCategory: null });
       await tx.update(r).set({
-        outcomeClass: w.outcomeClass, customerId: w.customerId, status: sharedNow ? 'SUGGEST' : status, shared: sharedNow,
+        outcomeClass: w.outcomeClass, customerId: w.customerId, ...(category ?? {}), status: sharedNow ? 'SUGGEST' : status, shared: sharedNow,
         confirmations: sql`${r.confirmations} + 1`,
         amountMin: sql`LEAST(coalesce(${r.amountMin}, ${w.amount}::numeric), ${w.amount}::numeric)`,
         amountMax: sql`GREATEST(coalesce(${r.amountMax}, ${w.amount}::numeric), ${w.amount}::numeric)`,
@@ -283,7 +291,7 @@ export class MatchingRepository {
     }
     const [row] = await tx.insert(r).values({
       firmId: scope.firmId, spId: scope.spId, direction: w.direction, keyType: w.keyType, key: w.key, outcomeClass: w.outcomeClass,
-      customerId: w.customerId, status: w.status, createdFromLineId: scope.lineId, createdByActorType: scope.actorType,
+      customerId: w.customerId, ...(w.category ?? {}), status: w.status, createdFromLineId: scope.lineId, createdByActorType: scope.actorType,
       amountMin: w.amount, amountMax: w.amount, createdBy: scope.actorId, updatedBy: scope.actorId,
     }).returning({ id: r.id });
     return row!.id;

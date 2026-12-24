@@ -19,13 +19,14 @@ Two kinds:
 2. **Business categories**, editable per **firm** (shared by all its SPs) with optional per-SP extras:
    - Seed (from the current app, with the AI descriptions kept): Direktni operativni troškovi · Marketing i prodaja · Edukacija i razvoj · Režijski troškovi · Putni troškovi i osiguranja · Oprema i alati (new) · Zakup prostora (new) · Ostali troškovi.
    - Fields: `name_ba`, `name_en`, `description` (used by the AI as category meaning), `color` (from the palette), `parent_id` (one level of subcategories allowed), `archived`.
-   - Operations: create, rename, recolor, reorder, add subcategory, **merge** (move all expenses and rules from A to B, then archive A), **archive** (hidden from pickers; existing expenses keep it; never hard-delete a used category), restore.
+   - Operations: create, rename, recolor, reorder, add subcategory, **merge** (move all expenses, rules and bank-line decisions from A to B, then archive A), **archive** (hidden from pickers; existing expenses keep it; never hard-delete a used category), restore.
    - Every operation is audit-logged. Renaming does not break anything (all references are by id).
 - Category picker: type-ahead, recent first, then alphabetical (Bosnian collation), "Ostali troškovi" last. Shows the description as a hint.
 
 ## 14.3 Expenses screen (per SP)
 - Period selector (default: current month).
 - Cards: total, uncategorized (amber when > 0, with "Pregledaj"), by category (stacked bar, top 4 + "još N").
+- When outflows on the bank statements still wait for an answer, a line above the cards says how many and leads to them on Izvodi: they are not expenses yet, so this list cannot show them (built 2026-12-24).
 - Tabs: Sve / Bez kategorije / Kategorisano / Porezi i doprinosi.
 - Table: title + source chip (Izvod N / Ručno / Ulazna faktura), date, category chip (**editable inline**: the change teaches the rule and asks "Primijeniti i na slične (N)?"), amount (+≈BAM), attachment icon. Sort by date, amount or title. Search in title, notes and supplier.
 - Drawer: all fields, the statement line, supplier document and obligation links, attachments (add/remove anytime, unlike today), history.

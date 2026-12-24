@@ -1,10 +1,12 @@
+import type { TransactionRow } from '@sp/contracts';
 import { useT } from '@sp/messages/react';
 import { Button, ListView, toast } from '@sp/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Upload } from 'lucide-react';
 import { decideTransaction, fetchTransaction, listTransactions, runMatching } from '@/api';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
-import { statementList } from './definition';
+import { statementList, withColumnAfter } from './definition';
+import { useLineCategoryColumn, canPickCategory } from './line-category';
 import { StatementDetailSheet } from './detail-sheet';
 import { useLiveEvents } from './live-events';
 import { UploadDialog } from './upload-dialog';
@@ -21,8 +23,12 @@ export function StatementsPage({ spId, search, onSearch }: { spId: string; searc
     await Promise.all(ids.map(async (id) => decideTransaction(spId, id, { action, remember: true, expected_version: (await fetchTransaction(spId, id)).version })));
     await refresh();
   };
+  const category = useLineCategoryColumn(spId, (id) => onSearch({ item: id }));
   const definition = {
     ...statementList,
+    columns: withColumnAfter(statementList.columns, 'amount', category),
+    // Phones: the picker on its own row of the card; a decided category that cannot change is in the details.
+    card: { ...statementList.card, action: (r: TransactionRow) => (canPickCategory(r) ? category.render?.(r) ?? null : null) },
     bulkActions: reviewer
       ? [
           { key: 'confirm', label: 'bulk.confirm' as const, run: (ids: readonly string[]) => decideMany(ids, 'ACCEPT') },

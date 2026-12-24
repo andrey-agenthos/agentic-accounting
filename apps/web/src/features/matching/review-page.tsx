@@ -1,4 +1,5 @@
 import { ApiError } from '@sp/api-client';
+import type { TransactionRow } from '@sp/contracts';
 import type { MessageKey } from '@sp/messages';
 import { useT } from '@sp/messages/react';
 import { Button, ConfirmDialog, ListView, toast } from '@sp/ui';
@@ -8,6 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import { acceptAllReview, askSp, decideTransaction, fetchReviewSummary, fetchTransaction, listMyQuestions, listReview, runMatching } from '@/api';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { useLiveEvents } from '../statements/live-events';
+import { withColumnAfter } from '../statements/definition';
+import { canPickCategory, useLineCategoryColumn } from '../statements/line-category';
 import { useCan } from '../statements/use-role';
 import { reviewQueue } from './definition';
 import { ReviewSheet } from './review-sheet';
@@ -40,8 +43,13 @@ export function ReviewPage({ spId, search, onSearch }: { spId: string; search: L
   };
   const rematch = async () => { await runMatching(spId); await refresh(); toast.success(t('review.rematched')); };
 
+  const category = useLineCategoryColumn(spId, (id) => onSearch({ item: id }));
   const definition = {
     ...reviewQueue,
+    ...(decider ? {
+      columns: withColumnAfter(reviewQueue.columns, 'review_type', category),
+      card: { ...reviewQueue.card, action: (r: TransactionRow) => (canPickCategory(r) ? category.render?.(r) ?? null : null) },
+    } : {}),
     title: accountant ? reviewQueue.title : ('review.mine_title' as const),
     emptyTitle: accountant ? reviewQueue.emptyTitle : ('review.mine_empty_title' as const),
     emptyBody: accountant ? reviewQueue.emptyBody : ('review.mine_empty_body' as const),

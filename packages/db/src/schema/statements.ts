@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, char, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { standardColumns } from './common';
 import { customer } from './customer';
+import { expenseCategory } from './ledger';
 import { sp } from './tenancy';
 
 /**
@@ -185,6 +186,12 @@ export const statementLine = pgTable(
     aiUnavailable: boolean('ai_unavailable').notNull().default(false),
     /** The split decided for a `CUSTOMER_PAYMENT`: `[{invoice_id, amount}]`, amounts in the line currency. */
     allocations: jsonb('allocations').notNull().default(sql`'[]'::jsonb`),
+    /**
+     * The expense category decided for an `EXPENSE` line: a business category, or a system one in `system_category` (as on
+     * `expense`). The expense takes it over when the statement is booked; from then on the expense's category counts.
+     */
+    categoryId: uuid('category_id').references(() => expenseCategory.id),
+    systemCategory: text('system_category'),
   },
   (t) => [
     foreignKey({ columns: [t.spId, t.firmId], foreignColumns: [sp.id, sp.firmId] }),
@@ -218,6 +225,9 @@ export const matchRule = pgTable(
     key: text('key').notNull(),
     outcomeClass: text('outcome_class').notNull(),
     customerId: uuid('customer_id').references(() => customer.id),
+    /** For the outcome `EXPENSE`: the category it is filed under (business 12.4.1); both null = "Bez kategorije". */
+    categoryId: uuid('category_id').references(() => expenseCategory.id),
+    systemCategory: text('system_category'),
     status: text('status').notNull().default('TRUSTED'),
     confirmations: integer('confirmations').notNull().default(1),
     reversals: integer('reversals').notNull().default(0),

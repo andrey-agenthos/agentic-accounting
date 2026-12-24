@@ -56,6 +56,8 @@ export const RuleRowSchema = z.object({
   outcome_class: ClassSchema,
   customer_id: IdSchema.nullable(),
   customer_name: z.string().nullable(),
+  /** The category an `EXPENSE` rule files under (uuid or system code). */
+  category_id: z.string().nullable(),
   status: z.enum(RULE_STATUSES),
   /** A payer mapped to several customers; ignored as evidence. */
   shared: z.boolean(),

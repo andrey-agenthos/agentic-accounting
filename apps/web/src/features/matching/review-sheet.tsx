@@ -11,6 +11,7 @@ import { decideTransaction, fetchCustomerOptions, fetchTransaction, listInvoices
 import { DetailRow, DetailSection } from '../shared/detail';
 import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from './credit-note-picker';
 import { REVIEW_TYPE_STATUS } from './definition';
+import { awaitsCategory, canPickCategory, CategoryName, isExpenseLine, LineCategoryField } from '../statements/line-category';
 import { useCan } from '../statements/use-role';
 import { errorText } from '@/shared/error-text';
 import { UNDO_TOAST_MS } from '@/shared/config';
@@ -34,7 +35,7 @@ const CAUTION_EVIDENCE = new Set([
   'AMOUNT_LESS_THAN_OBLIGATION', 'AMOUNT_MORE_THAN_OBLIGATION', 'NO_OBLIGATION_FOR_PERIOD', 'NO_PERIOD_LOOKBACK',
 ]);
 
-export function SuggestionCard({ s, index, onAccept, disabled, acceptLabel }: { s: Suggestion; index: number; onAccept?: (i: number) => void; disabled?: boolean; acceptLabel?: string }) {
+export function SuggestionCard({ spId, s, index, onAccept, disabled, acceptLabel }: { spId: string; s: Suggestion; index: number; onAccept?: (i: number) => void; disabled?: boolean; acceptLabel?: string }) {
   const t = useT();
   return (
     <div className={index === 0 ? 'rounded-lg border-2 border-accent p-3.5' : 'rounded-lg border border-line bg-subtle p-3.5'}>
@@ -47,6 +48,7 @@ export function SuggestionCard({ s, index, onAccept, disabled, acceptLabel }: { 
               {s.invoice_number ? <Code>{s.invoice_number}</Code> : null}
             </div>
           ) : null}
+          {s.category_id ? <div className="mt-0.5 text-[13px] text-fg-muted"><CategoryName spId={spId} id={s.category_id} /></div> : null}
           {s.obligations.length > 0 ? (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-fg-muted">
               {s.obligations.map((o) => (
@@ -132,6 +134,12 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, spName, notice,
       // Firm screens (overview, send run, firm-wide transactions) count open lines too.
       void qc.invalidateQueries({ queryKey: ['firm'] });
       reset();
+      if (d.action === 'CATEGORIZE' && (awaitsCategory(row) || (line && isExpenseLine(line)))) {
+        // Nothing to move on from: the line was an expense already, or it asks whether it is one typed by hand.
+        qc.setQueryData(['sp', spId, 'line', id], row);
+        toast(t(awaitsCategory(row) ? 'statements.category_duplicate' : 'expenses.categorized'));
+        return;
+      }
       if (d.action === 'UNDO') { toast.success(t('review.undone')); qc.setQueryData(['sp', spId, 'line', id], row); return; }
       toast.success(t('review.undo_toast'), { duration: UNDO_TOAST_MS, action: { label: t('review.undo'), onClick: () => void undoDecision(row) } });
       if (onNext) onNext(); else onClose();
@@ -164,6 +172,9 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, spName, notice,
   };
   const primaryLabel = t(`review.primary.${line.review_type && ['IN_MATCH', 'IN_DIFF', 'IN_UNKNOWN', 'OUT_CATEGORY', 'OUT_DUPLICATE'].includes(line.review_type) ? line.review_type : 'generic'}` as MessageKey);
   const hasSuggestions = line.suggestions.length > 0;
+  const categoryNode = reviewer && canPickCategory(line) ? (
+    <DetailSection><LineCategoryField spId={spId} line={line} remember={remember} onPick={(categoryId) => decide.mutate({ ...base, action: 'CATEGORIZE', category_id: categoryId, remember })} /></DetailSection>
+  ) : null;
   const altNode = reviewer && open && alternatives ? alternatives(line) : null;
   return (
     <Sheet open={!!id} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
@@ -188,15 +199,17 @@ export function ReviewSheet({ spId, id, onClose, onNext, onBack, spName, notice,
           {line.ask_sp ? <p className="mt-1 text-[12.5px] text-fg-faint">{t('review.asked_badge')}</p> : null}
         </DetailSection>
         {open && notice ? <DetailSection>{notice(line)}</DetailSection> : null}
-        {reviewer ? (
+        {hasSuggestions ? null : categoryNode}
+        {reviewer && (hasSuggestions || !categoryNode) ? (
           <DetailSection title={hasSuggestions && altNode ? t('review.step_suggestions') : t('review.suggestions')}>
             {line.suggestions.length > 0 ? (
-              <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} s={s} index={i} acceptLabel={primaryLabel} {...(open ? { onAccept: (n: number) => decide.mutate({ ...base, action: 'ACCEPT', remember, suggestion_index: n }), disabled: decide.isPending } : {})} />)}</div>
+              <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} spId={spId} s={s} index={i} acceptLabel={primaryLabel} {...(open ? { onAccept: (n: number) => decide.mutate({ ...base, action: 'ACCEPT', remember, suggestion_index: n }), disabled: decide.isPending } : {})} />)}</div>
             ) : (
               <p className="text-[13px] text-fg-muted">{t('review.no_suggestion')}</p>
             )}
           </DetailSection>
         ) : null}
+        {hasSuggestions ? categoryNode : null}
         {altNode ? <DetailSection title={hasSuggestions ? t('review.step_alternatives') : t('review.resolve_title')}>{altNode}</DetailSection> : null}
         {reviewer && open ? (
           <DetailSection>

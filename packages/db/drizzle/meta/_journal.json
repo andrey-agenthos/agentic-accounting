@@ -295,6 +295,13 @@
       "when": 1798013051347,
       "tag": "0042_demo_firm_open_work",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798150969516,
+      "tag": "0043_statement_expense_category",
+      "breakpoints": true
     }
   ]
 }

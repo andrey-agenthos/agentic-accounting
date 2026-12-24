@@ -15,6 +15,7 @@
 
 ## 12.4.2 Counterparty name key (kept from the current app, improved)
 Take `counterparty_name` (else the description). Normalize (lower case, fold diacritics, transliterate). Split on non-alphanumerics, strip digits inside tokens, drop tokens < 3 characters and the stopword list (`matching.name_key.stopwords`: doo, d.o.o, ad, a.d, dd, ltd, llc, gmbh, inc, sarl, pos, card, visa, mastercard, maestro, kartica, placanje, uplata, isplata, transakcija, prenos, nalog, racun, banka, bank, plus city names banja luka, bijeljina, sarajevo, ... (list in config)). Take the first `matching.name_key.tokens` (seed 4) tokens. Example: "GOOGLE *ADS4567 DUBLIN" → `google ads dublin`. A rule key matches a line key when it is equal or a whole-word prefix. The longest match wins.
+- **Card purchases (built 2026-12-24).** The bank names the card holder as the counterparty of every purchase and the shop only in the text ("...; TERM:JB393037; DON SERGIO BANJA LUKA,BULEVAR 8,BANJA LUKA,BA; ..."). The key is then the shop, never the holder and never an account; a card purchase whose text names no shop teaches no rule. The lists keep the counterparty as the bank wrote it.
 
 ## 12.4.3 How rules are created (learning)
 | Human action | Rule created/updated |
@@ -25,7 +26,8 @@ Take `counterparty_name` (else the description). Normalize (lower case, fold dia
 | Mark a line as own transfer / owner withdrawal / ignore, with remember | SP rule with that class (ACCOUNT key preferred) |
 | "Isti trošak" on a duplicate suggestion | Pair rule: line key ↔ manual expense text key (auto-pair next time, single candidate only) |
 | "Nije duplikat, proknjiži" | `allow_recurring = true` on the rule (no duplicate check for this key) |
-| Change the category of an auto-booked expense on the Expenses page | Updates the rule's outcome. Asks "Primijeniti i na N ranijih stavki?" |
+| Pick a category on a bank line (12.5.2) | SP rule EXPENSE with that category |
+| Change the category of an expense from a statement, on the Expenses page or on its bank line | Updates the category of the rule that has its payee; the latest change wins. The Expenses page asks "Primijeniti i na N ranijih stavki?" |
 | Undo an AUTO decision | `reversals += 1`; rule status → SUGGEST (stops auto-apply until confirmed again by `matching.rule.reconfirm_count` (seed 1) human acceptance) |
 - **Who taught the rule (new, decided 2026-12-07, Q-T-02):** every rule stores `created_by_actor_type` (`member` or `sp_user`). A rule learned from an **SP user's** decision is `SP` scope only and **never counts toward FIRM promotion**; only accountant decisions do. A rule learned from an SP user is shown on the rules screen as "Naučio preduzetnik" and the accountant can confirm it (it then counts as a member decision) or disable it. Undoing an AUTO decision counts the same whoever does it.
 - Promotion to FIRM scope: when the same outcome (same category for the same NAME_KEY/ACCOUNT) is learned in `matching.firm_rule.min_sps` (seed 3) SPs of one firm, a FIRM suggestion rule appears automatically. It is never auto-applied for other SPs; it only pre-fills HIGH suggestions. The OWNER can view and delete it.
@@ -41,6 +43,7 @@ Take `counterparty_name` (else the description). Normalize (lower case, fold dia
 - The line has a `revenue_code` and the rule's kind conflicts.
 - The rule outcome is `CUSTOMER_PAYMENT` but no open invoice qualifies.
 - The rule's target (category, customer) has been deleted or archived.
+(Built: an archived category or customer. The question then comes without the category.)
 → The decision is downgraded to HIGH review with the reason shown ("Iznos neuobičajen za ovog dobavljača: 1.240,00, obično 40-60").
 
 ## 12.4.6 AI layer (assistive only)
@@ -66,7 +69,7 @@ Take `counterparty_name` (else the description). Normalize (lower case, fold dia
 The screen shows the rules of 12.4.3 in plain words; "pravilo", "ključ", "ishod" and "pogodak" do not appear in the UI. Decided 2026-12-22 after a user could not make sense of "Pravila": it is **not in the menu**. It is opened from the entrepreneur's settings (Postavke preduzetnika → Automatizacija → "Zapamćeni odgovori"), for the OWNER and the ACCOUNTANT only (`review:read`). An SP user sees no link, and the address leads them to the settings.
 - **Why this is not left to VorxOS**, which has learned match rules and posting rules of its own: those serve its own matching and journal export, and no VorxOS endpoint was found (checked 2026-12-22) that takes invoices issued in this app. Our matching engine is in-house by decision (Q-T-06), so what it learns has to be seen and corrected here.
 - One sentence above the list says what it is: when you resolve a payment from a statement and tick "Zapamti za slične", the app remembers the answer and does the same next time.
-- The columns read as a sentence: **Kada** (Stigne uplata od / Platite), **Naziv ili račun**, **Knjiži se kao** (the outcome); then Kupac, **Šta aplikacija radi** (TRUSTED "Knjiži sama", SUGGEST "Samo predlaže", DISABLED "Isključeno"), how many times, last time, who answered, when remembered. Filters by what the app does, direction, outcome and name.
+- The columns read as a sentence: **Kada** (Stigne uplata od / Platite), **Naziv ili račun**, **Knjiži se kao** (the outcome), **Kategorija** (of an expense); then Kupac, **Šta aplikacija radi** (TRUSTED "Knjiži sama", SUGGEST "Samo predlaže", DISABLED "Isključeno"), how many times, last time, who answered, when remembered. Filters by what the app does, direction, outcome and name.
 - Actions: confirm an answer an SP user gave, turn it off or on, delete it. Deleting never changes past decisions; the app asks again next time. Editing the outcome (with the preview "utiče na N stavki na čekanju") and picking a more specific key are not on the screen yet.
 - Customer aliases are listed per customer in the customer drawer (slice 16) and on this screen.
 - Firm rules: a read-only list at firm level with delete for the OWNER.

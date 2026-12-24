@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, schema, sql, type Tx } from '@sp/db';
-import { addMoney, compareMoney, convertAtPeg, findManualTwin, subMoney } from '@sp/domain';
+import { addMoney, compareMoney, convertAtPeg, findManualTwin, isCardPurchase, payeeOf, subMoney } from '@sp/domain';
 import type { Currency, IncomeBookColumn } from '@sp/contracts';
 import { translate } from '@sp/messages';
 import { ExpensesService, type LinkedExpense } from '../expenses/service/expenses.service';
@@ -148,11 +148,14 @@ export class EffectsService implements LineEffectsPort {
     if (!expenseId) {
       if ((recheck || line.resolution === 'AUTO') && findManualTwin(twinLine(line), await this.repo.manualExpenses(tx, scope.spId))) return false;
       const fee = line.class === 'BANK_FEE';
-      const party = line.counterpartyName.trim();
+      // On a card purchase the bank names the card holder; the supplier is the shop in the text (business 12.4.2).
+      const card = isCardPurchase(line.description);
+      const party = card ? payeeOf(line) : line.counterpartyName.trim();
       const text = line.description.trim();
       const expense = await this.expenses.createFromStatementLine(ctx, scope.spId, {
         statementLineId: line.id, date: line.postedAt, amount, currency: line.currency.trim() as Currency, class: fee ? 'BANK_FEE' : 'EXPENSE',
         title: (fee ? text || party : party || text) || translate('ba', fee ? 'matching.expense_title_fee' : 'matching.expense_title'), supplier: party || null,
+        categoryId: fee ? null : line.categoryId ?? line.systemCategory,
       });
       expenseId = expense.id;
     }

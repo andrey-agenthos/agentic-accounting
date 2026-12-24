@@ -1,6 +1,6 @@
 import type { TransactionRow } from '@sp/contracts';
 import { Landmark } from 'lucide-react';
-import type { ListDefinition, StatusMap } from '@sp/ui';
+import type { GridColumn, GridRow, ListDefinition, StatusMap } from '@sp/ui';
 
 /** Resolution to tone (business 12.1.3). */
 export const RESOLUTIONS: StatusMap = {
@@ -14,6 +14,10 @@ export const RESOLUTIONS: StatusMap = {
   IGNORED: { label: 'resolution.IGNORED', tone: 'muted' },
 };
 const opts = (keys: string[]) => keys.map((k) => ({ value: k, label: `resolution.${k}` as `resolution.AUTO` }));
+
+/** A list with one more column, right after the column `key` (columns that need the screen's data are made by the screen). */
+export const withColumnAfter = <R extends GridRow>(columns: readonly GridColumn<R>[], key: string, column: GridColumn<R>): GridColumn<R>[] =>
+  columns.flatMap((c) => (c.key === key ? [c, column] : [c]));
 
 export const statementList: ListDefinition<TransactionRow> = {
   tableKey: 'statement-lines',

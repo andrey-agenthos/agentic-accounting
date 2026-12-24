@@ -47,7 +47,7 @@ For an outflow that is not public revenue, a fee or a transfer:
   *Built 2026-12-22: 42 days and a shared significant word; related-terms groups, the 365-day window and learned pair rules are not built.* The question comes before a trusted rule and a sure bank fee. Accepting moves the manual expense to the bank date when that is in the same year; undo, or deleting the statement, gives it back as it was. Answering "Trošak" instead makes a separate expense.
 - Recurring identical payments (rent, subscriptions) are **not** duplicates of last month's statement-booked expense: an expense already linked to another line is never a duplicate candidate (the current fix, kept).
 
-**What an expense from a line looks like (built 2026-12-22).** Title and supplier are the counterparty; without one the title is the description. A bank fee takes its description as the title. Rules carry no category yet, so an `EXPENSE` starts as "Bez kategorije". One line makes one expense; undoing the decision or deleting the statement removes it.
+**What an expense from a line looks like (built 2026-12-22).** Title and supplier are the counterparty, on a card purchase the shop named in the text (12.4.2); without one the title is the description. A bank fee takes its description as the title. The category is the one picked on the line or remembered by the rule (12.5.2, built 2026-12-24); an `EXPENSE` decided without one starts as "Bez kategorije". One line makes one expense; undoing the decision or deleting the statement removes it.
 
 ## 12.3.5 Service fee to the firm
 - The firm's receiving accounts are in the firm settings (slice 19).

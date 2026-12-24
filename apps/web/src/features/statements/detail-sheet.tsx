@@ -10,6 +10,7 @@ import { decideTransaction, fetchCustomerOptions, fetchTransaction } from '@/api
 import { DetailRow, DetailSection } from '../shared/detail';
 import { CreditNotePicker, refundAmount, useRefundableCreditNotes } from '../matching/credit-note-picker';
 import { RESOLUTIONS } from './definition';
+import { awaitsCategory, canPickCategory, CategoryName, LineCategoryField } from './line-category';
 import { useCan } from './use-role';
 import { errorText } from '@/shared/error-text';
 
@@ -21,7 +22,7 @@ const DONE = ['AUTO', 'CONFIRMED', 'MANUAL', 'IGNORED'];
 
 const classLabel = (c: string) => `line_class.${c}` as MessageKey;
 
-function SuggestionCard({ s, currency }: { s: Suggestion; currency: string }) {
+function SuggestionCard({ spId, s, currency }: { spId: string; s: Suggestion; currency: string }) {
   const t = useT();
   return (
     <div className="rounded-md border border-line bg-subtle p-3">
@@ -35,6 +36,7 @@ function SuggestionCard({ s, currency }: { s: Suggestion; currency: string }) {
           {s.invoice_number ? <Code>{s.invoice_number}</Code> : null}
         </div>
       ) : null}
+      {s.category_id ? <div className="mt-0.5 text-[13px] text-fg-muted"><CategoryName spId={spId} id={s.category_id} /></div> : null}
       <ul className="mt-2 space-y-0.5 text-[12.5px] text-fg-muted">
         {s.evidence.map((e, i) => (
           <li key={i}>• {t(`matching.evidence.${e.code}` as MessageKey, e.params ?? {})}</li>
@@ -61,7 +63,16 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
   const fail = (e: unknown) => toast.error(errorText(t, e));
   const decide = useMutation({
     mutationFn: (d: Parameters<typeof decideTransaction>[2]) => decideTransaction(spId, id!, d),
-    onSuccess: (row: TransactionDetail, d) => { done(d.action === 'UNDO' ? 'statements.undone' : 'statements.confirmed'); if (d.action !== 'UNDO') onClose(); else qc.setQueryData(['sp', spId, 'line', id], row); },
+    onSuccess: (row: TransactionDetail, d) => {
+      if (d.action === 'CATEGORIZE') {
+        // The sheet stays: the category shows in place, or the question that must be answered first does.
+        qc.setQueryData(['sp', spId, 'line', id], row);
+        done(awaitsCategory(row) ? undefined : 'statements.category_done');
+        if (awaitsCategory(row)) toast(t('statements.category_duplicate'));
+        return;
+      }
+      done(d.action === 'UNDO' ? 'statements.undone' : 'statements.confirmed'); if (d.action !== 'UNDO') onClose(); else qc.setQueryData(['sp', spId, 'line', id], row);
+    },
     onError: fail,
   });
 
@@ -97,6 +108,9 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
             {res ? <StatusBadge tone={res.tone}>{t(res.label)}</StatusBadge> : null}
           </div>
         </DetailSection>
+        {reviewer && canPickCategory(line) ? (
+          <DetailSection><LineCategoryField spId={spId} line={line} onPick={(categoryId) => decide.mutate({ ...base, action: 'CATEGORIZE', category_id: categoryId, remember: true })} /></DetailSection>
+        ) : null}
         <DetailSection icon={FileText} title={t('statements.detail_raw')}>
           <dl>
             <DetailRow label={t('statements.col.description')}><span className="text-left">{line.description || '—'}</span></DetailRow>
@@ -110,6 +124,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
           <DetailSection icon={CircleCheck} title={t('statements.detail_decision')}>
             <dl>
               <DetailRow label={t('statements.detail_class')}>{line.class ? t(classLabel(line.class)) : '—'}</DetailRow>
+              {line.category_id ? <DetailRow label={t('expenses.col.category')}><CategoryName spId={spId} id={line.category_id} /></DetailRow> : null}
               {line.matched ? <DetailRow label={t('statements.col.matched')}>{line.matched}</DetailRow> : null}
             </dl>
           </DetailSection>
@@ -117,7 +132,7 @@ export function StatementDetailSheet({ spId, id, onClose }: { spId: string; id: 
         {reviewer ? (
           <DetailSection icon={Sparkles} title={t('statements.detail_suggestion')}>
             {line.suggestions.length > 0 ? (
-              <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} s={s} currency={line.currency} />)}</div>
+              <div className="space-y-2">{line.suggestions.map((s, i) => <SuggestionCard key={i} spId={spId} s={s} currency={line.currency} />)}</div>
             ) : (
               <p className="text-[13px] text-fg-muted">{t('statements.not_matched')}</p>
             )}

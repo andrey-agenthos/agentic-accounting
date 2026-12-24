@@ -36,7 +36,7 @@ export class MatchingStatementHooks implements StatementHooks {
     // An invoice that was paid or cancelled since the line was decided: back to the queue, matched again.
     for (const id of stale) await this.repo.updateLine(ctx.tx, id, {
       resolution: 'PENDING', class: null, confidenceBand: null, score: null, evidence: [], suggestions: [], allocations: [], reviewType: null,
-      matchedCustomerId: null, matchedInvoiceId: null, appliedRuleId: null, decidedBy: null, decidedAt: null,
+      matchedCustomerId: null, matchedInvoiceId: null, categoryId: null, systemCategory: null, appliedRuleId: null, decidedBy: null, decidedAt: null,
     });
     if (stale.length > 0) await this.engine.match(ctx, { lineIds: stale });
     // Once per statement, after all its income is in the book (business 15.2).

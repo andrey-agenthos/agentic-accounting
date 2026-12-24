@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountBand, convertAtPeg, findManualTwin, mergeAi, nameKey, scoreLine, type ManualExpense, type MatchContext, type MatchLine, type MatchRuleInput } from './matching';
+import { amountBand, convertAtPeg, findManualTwin, mergeAi, nameKey, scoreLine, type ManualExpense, type MatchContext, type MatchLine, type MatchRuleInput, payeeOf, ruleKeysOf } from './matching';
 
 const line = (o: Partial<MatchLine> = {}): MatchLine => ({
   direction: 'IN', amount: '1200.00', currency: 'BAM', description: '', counterpartyName: '', counterpartyAccount: null, reference: null, fee: null, ...o,
@@ -183,5 +183,20 @@ describe('findManualTwin (business 12.3.4)', () => {
 
   it('takes the nearest in time', () => {
     expect(findManualTwin(line, [e({ id: 'far', date: '2026-09-07' }), e({ id: 'near', date: '2026-10-09' })])?.id).toBe('near');
+  });
+});
+
+describe('the payee of a card purchase (business 12.4.2)', () => {
+  const pos = (tail: string) => ({ counterpartyName: 'PERO PERIC', counterpartyAccount: null, description: `Kupovina putem POS terminala; 160783420 ; ******6650; APROVAL:366764; ${tail}` });
+  it('is the shop in the text, not the card holder', () => {
+    expect(payeeOf(pos('TERM:JB393037; DON SERGIO BANJA LUKA,BULEVAR 8,BANJA LUKA,BA; 12/12/2026'))).toBe('DON SERGIO BANJA LUKA');
+    expect(payeeOf(pos('TERM:TwiTerm; CVMaker.com 100659214,Herengracht,Amsterdam,NL'))).toBe('CVMaker.com');
+    expect(ruleKeysOf(pos('TERM:JB393037; DON SERGIO BANJA LUKA,BULEVAR 8'))).toEqual([{ keyType: 'NAME_KEY', key: 'don sergio' }]);
+  });
+  it('teaches nothing when the text names no shop', () => {
+    expect(ruleKeysOf(pos('12/12/2026'))).toEqual([]);
+  });
+  it('is the counterparty of any other payment', () => {
+    expect(payeeOf({ counterpartyName: 'TELEKOM SRPSKE', description: 'Racun 10/2026' })).toBe('TELEKOM SRPSKE');
   });
 });

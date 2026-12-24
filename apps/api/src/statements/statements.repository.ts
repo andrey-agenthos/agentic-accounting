@@ -95,6 +95,7 @@ export const TRANSACTION_LIST: ListSpec = {
   },
 };
 
+/** `category_id`: once a line made its expense, the expense says the category; before that the decision on the line does (business 12.5.2). */
 const TRANSACTION_COLUMNS = sql.raw(`
   statement_line.id, statement_line.statement_id, statement_line.posted_at::text AS posted_at, statement_line.direction, statement_line.amount,
   statement_line.currency, statement_line.counterparty_name, statement_line.counterparty_account, statement_line.description,
@@ -102,6 +103,13 @@ const TRANSACTION_COLUMNS = sql.raw(`
   statement_line.class, statement_line.confidence_band, statement_line.score, statement_line.evidence, statement_line.suggestions,
   statement_line.matched_customer_id, statement_line.matched_invoice_id, statement_line.decided_at, statement_line.review_type, statement_line.ask_sp, statement_line.version,
   statement_line.allocations,
+  CASE WHEN statement_line.direction = 'OUT' AND statement_line.resolution IN ('AUTO','CONFIRMED','MANUAL') THEN (
+    SELECT CASE
+      WHEN x.id IS NOT NULL THEN coalesce(x.category_id::text, x.system_category)
+      WHEN statement_line.class = 'EXPENSE' THEN coalesce(statement_line.category_id::text, statement_line.system_category)
+      WHEN statement_line.class = 'BANK_FEE' THEN 'SYS_BANK'
+      WHEN statement_line.class IN ('CONTRIBUTION_PAYMENT','INCOME_TAX_PAYMENT') THEN 'SYS_TAXES' END
+    FROM (SELECT 1) one LEFT JOIN expense x ON x.statement_line_id = statement_line.id) END AS category_id,
   coalesce(statement.statement_number, to_char(statement.period_to, 'MM/YYYY')) AS statement_label,
   customer.name AS customer_name`);
 const TRANSACTION_FROM = sql`FROM statement_line JOIN statement ON statement.id = statement_line.statement_id LEFT JOIN customer ON customer.id = statement_line.matched_customer_id`;
@@ -124,7 +132,7 @@ export function toTransactionRow(r: Raw): TransactionRow {
     resolution: r['resolution'] as Resolution, class: (r['class'] ?? null) as TransactionRow['class'],
     band: (r['confidence_band'] ?? null) as TransactionRow['band'], confidence: Number(r['score'] ?? 0),
     matched: customer ?? '', matched_customer_id: str(r['matched_customer_id']), matched_invoice_id: str(r['matched_invoice_id']),
-    decided_at: iso(r['decided_at']), review_type: (r['review_type'] ?? null) as TransactionRow['review_type'], ask_sp: Boolean(r['ask_sp']),
+    category_id: str(r['category_id']), decided_at: iso(r['decided_at']), review_type: (r['review_type'] ?? null) as TransactionRow['review_type'], ask_sp: Boolean(r['ask_sp']),
     version: Number(r['version']),
   };
 }
@@ -133,8 +141,8 @@ export function toTransactionDetail(r: Raw, withAdvice: boolean): TransactionDet
   return {
     ...toTransactionRow(r),
     evidence: withAdvice ? ((r['evidence'] ?? []) as TransactionDetail['evidence']) : [],
-    // Suggestions stored before obligation payments existed have no `obligations`.
-    suggestions: withAdvice ? ((r['suggestions'] ?? []) as Suggestion[]).map((s) => ({ ...s, obligations: s.obligations ?? [] })) : [],
+    // Suggestions stored before obligation payments existed have no `obligations`, older ones no `category_id`.
+    suggestions: withAdvice ? ((r['suggestions'] ?? []) as Suggestion[]).map((s) => ({ ...s, obligations: s.obligations ?? [], category_id: s.category_id ?? null })) : [],
     bank_reference: str(r['bank_reference']), fee: str(r['fee']), balance_after: str(r['balance_after']),
   };
 }

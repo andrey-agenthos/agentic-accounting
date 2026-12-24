@@ -7,9 +7,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
 import { Ban, Check, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { confirmRule, deleteRule, listRules, updateRule } from '@/api';
+import { confirmRule, deleteRule, listRules, updateRule, useCategories } from '@/api';
 import { toListState, toSearchPatch, type ListSearch } from '@/shared/list-search';
 import { DetailRow, DetailSection } from '../shared/detail';
+import { withColumnAfter } from '../statements/definition';
+import { CategoryName } from '../statements/line-category';
+import { useCategoryView } from '../expenses/categories';
 import { useCan } from '../statements/use-role';
 import { ruleList } from './definition';
 import { errorText } from '@/shared/error-text';
@@ -62,7 +65,9 @@ function RuleSheet({ spId, rule, onClose }: { spId: string; rule: RuleRow | unde
             </DetailSection>
             <DetailSection>
               <dl>
-                <DetailRow label={t('rules.col.customer')}>{rule.customer_name ?? '—'}</DetailRow>
+                {rule.outcome_class === 'EXPENSE'
+                  ? <DetailRow label={t('expenses.col.category')}><CategoryName spId={spId} id={rule.category_id} /></DetailRow>
+                  : <DetailRow label={t('rules.col.customer')}>{rule.customer_name ?? '—'}</DetailRow>}
                 <DetailRow label={t('rules.col.hits')}>{t('rules.hits_detail', { hits: rule.hits, confirmations: rule.confirmations, reversals: rule.reversals })}</DetailRow>
                 {rule.amount_min && rule.amount_max ? (
                   <DetailRow label={t('rules.amount_range')}><Money amount={rule.amount_min} currency="BAM" /> – <Money amount={rule.amount_max} currency="BAM" /></DetailRow>
@@ -100,11 +105,18 @@ export function RulesPage({ spId, search, onSearch }: { spId: string; search: Li
     queryFn: async () => (await listRules(spId, { first: 200 })).items.find((r) => r.id === search.item),
     enabled: allowed && !!search.item,
   });
+  const { data: categories } = useCategories(spId);
+  const viewOf = useCategoryView(categories);
+  const categoryText = (r: RuleRow) => (r.outcome_class === 'EXPENSE' ? viewOf(r.category_id).name : '');
+  const definition = {
+    ...ruleList,
+    columns: withColumnAfter(ruleList.columns, 'outcome_class', { key: 'category_id', header: 'expenses.col.category', type: 'custom', width: { default: 200, min: 120 }, render: (r) => <span className="truncate">{categoryText(r)}</span>, text: categoryText }),
+  };
   if (!allowed) return <Navigate to="/sp/$spId/settings" params={{ spId }} replace />;
   return (
     <>
       <ListView
-        definition={ruleList}
+        definition={definition}
         state={toListState(search)}
         onStateChange={(p) => onSearch(toSearchPatch(p))}
         fetchPage={(input) => listRules(spId, input)}

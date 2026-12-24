@@ -8,6 +8,7 @@ import {
 } from '@sp/domain';
 import type { Suggestion as SuggestionDto } from '@sp/contracts';
 import { canonicalJson } from '../platform/audit';
+import { categoryColumns } from '../expenses/service/expenses.service';
 import { MATCHING_ENGINE, type MatchSummary, type MatchTarget, type MatchingEngine } from '../statements/ports';
 import type { LineRow } from '../statements/statements.repository';
 import { buildAiPayload } from './ai-payload';
@@ -24,7 +25,7 @@ const toDto = (s: Suggestion): SuggestionDto => ({
   class: s.class, customer_id: s.customerId, customer_name: s.customerName, invoice_id: s.invoiceId, invoice_number: s.invoiceNumber,
   score: s.score, band: s.band, evidence: s.evidence.map((e) => ({ code: e.code, ...(e.params ? { params: e.params } : {}) })),
   allocations: s.allocations.map((a) => ({ invoice_id: a.invoiceId, amount: a.amount, ...(s.writeOff ? { write_off: true } : {}) })), write_off: s.writeOff, source: s.source,
-  obligations: s.obligations.map(obligationDto), expense_id: s.expenseId,
+  obligations: s.obligations.map(obligationDto), expense_id: s.expenseId, category_id: s.categoryId,
 });
 /** The stored (snake case) shape of an obligation allocation: on the line, in a suggestion, in the contract. */
 export const obligationDto = (a: ObligationAllocation) => ({ obligation_id: a.obligationId, kind: a.kind, period: a.period, amount: a.amount, claim: a.claim });
@@ -42,6 +43,7 @@ export function lineValues(p: Proposal, now: Date): Partial<LineRow> {
     suggestions: p.suggestions.map(toDto),
     matchedCustomerId: auto ? p.customerId : null, matchedInvoiceId: auto ? p.invoiceId : null,
     allocations: !auto ? [] : p.obligations.length > 0 ? p.obligations.map(obligationDto) : p.allocations.map((a) => ({ invoice_id: a.invoiceId, amount: a.amount })),
+    ...categoryColumns(auto ? p.categoryId : null),
     appliedRuleId: p.appliedRuleId, decidedBy: auto ? 'system' : null, decidedAt: auto ? now : null,
     reviewType: auto ? null : p.reviewType,
   };
@@ -200,7 +202,7 @@ export class InHouseMatchingEngine implements MatchingEngine {
   private stale(line: LineRow): Proposal {
     return {
       resolution: 'REVIEW_NO_SUGGESTION', class: null, band: 'NONE', score: 0, evidence: [{ code: 'NO_CANDIDATE' }], suggestions: [], customerId: null,
-      invoiceId: null, allocations: [], obligations: [], appliedRuleId: null, reviewType: line.direction === 'IN' ? 'IN_UNKNOWN' : 'OUT_CATEGORY',
+      invoiceId: null, allocations: [], obligations: [], categoryId: null, appliedRuleId: null, reviewType: line.direction === 'IN' ? 'IN_UNKNOWN' : 'OUT_CATEGORY',
     };
   }
 

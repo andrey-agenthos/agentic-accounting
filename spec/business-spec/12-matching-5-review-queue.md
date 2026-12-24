@@ -20,6 +20,11 @@
 | `STMT_GAP` | "Nedostaje izvod br. 6 za račun 562-…" | "Učitaj izvod" | "Nije bilo prometa" (marks the period covered) |
 | `RATE_MISSING` | "Nema kursa USD za 03.11.2026" | "Koristi kurs od 02.11." | enter a rate manually |
 
+- **The category picker (built 2026-12-24).** Every bank line that is an outflow shows the category in "Izvodi" and "Za potvrdu", with the same inline picker and the same categories as Troškovi (14.3); the line's sheet has it as its first field when there is no suggestion.
+  - On an open or an ignored line it says "Odaberi kategoriju". Picking one decides "expense in this category" in one step: the expense appears in Troškovi (at once when the statement is booked, otherwise on booking) and the category is remembered. The toast has "Poništi".
+  - On a line that is an expense already, picking another category changes the expense, the line and the rule. There is one category: once the expense exists, the line shows the expense's.
+  - Bank fees, contributions and tax show their system category, not editable. A possible duplicate or tax payment has no picker in the list, because the question comes first; its sheet has both. An ignored line that looks like an expense typed by hand turns into the duplicate question instead of a second expense.
+  - Not built: an AI suggestion of the category, setting the category of several lines at once, a filter by category on Izvodi. Other open lines of the same payee are decided by "Ponovo upari", not by the pick itself.
 - "Zapamti za slične" is ticked by default on every answer that can produce a rule.
 - After answering, the item disappears with a "Odluka je sačuvana · Poništi" toast for `review.undo_toast_seconds` (seed 7 s; the toast button reverses the decision with everything it created), and the next item gets focus.
 - **Keyboard flow:** `Enter` accepts, `1-9` picks an option, `J/K` move, `U` undoes. This is required for the 1-minute target.
