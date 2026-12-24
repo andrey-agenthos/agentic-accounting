@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AppError, can, OBLIGATION_LINE_CLASSES, type Decision, type ObligationAllocation, type ListInput, type ListOutput, type ReviewSummary, type Suggestion, type TransactionDetail, type TransactionRow,
 } from '@sp/contracts';
-import { compareMoney, convertAtPeg, ruleKeysOf, subMoney, type LineClass } from '@sp/domain';
+import { compareMoney, convertAtPeg, fullPaymentOf, ruleKeysOf, subMoney, type LineClass } from '@sp/domain';
 import { recordAudit } from '../platform/audit';
 import type { ScopedContext } from '../platform/operations';
 import { EVENT_HUB, MATCHING_ENGINE, type EventHub, type MatchingEngine } from '../statements/ports';
@@ -230,15 +230,55 @@ export class ReviewService {
    * An invoice that has just been issued meets the payments that waited for it (business 12.1.7). `lineId` is the bank
    * line the user started from: their choice, so it is decided against the invoice at once. When that is not possible
    * (the line was settled meanwhile, a currency without a peg) the invoice stays and the line stays open. Without a line the
-   * engine looks through the SP's recent open inflows.
+   * engine looks through the SP's recent open inflows, and then at payments that were booked as income without an invoice.
    */
   async matchNewInvoice(ctx: ScopedContext, spId: string, invoiceId: string, lineId?: string): Promise<void> {
     if (lineId && (await this.linkInvoice(ctx, spId, invoiceId, lineId))) return;
     const s = await this.engine.match({ tx: ctx.tx, firmId: ctx.firmId, spId }, { invoiceId });
-    if (s.processed === 0) return;
-    await this.followUp.incomeChanged({ tx: ctx.tx, firmId: ctx.firmId, spId }, s.incomeYears);
-    await recordAudit(ctx.tx, ctx, { action: 'matching.run', entity: 'sp', entityId: spId, spId, after: { ...s, invoice: invoiceId } });
+    const reclaimed = await this.reclaim(ctx, spId, invoiceId);
+    if (s.processed === 0 && !reclaimed) return;
+    await this.followUp.incomeChanged({ tx: ctx.tx, firmId: ctx.firmId, spId }, [...new Set([...s.incomeYears, ...(reclaimed?.year ? [reclaimed.year] : [])])]);
+    await recordAudit(ctx.tx, ctx, { action: 'matching.run', entity: 'sp', entityId: spId, spId, after: { ...s, invoice: invoiceId, ...(reclaimed ? { reclaimed_line: reclaimed.lineId } : {}) } });
     ctx.afterCommit(async () => this.hub.publish({ firmId: ctx.firmId, spId }, { type: 'matching.run', entity: 'sp', id: spId, status: 'DONE' }));
+  }
+
+  /**
+   * The payment came first and was already decided as income without an invoice; now its invoice exists (business 12.1.7).
+   * The oldest such inflow of the invoice's customer for exactly the open balance becomes the payment of the invoice: its
+   * income entry is reversed and written again against the invoice, so the income is counted once and the invoice is
+   * paid. What the old decision taught is unlearned, as on undo. Nothing happens when an open line already took the invoice.
+   */
+  private async reclaim(ctx: ScopedContext, spId: string, invoiceId: string): Promise<{ lineId: string; year?: number } | undefined> {
+    const invoice = (await this.repo.openInvoices(ctx.tx, spId)).find((x) => x.id === invoiceId);
+    if (!invoice) return undefined;
+    const promised = await this.repo.reservedAllocations(ctx.tx, spId);
+    if (promised.some((p) => p.allocations.some((a) => a.invoice_id === invoiceId))) return undefined;
+    for (const { line, statementStatus } of await this.repo.incomeWithoutInvoice(ctx.tx, spId)) {
+      const hit = fullPaymentOf({
+        direction: 'IN', amount: line.amount, currency: line.currency.trim(), description: line.description, counterpartyName: line.counterpartyName,
+        counterpartyAccount: line.counterpartyAccount, reference: line.reference, fee: line.fee, postedAt: line.postedAt,
+      }, invoice, line.matchedCustomerId);
+      if (!hit) continue;
+      const scope = { firmId: ctx.firmId, spId, actorId: null };
+      await this.effects.reverse(ctx.tx, scope, line.id);
+      if (line.appliedRuleId) await this.repo.reverseRule(ctx.tx, line.appliedRuleId);
+      await this.repo.reverseRulesFromLine(ctx.tx, line.id);
+      await this.repo.updateLine(ctx.tx, line.id, {
+        resolution: 'AUTO', class: 'CUSTOMER_PAYMENT', confidenceBand: 'CERTAIN', score: 100, suggestions: [], reviewType: null, askSp: false,
+        evidence: hit.evidence.map((e) => ({ code: e.code, ...(e.params ? { params: e.params } : {}) })),
+        matchedCustomerId: invoice.customerId, matchedInvoiceId: invoice.id, allocations: [{ invoice_id: invoice.id, amount: hit.allocation.amount }],
+        appliedRuleId: null, decidedBy: 'system', decidedAt: new Date(),
+      });
+      const booked = statementStatus === 'BOOKED';
+      if (booked && !(await this.effects.apply(ctx.tx, scope, line.id))) throw new AppError('INVALID_STATE');
+      await recordAudit(ctx.tx, ctx, {
+        action: 'transaction.rematched', entity: 'statement_line', entityId: line.id, spId,
+        before: { resolution: line.resolution, class: line.class, customer: line.matchedCustomerId, invoice: null },
+        after: { resolution: 'AUTO', class: 'CUSTOMER_PAYMENT', customer: invoice.customerId, invoice: invoice.id },
+      });
+      return { lineId: line.id, ...(booked ? { year: Number(line.postedAt.slice(0, 4)) } : {}) };
+    }
+    return undefined;
   }
 
   private async linkInvoice(ctx: ScopedContext, spId: string, invoiceId: string, lineId: string): Promise<boolean> {

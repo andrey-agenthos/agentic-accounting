@@ -77,6 +77,14 @@ export class MatchingRepository {
       .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId)).where(where).orderBy(asc(ln.postedAt), asc(ln.rowIndex));
     return rows;
   }
+  /** Recent inflows decided as income without an invoice, oldest first: a new invoice may be what they paid (business 12.1.7). */
+  async incomeWithoutInvoice(tx: Tx, spId: string): Promise<LineWithStatement[]> {
+    return tx.select({ line: ln, statementStatus: schema.statement.status }).from(ln)
+      .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId))
+      .where(and(eq(ln.spId, spId), eq(ln.direction, 'IN'), eq(ln.class, 'INCOME_NO_INVOICE'), inArray(ln.resolution, ['AUTO', 'CONFIRMED', 'MANUAL']),
+        sql`${schema.statement.status} <> 'DELETED'`, sql`${ln.postedAt} >= current_date - ${REMATCH_WINDOW_DAYS}::int`))
+      .orderBy(asc(ln.postedAt), asc(ln.rowIndex));
+  }
   async findLine(tx: Tx, spId: string, id: string): Promise<LineWithStatement | undefined> {
     const [row] = await tx.select({ line: ln, statementStatus: schema.statement.status }).from(ln)
       .innerJoin(schema.statement, eq(schema.statement.id, ln.statementId)).where(and(eq(ln.id, id), eq(ln.spId, spId)));

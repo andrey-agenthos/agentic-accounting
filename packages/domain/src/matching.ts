@@ -319,7 +319,7 @@ type Cand = {
 
 const tolerance = (peg: boolean): Decimal => dec(peg ? MATCHING_CONFIG.pegTolerance : '0');
 
-function candidates(line: MatchLine, ctx: MatchContext, rule: MatchRuleInput | undefined): Cand[] {
+function candidates(line: MatchLine, ctx: Pick<MatchContext, 'invoices'>, rule: MatchRuleInput | undefined): Cand[] {
   const hay = haystackOf(line);
   const payerKey = nameKey(line.counterpartyName);
   const amount = dec(line.amount);
@@ -354,6 +354,19 @@ function candidates(line: MatchLine, ctx: MatchContext, rule: MatchRuleInput | u
     out.push({ inv, open, score: Math.max(0, Math.min(100, score)), evidence, numberHit, cmp, peg });
   }
   return out;
+}
+
+/**
+ * Whether an inflow is this invoice paid in full by its customer (business 12.1.7): the amount is the open balance and
+ * the payer is the customer, by name, by the invoice number in the text, or because the line already names them
+ * (`knownCustomerId`). Used for a payment booked as income before its invoice existed; learned rules are not consulted.
+ */
+export function fullPaymentOf(line: MatchLine, invoice: MatchInvoice, knownCustomerId: string | null): { allocation: Allocation; evidence: Evidence[] } | undefined {
+  if (line.direction !== 'IN') return undefined;
+  const [c] = candidates(line, { invoices: [invoice] }, undefined);
+  if (!c || c.cmp !== 'equal') return undefined;
+  const byCustomer = c.numberHit || knownCustomerId === invoice.customerId || c.evidence.some((e) => e.code === 'PAYER_IS_CUSTOMER');
+  return byCustomer ? { allocation: { invoiceId: invoice.id, amount: c.open }, evidence: c.evidence } : undefined;
 }
 
 /** Subsets of 2..max invoices whose open balances sum exactly to the line (business 12.2.6). At most `comboMaxItems` considered. */
