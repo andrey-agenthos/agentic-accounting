@@ -370,6 +370,44 @@ describe('an uploaded invoice meets the payment that waited for it (business 12.
     const found = await owner.call('POST', `/sp/${spA1}/invoices/query`, { first: 200 });
     expect(found.body.items.some((x: any) => x.number === 'UP-999/26')).toBe(false);
   });
+
+  describe('the payment was already booked as income without an invoice', () => {
+    const incomeOf = async (lineId: string) => ((await owner.call('POST', `/sp/${spA1}/income-book/query`, { first: 200 })).body.items as any[])
+      .filter((e) => e.statement_line_id === lineId && e.status === 'ACTIVE' && Number(e.total) > 0);
+
+    beforeAll(async () => {
+      cust['Sigma'] = await customer('Sigma d.o.o.');
+      await importStatement({ ...statement([
+        { posted_at: day(-5), amount: '432.10', counterparty_name: 'SIGMA DOO BANJA LUKA', description: 'Uplata' },
+        { posted_at: day(-5), amount: '543.21', counterparty_name: 'Cetvrti platilac', description: 'Uplata' },
+      ], '91', '2026-01'), period_from: day(-6), period_to: day(-5) }, 'income-first');
+      for (const text of ['SIGMA', 'Cetvrti']) {
+        const l = await lineOf('91', text);
+        expect((await decide(accountant, l!, { action: 'CHOOSE', class: 'INCOME_NO_INVOICE' })).status).toBe(200);
+      }
+    });
+
+    it('the invoice of the same customer for the same amount takes the payment: paid, and the income is counted once', async () => {
+      const before = await lineOf('91', 'SIGMA');
+      expect(before).toMatchObject({ resolution: 'MANUAL', class: 'INCOME_NO_INVOICE' });
+      expect(await incomeOf(before!.id)).toMatchObject([{ total: '432.10', invoice_id: null }]);
+      const done = await uploadInvoice(accountant, 'UP-432/26', '432.10', { counterparty_name: 'Sigma d.o.o.', customer_id: cust['Sigma'] });
+      expect(done.status).toBe(200);
+      expect(await lineOf('91', 'SIGMA')).toMatchObject({ resolution: 'AUTO', class: 'CUSTOMER_PAYMENT', matched_invoice_id: done.body.result.id });
+      expect((await owner.call('GET', `/sp/${spA1}/invoices/${done.body.result.id}`)).body).toMatchObject({ status: 'PAID', paid_amount: '432.10' });
+      expect(await incomeOf(before!.id)).toMatchObject([{ total: '432.10', invoice_id: done.body.result.id }]);
+    });
+
+    it('another payer, or another amount, keeps its decision and the invoice stays open', async () => {
+      const other = await lineOf('91', 'Cetvrti');
+      const samePayerOtherAmount = await uploadInvoice(accountant, 'UP-500/26', '500.00', { counterparty_name: 'Sigma d.o.o.', customer_id: cust['Sigma'] });
+      const otherPayerSameAmount = await uploadInvoice(accountant, 'UP-543/26', '543.21', { counterparty_name: 'Sigma d.o.o.', customer_id: cust['Sigma'] });
+      for (const r of [samePayerOtherAmount, otherPayerSameAmount]) {
+        expect((await owner.call('GET', `/sp/${spA1}/invoices/${r.body.result.id}`)).body.status).not.toBe('PAID');
+      }
+      expect(await lineOf('91', 'Cetvrti')).toMatchObject({ version: other!.version, class: 'INCOME_NO_INVOICE' });
+    });
+  });
 });
 
 describe('the AI layer (AC-12.4.4, AC-12.4.5)', () => {

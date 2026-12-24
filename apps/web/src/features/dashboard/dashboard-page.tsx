@@ -364,7 +364,7 @@ function CategoryRows({ categories, empty }: { categories: Dashboard['by_categor
   const { locale, t } = useI18n();
   const rows = categories.map((c) => ({
     key: c.category ?? 'none',
-    label: c.name_ba || c.name_en ? ((locale === 'en' ? c.name_en : c.name_ba) ?? c.name_ba ?? c.name_en ?? '') : c.category ? t(`expense_category.${c.category}` as 'expense_category.sys_taxes') : t('dash.uncategorized'),
+    label: c.name_ba || c.name_en ? ((locale === 'en' ? c.name_en : c.name_ba) ?? c.name_ba ?? c.name_en ?? '') : c.category ? t(`expense_category.${c.category.toLowerCase()}` as 'expense_category.sys_taxes') : t('dash.uncategorized'),
     value: c.total,
   }));
   return <BarRows rows={rows} empty={empty} />;

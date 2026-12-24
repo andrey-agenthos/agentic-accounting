@@ -96,7 +96,7 @@ Every effect carries `line_id` and is reversed when the line's decision is undon
 | Trigger | Scope |
 |---|---|
 | A statement is imported | All lines of that statement, before it is booked. |
-| An invoice is created, edited, cancelled or deleted | Pending inflow lines of that SP (last `matching.rematch_window_days` = 180 days). *Built for a confirmed uploaded invoice (2026-12-22): only the lines the new invoice explains change, with no AI call. Not built for invoices made in the form, edited, cancelled or deleted.* |
+| An invoice is created, edited, cancelled or deleted | Pending inflow lines of that SP (last `matching.rematch_window_days` = 180 days). *Built for a confirmed uploaded invoice (2026-12-22): only the lines the new invoice explains change, with no AI call. Since 2026-12-24 a payment that was already decided as income without an invoice counts too: the oldest such inflow of the same customer (by name, invoice number in the text, or the customer on the line) for exactly the open balance becomes the payment of the invoice; its income entry is reversed and written again against the invoice, what the old decision taught is unlearned, and the audit entry is `transaction.rematched`. Not built for invoices made in the form, edited, cancelled or deleted.* |
 | An obligation is created or recalculated | Pending outflow lines that are, or would now be, read as paying an obligation. *Built 2026-12-22: no AI call; a line whose decision was undone waits for the human.* |
 | A supplier document (ulazna faktura) is uploaded | Booked and pending outflows (last 180 days) for document linking. |
 | A rule is created or edited | Pending lines that the rule now covers (preview count first, 12.5). |
